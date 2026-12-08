@@ -1,0 +1,7 @@
+/* The route menu [0.42.0] (RouteFromValueMenu.tsx): the KEYFRAMES dialog's layer and parts (panels-m10.css .kfscrim,
+   .kfmenu, .kfm-*) with its own section captions. Colours are skin tokens, as they look in DARK. */
+.menu.rtmenu { max-height: calc(100% - 8px); }
+.rtmenu .rtm-srcs { padding-top: 2px; }
+.rtmenu .rtm-sec { font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .12em; color: var(--t-575d6d); padding: 5px 8px 2px; }
+.rtmenu .rtm-more { font-size: 9px; color: var(--t-575d6d); padding: 2px 8px 4px 26px; }
+.rtmenu .item { overflow-wrap: anywhere; }

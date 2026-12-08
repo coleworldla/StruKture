@@ -1,0 +1,9 @@
+.hover-help { position: fixed; z-index: 200000; box-sizing: border-box; width: max-content; max-width: min(340px, calc(100vw - 20px)); max-height: calc(100vh - 20px); overflow: auto; padding: 13px 15px 10px; border: 1px solid var(--k-3b4457); border-top-color: var(--k-64738d); border-radius: 9px; background: var(--k-161b25); color: var(--t-dbe2ee); box-shadow: 0 10px 34px var(--k-00000099), 0 1px 4px var(--k-00000077); font: 12px/1.55 Manrope, system-ui, sans-serif; pointer-events: auto; user-select: text; overflow-wrap: anywhere; }
+.hover-help-context { margin-bottom: 4px; color: var(--t-8eacd1); font: 600 9px/1.4 "Red Hat Mono", monospace; letter-spacing: .09em; text-transform: uppercase; }
+.hover-help-heading { display: flex; align-items: flex-start; gap: 16px; justify-content: space-between; }
+.hover-help-heading strong { color: var(--t-f0f3f9); font-size: 13px; font-weight: 800; line-height: 1.45; }
+.hover-help kbd { flex: none; max-width: 50%; border: 1px solid var(--k-465167); border-radius: 4px; padding: 2px 5px; color: var(--t-b9c8dc); background: var(--k-222b3a); font: 10px/1.35 "Red Hat Mono", monospace; white-space: normal; }
+.hover-help p { margin: 8px 0 0; }
+.hover-help-unavailable { display: flex; flex-direction: column; gap: 2px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--k-394151); color: var(--t-d9ba88); font-size: 11px; }
+.hover-help-unavailable b { font-weight: 700; }
+.hover-help-foot { margin-top: 9px; color: var(--t-7f8da2); font: 9px/1.4 "Red Hat Mono", monospace; }

@@ -1,0 +1,29 @@
+/* LIGHTACT BRIDGE › CREATE LANES [0.59.2]: the timeline's params under their track and layer, as UNREAL and DISGUISE list
+   theirs — tick, CREATE LANES. Classes lcl- (LightAct create lanes) */
+.lcl-search { flex: 1 1 160px; min-width: 0; max-width: 260px; background: var(--k-1a1d25); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 3px 7px; font: 9px 'Red Hat Mono', monospace; outline: none; }
+.lcl-search:focus { border-color: var(--k-3a3f4d); }
+.lcl-dim { font: 8.5px 'Red Hat Mono', monospace; color: var(--t-575d6d); white-space: nowrap; }
+.lcl-made { font: 8.5px 'Red Hat Mono', monospace; color: var(--t-6ee7b7); }
+.lcl-all { display: flex; align-items: center; gap: 4px; font: 8.5px 'Red Hat Mono', monospace; color: var(--t-8a90a0); cursor: pointer; white-space: nowrap; }
+.lcl-all input { margin: 0; }
+.lcl-list { display: flex; flex-direction: column; gap: 1px; max-height: 340px; overflow-y: auto; border: 1px solid var(--k-1c1f27); border-radius: 5px; padding: 3px; background: var(--k-0e0f13); }
+.lcl-layer { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 4px; border-radius: 3px; }
+.lcl-layer:hover { background: var(--k-151720); }
+.lcl-caret { width: 9px; flex: none; font-size: 8px; color: var(--t-8a90a0); }
+.lcl-track { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .06em; color: var(--t-7dd8ff); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; flex: none; }
+.lcl-lname { font-weight: 700; font-size: 10px; color: var(--t-e8eaf0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lcl-param { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 24px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); min-width: 0; border-radius: 3px; cursor: pointer; }
+.lcl-param:hover { background: var(--k-151720); }
+.lcl-param input { margin: 0; flex: none; }
+.lcl-param.bound { box-shadow: inset 2px 0 0 var(--k-ff4d8f); cursor: default; }
+.lcl-param.off { opacity: .45; cursor: default; }
+.lcl-param.off:hover, .lcl-param.bound:hover { background: transparent; }
+.lcl-pname { flex: 0 1 230px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Red Hat Display', sans-serif; font-size: 10px; color: var(--t-e8eaf0); }
+.lcl-pname em { font-style: normal; color: var(--t-8a90a0); }
+.lcl-pval { width: 96px; flex: none; text-align: right; color: var(--t-7dd8ff); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lcl-chip { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .06em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; color: var(--t-8b91a0); white-space: nowrap; flex: none; }
+.lcl-chip.keys { border-color: var(--k-2a5f4a); color: var(--t-6ee7b7); }
+.lcl-chip.no { border-color: var(--k-6b5a2a); color: var(--t-ffc94d); }
+.lcl-chip.choice { border-color: var(--k-262a35); color: var(--t-b48cff); }
+.lcl-plane { color: var(--t-ff4d8f); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+.lcl-why { color: var(--t-575d6d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }

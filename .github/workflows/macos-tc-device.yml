@@ -1,0 +1,37 @@
+# "StruKture TC Out" (cpp/macos_tc_device): build the Core Audio plug-in, install it on GitHub's Mac, check the device
+# and that it carries audio from its output to its input; and probe whether WebKit can route Web Audio to a device.
+# Runs on a push to a mac-tcdev/** branch (fast: no app build).
+name: macOS TC device
+
+on:
+  push:
+    branches: ['mac-tcdev/**']
+  workflow_dispatch:
+
+jobs:
+  device:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build StruKtureTC.driver and its check tool
+        run: bash cpp/macos_tc_device/build.sh build/tcdev
+
+      - name: Install it and restart Core Audio
+        run: |
+          sudo mkdir -p /Library/Audio/Plug-Ins/HAL
+          sudo cp -R build/tcdev/StruKtureTC.driver /Library/Audio/Plug-Ins/HAL/
+          codesign -dv /Library/Audio/Plug-Ins/HAL/StruKtureTC.driver 2>&1 | head -5
+          sudo killall -9 coreaudiod || true
+          sleep 6
+
+      - name: Check the device and its loopback
+        run: build/tcdev/tc_device_check
+
+      - name: Core Audio log (on failure)
+        if: failure()
+        run: log show --last 3m --predicate 'process CONTAINS "coreaudiod" OR process CONTAINS "Core-Audio-Driver"' --style compact | grep -i -E "strukture|plug-in|plugin|error" | tail -60 || true
+
+      - name: WebKit probe (Web Audio to a chosen device)
+        run: swiftc -O -o build/tcdev/webkit_probe cpp/macos_tc_device/webkit_probe.swift && build/tcdev/webkit_probe

@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "name": "empty",
+  "fps": 30,
+  "smpteRate": "30",
+  "durationSeconds": 60,
+  "tracks": [
+    {
+      "id": "trk_scene",
+      "name": "Moments / Markers",
+      "kind": "video",
+      "sortIndex": 0,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_cues",
+      "name": "Cues",
+      "kind": "automation",
+      "sortIndex": 1,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_notes",
+      "name": "Signal Notes",
+      "kind": "automation",
+      "sortIndex": 2,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_anim",
+      "name": "Animation",
+      "kind": "automation",
+      "sortIndex": 3,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_curve",
+      "name": "Automation / Curve",
+      "kind": "automation",
+      "sortIndex": 4,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_mark",
+      "name": "Markers",
+      "kind": "folder",
+      "sortIndex": 5,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    }
+  ],
+  "clips": [],
+  "markers": [],
+  "cues": [],
+  "music": {
+    "bpm": 120,
+    "timeSignatureNum": 4,
+    "timeSignatureDen": 4,
+    "ppq": 960,
+    "lengthBeats": 32
+  },
+  "notes": [],
+  "curve": {
+    "mode": "preset",
+    "presetIndex": 5,
+    "c0x": 0.25,
+    "c0y": 0.08,
+    "c1x": 0.75,
+    "c1y": 0.92
+  },
+  "curvePresets": [],
+  "mappings": [],
+  "osc": {
+    "destinations": [
+      {
+        "id": "osc_touchdesigner_local",
+        "label": "TouchDesigner Local",
+        "host": "127.0.0.1",
+        "port": 7000,
+        "enabled": true,
+        "target": "touchdesigner",
+        "lastStatus": "idle",
+        "lastError": ""
+      }
+    ],
+    "receivers": [],
+    "defaultDestId": "osc_touchdesigner_local",
+    "engineRuntime": {
+      "enabled": false,
+      "intervalMs": 33,
+      "routes": []
+    }
+  },
+  "syncSources": {
+    "priority": ["ltc", "mtc", "artnet", "prodjlink", "stagelinq"],
+    "sources": {
+      "ltc": { "enabled": false, "status": "idle", "lockConfidence": 0, "lastError": "" },
+      "mtc": { "enabled": false, "status": "idle", "lockConfidence": 0, "lastError": "" },
+      "artnet": { "enabled": false, "status": "idle", "lockConfidence": 0, "lastError": "" },
+      "prodjlink": { "enabled": false, "status": "beta", "lockConfidence": 0, "lastError": "" },
+      "stagelinq": { "enabled": false, "status": "beta", "lockConfidence": 0, "lastError": "" }
+    }
+  },
+  "assets": {
+    "audio": [],
+    "analysis": [],
+    "stems": [],
+    "realtimeStemPreview": {
+      "enabled": false,
+      "beta": true,
+      "status": "disabled",
+      "lastError": ""
+    }
+  }
+}

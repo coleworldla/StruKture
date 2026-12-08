@@ -1,0 +1,81 @@
+# macOS / editor noise
+.DS_Store
+*.swp
+*.swo
+*~
+
+# CMake / native build outputs
+.build/
+cpp/build/
+cpp/build-*/
+cpp/packages/
+cpp/nuget.exe
+cpp/**/build/
+**/CMakeFiles/
+**/CMakeCache.txt
+**/cmake_install.cmake
+**/CTestTestfile.cmake
+**/Makefile
+
+# JUCE / app artifacts
+*.app/
+*_artefacts/
+*.dSYM/
+
+# Rust build outputs
+rust/target/
+target/
+
+# Python / training caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+
+# Node/browser scratch, if used for UI checks
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local runtime/user assets
+project_files/assets/
+project_files/songs/
+project_files/stems/
+project_files/cache/
+project_files/exports/
+Audio Cache/
+Stems/
+Songs/
+Exports/
+
+# Generated logs and temporary diagnostics
+*.log
+*.tmp
+tmp/
+temp/
+
+# Large generated review artifacts (kept local, not in git)
+docs/*.zip
+docs/SIGNAL_NOTE_REVIEW_CLIPS_*/
+
+# Local test audio dropped in the repo root (never committed)
+/*.wav
+/*.mp3
+/*.flac
+/*.aif
+/*.aiff
+/dist/
+
+# release notes written beside a release (scripts/release.ps1 -NotesFile) are never part of the tree
+notes-*.md
+
+# framelens (a developer-side MCP, see AGENTS.md) writes downloaded media and frames into its workspace: never into the tree
+.framelens/
+
+# A maintainer's own local files: agent notes and tests against private show folders
+CLAUDE.local.md
+*.local.test.ts

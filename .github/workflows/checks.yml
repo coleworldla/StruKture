@@ -1,0 +1,171 @@
+# The pull-request checks, on Windows as StruKture ships: the UI's type check, tests and build; the native app and its
+# fast tests; and a launch smoke test that screenshots the start-up splash and the window (the splash is checked
+# here, never by launching it from a developer's agent session). Branch protection on main requires both jobs.
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: pwsh
+
+jobs:
+  frontend:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      # the build checks the files it bundles against pinned SHA-256 hashes: no line-ending conversion
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install
+        working-directory: frontend
+        run: npm ci
+
+      - name: Type check
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Tests
+        # a few tests time themselves; --retry 2 runs one that missed its budget on a busy runner again
+        working-directory: frontend
+        run: npx vitest run --retry 2
+
+      - name: Build the UI
+        working-directory: frontend
+        run: npm run build
+
+      - name: Fork watch script tests
+        run: node --test ".github/scripts/*.test.mjs"
+
+      - name: No competitor names
+        # the pattern does not match itself, so the repo's own search stays at 0
+        run: |
+          git grep -n -i -E 'sh[o]wk[o]ntr[o]l|cl[o]ckw[o]rks'
+          if ($LASTEXITCODE -eq 0) { Write-Error 'A competitor is named in the files above.'; exit 1 }
+          exit 0
+
+  native:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      BUILD_DIR: cpp/build-redesign
+    steps:
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: WebView2 SDK
+        run: nuget install Microsoft.Web.WebView2 -Version 1.0.1901.177 -OutputDirectory "$env:LOCALAPPDATA\PackageManagement\NuGet\Packages"
+
+      - name: JUCE, Ableton Link and Essentia sources
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BUILD_DIR }}/_deps/*-src
+          key: deps-windows-${{ hashFiles('cpp/juce_app/CMakeLists.txt') }}
+          restore-keys: deps-windows-
+
+      - name: Rust build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            rust/target
+          key: rust-windows-${{ hashFiles('rust/Cargo.lock') }}
+
+      - name: Desktop UI (the app bundles frontend/dist)
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Configure
+        run: >
+          cmake -S cpp -B $env:BUILD_DIR
+          -DCMAKE_BUILD_TYPE=Release -DBUILD_JUCE_APP=ON -DBUILD_TD_PLUGIN=OFF
+          -DSTRUKTURE_ENABLE_TORCH_ANALYZER=OFF -DSTRUKTURE_ENABLE_ONNX_RUNTIME=OFF
+          -DSTRUKTURE_BUNDLE_MODELS=OFF -DFETCHCONTENT_UPDATES_DISCONNECTED=ON
+
+      - name: Build the app and its fast tests
+        run: >
+          cmake --build $env:BUILD_DIR --config Release -j 4 --target
+          StruKtureApp test_boot_progress test_ltc_decoder test_osc_viewer_server test_smpte
+          test_native_file_store test_lightact_export_service test_notch_bridge
+
+      - name: Native tests
+        run: >
+          ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure
+          -R "^(boot_progress|ltc_decoder|osc_viewer_server|smpte_parity|native_file_store|lightact_export_service|notch_bridge)$"
+
+      - name: Launch smoke - the splash, then the window
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force smoke | Out-Null
+          $exe = (Resolve-Path "$env:BUILD_DIR/juce_app/StruKtureApp_artefacts/Release/StruKture.exe").Path
+
+          function Save-Screen([string]$Path) {
+            $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            try {
+              $g.CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+              $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+            } finally { $g.Dispose(); $bmp.Dispose() }
+          }
+          function Stop-StruKture($Proc) {
+            if (-not $Proc.HasExited) { Stop-Process -Id $Proc.Id -Force; $Proc.WaitForExit(10000) | Out-Null }
+            Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+          }
+
+          # 1. the splash alone, held failed: the red playhead and RELOAD / COPY LOG / QUIT
+          $env:STRUKTURE_SPLASH_PREVIEW = 'failed'
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 3
+          Save-Screen 'smoke/splash-failed.png'
+          if ($p.HasExited) { throw "The splash preview exited within 3 s (code $($p.ExitCode))." }
+          Stop-StruKture $p
+          Remove-Item Env:STRUKTURE_SPLASH_PREVIEW
+
+          # 2. a real start (the once-per-computer notice skipped): the splash at 2 s, the window at 30 s
+          $env:STRUKTURE_ACCEPT_NOTICE = '1'
+          $p = Start-Process -FilePath $exe -PassThru
+          Start-Sleep -Seconds 2
+          Save-Screen 'smoke/splash.png'
+          Start-Sleep -Seconds 28
+          Save-Screen 'smoke/app.png'
+          if ($p.HasExited) { throw "StruKture exited within 30 s (code $($p.ExitCode))." }
+          Write-Output 'StruKture still running after 30 s'
+          Stop-StruKture $p
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke
+          path: smoke/
+          if-no-files-found: ignore

@@ -1,0 +1,1324 @@
+ROUTES map7:OSC:/strukture/TD/an_drum_energy | map8:OSC:/strukture/UE/an_bass | map9:MIDI:MIDI CC 74 · ch 1 | map10:OSC:/strukture/d3/an_brightness | map11:DMX:Art-Net U1 · Ch 12 | map12:OSC:/strukture/resolume/an_high | g_kick:OSC:/g/kick | g_note:OSC:/g/note | g_inv:OSC:/g/invert | g_int:OSC:/g/int | g_bar:OSC:/g/phasebar | g_rt:OSC:/g/rt | g_kf:OSC:/g/kf | g_cc:MIDI:MIDI CC 20 · ch 2 | g_dmx:DMX:Art-Net U1 · Ch 1
+@0 CO t=0 c2e9e1ed 9000/strukture/TD/an_drum_energy=f0.685453 8000/strukture/UE/an_bass=f0.909184 9000/strukture/d3/an_brightness=f0.795644 7000/strukture/resolume/an_high=f0.159439 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.449197 7000/g/int=i0 9000/g/phasebar=f0.931500 8000/g/rt=f0.374263 9000/g/kf=f0 9000/strukture/realtime/energy=f0.374263 9000/strukture/realtime/low=f0.878662 9000/strukture/realtime/mid=f0.563504 9000/strukture/realtime/high=f0.159439 9000/strukture/realtime/bass=f0.909184 9000/strukture/realtime/vocal=f0.945211 9000/strukture/realtime/brightness=f0.795644 9000/strukture/realtime/density=f0.685453 9000/strukture/realtime/onset=f0.050004 9000/strukture/realtime/drumsLikelihood=f0.831282 9000/strukture/realtime/activity=f0.544813 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.685453 /strukture/UE/an_bass=f0.909184 MIDI CC 74 · ch 1=0.374263 /strukture/d3/an_brightness=f0.795644 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.159439 /g/kick=f0 /g/note=f0 /g/invert=f0.449197 /g/int=i0 /g/phasebar=f0.931500 /g/rt=f0.374263 /g/kf=f0 MIDI CC 20 · ch 2=0.909184 Art-Net U1 · Ch 1=0.685453/175 | midi 176.74.48 177.20.115 | dmx u1[175,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.54 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.5635039806365967,"output":0.44919681549072266,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@0 MIDI b0 4a 30
+@0 MIDI b1 14 73
+@0 DMX 6454/u0[12]{1:175}
+@0 OSC 8000/strukture/UE/an_bass=f0.909184 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.449197 8000/g/rt=f0.374263 9000/strukture/time#1=f0,f0,f-0.068500,i1,i1,f0 9000/strukture/TD/an_drum_energy#1=f0.685453 9000/strukture/d3/an_brightness#1=f0.795644 9000/g/phasebar#1=f0.931500 9000/g/kf#1=f0
+@0 OSC 7000/strukture/resolume/an_high=f0.159439 7000/g/int=i0
+@1 CO 8bd94197
+@2 CO 4da73976
+@2 OSC 7000/strukture/resolume/an_high=f0.097255 7000/g/int=i1
+@3 CO 3b71685c
+@4 CO c6766be8
+@4 OSC 7000/strukture/resolume/an_high=f0.060111 7000/g/int=i1
+@5 CO 57cdf198
+@6 CO 034e3d0e
+@6 MIDI b0 4a 67
+@6 MIDI b1 14 64
+@6 DMX 6454/u0[12]{1:27}
+@6 OSC 8000/strukture/UE/an_bass=f0.786994 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.659307 8000/g/rt=f0.812230 9000/strukture/time#2=f0.100000,f0.200000,f-0.018500,i1,i2,f0.100000 9000/strukture/TD/an_drum_energy#2=f0.104137 9000/strukture/d3/an_brightness#2=f0.923329 9000/g/phasebar#2=f0.981500 9000/g/kf#2=f0.007250
+@6 OSC 7000/strukture/resolume/an_high=f0.050318 7000/g/int=i1
+@7 CO abffa7a0
+@8 CO 4197f620
+@8 OSC 7000/strukture/resolume/an_high=f0.068484 7000/g/int=i1
+@9 CO 527fd48a
+@10 CO 5675bb44
+@10 OSC 7000/strukture/resolume/an_high=f0.113479 7000/g/int=i1
+@11 CO f0aa5545
+@12 CO 20b94dd2
+@12 MIDI b0 4a 77
+@12 MIDI b1 14 4d
+@12 DMX 6454/u0[12]{1:66,12:84}
+@12 OSC 8000/strukture/UE/an_bass=f0.607662 8000/g/kick=f0.328000 8000/g/note=f0 8000/g/invert=f0.813767 8000/g/rt=f0.936450 9000/strukture/time#3=f0.200000,f0.400000,f0.031500,i1,i3,f0.200000 9000/strukture/TD/an_drum_energy#3=f0.258542 9000/strukture/d3/an_brightness#3=f0.511149 9000/g/phasebar#3=f0.031500 9000/g/kf#3=f0.028000
+@12 OSC 7000/strukture/resolume/an_high=f0.182507 7000/g/int=i1
+@13 CO b91b547f
+@14 CO f8183875
+@14 OSC 7000/strukture/resolume/an_high=f0.271274 7000/g/int=i1
+@15 CO ae075f52
+@16 CO c7f02967
+@16 OSC 7000/strukture/resolume/an_high=f0.374263 7000/g/int=i1
+@17 CO 9dde254b
+@18 CO 30f10e72
+@18 MIDI b0 4a 4f
+@18 MIDI b1 14 34
+@18 DMX 6454/u0[12]{1:220,12:54}
+@18 OSC 8000/strukture/UE/an_bass=f0.406894 8000/g/kick=f0.213714 8000/g/note=f0 8000/g/invert=f0.858619 8000/g/rt=f0.622100 9000/strukture/time#4=f0.300000,f0.600000,f0.081500,i1,i4,f0.300000 9000/strukture/TD/an_drum_energy#4=f0.861703 9000/strukture/d3/an_brightness#4=f0.084751 9000/g/phasebar#4=f0.081500 9000/g/kf#4=f0.060750
+@18 OSC 7000/strukture/resolume/an_high=f0.485069 7000/g/int=i1
+@19 CO c68fd10b
+@20 CO be7ca1d6
+@20 OSC 7000/strukture/resolume/an_high=f0.596804 7000/g/int=i0
+@21 CO 8c90c901
+@22 CO 82024ccb
+@22 OSC 7000/strukture/resolume/an_high=f0.702520 7000/g/int=i0
+@23 CO c8827f4b
+@24 CO 61b5ab00
+@24 MIDI b0 4a 18
+@24 MIDI b1 14 1d
+@24 DMX 6454/u0[12]{1:202,12:25}
+@24 OSC 8000/strukture/UE/an_bass=f0.224664 8000/g/kick=f0.099429 8000/g/note=f0 8000/g/invert=f0.778195 8000/g/rt=f0.185056 9000/strukture/time#5=f0.400000,f0.800000,f0.131500,i1,i5,f0.400000 9000/strukture/TD/an_drum_energy#5=f0.792630 9000/strukture/d3/an_brightness#5=f0.187914 9000/g/phasebar#5=f0.131500 9000/g/kf#5=f0.104000
+@24 OSC 7000/strukture/resolume/an_high=f0.795644 7000/g/int=i0
+@25 CO e6aafd22
+@26 CO 273e1138
+@26 OSC 7000/strukture/resolume/an_high=f0.870386 7000/g/int=i0
+@27 CO 73a53a1e
+@28 CO b5bc673e
+@28 OSC 7000/strukture/resolume/an_high=f0.922100 7000/g/int=i0
+@29 CO 387384bf
+@30 CO 5842b17f
+@30 MIDI b0 4a 08
+@30 MIDI b1 14 0c
+@30 DMX 6454/u0[12]{1:46}
+@30 OSC 8000/strukture/UE/an_bass=f0.097255 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.600590 8000/g/rt=f0.064486 9000/strukture/time#6=f0.500000,f1,f0.181500,i1,i6,f0.500000 9000/strukture/TD/an_drum_energy#6=f0.179697 9000/strukture/d3/an_brightness#6=f0.689075 9000/g/phasebar#6=f0.181500 9000/g/kf#6=f0.156250
+@30 OSC 7000/strukture/resolume/an_high=f0.947569 7000/g/int=i0
+@31 CO cdf50763
+@32 CO b73bcd91
+@32 OSC 7000/strukture/resolume/an_high=f0.945211 7000/g/int=i0
+@33 CO 888986ff
+@34 CO a757406d
+@34 OSC 7000/strukture/resolume/an_high=f0.915172 7000/g/int=i0
+@35 CO edb8a9c4
+@36 CO 28105460
+@36 MIDI b0 4a 30
+@36 MIDI b1 14 06
+@36 DMX 6454/u0[12]{1:41}
+@36 OSC 8000/strukture/UE/an_bass=f0.050035 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.387845 8000/g/rt=f0.381546 9000/strukture/time#7=f0.600000,f1.200000,f0.231500,i1,i7,f0.600000 9000/strukture/TD/an_drum_energy#7=f0.162056 9000/strukture/d3/an_brightness#7=f0.949112 9000/g/phasebar#7=f0.231500 9000/g/kf#7=f0.216000
+@36 OSC 7000/strukture/resolume/an_high=f0.859319 7000/g/int=i0
+@37 CO 85a123fe
+@38 CO 483633d0
+@38 OSC 7000/strukture/resolume/an_high=f0.781126 7000/g/int=i1
+@39 CO 2bd9e2ff
+@40 CO 9629e64d
+@40 OSC 7000/strukture/resolume/an_high=f0.685453 7000/g/int=i1
+@41 CO 898ad974
+@42 CO 6daf7a0c
+@42 MIDI b0 4a 68
+@42 MIDI b1 14 0c
+@42 DMX 6454/u0[12]{1:197}
+@42 OSC 8000/strukture/UE/an_bass=f0.092405 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.214280 8000/g/rt=f0.817635 9000/strukture/time#8=f0.700000,f1.400000,f0.281500,i1,i8,f0.700000 9000/strukture/TD/an_drum_energy#8=f0.772493 9000/strukture/d3/an_brightness#8=f0.636403 9000/g/phasebar#8=f0.281500 9000/g/kf#8=f0.281750
+@42 OSC 7000/strukture/resolume/an_high=f0.578250 7000/g/int=i1
+@43 CO 524d907a
+@44 CO 4a988a78
+@44 OSC 7000/strukture/resolume/an_high=f0.466182 7000/g/int=i1
+@45 CO 7d9eb4a8
+@46 CO 0167d036
+@46 OSC 7000/strukture/resolume/an_high=f0.356216 7000/g/int=i1
+@47 CO 4d9fc8af
+@48 CO 810d9e0d
+@48 MIDI b0 4a 77
+@48 MIDI b1 14 1b
+@48 DMX 6454/u0[12]{1:224}
+@48 OSC 8000/strukture/UE/an_bass=f0.215930 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.140524 8000/g/rt=f0.934546 9000/strukture/time#9=f0.800000,f1.600000,f0.331500,i1,i9,f0.800000 9000/strukture/TD/an_drum_energy#9=f0.876495 9000/strukture/d3/an_brightness#9=f0.149742 9000/g/phasebar#9=f0.331500 9000/g/kf#9=f0.352000
+@48 OSC 7000/strukture/resolume/an_high=f0.255190 7000/g/int=i1
+@49 CO 3bc23ba1
+@50 CO 1df74c8f
+@50 OSC 7000/strukture/resolume/an_high=f0.169386 7000/g/int=i1
+@51 CO bbac0a6a
+@52 CO 2f84a502
+@52 OSC 7000/strukture/resolume/an_high=f0.104137 7000/g/int=i1
+@53 CO 2ab8c164
+@54 CO db251a70
+@54 MIDI b0 4a 4e
+@54 MIDI b1 14 32
+@54 DMX 6454/u0[12]{1:72}
+@54 OSC 8000/strukture/UE/an_bass=f0.396015 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.192344 8000/g/rt=f0.614800 9000/strukture/time#10=f0.900000,f1.800000,f0.381500,i1,i10,f0.900000 9000/strukture/TD/an_drum_energy#10=f0.280771 9000/strukture/d3/an_brightness#10=f0.109759 9000/g/phasebar#10=f0.381500 9000/g/kf#10=f0.425250
+@54 OSC 7000/strukture/resolume/an_high=f0.063501 7000/g/int=i1
+@55 CO 67b6de16
+@56 CO c1b3a879
+@56 OSC 7000/strukture/resolume/an_high=f0.050004 7000/g/int=i0
+@57 CO 52e84289
+@58 CO 75c2504b
+@58 OSC 7000/strukture/resolume/an_high=f0.064486 7000/g/int=i0
+@59 CO 6eaf9dd4
+@60 CO t=1 7a2fdb98 9000/strukture/TD/an_drum_energy=f0.092490 8000/strukture/UE/an_bass=f0.596804 9000/strukture/d3/an_brightness=f0.567445 7000/strukture/resolume/an_high=f0.106047 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.351637 7000/g/int=i0 9000/g/phasebar=f0.431500 8000/g/rt=f0.179697 9000/g/kf=f0.500000 9000/strukture/realtime/energy=f0.179697 9000/strukture/realtime/low=f0.159439 9000/strukture/realtime/mid=f0.685453 9000/strukture/realtime/high=f0.106047 9000/strukture/realtime/bass=f0.596804 9000/strukture/realtime/vocal=f0.712238 9000/strukture/realtime/brightness=f0.567445 9000/strukture/realtime/density=f0.092490 9000/strukture/realtime/onset=f0.201365 9000/strukture/realtime/drumsLikelihood=f0.128518 9000/strukture/realtime/activity=f0.945141 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.092490 /strukture/UE/an_bass=f0.596804 MIDI CC 74 · ch 1=0.179697 /strukture/d3/an_brightness=f0.567445 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.106047 /g/kick=f0 /g/note=f0 /g/invert=f0.351637 /g/int=i0 /g/phasebar=f0.431500 /g/rt=f0.179697 /g/kf=f0.500000 MIDI CC 20 · ch 2=0.596804 Art-Net U1 · Ch 1=0.092490/24 | midi 176.74.23 177.20.76 | dmx u1[24,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.95 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.6854532957077026,"output":0.3516373634338379,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@60 MIDI b0 4a 17
+@60 MIDI b1 14 4c
+@60 DMX 6454/u0[12]{1:24}
+@60 OSC 8000/strukture/UE/an_bass=f0.596804 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.351637 8000/g/rt=f0.179697 9000/strukture/time#11=f1,f2,f0.431500,i1,i11,f1 9000/strukture/TD/an_drum_energy#11=f0.092490 9000/strukture/d3/an_brightness#11=f0.567445 9000/g/phasebar#11=f0.431500 9000/g/kf#11=f0.500000
+@60 OSC 7000/strukture/resolume/an_high=f0.106047 7000/g/int=i0
+@61 CO bdd769e3
+@62 CO f3743027
+@62 OSC 7000/strukture/resolume/an_high=f0.172101 7000/g/int=i0
+@63 CO 998258ec
+@64 CO 706f285a
+@64 OSC 7000/strukture/resolume/an_high=f0.258542 7000/g/int=i0
+@65 CO 4b251196
+@66 CO 5d993dce
+@66 MIDI b0 4a 08
+@66 MIDI b1 14 63
+@66 DMX 6454/u0[12]{1:169}
+@66 OSC 8000/strukture/UE/an_bass=f0.778319 8000/g/kick=f0 8000/g/note=f0.529007 8000/g/invert=f0.562758 8000/g/rt=f0.066452 9000/strukture/time#12=f1.100000,f2.200000,f0.481500,i1,i12,f1.100000 9000/strukture/TD/an_drum_energy#12=f0.661576 9000/strukture/d3/an_brightness#12=f0.939119 9000/g/phasebar#12=f0.481500 9000/g/kf#12=f0.574750
+@66 OSC 7000/strukture/resolume/an_high=f0.359996 7000/g/int=i0
+@67 CO 16419b89
+@68 CO a370aa39
+@68 OSC 7000/strukture/resolume/an_high=f0.470155 7000/g/int=i0
+@69 CO da25ea7a
+@70 CO eadc2775
+@70 OSC 7000/strukture/resolume/an_high=f0.582170 7000/g/int=i0
+@71 CO 6bc062d3
+@72 CO e33ceda4
+@72 MIDI b0 4a 31
+@72 MIDI b1 14 73
+@72 DMX 6454/u0[12]{1:237,12:94}
+@72 OSC 8000/strukture/UE/an_bass=f0.904419 8000/g/kick=f0.369000 8000/g/note=f0.855951 8000/g/invert=f0.751955 8000/g/rt=f0.388862 9000/strukture/time#13=f1.200000,f2.400000,f0.531500,i1,i13,f1.200000 9000/strukture/TD/an_drum_energy#13=f0.930369 9000/strukture/d3/an_brightness#13=f0.750792 9000/g/phasebar#13=f0.531500 9000/g/kf#13=f0.648000
+@72 OSC 7000/strukture/resolume/an_high=f0.689075 7000/g/int=i0
+@73 CO 31f9371e
+@74 CO 3f030a40
+@74 OSC 7000/strukture/resolume/an_high=f0.784225 7000/g/int=i1
+@75 CO 0b8d9548
+@76 CO b5445842
+@76 OSC 7000/strukture/resolume/an_high=f0.861703 7000/g/int=i1
+@77 CO 31053865
+@78 CO b65a4844
+@78 MIDI b0 4a 69
+@78 MIDI b1 14 79
+@78 DMX 6454/u0[12]{1:102,12:61}
+@78 OSC 8000/strukture/UE/an_bass=f0.949996 8000/g/kick=f0.240429 8000/g/note=f0.855951 8000/g/invert=f0.853137 8000/g/rt=f0.822949 9000/strukture/time#14=f1.300000,f2.600000,f0.581500,i1,i14,f1.300000 9000/strukture/TD/an_drum_energy#14=f0.399310 9000/strukture/d3/an_brightness#14=f0.242633 9000/g/phasebar#14=f0.581500 9000/g/kf#14=f0.718250
+@78 OSC 7000/strukture/resolume/an_high=f0.916692 7000/g/int=i1
+@79 CO b843f6e0
+@80 CO 16162f49
+@80 OSC 7000/strukture/resolume/an_high=f0.945773 7000/g/int=i1
+@81 CO 354c24b1
+@82 CO b2149805
+@82 OSC 7000/strukture/resolume/an_high=f0.947138 7000/g/int=i1
+@83 CO 3f477c26
+@84 CO 12d1cb22
+@84 MIDI b0 4a 76
+@84 MIDI b1 14 73
+@84 DMX 6454/u0[12]{1:14,12:29}
+@84 OSC 8000/strukture/UE/an_bass=f0.905977 8000/g/kick=f0.111857 8000/g/note=f0.529007 8000/g/invert=f0.830958 8000/g/rt=f0.932519 9000/strukture/time#15=f1.400000,f2.800000,f0.631500,i1,i15,f1.400000 9000/strukture/TD/an_drum_energy#15=f0.055386 9000/strukture/d3/an_brightness#15=f0.062691 9000/g/phasebar#15=f0.631500 9000/g/kf#15=f0.784000
+@84 OSC 7000/strukture/resolume/an_high=f0.920703 7000/g/int=i1
+@85 CO ac933a7d
+@86 CO 863d1480
+@86 OSC 7000/strukture/resolume/an_high=f0.868110 7000/g/int=i1
+@87 CO d2db06a5
+@88 CO c36dc108
+@88 OSC 7000/strukture/resolume/an_high=f0.792630 7000/g/int=i1
+@89 CO 70cbe16f
+@90 CO 00a555e2
+@90 MIDI b0 4a 4d
+@90 MIDI b1 14 63
+@90 DMX 6454/u0[12]{1:137}
+@90 OSC 8000/strukture/UE/an_bass=f0.781126 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.693166 8000/g/rt=f0.607468 9000/strukture/time#16=f1.500000,f3,f0.681500,i1,i16,f1.500000 9000/strukture/TD/an_drum_energy#16=f0.537789 9000/strukture/d3/an_brightness#16=f0.440442 9000/g/phasebar#16=f0.681500 9000/g/kf#16=f0.843750
+@90 OSC 7000/strukture/resolume/an_high=f0.698955 7000/g/int=i1
+@91 CO 5206733f
+@92 CO 9c9860bb
+@92 OSC 7000/strukture/resolume/an_high=f0.592910 7000/g/int=i0
+@93 CO 36355dab
+@94 CO 5c176a79
+@94 OSC 7000/strukture/resolume/an_high=f0.481089 7000/g/int=i0
+@95 CO 685bdbef
+@96 CO 2382cf55
+@96 MIDI b0 4a 16
+@96 MIDI b1 14 4c
+@96 DMX 6454/u0[12]{1:242}
+@96 OSC 8000/strukture/UE/an_bass=f0.600300 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.487896 8000/g/rt=f0.174427 9000/strukture/time#17=f1.600000,f3.200000,f0.731500,i1,i17,f1.600000 9000/strukture/TD/an_drum_energy#17=f0.949960 9000/strukture/d3/an_brightness#17=f0.894147 9000/g/phasebar#17=f0.731500 9000/g/kf#17=f0.896000
+@96 OSC 7000/strukture/resolume/an_high=f0.370443 7000/g/int=i0
+@97 CO c67d115e
+@98 CO 17dbc14a
+@99 CO 865559bd
+@99 OSC 7000/strukture/resolume/an_high=f0.179697 7000/g/int=i0
+@100 CO 9f6198c9
+@100 OSC 7000/strukture/resolume/an_high=f0.179697 7000/g/int=i0
+@101 CO c8d7a1db
+@102 CO 00bc6cd5
+@102 MIDI b0 4a 09
+@102 MIDI b1 14 33
+@102 DMX 6454/u0[12]{1:134}
+@102 OSC 8000/strukture/UE/an_bass=f0.399505 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.286854 8000/g/rt=f0.068541 9000/strukture/time#18=f1.700000,f3.400000,f0.781500,i1,i18,f1.700000 9000/strukture/TD/an_drum_energy#18=f0.525869 9000/strukture/d3/an_brightness#18=f0.845202 9000/g/phasebar#18=f0.781500 9000/g/kf#18=f0.939250
+@103 CO 4cde30d9
+@103 OSC 7000/strukture/resolume/an_high=f0.067371 7000/g/int=i0
+@104 CO a1d36ab9
+@105 CO e099f5af
+@105 OSC 7000/strukture/resolume/an_high=f0.050186 7000/g/int=i0
+@106 CO da78a879
+@107 CO 74779033
+@107 OSC 7000/strukture/resolume/an_high=f0.050186 7000/g/int=i0
+@108 CO b5fe9ae7
+@108 MIDI b0 4a 32
+@108 MIDI b1 14 1c
+@108 DMX 6454/u0[12]{1:14}
+@108 OSC 8000/strukture/UE/an_bass=f0.218718 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.160270 8000/g/rt=f0.396209 9000/strukture/time#19=f1.800000,f3.600000,f0.831500,i1,i19,f1.800000 9000/strukture/TD/an_drum_energy#19=f0.053700 9000/strukture/d3/an_brightness#19=f0.356027 9000/g/phasebar#19=f0.831500 9000/g/kf#19=f0.972000
+@109 CO 2c0d9511
+@109 OSC 7000/strukture/resolume/an_high=f0.099047 7000/g/int=i1
+@110 CO b4057061
+@111 CO 671ffcad
+@111 OSC 7000/strukture/resolume/an_high=f0.162056 7000/g/int=i1
+@112 CO 27daced9
+@113 CO 63669c59
+@113 OSC 7000/strukture/resolume/an_high=f0.162056 7000/g/int=i1
+@114 CO 19a09d32
+@114 MIDI b0 4a 69
+@114 MIDI b1 14 0c
+@114 DMX 6454/u0[12]{1:105}
+@114 OSC 8000/strukture/UE/an_bass=f0.093937 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.152363 8000/g/rt=f0.828173 9000/strukture/time#20=f1.900000,f3.800000,f0.881500,i1,i20,f1.900000 9000/strukture/TD/an_drum_energy#20=f0.410991 9000/strukture/d3/an_brightness#20=f0.050458 9000/g/phasebar#20=f0.881500 9000/g/kf#20=f0.992750
+@115 CO 401efb99
+@115 OSC 7000/strukture/resolume/an_high=f0.345884 7000/g/int=i1
+@116 CO 3749677b
+@117 CO 04b076a3
+@117 OSC 7000/strukture/resolume/an_high=f0.455274 7000/g/int=i1
+@118 CO 82a56fd3
+@119 CO 11e9ea1b
+@119 OSC 7000/strukture/resolume/an_high=f0.455274 7000/g/int=i1
+@120 CO t=2 a4213439 9000/strukture/TD/an_drum_energy=f0.933708 8000/strukture/UE/an_bass=f0.050004 9000/strukture/d3/an_brightness=f0.318183 7000/strukture/resolume/an_high=f0.567445 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.265896 7000/g/int=i1 9000/g/phasebar=f0.931500 8000/g/rt=f0.930369 9000/g/kf=f1 9000/strukture/realtime/energy=f0.930369 9000/strukture/realtime/low=f0.795644 9000/strukture/realtime/mid=f0.792630 9000/strukture/realtime/high=f0.567445 9000/strukture/realtime/bass=f0.050004 9000/strukture/realtime/vocal=f0.307318 9000/strukture/realtime/brightness=f0.318183 9000/strukture/realtime/density=f0.933708 9000/strukture/realtime/onset=f0.555608 9000/strukture/realtime/drumsLikelihood=f0.971853 9000/strukture/realtime/activity=f0.562976 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.933708 /strukture/UE/an_bass=f0.050004 MIDI CC 74 · ch 1=0.930369 /strukture/d3/an_brightness=f0.318183 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.567445 /g/kick=f0 /g/note=f0 /g/invert=f0.265896 /g/int=i1 /g/phasebar=f0.931500 /g/rt=f0.930369 /g/kf=f1 MIDI CC 20 · ch 2=0.050004 Art-Net U1 · Ch 1=0.933708/238 | midi 176.74.118 177.20.6 | dmx u1[238,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.56 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.7926295399665833,"output":0.26589636802673344,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@120 MIDI b0 4a 76
+@120 MIDI b1 14 06
+@120 DMX 6454/u0[12]{1:238}
+@120 OSC 8000/strukture/UE/an_bass=f0.050004 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.265896 8000/g/rt=f0.930369 9000/strukture/time#21=f2,f4,f0.931500,i1,i21,f2 9000/strukture/TD/an_drum_energy#21=f0.933708 9000/strukture/d3/an_brightness#21=f0.318183 9000/g/phasebar#21=f0.931500 9000/g/kf#21=f1
+@121 CO c6a1581e
+@121 OSC 7000/strukture/resolume/an_high=f0.675422 7000/g/int=i1
+@122 CO f8e43fee
+@123 CO 804ce726
+@123 OSC 7000/strukture/resolume/an_high=f0.675422 7000/g/int=i1
+@124 CO 9043ecca
+@125 CO 98e8ef83
+@125 OSC 7000/strukture/resolume/an_high=f0.852621 7000/g/int=i1
+@126 CO de540985
+@126 MIDI b0 4a 4c
+@126 MIDI b1 14 0c
+@126 DMX 6454/u0[12]{1:166}
+@126 OSC 8000/strukture/UE/an_bass=f0.095669 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.461209 8000/g/rt=f0.600106 9000/strukture/time#22=f2.100000,f4.200000,f0.981500,i1,i22,f2.100000 9000/strukture/TD/an_drum_energy#22=f0.650368 9000/strukture/d3/an_brightness#22=f0.817776 9000/g/phasebar#22=f0.981500 9000/g/kf#22=f0.976667
+@127 CO 2165e380
+@127 OSC 7000/strukture/resolume/an_high=f0.910825 7000/g/int=i0
+@128 CO 0119d8cc
+@129 CO 96baffcc
+@129 OSC 7000/strukture/resolume/an_high=f0.943486 7000/g/int=i0
+@130 CO 92601b77
+@131 CO 5e410b27
+@131 OSC 7000/strukture/resolume/an_high=f0.948573 7000/g/int=i0
+@132 CO e0d4422f
+@132 MIDI b0 4a 15
+@132 MIDI b1 14 1c
+@132 DMX 6454/u0[12]{1:22,12:105}
+@132 OSC 8000/strukture/UE/an_bass=f0.221838 8000/g/kick=f0.410000 8000/g/note=f0 8000/g/invert=f0.670072 8000/g/rt=f0.169250 9000/strukture/time#23=f2.200000,f4.400000,f1.031500,i1,i23,f2.200000 9000/strukture/TD/an_drum_energy#23=f0.087565 9000/strukture/d3/an_brightness#23=f0.912114 9000/g/phasebar#23=f0.031500 9000/g/kf#23=f0.953333
+@133 CO 4befb213
+@133 OSC 7000/strukture/resolume/an_high=f0.948573 7000/g/int=i0
+@134 CO 78d2c81f
+@135 CO be0629dc
+@135 OSC 7000/strukture/resolume/an_high=f0.876495 7000/g/int=i0
+@136 CO dfa1cfed
+@137 CO bfe759ae
+@137 OSC 7000/strukture/resolume/an_high=f0.803811 7000/g/int=i0
+@138 CO 86b84d21
+@138 MIDI b0 4a 09
+@138 MIDI b1 14 33
+@138 DMX 6454/u0[12]{1:74,12:68}
+@138 OSC 8000/strukture/UE/an_bass=f0.403391 8000/g/kick=f0.267143 8000/g/note=f0 8000/g/invert=f0.819524 8000/g/rt=f0.070751 9000/strukture/time#24=f2.300000,f4.600000,f1.081500,i1,i24,f2.300000 9000/strukture/TD/an_drum_energy#24=f0.291283 9000/strukture/d3/an_brightness#24=f0.480889 9000/g/phasebar#24=f0.081500 9000/g/kf#24=f0.930000
+@139 CO 59f14c26
+@139 OSC 7000/strukture/resolume/an_high=f0.712238 7000/g/int=i0
+@140 CO ce3d052e
+@141 CO b473bffb
+@141 OSC 7000/strukture/resolume/an_high=f0.607468 7000/g/int=i0
+@142 CO da5f3c52
+@143 CO 222eda76
+@143 OSC 7000/strukture/resolume/an_high=f0.496017 7000/g/int=i0
+@144 CO 3dd63773
+@144 MIDI b0 4a 33
+@144 MIDI b1 14 4d
+@144 DMX 6454/u0[12]{1:225,12:32}
+@144 OSC 8000/strukture/UE/an_bass=f0.604179 8000/g/kick=f0.124286 8000/g/note=f0 8000/g/invert=f0.857357 8000/g/rt=f0.403586 9000/strukture/time#25=f2.400000,f4.800000,f1.131500,i1,i25,f2.400000 9000/strukture/TD/an_drum_energy#25=f0.882907 9000/strukture/d3/an_brightness#25=f0.074036 9000/g/phasebar#25=f0.131500 9000/g/kf#25=f0.906667
+@145 CO 8df2ddbf
+@145 OSC 7000/strukture/resolume/an_high=f0.384813 7000/g/int=i1
+@146 CO 0f7f700f
+@147 CO 8ac21d2c
+@147 OSC 7000/strukture/resolume/an_high=f0.280771 7000/g/int=i1
+@148 CO fdb3cebf
+@149 CO 7edf29c0
+@149 OSC 7000/strukture/resolume/an_high=f0.190360 7000/g/int=i1
+@150 CO 1ae3d37c
+@150 MIDI b0 4a 6a
+@150 MIDI b1 14 64
+@150 DMX 6454/u0[12]{1:195}
+@150 OSC 8000/strukture/UE/an_bass=f0.784225 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.770355 8000/g/rt=f0.833303 9000/strukture/time#26=f2.500000,f5,f1.181500,i1,i26,f2.500000 9000/strukture/TD/an_drum_energy#26=f0.762888 9000/strukture/d3/an_brightness#26=f0.210408 9000/g/phasebar#26=f0.181500 9000/g/kf#26=f0.883333
+@151 CO 0e2cc3c8
+@151 OSC 7000/strukture/resolume/an_high=f0.119201 7000/g/int=i1
+@152 CO 0a908c76
+@153 CO 9d79039d
+@153 OSC 7000/strukture/resolume/an_high=f0.071718 7000/g/int=i1
+@154 CO 2d2c4793
+@155 CO be244519
+@155 OSC 7000/strukture/resolume/an_high=f0.050863 7000/g/int=i1
+@156 CO 26d94cf7
+@156 MIDI b0 4a 76
+@156 MIDI b1 14 73
+@156 DMX 6454/u0[12]{1:39}
+@156 OSC 8000/strukture/UE/an_bass=f0.907680 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.588911 8000/g/rt=f0.928098 9000/strukture/time#27=f2.600000,f5.200000,f1.231500,i1,i27,f2.600000 9000/strukture/TD/an_drum_energy#27=f0.154285 9000/strukture/d3/an_brightness#27=f0.716092 9000/g/phasebar#27=f0.231500 9000/g/kf#27=f0.860000
+@157 CO bfbfbba7
+@157 OSC 7000/strukture/resolume/an_high=f0.057934 7000/g/int=i1
+@158 CO 485f9c5b
+@159 CO f0623a07
+@159 OSC 7000/strukture/resolume/an_high=f0.092490 7000/g/int=i1
+@160 CO 8e6c0b05
+@161 CO 1cdf4ca0
+@161 OSC 7000/strukture/resolume/an_high=f0.152383 7000/g/int=i1
+@162 CO 419a565d
+@162 MIDI b0 4a 4b
+@162 MIDI b1 14 79
+@162 DMX 6454/u0[12]{1:48,12:115}
+@162 OSC 8000/strukture/UE/an_bass=f0.949963 8000/g/kick=f0.451000 8000/g/note=f0 8000/g/invert=f0.376407 8000/g/rt=f0.592715 9000/strukture/time#28=f2.700000,f5.400000,f1.281500,i1,i28,f2.700000 9000/strukture/TD/an_drum_energy#28=f0.188202 9000/strukture/d3/an_brightness#28=f0.946198 9000/g/phasebar#28=f0.281500 9000/g/kf#28=f0.836667
+@163 CO 1514a8fa
+@163 OSC 7000/strukture/resolume/an_high=f0.152383 7000/g/int=i1
+@164 CO 29e4d67e
+@165 CO 35e56403
+@165 OSC 7000/strukture/resolume/an_high=f0.331941 7000/g/int=i0
+@166 CO 440afe19
+@167 CO 032f1750
+@167 OSC 7000/strukture/resolume/an_high=f0.440442 7000/g/int=i0
+@168 CO f157e2a1
+@168 MIDI b0 4a 15
+@168 MIDI b1 14 73
+@168 DMX 6454/u0[12]{1:204,12:75}
+@168 OSC 8000/strukture/UE/an_bass=f0.902656 8000/g/kick=f0.293857 8000/g/note=f0 8000/g/invert=f0.207077 8000/g/rt=f0.164166 9000/strukture/time#29=f2.800000,f5.600000,f1.331500,i1,i29,f2.800000 9000/strukture/TD/an_drum_energy#29=f0.801603 9000/strukture/d3/an_brightness#29=f0.607274 9000/g/phasebar#29=f0.331500 9000/g/kf#29=f0.813333
+@169 CO ab4497ae
+@169 OSC 7000/strukture/resolume/an_high=f0.552646 7000/g/int=i0
+@170 CO 10bcb135
+@171 CO c4814e4c
+@171 OSC 7000/strukture/resolume/an_high=f0.661576 7000/g/int=i0
+@172 CO 55c91549
+@173 CO 585a4fca
+@173 OSC 7000/strukture/resolume/an_high=f0.760461 7000/g/int=i0
+@174 CO 96a46afe
+@174 MIDI b0 4a 09
+@174 MIDI b1 14 62
+@174 DMX 6454/u0[12]{1:218,12:35}
+@174 OSC 8000/strukture/UE/an_bass=f0.775178 8000/g/kick=f0.136714 8000/g/note=f0 8000/g/invert=f0.140075 8000/g/rt=f0.073083 9000/strukture/time#30=f2.900000,f5.800000,f1.381500,i1,i30,f2.900000 9000/strukture/TD/an_drum_energy#30=f0.854467 9000/strukture/d3/an_brightness#30=f0.131546 9000/g/phasebar#30=f0.381500 9000/g/kf#30=f0.790000
+@175 CO 8bcfe55c
+@175 OSC 7000/strukture/resolume/an_high=f0.843151 7000/g/int=i0
+@176 CO 031cd8df
+@177 CO a4f8cab2
+@177 OSC 7000/strukture/resolume/an_high=f0.904506 7000/g/int=i0
+@178 CO 90b6c223
+@179 CO 872de2cc
+@179 OSC 7000/strukture/resolume/an_high=f0.940711 7000/g/int=i0
+@180 CO t=3 1c02d482 9000/strukture/TD/an_drum_energy=f0.248545 8000/strukture/UE/an_bass=f0.592910 9000/strukture/d3/an_brightness=f0.125701 7000/strukture/resolume/an_high=f0.940711 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.198804 7000/g/int=i0 9000/g/phasebar=f0.431500 8000/g/rt=f0.410991 9000/g/kf=f0.766667 9000/strukture/realtime/energy=f0.410991 9000/strukture/realtime/low=f0.255190 9000/strukture/realtime/mid=f0.876495 9000/strukture/realtime/high=f0.940711 9000/strukture/realtime/bass=f0.592910 9000/strukture/realtime/vocal=f0.058501 9000/strukture/realtime/brightness=f0.125701 9000/strukture/realtime/density=f0.248545 9000/strukture/realtime/onset=f0.872073 9000/strukture/realtime/drumsLikelihood=f0.276058 9000/strukture/realtime/activity=f0.063768 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.248545 /strukture/UE/an_bass=f0.592910 MIDI CC 74 · ch 1=0.410991 /strukture/d3/an_brightness=f0.125701 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.940711 /g/kick=f0 /g/note=f0 /g/invert=f0.198804 /g/int=i0 /g/phasebar=f0.431500 /g/rt=f0.410991 /g/kf=f0.766667 MIDI CC 20 · ch 2=0.592910 Art-Net U1 · Ch 1=0.248545/63 | midi 176.74.52 177.20.75 | dmx u1[63,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.06 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.8764950633049011,"output":0.19880394935607912,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@180 MIDI b0 4a 34
+@180 MIDI b1 14 4b
+@180 DMX 6454/u0[12]{1:63}
+@180 OSC 8000/strukture/UE/an_bass=f0.592910 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.198804 8000/g/rt=f0.410991 9000/strukture/time#31=f3,f6,f1.431500,i1,i31,f3 9000/strukture/TD/an_drum_energy#31=f0.248545 9000/strukture/d3/an_brightness#31=f0.125701 9000/g/phasebar#31=f0.431500 9000/g/kf#31=f0.766667
+@181 CO fc44bd88
+@181 OSC 7000/strukture/resolume/an_high=f0.949514 7000/g/int=i1
+@182 CO 45365d40
+@183 CO 7de89fcf
+@183 OSC 7000/strukture/resolume/an_high=f0.930369 7000/g/int=i1
+@184 CO 0e6f2ef3
+@185 CO 9e7cae47
+@185 OSC 7000/strukture/resolume/an_high=f0.884466 7000/g/int=i1
+@186 CO 5454c9b3
+@186 MIDI b0 4a 6a
+@186 MIDI b1 14 32
+@186 DMX 6454/u0[12]{1:28}
+@186 OSC 8000/strukture/UE/an_bass=f0.392144 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.362750 8000/g/rt=f0.838340 9000/strukture/time#32=f3.100000,f6.200000,f1.481500,i1,i32,f3.100000 9000/strukture/TD/an_drum_energy#32=f0.109958 9000/strukture/d3/an_brightness#32=f0.597194 9000/g/phasebar#32=f0.481500 9000/g/kf#32=f0.743333
+@187 CO 98e0ce65
+@187 OSC 7000/strukture/resolume/an_high=f0.884466 7000/g/int=i1
+@188 CO 53a7ad3e
+@189 CO 380f15ac
+@189 OSC 7000/strukture/resolume/an_high=f0.725286 7000/g/int=i1
+@190 CO e17b773a
+@191 CO 018bd54b
+@191 OSC 7000/strukture/resolume/an_high=f0.621908 7000/g/int=i1
+@192 CO 7d8821f2
+@192 MIDI b0 4a 76
+@192 MIDI b1 14 1b
+@192 DMX 6454/u0[12]{1:178,12:125}
+@192 OSC 8000/strukture/UE/an_bass=f0.212852 8000/g/kick=f0.492000 8000/g/note=f0 8000/g/invert=f0.574641 8000/g/rt=f0.925706 9000/strukture/time#33=f3.200000,f6.400000,f1.531500,i1,i33,f3.200000 9000/strukture/TD/an_drum_energy#33=f0.696274 9000/strukture/d3/an_brightness#33=f0.944737 9000/g/phasebar#33=f0.531500 9000/g/kf#33=f0.720000
+@193 CO 7a4d77ee
+@193 OSC 7000/strukture/resolume/an_high=f0.621908 7000/g/int=i1
+@194 CO c0d74fca
+@195 CO dd98f825
+@195 OSC 7000/strukture/resolume/an_high=f0.399310 7000/g/int=i1
+@196 CO 92e082a0
+@197 CO f440aac1
+@197 OSC 7000/strukture/resolume/an_high=f0.293931 7000/g/int=i1
+@198 CO b76ea6cf
+@198 MIDI b0 4a 4a
+@198 MIDI b1 14 0c
+@198 DMX 6454/u0[12]{1:234,12:82}
+@198 OSC 8000/strukture/UE/an_bass=f0.090733 8000/g/kick=f0.320571 8000/g/note=f0.468000 8000/g/invert=f0.760458 8000/g/rt=f0.585298 9000/strukture/time#34=f3.300000,f6.600000,f1.581500,i1,i34,f3.300000 9000/strukture/TD/an_drum_energy#34=f0.917810 9000/strukture/d3/an_brightness#34=f0.725113 9000/g/phasebar#34=f0.581500 9000/g/kf#34=f0.696667
+@199 CO 65787c8a
+@199 OSC 7000/strukture/resolume/an_high=f0.293931 7000/g/int=i1
+@200 CO 53f1b209
+@201 CO 43a748df
+@201 OSC 7000/strukture/resolume/an_high=f0.127366 7000/g/int=i0
+@202 CO 18896f74
+@203 CO a5d512b6
+@203 OSC 7000/strukture/resolume/an_high=f0.076536 7000/g/int=i0
+@204 CO 1b579b8c
+@204 MIDI b0 4a 14
+@204 MIDI b1 14 06
+@204 DMX 6454/u0[12]{1:93,12:38}
+@204 OSC 8000/strukture/UE/an_bass=f0.050102 8000/g/kick=f0.149143 8000/g/note=f0.468000 8000/g/invert=f0.855290 8000/g/rt=f0.159178 9000/strukture/time#35=f3.400000,f6.800000,f1.631500,i1,i35,f3.400000 9000/strukture/TD/an_drum_energy#35=f0.362835 9000/strukture/d3/an_brightness#35=f0.218406 9000/g/phasebar#35=f0.631500 9000/g/kf#35=f0.673333
+@205 CO 760ce7e5
+@205 OSC 7000/strukture/resolume/an_high=f0.076536 7000/g/int=i0
+@206 CO ef81bf47
+@207 CO c6b8f06e
+@207 OSC 7000/strukture/resolume/an_high=f0.055386 7000/g/int=i0
+@208 CO 5bd6b6d0
+@209 CO eb77d8ed
+@209 OSC 7000/strukture/resolume/an_high=f0.086381 7000/g/int=i0
+@210 CO 4852ebba
+@210 MIDI b0 4a 0a
+@210 MIDI b1 14 0d
+@210 DMX 6454/u0[12]{1:16}
+@210 OSC 8000/strukture/UE/an_bass=f0.099047 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.826008 8000/g/rt=f0.075536 9000/strukture/time#36=f3.500000,f7,f1.681500,i1,i36,f3.500000 9000/strukture/TD/an_drum_energy#36=f0.062785 9000/strukture/d3/an_brightness#36=f0.070811 9000/g/phasebar#36=f0.681500 9000/g/kf#36=f0.650000
+@211 CO 263b1b88
+@211 OSC 7000/strukture/resolume/an_high=f0.086381 7000/g/int=i0
+@212 CO b817cede
+@213 CO c44abb8c
+@213 OSC 7000/strukture/resolume/an_high=f0.221995 7000/g/int=i0
+@214 CO 95095b40
+@215 CO 55591cbf
+@215 OSC 7000/strukture/resolume/an_high=f0.318183 7000/g/int=i0
+@216 CO 4f489935
+@216 MIDI b0 4a 35
+@216 MIDI b1 14 1d
+@216 DMX 6454/u0[12]{1:147}
+@216 OSC 8000/strukture/UE/an_bass=f0.227825 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.682843 8000/g/rt=f0.418420 9000/strukture/time#37=f3.600000,f7.200000,f1.731500,i1,i37,f3.600000 9000/strukture/TD/an_drum_energy#37=f0.575310 9000/strukture/d3/an_brightness#37=f0.470554 9000/g/phasebar#37=f0.731500 9000/g/kf#37=f0.626667
+@217 CO e5101797
+@217 OSC 7000/strukture/resolume/an_high=f0.318183 7000/g/int=i0
+@218 CO b07369f2
+@219 CO b73f024a
+@219 OSC 7000/strukture/resolume/an_high=f0.537789 7000/g/int=i1
+@220 CO 1cc1c918
+@221 CO a7b76993
+@221 OSC 7000/strukture/resolume/an_high=f0.647552 7000/g/int=i1
+@222 CO 09b534c7
+@222 MIDI b0 4a 6b
+@222 MIDI b1 14 34
+@222 DMX 6454/u0[12]{1:242}
+@222 OSC 8000/strukture/UE/an_bass=f0.410795 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.475805 8000/g/rt=f0.843281 9000/strukture/time#38=f3.700000,f7.400000,f1.781500,i1,i38,f3.700000 9000/strukture/TD/an_drum_energy#38=f0.947869 9000/strukture/d3/an_brightness#38=f0.907849 9000/g/phasebar#38=f0.781500 9000/g/kf#38=f0.603333
+@223 CO c0191ca1
+@223 OSC 7000/strukture/resolume/an_high=f0.647552 7000/g/int=i1
+@224 CO e35866ff
+@224 OSC 7000/strukture/resolume/an_high=f0.748142 7000/g/int=i1
+@225 CO 7fc5a36b
+@226 CO 97e00b0b
+@227 CO f13c03ab
+@227 OSC 7000/strukture/resolume/an_high=f0.897742 7000/g/int=i1
+@228 CO ff3208b9
+@228 MIDI b0 4a 75
+@228 MIDI b1 14 4e
+@228 DMX 6454/u0[12]{1:124}
+@228 OSC 8000/strukture/UE/an_bass=f0.611525 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.277219 8000/g/rt=f0.923193 9000/strukture/time#39=f3.800000,f7.600000,f1.831500,i1,i39,f3.800000 9000/strukture/TD/an_drum_energy#39=f0.488052 9000/strukture/d3/an_brightness#39=f0.825020 9000/g/phasebar#39=f0.831500 9000/g/kf#39=f0.580000
+@228 OSC 7000/strukture/resolume/an_high=f0.897742 7000/g/int=i1
+@229 CO 024334c9
+@230 CO 53175a7e
+@230 OSC 7000/strukture/resolume/an_high=f0.937450 7000/g/int=i1
+@231 CO 7120a4a5
+@232 CO d6079729
+@232 OSC 7000/strukture/resolume/an_high=f0.949960 7000/g/int=i1
+@233 CO 9caaac3a
+@234 CO 60c8aa96
+@234 MIDI b0 4a 49
+@234 MIDI b1 14 64
+@234 DMX 6454/u0[12]{1:13}
+@234 OSC 8000/strukture/UE/an_bass=f0.790051 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.156457 8000/g/rt=f0.577857 9000/strukture/time#40=f3.900000,f7.800000,f1.881500,i1,i40,f3.900000 9000/strukture/TD/an_drum_energy#40=f0.050440 9000/strukture/d3/an_brightness#40=f0.327699 9000/g/phasebar#40=f0.881500 9000/g/kf#40=f0.556667
+@234 OSC 7000/strukture/resolume/an_high=f0.934494 7000/g/int=i1
+@235 CO 33329e96
+@236 CO 28f2f3d4
+@236 OSC 7000/strukture/resolume/an_high=f0.892013 7000/g/int=i0
+@237 CO 9dd3ed40
+@238 CO 70067f00
+@238 OSC 7000/strukture/resolume/an_high=f0.825158 7000/g/int=i0
+@239 CO 3a283388
+@240 CO t=4 36c389d3 9000/strukture/TD/an_drum_energy=f0 8000/strukture/UE/an_bass=f0 9000/strukture/d3/an_brightness=f0 7000/strukture/resolume/an_high=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 7000/g/int=i0 9000/g/phasebar=f0 8000/g/rt=f0 9000/g/kf=f0 9000/strukture/realtime/energy=f0 9000/strukture/realtime/low=f0 9000/strukture/realtime/mid=f0 9000/strukture/realtime/high=f0 9000/strukture/realtime/bass=f0 9000/strukture/realtime/vocal=f0 9000/strukture/realtime/brightness=f0 9000/strukture/realtime/density=f0 9000/strukture/realtime/onset=f0 9000/strukture/realtime/drumsLikelihood=f0 9000/strukture/realtime/activity=f0 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0 /strukture/UE/an_bass=f0 MIDI CC 74 · ch 1=0 /strukture/d3/an_brightness=f0 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0 /g/kick=f0 /g/note=f0 /g/invert=f0 /g/int=i0 /g/phasebar=f0 /g/rt=f0 /g/kf=f0 MIDI CC 20 · ch 2=0 Art-Net U1 · Ch 1=0/0 | midi 176.74.0 177.20.0 | dmx u1[0,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.00 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.9303691387176514,"output":0,"response":"linear · 0.1–0.9 · inverted","blackout":true},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@240 MIDI b0 4a 00
+@240 MIDI b1 14 00
+@240 DMX 6454/u0[12]{}
+@240 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#41=f4,f8,f1.931500,i1,i41,f4 9000/strukture/TD/an_drum_energy#41=f0 9000/strukture/d3/an_brightness#41=f0 9000/g/phasebar#41=f0 9000/g/kf#41=f0
+@240 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@241 CO 36c389d3
+@242 CO cfbe34e4
+@242 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@243 CO ac55922f
+@244 CO ac55922f
+@244 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@245 CO 66f5fc6d
+@246 CO 66f5fc6d
+@246 MIDI b0 4a 00
+@246 MIDI b1 14 00
+@246 DMX 6454/u0[12]{}
+@246 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#42=f4.100000,f8.200000,f1.981500,i1,i42,f4.100000 9000/strukture/TD/an_drum_energy#42=f0 9000/strukture/d3/an_brightness#42=f0 9000/g/phasebar#42=f0 9000/g/kf#42=f0
+@246 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@247 CO 6238d6d5
+@248 CO 6238d6d5
+@248 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@249 CO d35cad14
+@250 CO d35cad14
+@250 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@251 CO d35cad14
+@252 CO 2d026d08
+@252 MIDI b0 4a 00
+@252 MIDI b1 14 00
+@252 DMX 6454/u0[12]{}
+@252 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#43=f4.200000,f8.400000,f2.031500,i1,i43,f4.200000 9000/strukture/TD/an_drum_energy#43=f0 9000/strukture/d3/an_brightness#43=f0 9000/g/phasebar#43=f0 9000/g/kf#43=f0
+@252 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@253 CO f9160cc3
+@254 CO f9160cc3
+@254 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@255 CO c7c7b265
+@256 CO c7c7b265
+@256 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@257 CO 102f5ff0
+@258 CO 102f5ff0
+@258 MIDI b0 4a 00
+@258 MIDI b1 14 00
+@258 DMX 6454/u0[12]{}
+@258 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#44=f4.300000,f8.600000,f2.081500,i1,i44,f4.300000 9000/strukture/TD/an_drum_energy#44=f0 9000/strukture/d3/an_brightness#44=f0 9000/g/phasebar#44=f0 9000/g/kf#44=f0
+@258 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@259 CO 02e29f5d
+@260 CO 02e29f5d
+@260 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@261 CO 93d34d8f
+@262 CO 93d34d8f
+@262 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@263 CO 865ef6e6
+@264 CO 865ef6e6
+@264 MIDI b0 4a 00
+@264 MIDI b1 14 00
+@264 DMX 6454/u0[12]{}
+@264 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#45=f4.400000,f8.800000,f2.131500,i1,i45,f4.400000 9000/strukture/TD/an_drum_energy#45=f0 9000/strukture/d3/an_brightness#45=f0 9000/g/phasebar#45=f0 9000/g/kf#45=f0
+@264 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@265 CO a46357d8
+@266 CO a46357d8
+@266 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@267 CO 7fd3354a
+@268 CO 7fd3354a
+@268 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@269 CO aa4f6194
+@270 CO aa4f6194
+@270 MIDI b0 4a 00
+@270 MIDI b1 14 00
+@270 DMX 6454/u0[12]{}
+@270 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#46=f4.500000,f9,f2.181500,i1,i46,f4.500000 9000/strukture/TD/an_drum_energy#46=f0 9000/strukture/d3/an_brightness#46=f0 9000/g/phasebar#46=f0 9000/g/kf#46=f0
+@270 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@271 CO c79fc147
+@272 CO c79fc147
+@272 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@273 CO b6abb19f
+@274 CO b6abb19f
+@274 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@275 CO 28276a09
+@276 CO 28276a09
+@276 MIDI b0 4a 00
+@276 MIDI b1 14 00
+@276 DMX 6454/u0[12]{}
+@276 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#47=f4.600000,f9.200000,f2.231500,i1,i47,f4.600000 9000/strukture/TD/an_drum_energy#47=f0 9000/strukture/d3/an_brightness#47=f0 9000/g/phasebar#47=f0 9000/g/kf#47=f0
+@276 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@277 CO 69096f36
+@278 CO 69096f36
+@278 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@279 CO edc94664
+@280 CO edc94664
+@280 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@281 CO edc94664
+@282 CO 303673e8
+@282 MIDI b0 4a 00
+@282 MIDI b1 14 00
+@282 DMX 6454/u0[12]{}
+@282 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#48=f4.700000,f9.400000,f2.281500,i1,i48,f4.700000 9000/strukture/TD/an_drum_energy#48=f0 9000/strukture/d3/an_brightness#48=f0 9000/g/phasebar#48=f0 9000/g/kf#48=f0
+@282 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@283 CO bb1c1f7d
+@284 CO bb1c1f7d
+@284 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@285 CO a5066bc4
+@286 CO a5066bc4
+@286 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@287 CO d7b49d9b
+@288 CO d7b49d9b
+@288 MIDI b0 4a 00
+@288 MIDI b1 14 00
+@288 DMX 6454/u0[12]{}
+@288 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#49=f4.800000,f9.600000,f2.331500,i1,i49,f4.800000 9000/strukture/TD/an_drum_energy#49=f0 9000/strukture/d3/an_brightness#49=f0 9000/g/phasebar#49=f0 9000/g/kf#49=f0
+@288 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@289 CO 24955420
+@290 CO 24955420
+@290 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@291 CO 06f4f256
+@292 CO 06f4f256
+@292 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@293 CO 03eecdd0
+@294 CO 03eecdd0
+@294 MIDI b0 4a 00
+@294 MIDI b1 14 00
+@294 DMX 6454/u0[12]{}
+@294 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#50=f4.900000,f9.800000,f2.381500,i1,i50,f4.900000 9000/strukture/TD/an_drum_energy#50=f0 9000/strukture/d3/an_brightness#50=f0 9000/g/phasebar#50=f0 9000/g/kf#50=f0
+@294 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@295 CO 30f735eb
+@296 CO 30f735eb
+@296 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@297 CO a4fdbf5b
+@298 CO a4fdbf5b
+@298 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@299 CO 00bdbfc1
+@300 CO t=5 00bdbfc1 9000/strukture/TD/an_drum_energy=f0 8000/strukture/UE/an_bass=f0 9000/strukture/d3/an_brightness=f0 7000/strukture/resolume/an_high=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 7000/g/int=i0 9000/g/phasebar=f0 8000/g/rt=f0 9000/g/kf=f0 9000/strukture/realtime/energy=f0 9000/strukture/realtime/low=f0 9000/strukture/realtime/mid=f0 9000/strukture/realtime/high=f0 9000/strukture/realtime/bass=f0 9000/strukture/realtime/vocal=f0 9000/strukture/realtime/brightness=f0 9000/strukture/realtime/density=f0 9000/strukture/realtime/onset=f0 9000/strukture/realtime/drumsLikelihood=f0 9000/strukture/realtime/activity=f0 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0 /strukture/UE/an_bass=f0 MIDI CC 74 · ch 1=0 /strukture/d3/an_brightness=f0 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0 /g/kick=f0 /g/note=f0 /g/invert=f0 /g/int=i0 /g/phasebar=f0 /g/rt=f0 /g/kf=f0 MIDI CC 20 · ch 2=0 Art-Net U1 · Ch 1=0/0 | midi 176.74.0 177.20.0 | dmx u1[0,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.00 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.9499603509902954,"output":0,"response":"linear · 0.1–0.9 · inverted","blackout":true},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@300 MIDI b0 4a 00
+@300 MIDI b1 14 00
+@300 DMX 6454/u0[12]{}
+@300 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#51=f5,f10,f2.431500,i1,i51,f5 9000/strukture/TD/an_drum_energy#51=f0 9000/strukture/d3/an_brightness#51=f0 9000/g/phasebar#51=f0 9000/g/kf#51=f0
+@300 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@301 CO dfa6502b
+@302 CO dfa6502b
+@302 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@303 CO 5a2ca1bb
+@304 CO 5a2ca1bb
+@304 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@305 CO 3ddb8c47
+@306 CO 3ddb8c47
+@306 MIDI b0 4a 00
+@306 MIDI b1 14 00
+@306 DMX 6454/u0[12]{}
+@306 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#52=f5.100000,f10.200000,f2.481500,i1,i52,f5.100000 9000/strukture/TD/an_drum_energy#52=f0 9000/strukture/d3/an_brightness#52=f0 9000/g/phasebar#52=f0 9000/g/kf#52=f0
+@306 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@307 CO 0ad7de50
+@308 CO 0ad7de50
+@308 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@309 CO bf9fb517
+@310 CO bf9fb517
+@310 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@311 CO bf9fb517
+@312 CO e40602ec
+@312 MIDI b0 4a 00
+@312 MIDI b1 14 00
+@312 DMX 6454/u0[12]{}
+@312 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#53=f5.200000,f10.400000,f2.531500,i1,i53,f5.200000 9000/strukture/TD/an_drum_energy#53=f0 9000/strukture/d3/an_brightness#53=f0 9000/g/phasebar#53=f0 9000/g/kf#53=f0
+@312 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@313 CO c06decdf
+@314 CO c06decdf
+@314 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@315 CO f1cbc8ad
+@316 CO f1cbc8ad
+@316 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@317 CO c8c7ceca
+@318 CO c8c7ceca
+@318 MIDI b0 4a 00
+@318 MIDI b1 14 00
+@318 DMX 6454/u0[12]{}
+@318 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#54=f5.300000,f10.600000,f2.581500,i1,i54,f5.300000 9000/strukture/TD/an_drum_energy#54=f0 9000/strukture/d3/an_brightness#54=f0 9000/g/phasebar#54=f0 9000/g/kf#54=f0
+@318 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@319 CO da958628
+@320 CO da958628
+@320 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@321 CO 8d300ea6
+@322 CO 8d300ea6
+@322 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@323 CO e6811154
+@324 CO e6811154
+@324 MIDI b0 4a 00
+@324 MIDI b1 14 00
+@324 DMX 6454/u0[12]{}
+@324 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#55=f5.400000,f10.800000,f2.631500,i1,i55,f5.400000 9000/strukture/TD/an_drum_energy#55=f0 9000/strukture/d3/an_brightness#55=f0 9000/g/phasebar#55=f0 9000/g/kf#55=f0
+@324 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@325 CO 3e91adb5
+@326 CO 3e91adb5
+@326 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@327 CO c5b58b83
+@328 CO c5b58b83
+@328 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@329 CO 046d39cf
+@330 CO 046d39cf
+@330 MIDI b0 4a 00
+@330 MIDI b1 14 00
+@330 DMX 6454/u0[12]{}
+@330 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#56=f5.500000,f11,f2.681500,i1,i56,f5.500000 9000/strukture/TD/an_drum_energy#56=f0 9000/strukture/d3/an_brightness#56=f0 9000/g/phasebar#56=f0 9000/g/kf#56=f0
+@330 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@331 CO 83f54bf0
+@332 CO 83f54bf0
+@332 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@333 CO 5018f712
+@334 CO 5018f712
+@334 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@335 CO cb61ade4
+@336 CO cb61ade4
+@336 MIDI b0 4a 00
+@336 MIDI b1 14 00
+@336 DMX 6454/u0[12]{}
+@336 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#57=f5.600000,f11.200000,f2.731500,i1,i57,f5.600000 9000/strukture/TD/an_drum_energy#57=f0 9000/strukture/d3/an_brightness#57=f0 9000/g/phasebar#57=f0 9000/g/kf#57=f0
+@336 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@337 CO de0c3669
+@338 CO de0c3669
+@338 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@339 CO 04c55c42
+@340 CO 04c55c42
+@340 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@341 CO 04c55c42
+@342 CO 423b46c0
+@342 MIDI b0 4a 00
+@342 MIDI b1 14 00
+@342 DMX 6454/u0[12]{}
+@342 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#58=f5.700000,f11.400000,f2.781500,i1,i58,f5.700000 9000/strukture/TD/an_drum_energy#58=f0 9000/strukture/d3/an_brightness#58=f0 9000/g/phasebar#58=f0 9000/g/kf#58=f0
+@342 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@343 CO 61b50c5e
+@344 CO 61b50c5e
+@344 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@345 CO dd3d3cc9
+@346 CO dd3d3cc9
+@346 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@347 CO b1d2b32b
+@348 CO b1d2b32b
+@348 MIDI b0 4a 00
+@348 MIDI b1 14 00
+@348 DMX 6454/u0[12]{}
+@348 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#59=f5.800000,f11.600000,f2.831500,i1,i59,f5.800000 9000/strukture/TD/an_drum_energy#59=f0 9000/strukture/d3/an_brightness#59=f0 9000/g/phasebar#59=f0 9000/g/kf#59=f0
+@348 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@349 CO a6e2926c
+@350 CO a6e2926c
+@350 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@351 CO 268374bb
+@352 CO 268374bb
+@352 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@353 CO 66cbf712
+@354 CO 66cbf712
+@354 MIDI b0 4a 00
+@354 MIDI b1 14 00
+@354 DMX 6454/u0[12]{}
+@354 OSC 8000/strukture/UE/an_bass=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 8000/g/rt=f0 9000/strukture/time#60=f5.900000,f11.800000,f2.881500,i1,i60,f5.900000 9000/strukture/TD/an_drum_energy#60=f0 9000/strukture/d3/an_brightness#60=f0 9000/g/phasebar#60=f0 9000/g/kf#60=f0
+@354 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@355 CO 6092c13b
+@356 CO 6092c13b
+@356 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@357 CO 271b935a
+@358 CO 271b935a
+@358 OSC 7000/strukture/resolume/an_high=f0 7000/g/int=i0
+@359 CO t=5.983333 63ca5c2f 9000/strukture/TD/an_drum_energy=f0 8000/strukture/UE/an_bass=f0 9000/strukture/d3/an_brightness=f0 7000/strukture/resolume/an_high=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 7000/g/int=i0 9000/g/phasebar=f0 8000/g/rt=f0 9000/g/kf=f0 9000/strukture/realtime/energy=f0 9000/strukture/realtime/low=f0 9000/strukture/realtime/mid=f0 9000/strukture/realtime/high=f0 9000/strukture/realtime/bass=f0 9000/strukture/realtime/vocal=f0 9000/strukture/realtime/brightness=f0 9000/strukture/realtime/density=f0 9000/strukture/realtime/onset=f0 9000/strukture/realtime/drumsLikelihood=f0 9000/strukture/realtime/activity=f0 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0 /strukture/UE/an_bass=f0 MIDI CC 74 · ch 1=0 /strukture/d3/an_brightness=f0 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0 /g/kick=f0 /g/note=f0 /g/invert=f0 /g/int=i0 /g/phasebar=f0 /g/rt=f0 /g/kf=f0 MIDI CC 20 · ch 2=0 Art-Net U1 · Ch 1=0/0 | midi 176.74.0 177.20.0 | dmx u1[0,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.00 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.9337079524993896,"output":0,"response":"linear · 0.1–0.9 · inverted","blackout":true},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@360 CO t=6 d6305857 9000/strukture/TD/an_drum_energy=f0.050357 8000/strukture/UE/an_bass=f0.201365 9000/strukture/d3/an_brightness=f0.300149 7000/strukture/resolume/an_high=f0.070811 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.153034 7000/g/int=i0 9000/g/phasebar=f0.931500 8000/g/rt=f0.448347 9000/g/kf=f0.429630 9000/strukture/realtime/energy=f0.448347 9000/strukture/realtime/low=f0.567445 9000/strukture/realtime/mid=f0.933708 9000/strukture/realtime/high=f0.070811 9000/strukture/realtime/bass=f0.201365 9000/strukture/realtime/vocal=f0.887031 9000/strukture/realtime/brightness=f0.300149 9000/strukture/realtime/density=f0.050357 9000/strukture/realtime/onset=f0.332868 9000/strukture/realtime/drumsLikelihood=f0.262228 9000/strukture/realtime/activity=f0.683912 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.050357 /strukture/UE/an_bass=f0.201365 MIDI CC 74 · ch 1=0.448347 /strukture/d3/an_brightness=f0.300149 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.070811 /g/kick=f0 /g/note=f0 /g/invert=f0.153034 /g/int=i0 /g/phasebar=f0.931500 /g/rt=f0.448347 /g/kf=f0.429630 MIDI CC 20 · ch 2=0.201365 Art-Net U1 · Ch 1=0.050357/13 | midi 176.74.57 177.20.26 | dmx u1[13,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.68 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.9337079524993896,"output":0.1530336380004883,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@360 MIDI b0 4a 39
+@360 MIDI b1 14 1a
+@360 DMX 6454/u0[12]{1:13}
+@360 OSC 8000/strukture/UE/an_bass=f0.201365 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.153034 8000/g/rt=f0.448347 9000/strukture/time#61=f6,f12,f2.931500,i1,i61,f6 9000/strukture/TD/an_drum_energy#61=f0.050357 9000/strukture/d3/an_brightness#61=f0.300149 9000/g/phasebar#61=f0.931500 9000/g/kf#61=f0.429630
+@360 OSC 7000/strukture/resolume/an_high=f0.070811 7000/g/int=i0
+@361 CO 34b28617
+@362 CO e1df094b
+@362 OSC 7000/strukture/resolume/an_high=f0.117619 7000/g/int=i1
+@363 CO 0e48dfe2
+@364 CO 3d7e4d5c
+@364 OSC 7000/strukture/resolume/an_high=f0.188202 7000/g/int=i1
+@365 CO fba2c6d4
+@366 CO d13449a2
+@366 MIDI b0 4a 6d
+@366 MIDI b1 14 0b
+@366 DMX 6454/u0[12]{1:124}
+@366 OSC 8000/strukture/UE/an_bass=f0.084674 8000/g/kick=f0 8000/g/note=f0.100000 8000/g/invert=f0.159435 8000/g/rt=f0.862059 9000/strukture/time#62=f6.100000,f12.200000,f2.981500,i1,i62,f6.100000 9000/strukture/TD/an_drum_energy#62=f0.486068 9000/strukture/d3/an_brightness#62=f0.051797 9000/g/phasebar#62=f0.981500 9000/g/kf#62=f0.452370
+@366 OSC 7000/strukture/resolume/an_high=f0.278170 7000/g/int=i1
+@367 CO c5cd9711
+@368 CO cf87d651
+@368 OSC 7000/strukture/resolume/an_high=f0.381931 7000/g/int=i1
+@369 CO 62d7d6ef
+@370 CO 295f06fb
+@370 OSC 7000/strukture/resolume/an_high=f0.493033 7000/g/int=i1
+@371 CO 1ade6675
+@372 CO 341a27e2
+@372 MIDI b0 4a 74
+@372 MIDI b1 14 06
+@372 DMX 6454/u0[12]{1:242,12:157}
+@372 OSC 8000/strukture/UE/an_bass=f0.050677 8000/g/kick=f0.615000 8000/g/note=f0.200000 8000/g/invert=f0.284806 8000/g/rt=f0.911954 9000/strukture/time#63=f6.200000,f12.400000,f3.031500,i1,i63,f6.200000 9000/strukture/TD/an_drum_energy#63=f0.947672 9000/strukture/d3/an_brightness#63=f0.375031 9000/g/phasebar#63=f0.031500 9000/g/kf#63=f0.476000
+@372 OSC 7000/strukture/resolume/an_high=f0.604568 7000/g/int=i1
+@373 CO 2a5230f1
+@374 CO d0cb00d0
+@374 OSC 7000/strukture/resolume/an_high=f0.709602 7000/g/int=i1
+@375 CO 802971c3
+@376 CO 49742dca
+@376 OSC 7000/strukture/resolume/an_high=f0.801603 7000/g/int=i1
+@377 CO 2f529bed
+@378 CO d0c7e245
+@378 MIDI b0 4a 46
+@378 MIDI b1 14 0d
+@378 DMX 6454/u0[12]{1:147,12:102}
+@378 OSC 8000/strukture/UE/an_bass=f0.106143 8000/g/kick=f0.400714 8000/g/note=f0.300000 8000/g/invert=f0.485350 8000/g/rt=f0.547893 9000/strukture/time#64=f6.300000,f12.600000,f3.081500,i1,i64,f6.300000 9000/strukture/TD/an_drum_energy#64=f0.577266 9000/strukture/d3/an_brightness#64=f0.857636 9000/g/phasebar#64=f0.081500 9000/g/kf#64=f0.500296
+@378 OSC 7000/strukture/resolume/an_high=f0.874852 7000/g/int=i1
+@379 CO 3329e510
+@380 CO 35e7d3b5
+@380 OSC 7000/strukture/resolume/an_high=f0.924795 7000/g/int=i0
+@381 CO 90b2f212
+@382 CO 92bffc84
+@382 OSC 7000/strukture/resolume/an_high=f0.948326 7000/g/int=i0
+@383 CO 66c6e348
+@384 CO 6af6aee0
+@384 MIDI b0 4a 11
+@384 MIDI b1 14 1e
+@384 DMX 6454/u0[12]{1:16,12:196}
+@384 OSC 8000/strukture/UE/an_bass=f0.240028 8000/g/kick=f0.770286 8000/g/note=f0.400000 8000/g/invert=f0.691012 8000/g/rt=f0.135707 9000/strukture/time#65=f6.400000,f12.800000,f3.131500,i1,i65,f6.400000 9000/strukture/TD/an_drum_energy#65=f0.063259 9000/strukture/d3/an_brightness#65=f0.884154 9000/g/phasebar#65=f0.131500 9000/g/kf#65=f0.525037
+@384 OSC 7000/strukture/resolume/an_high=f0.943982 7000/g/int=i0
+@385 CO e1626930
+@386 CO 29d7e0d0
+@386 OSC 7000/strukture/resolume/an_high=f0.912034 7000/g/int=i0
+@387 CO 0f2bc1cd
+@388 CO 118f3bd3
+@388 OSC 7000/strukture/resolume/an_high=f0.854467 7000/g/int=i0
+@389 CO 6431b469
+@390 CO e61812da
+@390 MIDI b0 4a 0b
+@390 MIDI b1 14 36
+@390 DMX 6454/u0[12]{1:92,12:138}
+@390 OSC 8000/strukture/UE/an_bass=f0.425675 8000/g/kick=f0.541714 8000/g/note=f0.500000 8000/g/invert=f0.829948 8000/g/rt=f0.089583 9000/strukture/time#66=f6.500000,f13,f3.181500,i1,i66,f6.500000 9000/strukture/TD/an_drum_energy#66=f0.360946 9000/strukture/d3/an_brightness#66=f0.420766 9000/g/phasebar#66=f0.181500 9000/g/kf#66=f0.550000
+@390 OSC 7000/strukture/resolume/an_high=f0.774862 7000/g/int=i0
+@391 CO 4468ab5e
+@392 CO aa1d7a36
+@392 OSC 7000/strukture/resolume/an_high=f0.678166 7000/g/int=i0
+@393 CO 878f1bbd
+@394 CO 14053066
+@394 OSC 7000/strukture/resolume/an_high=f0.570394 7000/g/int=i0
+@395 CO a936758c
+@396 CO 0a284441
+@396 MIDI b0 4a 3a
+@396 MIDI b1 14 50
+@396 DMX 6454/u0[12]{1:234,12:80}
+@396 OSC 8000/strukture/UE/an_bass=f0.626121 8000/g/kick=f0.313143 8000/g/note=f0.600000 8000/g/invert=f0.853623 8000/g/rt=f0.455870 9000/strukture/time#67=f6.600000,f13.200000,f3.231500,i1,i67,f6.600000 9000/strukture/TD/an_drum_energy#67=f0.917068 9000/strukture/d3/an_brightness#67=f0.058424 9000/g/phasebar#67=f0.231500 9000/g/kf#67=f0.574963
+@396 OSC 7000/strukture/resolume/an_high=f0.458244 7000/g/int=i0
+@397 CO ea8b4bc1
+@398 CO d20d335c
+@398 OSC 7000/strukture/resolume/an_high=f0.348691 7000/g/int=i1
+@399 CO 6323a2f7
+@400 CO 05ec00b6
+@400 OSC 7000/strukture/resolume/an_high=f0.248545 7000/g/int=i1
+@401 CO b3c25947
+@402 CO 51498ab6
+@402 MIDI b0 4a 6e
+@402 MIDI b1 14 66
+@402 DMX 6454/u0[12]{1:178,12:22}
+@402 OSC 8000/strukture/UE/an_bass=f0.801455 8000/g/kick=f0.084571 8000/g/note=f0.700000 8000/g/invert=f0.753768 8000/g/rt=f0.866501 9000/strukture/time#68=f6.700000,f13.400000,f3.281500,i1,i68,f6.700000 9000/strukture/TD/an_drum_energy#68=f0.698058 9000/strukture/d3/an_brightness#68=f0.259217 9000/g/phasebar#68=f0.281500 9000/g/kf#68=f0.599704
+@402 OSC 7000/strukture/resolume/an_high=f0.164034 7000/g/int=i1
+@403 CO 70659a70
+@404 CO 80e8f453
+@404 OSC 7000/strukture/resolume/an_high=f0.100411 7000/g/int=i1
+@405 CO d7b7cd33
+@406 CO fa604c23
+@406 OSC 7000/strukture/resolume/an_high=f0.061633 7000/g/int=i1
+@407 CO b8eaf41b
+@408 CO cfca0f37
+@408 MIDI b0 4a 73
+@408 MIDI b1 14 74
+@408 DMX 6454/u0[12]{1:28}
+@408 OSC 8000/strukture/UE/an_bass=f0.916768 8000/g/kick=f0 8000/g/note=f0.800000 8000/g/invert=f0.565264 8000/g/rt=f0.908851 9000/strukture/time#69=f6.800000,f13.600000,f3.331500,i1,i69,f6.800000 9000/strukture/TD/an_drum_energy#69=f0.110952 9000/strukture/d3/an_brightness#69=f0.767077 9000/g/phasebar#69=f0.331500 9000/g/kf#69=f0.624000
+@408 OSC 7000/strukture/resolume/an_high=f0.050110 7000/g/int=i1
+@409 CO b33f08c9
+@410 CO 2a33cc31
+@410 OSC 7000/strukture/resolume/an_high=f0.066560 7000/g/int=i1
+@411 CO 37ee64db
+@412 CO cc72b285
+@412 OSC 7000/strukture/resolume/an_high=f0.109958 7000/g/int=i1
+@413 CO 4265f64b
+@414 CO a453be8b
+@414 MIDI b0 4a 45
+@414 MIDI b1 14 79
+@414 DMX 6454/u0[12]{1:63}
+@414 OSC 8000/strukture/UE/an_bass=f0.949099 8000/g/kick=f0 8000/g/note=f0.900000 8000/g/invert=f0.353962 8000/g/rt=f0.540363 9000/strukture/time#70=f6.900000,f13.800000,f3.381500,i1,i70,f6.900000 9000/strukture/TD/an_drum_energy#70=f0.246901 9000/strukture/d3/an_brightness#70=f0.934338 9000/g/phasebar#70=f0.381500 9000/g/kf#70=f0.647630
+@414 OSC 7000/strukture/resolume/an_high=f0.177608 7000/g/int=i1
+@415 CO 8740f111
+@416 CO 6c998739
+@416 OSC 7000/strukture/resolume/an_high=f0.265302 7000/g/int=i0
+@417 CO 4ae3ee2e
+@418 CO ec7a874c
+@418 OSC 7000/strukture/resolume/an_high=f0.367589 7000/g/int=i0
+@419 CO b0845482
+@420 CO t=7 c0403d6e 9000/strukture/TD/an_drum_energy=f0.853241 8000/strukture/UE/an_bass=f0.892013 9000/strukture/d3/an_brightness=f0.547694 7000/strukture/resolume/an_high=f0.478108 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.193675 7000/g/int=i0 9000/g/phasebar=f0.431500 8000/g/rt=f0.131316 9000/g/kf=f0.670370 9000/strukture/realtime/energy=f0.131316 9000/strukture/realtime/low=f0.496017 9000/strukture/realtime/mid=f0.882907 9000/strukture/realtime/high=f0.478108 9000/strukture/realtime/bass=f0.892013 9000/strukture/realtime/vocal=f0.914785 9000/strukture/realtime/brightness=f0.547694 9000/strukture/realtime/density=f0.853241 9000/strukture/realtime/onset=f0.075868 9000/strukture/realtime/drumsLikelihood=f0.795676 9000/strukture/realtime/activity=f0.107428 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.853241 /strukture/UE/an_bass=f0.892013 MIDI CC 74 · ch 1=0.131316 /strukture/d3/an_brightness=f0.547694 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.478108 /g/kick=f0 /g/note=f0 /g/invert=f0.193675 /g/int=i0 /g/phasebar=f0.431500 /g/rt=f0.131316 /g/kf=f0.670370 MIDI CC 20 · ch 2=0.892013 Art-Net U1 · Ch 1=0.853241/218 | midi 176.74.17 177.20.113 | dmx u1[218,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.11 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.8829066157341003,"output":0.19367470741271975,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@420 MIDI b0 4a 11
+@420 MIDI b1 14 71
+@420 DMX 6454/u0[12]{1:218}
+@420 OSC 8000/strukture/UE/an_bass=f0.892013 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.193675 8000/g/rt=f0.131316 9000/strukture/time#71=f7,f14,f3.431500,i1,i71,f7 9000/strukture/TD/an_drum_energy#71=f0.853241 9000/strukture/d3/an_brightness#71=f0.547694 9000/g/phasebar#71=f0.431500 9000/g/kf#71=f0.670370
+@420 OSC 7000/strukture/resolume/an_high=f0.478108 7000/g/int=i0
+@421 CO 6d609b97
+@422 CO 8326f9fd
+@422 OSC 7000/strukture/resolume/an_high=f0.589989 7000/g/int=i0
+@423 CO c498a143
+@424 CO b8551e61
+@424 OSC 7000/strukture/resolume/an_high=f0.696274 7000/g/int=i0
+@425 CO bbd99682
+@426 CO 84c944d4
+@426 MIDI b0 4a 0c
+@426 MIDI b1 14 60
+@426 DMX 6454/u0[12]{1:205}
+@426 OSC 8000/strukture/UE/an_bass=f0.756875 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.140396 8000/g/rt=f0.092744 9000/strukture/time#72=f7.100000,f14.200000,f3.481500,i1,i72,f7.100000 9000/strukture/TD/an_drum_energy#72=f0.803073 9000/strukture/d3/an_brightness#72=f0.100227 9000/g/phasebar#72=f0.481500 9000/g/kf#72=f0.692000
+@426 OSC 7000/strukture/resolume/an_high=f0.790356 7000/g/int=i0
+@427 CO a5a9cecc
+@428 CO b82fbe7e
+@428 OSC 7000/strukture/resolume/an_high=f0.866385 7000/g/int=i0
+@429 CO 749e8704
+@430 CO 2a7a96a0
+@430 OSC 7000/strukture/resolume/an_high=f0.919634 7000/g/int=i0
+@431 CO 0a703f25
+@432 CO ea37d2d6
+@432 MIDI b0 4a 3b
+@432 MIDI b1 14 48
+@432 DMX 6454/u0[12]{1:48,12:178}
+@432 OSC 8000/strukture/UE/an_bass=f0.570591 8000/g/kick=f0.697000 8000/g/note=f0 8000/g/invert=f0.212737 8000/g/rt=f0.463406 9000/strukture/time#73=f7.200000,f14.400000,f3.531500,i1,i73,f7.200000 9000/strukture/TD/an_drum_energy#73=f0.189636 9000/strukture/d3/an_brightness#73=f0.162584 9000/g/phasebar#73=f0.531500 9000/g/kf#73=f0.712296
+@432 OSC 7000/strukture/resolume/an_high=f0.946793 7000/g/int=i0
+@433 CO 9912c11b
+@434 CO 92bf481a
+@434 OSC 7000/strukture/resolume/an_high=f0.946172 7000/g/int=i1
+@435 CO 986d48b0
+@436 CO 9416e552
+@436 OSC 7000/strukture/resolume/an_high=f0.917810 7000/g/int=i1
+@437 CO 7c81f25b
+@438 CO 7719e948
+@438 MIDI b0 4a 6f
+@438 MIDI b1 14 2f
+@438 DMX 6454/u0[12]{1:39,12:116}
+@438 OSC 8000/strukture/UE/an_bass=f0.370252 8000/g/kick=f0.454143 8000/g/note=f0 8000/g/invert=f0.385428 8000/g/rt=f0.870840 9000/strukture/time#74=f7.300000,f14.600000,f3.581500,i1,i74,f7.300000 9000/strukture/TD/an_drum_energy#74=f0.153018 9000/strukture/d3/an_brightness#74=f0.655242 9000/g/phasebar#74=f0.581500 9000/g/kf#74=f0.731037
+@438 OSC 7000/strukture/resolume/an_high=f0.863470 7000/g/int=i1
+@439 CO e59dd417
+@440 CO b582edce
+@440 OSC 7000/strukture/resolume/an_high=f0.786532 7000/g/int=i1
+@441 CO e0d98aec
+@442 CO 94a3b2ce
+@442 OSC 7000/strukture/resolume/an_high=f0.691779 7000/g/int=i1
+@443 CO f004cafa
+@444 CO daf1c5f5
+@444 MIDI b0 4a 73
+@444 MIDI b1 14 19
+@444 DMX 6454/u0[12]{1:194,12:54}
+@444 OSC 8000/strukture/UE/an_bass=f0.195747 8000/g/kick=f0.211286 8000/g/note=f0 8000/g/invert=f0.598141 8000/g/rt=f0.905632 9000/strukture/time#75=f7.400000,f14.800000,f3.631500,i1,i75,f7.400000 9000/strukture/TD/an_drum_energy#75=f0.761275 9000/strukture/d3/an_brightness#75=f0.949922 9000/g/phasebar#75=f0.631500 9000/g/kf#75=f0.748000
+@444 OSC 7000/strukture/resolume/an_high=f0.585102 7000/g/int=i1
+@445 CO 9d98ced5
+@446 CO 5407947f
+@446 OSC 7000/strukture/resolume/an_high=f0.473133 7000/g/int=i1
+@447 CO 5f4b0a36
+@448 CO 83d85ef9
+@448 OSC 7000/strukture/resolume/an_high=f0.362835 7000/g/int=i1
+@449 CO 35eedcfc
+@450 CO 980e314c
+@450 MIDI b0 4a 44
+@450 MIDI b1 14 0a
+@450 DMX 6454/u0[12]{1:225}
+@450 OSC 8000/strukture/UE/an_bass=f0.081820 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.776572 8000/g/rt=f0.532822 9000/strukture/time#76=f7.500000,f15,f3.681500,i1,i76,f7.500000 9000/strukture/TD/an_drum_energy#76=f0.883946 9000/strukture/d3/an_brightness#76=f0.670823 9000/g/phasebar#76=f0.681500 9000/g/kf#76=f0.762963
+@450 OSC 7000/strukture/resolume/an_high=f0.261066 7000/g/int=i1
+@451 CO 9285d2ce
+@452 CO 54b8cabc
+@452 OSC 7000/strukture/resolume/an_high=f0.174152 7000/g/int=i0
+@453 CO 5f598f51
+@454 CO c4a1fd29
+@454 OSC 7000/strukture/resolume/an_high=f0.107497 7000/g/int=i0
+@455 CO 305c8285
+@456 CO 3805e2c6
+@456 MIDI b0 4a 10
+@456 MIDI b1 14 06
+@456 DMX 6454/u0[12]{1:75}
+@456 OSC 8000/strukture/UE/an_bass=f0.051156 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.858387 8000/g/rt=f0.127030 9000/strukture/time#77=f7.600000,f15.200000,f3.731500,i1,i77,f7.600000 9000/strukture/TD/an_drum_energy#77=f0.293043 9000/strukture/d3/an_brightness#77=f0.173876 9000/g/phasebar#77=f0.731500 9000/g/kf#77=f0.775704
+@456 OSC 7000/strukture/resolume/an_high=f0.065247 7000/g/int=i0
+@457 CO 34a51251
+@458 CO af7c4ed1
+@458 OSC 7000/strukture/resolume/an_high=f0.050028 7000/g/int=i0
+@459 CO 731117e5
+@460 CO 662ec849
+@460 OSC 7000/strukture/resolume/an_high=f0.062785 7000/g/int=i0
+@461 CO f64186ed
+@462 CO cf2aa8e7
+@462 MIDI b0 4a 0c
+@462 MIDI b1 14 0e
+@462 DMX 6454/u0[12]{1:22}
+@462 OSC 8000/strukture/UE/an_bass=f0.109859 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.815008 8000/g/rt=f0.096021 9000/strukture/time#78=f7.700000,f15.400000,f3.781500,i1,i78,f7.700000 9000/strukture/TD/an_drum_energy#78=f0.086775 9000/strukture/d3/an_brightness#78=f0.092829 9000/g/phasebar#78=f0.781500 9000/g/kf#78=f0.786000
+@462 OSC 7000/strukture/resolume/an_high=f0.102727 7000/g/int=i0
+@463 CO 421e374b
+@464 CO 63563a0d
+@464 OSC 7000/strukture/resolume/an_high=f0.167369 7000/g/int=i0
+@465 CO 36a0682c
+@466 CO cfaf4c12
+@466 OSC 7000/strukture/resolume/an_high=f0.252692 7000/g/int=i0
+@467 CO b5f3a1aa
+@468 CO 6bb46f8b
+@468 MIDI b0 4a 3c
+@468 MIDI b1 14 1f
+@468 DMX 6454/u0[12]{1:165}
+@468 OSC 8000/strukture/UE/an_bass=f0.246241 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.661587 8000/g/rt=f0.470953 9000/strukture/time#79=f7.800000,f15.600000,f3.831500,i1,i79,f7.800000 9000/strukture/TD/an_drum_energy#79=f0.648496 9000/strukture/d3/an_brightness#79=f0.531041 9000/g/phasebar#79=f0.831500 9000/g/kf#79=f0.793630
+@468 OSC 7000/strukture/resolume/an_high=f0.353392 7000/g/int=i0
+@469 CO 03bc27d4
+@470 CO 6d4edeb0
+@470 OSC 7000/strukture/resolume/an_high=f0.463207 7000/g/int=i1
+@471 CO 0206e983
+@472 CO 55c558b5
+@472 OSC 7000/strukture/resolume/an_high=f0.575310 7000/g/int=i1
+@473 CO 88af62eb
+@474 CO 1a1691ed
+@474 MIDI b0 4a 6f
+@474 MIDI b1 14 37
+@474 DMX 6454/u0[12]{1:238}
+@474 OSC 8000/strukture/UE/an_bass=f0.433148 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.451720 8000/g/rt=f0.875073 9000/strukture/time#80=f7.900000,f15.800000,f3.881500,i1,i80,f7.900000 9000/strukture/TD/an_drum_energy#80=f0.934233 9000/strukture/d3/an_brightness#80=f0.929667 9000/g/phasebar#80=f0.881500 9000/g/kf#80=f0.798370
+@474 OSC 7000/strukture/resolume/an_high=f0.682730 7000/g/int=i1
+@475 CO f400c80c
+@476 CO e523536c
+@476 OSC 7000/strukture/resolume/an_high=f0.778790 7000/g/int=i1
+@477 CO e18d5a76
+@478 CO dbf2c510
+@478 OSC 7000/strukture/resolume/an_high=f0.857515 7000/g/int=i1
+@479 CO 30030d6c
+@480 CO t=8 2c727718 9000/strukture/TD/an_drum_energy=f0.412937 8000/strukture/UE/an_bass=f0.633366 9000/strukture/d3/an_brightness=f0.780345 7000/strukture/resolume/an_high=f0.914012 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.258717 7000/g/int=i1 9000/g/phasebar=f0.931500 8000/g/rt=f0.902299 9000/g/kf=f0.800000 9000/strukture/realtime/energy=f0.902299 9000/strukture/realtime/low=f0.440442 9000/strukture/realtime/mid=f0.801603 9000/strukture/realtime/high=f0.914012 9000/strukture/realtime/bass=f0.633366 9000/strukture/realtime/vocal=f0.606498 9000/strukture/realtime/brightness=f0.780345 9000/strukture/realtime/density=f0.412937 9000/strukture/realtime/onset=f0.107010 9000/strukture/realtime/drumsLikelihood=f0.465233 9000/strukture/realtime/activity=f0.260549 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.412937 /strukture/UE/an_bass=f0.633366 MIDI CC 74 · ch 1=0.902299 /strukture/d3/an_brightness=f0.780345 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.914012 /g/kick=f0 /g/note=f0 /g/invert=f0.258717 /g/int=i1 /g/phasebar=f0.931500 /g/rt=f0.902299 /g/kf=f0.800000 MIDI CC 20 · ch 2=0.633366 Art-Net U1 · Ch 1=0.412937/105 | midi 176.74.115 177.20.80 | dmx u1[105,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.26 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.8016031384468079,"output":0.2587174892425537,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@480 MIDI b0 4a 73
+@480 MIDI b1 14 50
+@480 DMX 6454/u0[12]{1:105}
+@480 OSC 8000/strukture/UE/an_bass=f0.633366 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.258717 8000/g/rt=f0.902299 9000/strukture/time#81=f8,f16,f3.931500,i1,i81,f8 9000/strukture/TD/an_drum_energy#81=f0.412937 9000/strukture/d3/an_brightness#81=f0.780345 9000/g/phasebar#81=f0.931500 9000/g/kf#81=f0.800000
+@480 OSC 7000/strukture/resolume/an_high=f0.914012 7000/g/int=i1
+@481 CO 2b52198d
+@482 CO 942bf853
+@482 OSC 7000/strukture/resolume/an_high=f0.944767 7000/g/int=i1
+@483 CO 2bd63a1d
+@484 CO b23d8773
+@484 OSC 7000/strukture/resolume/an_high=f0.947869 7000/g/int=i1
+@485 CO d9252e43
+@486 CO 496c8d10
+@486 MIDI b0 4a 43
+@486 MIDI b1 14 66
+@486 DMX 6454/u0[12]{1:14}
+@486 OSC 8000/strukture/UE/an_bass=f0.807030 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.150002 8000/g/rt=f0.525271 9000/strukture/time#82=f8.100000,f16.200000,f3.981500,i1,i82,f8.100000 9000/strukture/TD/an_drum_energy#82=f0.053450 9000/strukture/d3/an_brightness#82=f0.273504 9000/g/phasebar#82=f0.981500 9000/g/kf#82=f0.800000
+@486 OSC 7000/strukture/resolume/an_high=f0.923125 7000/g/int=i1
+@487 CO 857c9145
+@488 CO 6d27ad19
+@488 OSC 7000/strukture/resolume/an_high=f0.872073 7000/g/int=i0
+@489 CO d847f24b
+@490 CO 2aa70a3f
+@490 OSC 7000/strukture/resolume/an_high=f0.797887 7000/g/int=i0
+@491 CO f2b784db
+@492 CO b348ab4b
+@492 MIDI b0 4a 10
+@492 MIDI b1 14 75
+@492 DMX 6454/u0[12]{1:134,12:188}
+@492 OSC 8000/strukture/UE/an_bass=f0.919562 8000/g/kick=f0.738000 8000/g/note=f0 8000/g/invert=f0.163551 8000/g/rt=f0.122850 9000/strukture/time#83=f8.200000,f16.400000,f4.031500,i1,i83,f8.200000 9000/strukture/TD/an_drum_energy#83=f0.523888 9000/strukture/d3/an_brightness#83=f0.055510 9000/g/phasebar#83=f0.031500 9000/g/kf#83=f0.800000
+@492 OSC 7000/strukture/resolume/an_high=f0.705180 7000/g/int=i0
+@493 CO fd31f21c
+@494 CO 2806dd35
+@494 OSC 7000/strukture/resolume/an_high=f0.599716 7000/g/int=i0
+@495 CO 01120502
+@496 CO 667e0aa1
+@496 OSC 7000/strukture/resolume/an_high=f0.488052 7000/g/int=i0
+@497 CO 7ee583ac
+@498 CO 38063273
+@498 MIDI b0 4a 0d
+@498 MIDI b1 14 78
+@498 DMX 6454/u0[12]{1:242,12:123}
+@498 OSC 8000/strukture/UE/an_bass=f0.948557 8000/g/kick=f0.480857 8000/g/note=f0 8000/g/invert=f0.294632 8000/g/rt=f0.099411 9000/strukture/time#84=f8.300000,f16.600000,f4.081500,i1,i84,f8.300000 9000/strukture/TD/an_drum_energy#84=f0.949930 9000/strukture/d3/an_brightness#84=f0.404367 9000/g/phasebar#84=f0.081500 9000/g/kf#84=f0.800000
+@498 OSC 7000/strukture/resolume/an_high=f0.377131 7000/g/int=i0
+@499 CO b5dd904d
+@500 CO 3f71206b
+@500 OSC 7000/strukture/resolume/an_high=f0.273849 7000/g/int=i0
+@501 CO f9c2ee7a
+@502 CO 40ec64d4
+@502 OSC 7000/strukture/resolume/an_high=f0.184628 7000/g/int=i0
+@503 CO 729a386b
+@504 CO e804d43c
+@504 MIDI b0 4a 3d
+@504 MIDI b1 14 71
+@504 DMX 6454/u0[12]{1:138,12:57}
+@504 OSC 8000/strukture/UE/an_bass=f0.888242 8000/g/kick=f0.223714 8000/g/note=f0 8000/g/invert=f0.497453 8000/g/rt=f0.478507 9000/strukture/time#85=f8.400000,f16.800000,f4.131500,i1,i85,f8.400000 9000/strukture/TD/an_drum_energy#85=f0.539766 9000/strukture/d3/an_brightness#85=f0.875184 9000/g/phasebar#85=f0.131500 9000/g/kf#85=f0.800000
+@504 OSC 7000/strukture/resolume/an_high=f0.115016 7000/g/int=i0
+@505 CO 5e780881
+@506 CO 69b783b5
+@506 OSC 7000/strukture/resolume/an_high=f0.069340 7000/g/int=i1
+@507 CO 2a6dbb75
+@508 CO ce933fd3
+@508 OSC 7000/strukture/resolume/an_high=f0.050440 7000/g/int=i1
+@509 CO 2c072b4e
+@510 CO 9bcb419a
+@510 MIDI b0 4a 70
+@510 MIDI b1 14 5f
+@510 DMX 6454/u0[12]{1:14}
+@510 OSC 8000/strukture/UE/an_bass=f0.750626 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.701164 8000/g/rt=f0.879201 9000/strukture/time#86=f8.500000,f17,f4.181500,i1,i86,f8.500000 9000/strukture/TD/an_drum_energy#86=f0.055696 9000/strukture/d3/an_brightness#86=f0.867534 9000/g/phasebar#86=f0.181500 9000/g/kf#86=f0.800000
+@510 OSC 7000/strukture/resolume/an_high=f0.059492 7000/g/int=i1
+@511 CO d0813b36
+@512 CO 878f8bcf
+@512 OSC 7000/strukture/resolume/an_high=f0.095933 7000/g/int=i1
+@513 CO e5fc94fa
+@514 CO f775b11e
+@514 OSC 7000/strukture/resolume/an_high=f0.157496 7000/g/int=i1
+@515 CO 68f99ed0
+@516 CO 83694fa8
+@516 MIDI b0 4a 72
+@516 MIDI b1 14 48
+@516 DMX 6454/u0[12]{1:101}
+@516 OSC 8000/strukture/UE/an_bass=f0.563108 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.834603 8000/g/rt=f0.898851 9000/strukture/time#87=f8.600000,f17.200000,f4.231500,i1,i87,f8.600000 9000/strukture/TD/an_drum_energy#87=f0.397376 9000/strukture/d3/an_brightness#87=f0.391174 9000/g/phasebar#87=f0.231500 9000/g/kf#87=f0.800000
+@516 OSC 7000/strukture/resolume/an_high=f0.240355 7000/g/int=i1
+@517 CO 74001148
+@518 CO 5a3589de
+@518 OSC 7000/strukture/resolume/an_high=f0.339357 7000/g/int=i1
+@519 CO 59ea6cfd
+@520 CO 91b031ab
+@520 OSC 7000/strukture/resolume/an_high=f0.448347 7000/g/int=i1
+@521 CO 78d04d7e
+@522 CO 49aa448c
+@522 MIDI b0 4a 42
+@522 MIDI b1 14 2e
+@522 DMX 6454/u0[12]{1:237}
+@522 OSC 8000/strukture/UE/an_bass=f0.363026 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.851155 8000/g/rt=f0.517713 9000/strukture/time#88=f8.700000,f17.400000,f4.281500,i1,i88,f8.700000 9000/strukture/TD/an_drum_energy#88=f0.929785 9000/strukture/d3/an_brightness#88=f0.053598 9000/g/phasebar#88=f0.281500 9000/g/kf#88=f0.800000
+@522 OSC 7000/strukture/resolume/an_high=f0.560549 7000/g/int=i1
+@523 CO 2d34a304
+@524 CO b19bc030
+@524 OSC 7000/strukture/resolume/an_high=f0.668986 7000/g/int=i0
+@525 CO 0a7252ae
+@526 CO 2c39873e
+@526 OSC 7000/strukture/resolume/an_high=f0.766916 7000/g/int=i0
+@527 CO 60c36aa0
+@528 CO 57cb01b6
+@528 MIDI b0 4a 0f
+@528 MIDI b1 14 18
+@528 DMX 6454/u0[12]{1:169}
+@528 OSC 8000/strukture/UE/an_bass=f0.190215 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.745039 8000/g/rt=f0.118776 9000/strukture/time#89=f8.800000,f17.600000,f4.331500,i1,i89,f8.800000 9000/strukture/TD/an_drum_energy#89=f0.663427 9000/strukture/d3/an_brightness#89=f0.285311 9000/g/phasebar#89=f0.331500 9000/g/kf#89=f0.800000
+@528 OSC 7000/strukture/resolume/an_high=f0.848251 7000/g/int=i0
+@529 CO 883f4543
+@530 CO ffd4e681
+@530 OSC 7000/strukture/resolume/an_high=f0.907933 7000/g/int=i0
+@531 CO 0a240ab2
+@532 CO 89f6b86c
+@532 OSC 7000/strukture/resolume/an_high=f0.942252 7000/g/int=i0
+@533 CO e2b83917
+@534 CO 5557e63b
+@534 MIDI b0 4a 0d
+@534 MIDI b1 14 0a
+@534 DMX 6454/u0[12]{1:24}
+@534 OSC 8000/strukture/UE/an_bass=f0.079085 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.553323 8000/g/rt=f0.102915 9000/strukture/time#90=f8.900000,f17.800000,f4.381500,i1,i90,f8.900000 9000/strukture/TD/an_drum_energy#90=f0.093336 9000/strukture/d3/an_brightness#90=f0.790814 9000/g/phasebar#90=f0.381500 9000/g/kf#90=f0.800000
+@534 OSC 7000/strukture/resolume/an_high=f0.949074 7000/g/int=i0
+@535 CO f08a888b
+@536 CO c0f565fd
+@536 OSC 7000/strukture/resolume/an_high=f0.927975 7000/g/int=i0
+@537 CO 6e302dd9
+@538 CO 9a09de07
+@539 CO f7511f5a
+@539 OSC 7000/strukture/resolume/an_high=f0.808914 7000/g/int=i0
+@540 CO t=9 b78de18e 9000/strukture/TD/an_drum_energy=f0.279040 8000/strukture/UE/an_bass=f0.051761 9000/strukture/d3/an_brightness=f0.925446 7000/strukture/resolume/an_high=f0.808914 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.342981 7000/g/int=i0 9000/g/phasebar=f0.431500 8000/g/rt=f0.486068 9000/g/kf=f0.800000 9000/strukture/realtime/energy=f0.486068 9000/strukture/realtime/low=f0.621908 9000/strukture/realtime/mid=f0.696274 9000/strukture/realtime/high=f0.808914 9000/strukture/realtime/bass=f0.051761 9000/strukture/realtime/vocal=f0.211930 9000/strukture/realtime/brightness=f0.925446 9000/strukture/realtime/density=f0.279040 9000/strukture/realtime/onset=f0.405135 9000/strukture/realtime/drumsLikelihood=f0.444091 9000/strukture/realtime/activity=f0.858696 | dests TouchDesigner,Unreal Engine,TouchDesigner,Resolume Arena,Unreal Engine,Unreal Engine,Unreal Engine,Resolume Arena,TouchDesigner,Unreal Engine,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner,TouchDesigner | shown /strukture/TD/an_drum_energy=f0.279040 /strukture/UE/an_bass=f0.051761 MIDI CC 74 · ch 1=0.486068 /strukture/d3/an_brightness=f0.925446 Art-Net U1 · Ch 12=0/0 /strukture/resolume/an_high=f0.808914 /g/kick=f0 /g/note=f0 /g/invert=f0.342981 /g/int=i0 /g/phasebar=f0.431500 /g/rt=f0.486068 /g/kf=f0.800000 MIDI CC 20 · ch 2=0.051761 Art-Net U1 · Ch 1=0.279040/71 | midi 176.74.62 177.20.7 | dmx u1[71,0,0,0,0,0,0,0,0,0,0,0] | rt /strukture/realtime/activity 0.86 | prov [null,null,null,null,null,null,{"routeId":"g_inv","source":"AN·MID","input":0.6962741613388062,"output":0.3429806709289551,"response":"linear · 0.1–0.9 · inverted","blackout":false},null,null,null,null,null,null,null,null,null,null,null,null,null,null,null]
+@540 MIDI b0 4a 3e
+@540 MIDI b1 14 07
+@540 DMX 6454/u0[12]{1:71}
+@540 OSC 8000/strukture/UE/an_bass=f0.051761 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.342981 8000/g/rt=f0.486068 9000/strukture/time#91=f9,f18,f4.431500,i1,i91,f9 9000/strukture/TD/an_drum_energy#91=f0.279040 9000/strukture/d3/an_brightness#91=f0.925446 9000/g/phasebar#91=f0.431500 9000/g/kf#91=f0.800000
+@541 CO 4b16f021
+@541 OSC 7000/strukture/resolume/an_high=f0.718355 7000/g/int=i1
+@542 CO dee67c01
+@543 CO f9edea89
+@543 OSC 7000/strukture/resolume/an_high=f0.614220 7000/g/int=i1
+@544 CO cced5165
+@545 CO 80b24df4
+@545 OSC 7000/strukture/resolume/an_high=f0.502984 7000/g/int=i1
+@546 CO 15c83906
+@546 MIDI b0 4a 70
+@546 MIDI b1 14 0e
+@546 DMX 6454/u0[12]{1:223}
+@546 OSC 8000/strukture/UE/an_bass=f0.113684 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.187489 8000/g/rt=f0.883221 9000/strukture/time#92=f9.100000,f18.200000,f4.481500,i1,i92,f9.100000 9000/strukture/TD/an_drum_energy#92=f0.875404 9000/strukture/d3/an_brightness#92=f0.517513 9000/g/phasebar#92=f0.481500 9000/g/kf#92=f0.800000
+@547 CO eb80fe74
+@547 OSC 7000/strukture/resolume/an_high=f0.502984 7000/g/int=i1
+@548 CO ef23f4ca
+@549 CO bfab3edf
+@549 OSC 7000/strukture/resolume/an_high=f0.286882 7000/g/int=i1
+@550 CO 6c7a7796
+@551 CO 4a7b0b5c
+@551 OSC 7000/strukture/resolume/an_high=f0.195453 7000/g/int=i1
+@552 CO d6426cac
+@552 MIDI b0 4a 72
+@552 MIDI b1 14 20
+@552 DMX 6454/u0[12]{1:197,12:199}
+@552 OSC 8000/strukture/UE/an_bass=f0.252525 8000/g/kick=f0.779000 8000/g/note=f0 8000/g/invert=f0.141167 8000/g/rt=f0.895292 9000/strukture/time#93=f9.200000,f18.400000,f4.531500,i1,i93,f9.200000 9000/strukture/TD/an_drum_energy#93=f0.774070 9000/strukture/d3/an_brightness#93=f0.087246 9000/g/phasebar#93=f0.531500 9000/g/kf#93=f0.800000
+@553 CO a1362f85
+@553 OSC 7000/strukture/resolume/an_high=f0.122959 7000/g/int=i1
+@554 CO 72f8c2ef
+@555 CO 55ad1c73
+@555 OSC 7000/strukture/resolume/an_high=f0.073907 7000/g/int=i1
+@556 CO 2f037c7e
+@557 CO 48406861
+@557 OSC 7000/strukture/resolume/an_high=f0.051348 7000/g/int=i1
+@558 CO dc247dd0
+@558 MIDI b0 4a 41
+@558 MIDI b1 14 38
+@558 DMX 6454/u0[12]{1:42,12:129}
+@558 OSC 8000/strukture/UE/an_bass=f0.440640 8000/g/kick=f0.507571 8000/g/note=f0 8000/g/invert=f0.220195 8000/g/rt=f0.510150 9000/strukture/time#94=f9.300000,f18.600000,f4.581500,i1,i94,f9.300000 9000/strukture/TD/an_drum_energy#94=f0.163370 9000/strukture/d3/an_brightness#94=f0.183358 9000/g/phasebar#94=f0.581500 9000/g/kf#94=f0.800000
+@559 CO 07837640
+@559 OSC 7000/strukture/resolume/an_high=f0.056684 7000/g/int=i0
+@560 CO a52ca6b0
+@561 CO 5936ff91
+@561 OSC 7000/strukture/resolume/an_high=f0.089583 7000/g/int=i0
+@562 CO 7466ea5b
+@563 CO 4e85feb7
+@563 OSC 7000/strukture/resolume/an_high=f0.148000 7000/g/int=i0
+@564 CO eb8e7cd3
+@564 MIDI b0 4a 0f
+@564 MIDI b1 14 51
+@564 DMX 6454/u0[12]{1:45,12:60}
+@564 OSC 8000/strukture/UE/an_bass=f0.640573 8000/g/kick=f0.236143 8000/g/note=f0 8000/g/invert=f0.396967 8000/g/rt=f0.114809 9000/strukture/time#95=f9.400000,f18.800000,f4.631500,i1,i95,f9.400000 9000/strukture/TD/an_drum_energy#95=f0.178306 9000/strukture/d3/an_brightness#95=f0.683278 9000/g/phasebar#95=f0.631500 9000/g/kf#95=f0.800000
+@565 CO cd6063d6
+@565 OSC 7000/strukture/resolume/an_high=f0.228303 7000/g/int=i0
+@566 CO 7702fa37
+@567 CO 90216d25
+@567 OSC 7000/strukture/resolume/an_high=f0.325498 7000/g/int=i0
+@568 CO 9f0837a7
+@569 CO 7c899f20
+@569 OSC 7000/strukture/resolume/an_high=f0.433543 7000/g/int=i0
+@570 CO b403c300
+@570 MIDI b0 4a 0e
+@570 MIDI b1 14 67
+@570 DMX 6454/u0[12]{1:202}
+@570 OSC 8000/strukture/UE/an_bass=f0.812518 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.609732 8000/g/rt=f0.106530 9000/strukture/time#96=f9.500000,f19,f4.681500,i1,i96,f9.500000 9000/strukture/TD/an_drum_energy#96=f0.791119 9000/strukture/d3/an_brightness#96=f0.949467 9000/g/phasebar#96=f0.681500 9000/g/kf#96=f0.800000
+@571 CO 5ff0e69b
+@571 OSC 7000/strukture/resolume/an_high=f0.545720 7000/g/int=i0
+@572 CO 416bb495
+@573 CO d73d75f4
+@573 OSC 7000/strukture/resolume/an_high=f0.655055 7000/g/int=i0
+@574 CO 890b1b4c
+@575 CO 9718dd43
+@575 OSC 7000/strukture/resolume/an_high=f0.754748 7000/g/int=i0
+@576 CO 5d5582ef
+@576 MIDI b0 4a 3f
+@576 MIDI b1 14 75
+@576 DMX 6454/u0[12]{1:220}
+@576 OSC 8000/strukture/UE/an_bass=f0.922238 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.784164 8000/g/rt=f0.493633 9000/strukture/time#97=f9.600000,f19.200000,f4.731500,i1,i97,f9.600000 9000/strukture/TD/an_drum_energy#97=f0.862880 9000/strukture/d3/an_brightness#97=f0.642457 9000/g/phasebar#97=f0.731500 9000/g/kf#97=f0.800000
+@577 CO 73a8198f
+@577 OSC 7000/strukture/resolume/an_high=f0.754748 7000/g/int=i0
+@578 CO 1093d241
+@579 CO 192e12c0
+@579 OSC 7000/strukture/resolume/an_high=f0.901405 7000/g/int=i1
+@580 CO 445c3878
+@581 CO 25884616
+@581 OSC 7000/strukture/resolume/an_high=f0.939250 7000/g/int=i1
+@582 CO 984daed8
+@582 MIDI b0 4a 71
+@582 MIDI b1 14 78
+@582 DMX 6454/u0[12]{1:66}
+@582 OSC 8000/strukture/UE/an_bass=f0.947889 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.859329 8000/g/rt=f0.887133 9000/strukture/time#98=f9.700000,f19.400000,f4.781500,i1,i98,f9.700000 9000/strukture/TD/an_drum_energy#98=f0.260219 9000/strukture/d3/an_brightness#98=f0.153774 9000/g/phasebar#98=f0.781500 9000/g/kf#98=f0.800000
+@583 CO 332c74f8
+@583 OSC 7000/strukture/resolume/an_high=f0.949784 7000/g/int=i1
+@584 CO 1d81eb98
+@585 CO 9a14e3d8
+@585 OSC 7000/strukture/resolume/an_high=f0.932353 7000/g/int=i1
+@586 CO 7ed8f7a4
+@587 CO 089459a9
+@587 OSC 7000/strukture/resolume/an_high=f0.888040 7000/g/int=i1
+@588 CO a2ee4afd
+@588 MIDI b0 4a 71
+@588 MIDI b1 14 70
+@588 DMX 6454/u0[12]{1:26}
+@588 OSC 8000/strukture/UE/an_bass=f0.884362 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.808971 8000/g/rt=f0.891620 9000/strukture/time#99=f9.800000,f19.600000,f4.831500,i1,i99,f9.800000 9000/strukture/TD/an_drum_energy#99=f0.103197 9000/strukture/d3/an_brightness#99=f0.106627 9000/g/phasebar#99=f0.831500 9000/g/kf#99=f0.800000
+@589 CO bad30b9b
+@589 OSC 7000/strukture/resolume/an_high=f0.819601 7000/g/int=i1
+@590 CO 8bac3873
+@591 CO 0d16a7cc
+@591 OSC 7000/strukture/resolume/an_high=f0.731290 7000/g/int=i1
+@592 CO 89095c2e
+@593 CO c8f16495
+@593 OSC 7000/strukture/resolume/an_high=f0.628599 7000/g/int=i1
+@594 CO 3782d309
+@594 MIDI b0 4a 40
+@594 MIDI b1 14 5f
+@594 DMX 6454/u0[12]{1:174}
+@594 OSC 8000/strukture/UE/an_bass=f0.744306 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0.650680 8000/g/rt=f0.502584 9000/strukture/time#100=f9.900000,f19.800000,f4.881500,i1,i100,f9.900000 9000/strukture/TD/an_drum_energy#100=f0.683643 9000/strukture/d3/an_brightness#100=f0.561143 9000/g/phasebar#100=f0.881500 9000/g/kf#100=f0.800000
+@595 CO 6369b08f
+@595 OSC 7000/strukture/resolume/an_high=f0.517913 7000/g/int=i0
+@596 CO 9d4fb7df
+@597 CO 55ab7a59
+@597 OSC 7000/strukture/resolume/an_high=f0.406112 7000/g/int=i0
+@598 CO 1b220463
+@599 CO c0bff9f4
+@599 OSC 7000/strukture/resolume/an_high=f0.300149 7000/g/int=i0
+@600 MIDI b0 4a 00
+@600 MIDI b1 14 00
+@600 MIDI b0 7b 00
+@600 MIDI b1 7b 00
+@600 MIDI b2 7b 00
+@600 MIDI b3 7b 00
+@600 MIDI b4 7b 00
+@600 MIDI b5 7b 00
+@600 MIDI b6 7b 00
+@600 MIDI b7 7b 00
+@600 MIDI b8 7b 00
+@600 MIDI b9 7b 00
+@600 MIDI ba 7b 00
+@600 MIDI bb 7b 00
+@600 MIDI bc 7b 00
+@600 MIDI bd 7b 00
+@600 MIDI be 7b 00
+@600 MIDI bf 7b 00
+@600 DMX 6454/u0[0]{}
+@600 OSC 9000/strukture/TD/an_drum_energy=f0 8000/strukture/UE/an_bass=f0 9000/strukture/d3/an_brightness=f0 7000/strukture/resolume/an_high=f0 8000/g/kick=f0 8000/g/note=f0 8000/g/invert=f0 7000/g/int=i0 9000/g/phasebar=f0 8000/g/rt=f0 9000/g/kf=f0
+MON PANIC · all outputs 0
+VALUES map7=0.922784 map8=0.555608 map9=0.110952 map10=0.937684 map11=0 map12=0.300149 g_kick=0 g_note=0 g_inv=0.439752 g_int=0 g_bar=0.923167 g_rt=0.110952 g_kf=0.800000 g_cc=0.555608 g_dmx=0.922784
+SENDS map7=700@10983.333333 map8=700@10983.333333 map9=700@10983.333333 map10=700@10983.333333 map11=700@10983.333333 map12=900@10983.333333 g_kick=700@10983.333333 g_note=700@10983.333333 g_inv=700@10983.333333 g_int=900@10983.333333 g_bar=700@10983.333333 g_rt=700@10983.333333 g_kf=700@10983.333333 g_cc=700@10983.333333 g_dmx=700@10983.333333

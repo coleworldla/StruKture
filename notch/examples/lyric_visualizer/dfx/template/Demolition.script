@@ -1,0 +1,2171 @@
+<Demolition guid="C352BEBB-D2EE-11F1-B1AE-40D133FC76D1" version="1" isCompiledProject="0" build="1.0.2.030 : RFX" timeBase="6000" >
+	<Settings>
+		<Title value="Standalone Project"/>
+		<ProjectFileMode value="0"/>
+		<EndBehavior value="1"/>
+		<ShowSetup value="1"/>
+		<FadeLoader value="1"/>
+		<PingPong value="0,30000"/>
+		<PingPongEnabled value="0"/>
+		<LoopMusic value="0"/>
+		<WidescreenMode value="12"/>
+		<AllowAA value="1"/>
+		<AllowPerformanceSettings value="0"/>
+		<AllowMultimonitor value="0"/>
+		<WebcamEnabled value="0"/>
+		<Analglyph3dEnabled value="0"/>
+		<LoadingScreenResource value="0"/>
+		<LoadingScreenResource2 value="0"/>
+		<RenderDeviceId value="0"/>
+		<OscSettings enabled="0" address="127.0.0.1" port="4000" listenerport="9001" transportEnabled="0" />
+		<NetworkEnabled value="1" port="3776"/>
+		<PluginName value="Demolition Fwd - DirectX 11"/>
+		<SelectedLayer value="BBAC9137-2632-11EE-B41F-4CEDFB95149E"/>
+		<OutputWidth value="1920"/>
+		<OutputHeight value="1080"/>
+		<OutputResizeMode value="0"/>
+		<WorkingColourSpace value="1"/>
+		<SelectLayersSeparately value="1"/>
+		<FrameRateLimits minRate="0" maxRate="30" enabled="0"/>
+		<VramBudget value="-1"/>
+		<VramPurgeWhenExceeded value="1"/>
+		<UseGPUDriverVram value="0"/>
+		<SaveThumbnail value="1"/>
+		<ExposeRotationsAsDegrees enabled="1"/>
+		<KeyboardTransport enabled="0"/>
+		<WebGui enabled="0" port="8910"/>
+		<NdiSettings senderEnabled="0" senderName="Notch NDI Sender" />
+		<ShaderCombinations entries=""/>
+		<ExeIconResource value="0"/>
+		<PasswordProtectProject value="0"/>
+		<PresetResolution value="0"/>
+		<ProjectCompression enabled="1"/>
+		<DisplayNodeLinksAs value="0"/>
+		<GridEnabled value="1"/>
+		<ViewportGuidesFlags value="0"/>
+		<MCPServer enabled="0"/>
+		<WSServer enabled="0"/>
+		<KinectEnabled value="0"/>
+		<MaxNumKinects value="4"/>
+		<KinectSkeletonEnabled value="0"/>
+		<KinectNearModeEnabled value="0"/>
+		<KinectColourEnabled value="1"/>
+		<KinectDepthResolution value="640"/>
+		<Kinect2Enabled value="0"/>
+		<Kinect2SkeletonEnabled value="0"/>
+		<Kinect2ColourEnabled value="1"/>
+		<Kinect4Enabled value="0"/>
+		<Kinect4SkeletonEnabled value="0"/>
+		<Kinect4BodyIndexEnabled value="0"/>
+		<Kinect4ColourEnabled value="1"/>
+		<Kinect4SyncDevicesEnabled value="0"/>
+		<Kinect4BodyTrackingDeviceIndex value="0"/>
+		<SpoutSendEnabled value="0"/>
+		<SpoutReceiveEnabled value="0"/>
+		<ArtnetEnabled value="0" ipAddr="" globalOffset="0" />
+		<ArtnetTransport enabled="0" channel="1" />
+		<ArtnetLayerSelection enabled="0" channel="0" />
+		<VideoInDevice index="0" captureMethod="1" name="" width="0" height="0" fps="0" />
+		<VideoInDevice index="1" captureMethod="1" name="" width="0" height="0" fps="0" />
+		<VideoInDevice index="2" captureMethod="1" name="" width="0" height="0" fps="0" />
+		<VideoInDevice index="3" captureMethod="1" name="" width="0" height="0" fps="0" />
+		<OculusSettings oculusEnabled="1" touchRequired="0" useEyeLevel="1" storeAppId="" />
+		<OpenVRSettings openVREnabled="1"/>
+		<ExportVideoProfile filename="" guid="7008FCD2-D30C-11F1-B1AE-40D133FC76D1" version="1" name="" width="0" height="0" maxFrames="16777216" fps="30.000000" renderMode="1" exportType="0" codec="0" frameCodec="0" quality="900" startTime="0" endTime="0" alphaEnabled="0" audioEnabled="0" audioOffset="0" motionBlurFrames="0" simulationRateScale="1" aaFrames="0" motionBlurAmount="0.000000" allowLooping="0" prerollEnabled="0" prerollDuration="0" autoPreroll="1" raytracePasses="1" upscaleMode="0" aiUpscale="1" useViewportRenderer="0" tileGBuffers="0" colourProfile="0" aovsEnabled="0" versionTagMode="0" >
+		</ExportVideoProfile>
+		<GridGuideSettings secondsGridLines="1" secondsGridSubdivs="5" defaultBpm="0" bpmSubdivs="0" valueGridlines="10" valueGridSubdivs="5" timelineFps="30" />
+		<ViewportSettings viewportGridSizeCoarse="0.500" viewportGridSizeFine="0.050" viewportRotationIncrementCoarseDegs="15.000" viewportRotationIncrementFineDegs="3.750" viewportRotationDeltaModeThresholdDegs="10.000" viewportUniformHandleScale="0.100"/>
+		<NCAMSettings enabled="0" serverAddr="127.0.0.1" port="38860" />
+		<StypeSettings enabled="0" serverAddr="127.0.0.1" port="6301" />
+		<MotiveSettings enabled="0" serverAddr="127.0.0.1" localAddr="127.0.0.1" port="1511" />
+		<TUIOSettings enabled="0" tcpEnabled="0" serverAddr="127.0.0.1" port="3333" />
+		<BlacktraxSettings enabled="0" serverAddr="127.0.0.1" port="1511" />
+		<UrgLidarSettings sensor="0" serverAddr="" port="10940" />
+		<UrgLidarSettings sensor="1" serverAddr="" port="10940" />
+		<UrgLidarSettings sensor="2" serverAddr="" port="10940" />
+		<UrgLidarSettings sensor="3" serverAddr="" port="10940" />
+		<MosysSettings enabled="0" serverAddr="192.168.0.10" port="8005" />
+		<AudioSettings playbackDevice="" captureDevice="" asioDevice="" exportedPlaybackDevice="" exportedCaptureDevice="" exportedAsioDevice="" exportedUseAsio="0"  >
+			<MIDIMapDevice index="0" device="0" />
+			<MIDIMapDevice index="1" device="1" />
+			<MIDIMapDevice index="2" device="2" />
+			<MIDIMapDevice index="3" device="3" />
+			<MIDIMapDevice index="4" device="4" />
+			<MIDIMapDevice index="5" device="5" />
+			<MIDIMapDevice index="6" device="6" />
+			<MIDIMapDevice index="7" device="7" />
+		</AudioSettings>
+		<AuthorData>
+			<Author name="Notch" />
+		</AuthorData>
+	</Settings>
+	<XRefDocuments>
+	</XRefDocuments>
+	<RenderTargetCache>
+	</RenderTargetCache>
+	<OutputFeedManager>
+	</OutputFeedManager>
+	<ResourceManager numResources="6">
+		<Resource id="1" classId="6B320F1F-48BB-4214-99B5-FF01DEDA59BA" reflectChanges="0" >
+	<PropertyManager>
+		<GRP name="" expand="1">
+			<PRP name="Filename" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="C:\Users\you\Documents\StruKture\Songs\Low Tide 26 6.1\Lyric Visualizer\Low Tide 26 6.1 words.csv">
+			</PRP>
+			<PRP name="Resource Offline" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Separator" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value=",">
+			</PRP>
+			<PRP name="Ignore First Row" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+		</Resource>
+		<Resource id="2" classId="57B77EFD-BD3F-4E02-BEDD-C2B855089B73" reflectChanges="0" >
+	<PropertyManager>
+		<GRP name="" expand="1">
+			<PRP name="Filename" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="C:\Users\you\Documents\StruKture\Songs\Low Tide 26 6.1\Lyric Visualizer\StruKture Lyrics Scene.js">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+		</Resource>
+		<Resource id="3" classId="423E2EAE-BCC0-463A-8D5B-E7D2C2399C7C" reflectChanges="0" >
+	<PropertyManager>
+		<GRP name="" expand="1">
+			<PRP name="Filename" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="C:\Users\you\Music\Low Tide 26 6.1.aif">
+			</PRP>
+			<PRP name="Resource Offline" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Markers" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+			<PRP name="Duration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1572923">
+			</PRP>
+			<PRP name="Sample Rate" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="44100">
+			</PRP>
+			<PRP name="Channels" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+		</Resource>
+	</ResourceManager>
+	<Scene name="Main Scene" progress="0" id="10">
+		<GlobalNodes>
+		</GlobalNodes>
+		<Layer name="Low Tide 26 6.1" expanded="1" visible="1" solo="1" guid="BBAC9137-2632-11EE-B41F-4CEDFB95149E" colour="-10197916">
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+<Effect classId="nEk-MaXu1ZFB6ADzUGMZfs-2ARl9-DG9079u" expanded="1" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Untitled Composition" guid="BBAC9138-2632-11EE-B41F-4CEDFB95149E" internalId="" displayGroupKey="0" rect="1803 251 2019 285" keyframeColour="17151" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Preview In Viewport" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Composition Resolution" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Height" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Composition Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.392157,0.392157,0.392157,1.000000">
+			</PRP>
+			<PRP name="Background Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Current Camera" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Default Camera" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1">
+			</PRP>
+			<PRP name="Use Global Nodes" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Deferred Rendering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="High Dynamic Range" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Dither Output" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Antialiasing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour Space" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="4">
+			</PRP>
+			<PRP name="Composite Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Composition Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Output Premultiplied Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Antialiasing - Blend-Aware" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Output Render Layers Side By Side" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Flip All Polygon Culling" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Raytrace Lighting Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Restir Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Generate BVH Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Visibility Processing Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Offscreen Render Target" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Information" expand="1">
+			<PRP name="Creators" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="Notch">
+			</PRP>
+			<PRP name="Project Version" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.0.2.030 : RFX">
+			</PRP>
+		</GRP>
+		<GRP name="Perspective Camera" expand="1">
+			<PRP name="Perspective Camera Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Perspective Camera Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Perspective Camera Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-10.000000">
+			</PRP>
+			<PRP name="Perspective Camera Rotation X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Perspective Camera Rotation Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Perspective Camera Rotation Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Perspective Camera Zoom" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="3.200000">
+			</PRP>
+			<PRP name="Left Camera Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Left Camera Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Left Camera Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Front Camera Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Front Camera Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Front Camera Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Up Camera Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Up Camera Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Up Camera Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Left Camera Zoom" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.200000">
+			</PRP>
+			<PRP name="Front Camera Zoom" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.200000">
+			</PRP>
+			<PRP name="Up Camera Zoom" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.200000">
+			</PRP>
+			<PRP name="Orbit Camera Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1.838393">
+			</PRP>
+			<PRP name="Orbit Camera Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-0.323723">
+			</PRP>
+			<PRP name="Orbit Camera Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.337538">
+			</PRP>
+			<PRP name="Orbit Camera Rotation X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.019309">
+			</PRP>
+			<PRP name="Orbit Camera Rotation Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.184927">
+			</PRP>
+			<PRP name="Orbit Camera Distance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="9.761856">
+			</PRP>
+			<PRP name="Current Camera Focus Node" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+		</GRP>
+		<GRP name="Raytracing" expand="1">
+			<PRP name="Current Refinement Level" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Max Refinement Level" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Stats" expand="1">
+			<PRP name="Scene Stats" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0,0,0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+	<CLS>
+		<ChildLink guid="9AFADE23-D2F5-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B1-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B2-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B3-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B4-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B5-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="1C1878B6-D2FF-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+		<ChildLink guid="6D732D35-D30B-11F1-B1AE-40D133FC76D1" subNodeId=""/>
+	</CLS>
+</Effect>
+<Effect classId="560FtZdFvNbQia7PKN5Ez8Cdp6hmSGcz3KbK" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Javascript Node" guid="9AFADE23-D2F5-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 171 2359 205" keyframeColour="6118749" showTimeBar="0" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="3" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Create Javascript File.." propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Javascript File" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Add Global Input (float)" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Add Global Input (string)" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Add Global Output (float)" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="User Property Desc" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+			<PRP name="Output User Property Desc" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="_BRkTTvZAQgVJaUkQthbXx5ogVAZP4Z-JpXN" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Lyrics Renderer" guid="1C1878B1-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 531 2359 565" keyframeColour="10115585" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Rendering" expand="1">
+			<PRP name="Render Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Antialiasing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Num Multisamples" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="8">
+			</PRP>
+			<PRP name="Post-Process Filter" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Max Refine Steps" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="30">
+			</PRP>
+			<PRP name="Resolution Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Depth Of Field" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Motion Blur" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Transparency Sorting" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Max Output Luminance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Lighting" expand="1">
+			<PRP name="Lighting" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Shadows" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadow Samples" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Shadow Map Resolution" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1024">
+			</PRP>
+			<PRP name="Directional Shadow Far Plane" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="50.000000">
+			</PRP>
+			<PRP name="Reflections" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refractions" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Refraction Max Distance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2.000000">
+			</PRP>
+			<PRP name="Ambient Occlusion" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="AO Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="AO Blend Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.800000">
+			</PRP>
+			<PRP name="AO Distance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="AO Falloff Curve" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Lighting Far Plane" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="200.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Scattering" expand="1">
+			<PRP name="Scattering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scattering Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Smoke Density" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+			<PRP name="Smoke Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Smoke Speed" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+		</GRP>
+		<GRP name="Debug" expand="1">
+			<PRP name="Diffuse Enabled" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Specular Enabled" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Depth Of Field Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Motion Blur Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Volumetric Lighting Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="SSAO Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="AO Denoiser Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="SSR Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="mKvZQhaT4b17128rkG_JIiW4kCGlxCJR8_nk" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Lyrics Camera" guid="1C1878B2-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 611 2359 645" keyframeColour="5583214" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Transform" expand="1">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Transform Matrix" propertyType="1" numChannels="16" locked="0" groupVisible="0" instance="0" value="1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Use Transform Matrix" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Parent Transform" expand="0">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="World Position Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Inherit Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Camera Distance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="10.000000">
+			</PRP>
+			<PRP name="Zoom Factor" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Field Of View Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="35.000000">
+			</PRP>
+			<PRP name="Use Field Of View Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Use Field Of View Y As X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Near Clip" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Far Clip" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="300.000000">
+			</PRP>
+			<PRP name="Camera Priority" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Orthographic" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lock Aspect Ratio" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Aspect Ratio" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.777000">
+			</PRP>
+			<PRP name="Film Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Film Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Motion Blur" expand="1">
+			<PRP name="Motion Blur Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+		</GRP>
+		<GRP name="Depth Of Field" expand="1">
+			<PRP name="Focus Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Focal Plane Distance" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="6.000000">
+			</PRP>
+			<PRP name="Focal Bluriness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Focus Adaption Rate" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Bokeh Shape" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Blades" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Blade Rotation" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Bokeh Image" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Use Separate Near/Far Ranges" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Focal Range" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="8.000000">
+			</PRP>
+			<PRP name="Near DOF Range" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2.000000">
+			</PRP>
+			<PRP name="Far DOF Range" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="30.000000">
+			</PRP>
+			<PRP name="Use In Focus Area" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="In Focus Area" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Placement" expand="0">
+			<PRP name="RotationQuat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,1.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Placement Heading Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="K7twX9mWRr8IBFHXBQapVAUFWo7kYaJeJsJw" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Lyrics Light" guid="1C1878B3-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 691 2359 725" keyframeColour="3432038" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Transform" expand="1">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Transform Matrix" propertyType="1" numChannels="16" locked="0" groupVisible="0" instance="0" value="1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Use Transform Matrix" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Parent Transform" expand="0">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="World Position Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Inherit Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Brightness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Apply Specular" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Apply Diffuse" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scattering Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Show Light Cone" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Shadows" expand="1">
+			<PRP name="Casts Shadows" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadow Softness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Z Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Placement" expand="0">
+			<PRP name="RotationQuat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,1.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Placement Heading Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="kHrOyG0LIpIYLEFSOCmpOsWY5u0FEN2fatBB" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="LYRIC WORD" guid="1C1878B4-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 971 2359 1005" keyframeColour="4939863" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Transform" expand="1">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.500000">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Transform Matrix" propertyType="1" numChannels="16" locked="0" groupVisible="0" instance="0" value="1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Use Transform Matrix" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Parent Transform" expand="0">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="World Position Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Inherit Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Placement" expand="1">
+			<PRP name="RotationQuat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,1.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Placement Heading Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Pivot Point" expand="0">
+			<PRP name="Pivot Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Point Selection" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Active Pivot Index" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1">
+			</PRP>
+			<PRP name="Pivot Angle X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Edit Pivot" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Dynamic Update" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position XYZ" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Isolate In Viewport" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Font" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="65534">
+			</PRP>
+			<PRP name="Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Seen By Rays" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Per Object Composite Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Render Z Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render To Shadows Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+			<PRP name="Geometry Type" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Words To Clones" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Word Separator String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value=" ">
+			</PRP>
+			<PRP name="Kerning" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Spacing Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Gap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Word Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Point Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="64">
+			</PRP>
+			<PRP name="Right To Left Text" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Off Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write Off Function" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On Space Duration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On/Off Fade Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Justification" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Kerning Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Axis" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Size Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.020000">
+			</PRP>
+			<PRP name="Lines Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Extrude" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Extrude Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Subdivisions" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Shape" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="15.000000">
+			</PRP>
+			<PRP name="Deformer Chunks Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Post-Deformer Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Post-Deformer Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Generator Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Text Box" expand="1">
+			<PRP name="Fit To Box" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Box X0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box Y0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box X1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Box Y1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Lines" expand="0">
+			<PRP name="Lines Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Lines Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Use Vertex Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Thick Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Thick Line Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Hide Back Face Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lock Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Silhouette Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Normal Difference Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Unshared Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Other Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Unshared Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Silhouette Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Difference Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Other Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Normal Difference Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Line Normal Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+			<PRP name="Line Depth Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Line Silhouette Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+		</GRP>
+		<GRP name="Material Preview" expand="1">
+			<PRP name="Material Preview" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Material" expand="1">
+			<PRP name="Material Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,0.302000,0.561000,1.000000">
+			</PRP>
+			<PRP name="Brightness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Colour Map -> Specular Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Anisotropy" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Specular Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.400000">
+			</PRP>
+			<PRP name="Diffuse Fresnel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Normal Map Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Normal Map Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Invert Normals" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0,0,0">
+			</PRP>
+			<PRP name="Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Scattering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Lights Scene" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Use Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Parallax Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement - Use Polygon UVs" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement - Fix Tessellation Seams" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Opacity Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Alpha Sort Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Output Alpha In GBuffer Composite" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refractions Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Translucency" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refraction IOR" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.500000">
+			</PRP>
+			<PRP name="Aberration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Absorption" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.900000">
+			</PRP>
+			<PRP name="Absorption Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Subsurface Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Subsurface Scatter Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Density" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse Coat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Diffuse Lightmap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Baked Diffuse Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Ambient Occlusion" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Colour Texture" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Map -> AO" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Mip Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Colour Texture UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Specular Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="UV Remap Filtering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lit" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Reflections Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadows" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadow Catcher Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Raytraced" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Voxel Cone" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Screen Space" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Probes" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Environment Mapping" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Scatter" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render Visibility" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Raytracing Settings" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Diffuse Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Glossy Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Max. Refraction Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Polygon Sidedness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Flip Polygons" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Surface Smoothing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Smoothness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Smoothing Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Wireframe" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting Use Material Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rim Lighting Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Rim Lighting Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rim Lighting Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Glow" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Flat Shade Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="lbsDEU_rIZc9iSzfRV1zN4dv4Dc48kJZd-dY" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="LYRIC LINE" guid="1C1878B5-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 1051 2359 1085" keyframeColour="4939863" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Transform" expand="1">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Transform Matrix" propertyType="1" numChannels="16" locked="0" groupVisible="0" instance="0" value="1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Use Transform Matrix" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Parent Transform" expand="0">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="World Position Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Inherit Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Placement" expand="1">
+			<PRP name="RotationQuat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,1.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Placement Heading Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Pivot Point" expand="0">
+			<PRP name="Pivot Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Point Selection" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Active Pivot Index" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1">
+			</PRP>
+			<PRP name="Pivot Angle X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Edit Pivot" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Dynamic Update" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position XYZ" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Isolate In Viewport" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Font" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="65534">
+			</PRP>
+			<PRP name="Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Seen By Rays" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Per Object Composite Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Render Z Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render To Shadows Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="">
+			</PRP>
+			<PRP name="Geometry Type" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Words To Clones" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Word Separator String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value=" ">
+			</PRP>
+			<PRP name="Kerning" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Spacing Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Gap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Word Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Point Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="64">
+			</PRP>
+			<PRP name="Right To Left Text" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Off Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write Off Function" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On Space Duration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On/Off Fade Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Justification" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Kerning Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Axis" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Size Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.012000">
+			</PRP>
+			<PRP name="Lines Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Extrude" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Extrude Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Subdivisions" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Shape" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="15.000000">
+			</PRP>
+			<PRP name="Deformer Chunks Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Post-Deformer Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Post-Deformer Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Generator Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Text Box" expand="1">
+			<PRP name="Fit To Box" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Box X0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box Y0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box X1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Box Y1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Lines" expand="0">
+			<PRP name="Lines Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Lines Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Use Vertex Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Thick Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Thick Line Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Hide Back Face Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lock Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Silhouette Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Normal Difference Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Unshared Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Other Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Unshared Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Silhouette Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Difference Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Other Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Normal Difference Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Line Normal Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+			<PRP name="Line Depth Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Line Silhouette Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+		</GRP>
+		<GRP name="Material Preview" expand="1">
+			<PRP name="Material Preview" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Material" expand="1">
+			<PRP name="Material Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Brightness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Colour Map -> Specular Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Anisotropy" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Specular Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.400000">
+			</PRP>
+			<PRP name="Diffuse Fresnel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Normal Map Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Normal Map Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Invert Normals" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0,0,0">
+			</PRP>
+			<PRP name="Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Scattering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Lights Scene" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Use Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Parallax Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement - Use Polygon UVs" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement - Fix Tessellation Seams" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Opacity Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Alpha Sort Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Output Alpha In GBuffer Composite" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refractions Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Translucency" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refraction IOR" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.500000">
+			</PRP>
+			<PRP name="Aberration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Absorption" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.900000">
+			</PRP>
+			<PRP name="Absorption Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Subsurface Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Subsurface Scatter Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Density" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse Coat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Diffuse Lightmap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Baked Diffuse Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Ambient Occlusion" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Colour Texture" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Map -> AO" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Mip Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Colour Texture UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Specular Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="UV Remap Filtering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lit" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Reflections Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadows" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadow Catcher Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Raytraced" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Voxel Cone" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Screen Space" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Probes" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Environment Mapping" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Scatter" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render Visibility" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Raytracing Settings" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Diffuse Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Glossy Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Max. Refraction Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Polygon Sidedness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Flip Polygons" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Surface Smoothing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Smoothness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Smoothing Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Wireframe" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting Use Material Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rim Lighting Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Rim Lighting Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rim Lighting Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Glow" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Flat Shade Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="bc_XdY-I9pez87KTCoKA1If8ftHa8w-jCzTY" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="LYRIC NEXT" guid="1C1878B6-D2FF-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 1131 2359 1165" keyframeColour="4939863" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Transform" expand="1">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1.200000">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Transform Matrix" propertyType="1" numChannels="16" locked="0" groupVisible="0" instance="0" value="1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000,0.000000,0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Use Transform Matrix" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Parent Transform" expand="0">
+			<PRP name="Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Position" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Rotation Heading" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Pitch" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation Bank" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rotation" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Scale" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0,1,1,1">
+			</PRP>
+			<PRP name="World Position Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Inherit Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+		</GRP>
+		<GRP name="Placement" expand="1">
+			<PRP name="RotationQuat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,1.000000,0.000000,0.000000">
+			</PRP>
+			<PRP name="Placement Heading Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Pivot Point" expand="0">
+			<PRP name="Pivot Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Point Selection" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Position Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Active Pivot Index" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-1">
+			</PRP>
+			<PRP name="Pivot Angle X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Pivot Angle Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Edit Pivot" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Dynamic Update" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Pivot Position XYZ" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Isolate In Viewport" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Font" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="65534">
+			</PRP>
+			<PRP name="Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Seen By Rays" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Per Object Composite Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Render Z Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render To Shadows Only" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="I want you to breathe me in, let me be your air">
+			</PRP>
+			<PRP name="Geometry Type" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Words To Clones" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Word Separator String" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value=" ">
+			</PRP>
+			<PRP name="Kerning" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Spacing Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Letter Gap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Word Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Spacing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Point Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="64">
+			</PRP>
+			<PRP name="Right To Left Text" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Off Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write Off Function" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Write On Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Write Off Time Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On Space Duration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Write On/Off Fade Time" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Justification" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Kerning Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Axis" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Size Scale" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.007500">
+			</PRP>
+			<PRP name="Lines Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Extrude" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Extrude Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Subdivisions" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Bevel Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Bevel Shape" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Circular Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="15.000000">
+			</PRP>
+			<PRP name="Deformer Chunks Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Text Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="11190">
+			</PRP>
+			<PRP name="Text Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="16467">
+			</PRP>
+			<PRP name="Post-Deformer Vertex Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="11190">
+			</PRP>
+			<PRP name="Post-Deformer Polygon Count" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="16467">
+			</PRP>
+			<PRP name="Generator Shader" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Text Box" expand="1">
+			<PRP name="Fit To Box" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Box X0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box Y0" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="-5.000000">
+			</PRP>
+			<PRP name="Box X1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Box Y1" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+		</GRP>
+		<GRP name="Lines" expand="0">
+			<PRP name="Lines Visible" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Lines Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Use Vertex Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Thick Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Thick Line Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Hide Back Face Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lock Width" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Silhouette Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Normal Difference Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Show Unshared Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Show Other Lines" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Unshared Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Silhouette Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Difference Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Other Lines Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Line Normal Difference Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Line Normal Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+			<PRP name="Line Depth Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.010000">
+			</PRP>
+			<PRP name="Line Silhouette Fade Sharpness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.500000">
+			</PRP>
+		</GRP>
+		<GRP name="Material Preview" expand="1">
+			<PRP name="Material Preview" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Material" expand="1">
+			<PRP name="Material Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.600000,0.600000,0.650000,1.000000">
+			</PRP>
+			<PRP name="Brightness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Specular Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Colour Map -> Specular Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Anisotropy" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Specular Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.400000">
+			</PRP>
+			<PRP name="Diffuse Fresnel" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.100000">
+			</PRP>
+			<PRP name="Normal Map Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Normal Map Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map - Invert Normal Z" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Invert Normals" propertyType="1" numChannels="3" locked="0" groupVisible="0" instance="0" value="0,0,0">
+			</PRP>
+			<PRP name="Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Scattering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Emissive Lights Scene" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Use Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Displacement" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Parallax Amount" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Displacement - Use Polygon UVs" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement - Fix Tessellation Seams" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Opacity Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Blend Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Alpha Sort Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Output Alpha In GBuffer Composite" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refractions Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Translucency" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Refraction IOR" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.500000">
+			</PRP>
+			<PRP name="Aberration" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Absorption" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.900000">
+			</PRP>
+			<PRP name="Absorption Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Subsurface Weight" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Subsurface Scatter Radius" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Density" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse Coat" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Diffuse Lightmap" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Baked Diffuse Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Ambient Occlusion" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Colour Texture" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Specular Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Map -> AO" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Mip Bias" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Colour Texture UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Specular Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Emissiveness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Metallicness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Roughness Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Displacement Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Alpha Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Ambient Occlusion Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Colour Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Weight Map UV" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Scale Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset X" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Diffuse UV Offset Y" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Diffuse Texture Filter Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode U" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Diffuse Texture Wrap Mode V" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="UV Remap Filtering" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Lit" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Reflections Mode" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadows" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Shadow Catcher Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.000000,0.000000,0.000000,1.000000">
+			</PRP>
+			<PRP name="Raytraced" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Voxel Cone" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Screen Space" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Probes" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Environment Mapping" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Subsurface Scatter" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Render Visibility" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Raytracing Settings" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Diffuse Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Max. Glossy Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Max. Refraction Depth" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Polygon Sidedness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="2">
+			</PRP>
+			<PRP name="Flip Polygons" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Surface Smoothing" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Normal Smoothness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Smoothing Angle" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="45.000000">
+			</PRP>
+			<PRP name="Wireframe" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Rim Lighting Use Material Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Rim Lighting Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="1.000000,1.000000,1.000000,1.000000">
+			</PRP>
+			<PRP name="Rim Lighting Intensity" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Rim Lighting Falloff" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5.000000">
+			</PRP>
+			<PRP name="Glow" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Colour" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Alpha" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="5">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Roughness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Metallicness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Vertex Colours - Apply To Emissiveness" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Flat Shade Colours" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="f8yNZPPdMHxVaupkPRJEH8qSoT2_NNqDp25_" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="LYRIC SCENE region" guid="42B83286-D304-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2043 431 2459 825" keyframeColour="4605510" showTimeBar="0" pinned="0" >
+	<Time>
+	<Segment start="0" end="3000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Title" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="LYRIC SCENE">
+			</PRP>
+			<PRP name="Title Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Notes" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="Made by StruKture Lyrics Scene.js. To see the lyrics framed, set the root's Current Camera to Lyrics Camera.">
+			</PRP>
+			<PRP name="Notes Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.047000,0.231000,0.333000,0.700000">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="7r7Ft7_rxK3Uo3DURS0f43cEcQUIVJJWJPR7" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="LYRIC TEXT region" guid="52E1D71C-D304-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2043 871 2459 1265" keyframeColour="4605510" showTimeBar="0" pinned="0" >
+	<Time>
+	<Segment start="0" end="3000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Title" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="LYRIC TEXT">
+			</PRP>
+			<PRP name="Title Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Notes" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="Written every frame from Low Tide 26 6.1 words.csv: the word being sung, its line, the next line. Restyle them freely.">
+			</PRP>
+			<PRP name="Notes Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.380000,0.090000,0.200000,0.700000">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="fVTRAjgkmdLWSBsXtWXJMVDptdKSqqUzPAd2" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="Song Audio" guid="6D732D35-D30B-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2143 251 2359 285" keyframeColour="2829164" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="1578000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Sound" propertyType="2" numChannels="1" locked="0" groupVisible="0" instance="0" value="3">
+			</PRP>
+			<PRP name="Volume Control" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1.000000">
+			</PRP>
+			<PRP name="Pan" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Looping" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Time Offset" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0.000000">
+			</PRP>
+			<PRP name="Preview In Viewport" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+		<GRP name="Hidden" expand="1">
+			<PRP name="Audio Muted" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+<Effect classId="wK1a69finkeuyn5poburBhmmPlAgncpBOcBg" expanded="0" thumbExpanded="0" visible="1" nodegraphVisible="1" name="STRUKTURE region" guid="6D732D36-D30B-11F1-B1AE-40D133FC76D1" internalId="" displayGroupKey="0" rect="2043 71 2459 385" keyframeColour="4605510" showTimeBar="1" pinned="0" >
+	<Time>
+	<Segment start="0" end="3000" startOffset="0" anchors="0" uid="0" name="S1"/>
+	</Time>
+	<PropertyManager>
+		<GRP name="Attributes" expand="1">
+			<PRP name="Title" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="STRUKTURE">
+			</PRP>
+			<PRP name="Title Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="1">
+			</PRP>
+			<PRP name="Notes" propertyType="0" numChannels="1" locked="0" groupVisible="0" instance="0" value="The song's audio (Song Audio, a Sound Loader under the root, plays in time with the timeline) and StruKture Lyrics Scene.js, which writes the lyrics into LYRIC TEXT every frame.">
+			</PRP>
+			<PRP name="Notes Font Size" propertyType="1" numChannels="1" locked="0" groupVisible="0" instance="0" value="0">
+			</PRP>
+			<PRP name="Colour" propertyType="1" numChannels="4" locked="0" groupVisible="0" instance="0" value="0.220000,0.220000,0.260000,0.700000">
+			</PRP>
+		</GRP>
+	</PropertyManager>
+</Effect>
+		<CuePointManager>
+		</CuePointManager>
+		</Layer>
+	</Scene>
+		<RenderQueue>
+		</RenderQueue>
+</Demolition>

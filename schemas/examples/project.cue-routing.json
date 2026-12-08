@@ -1,0 +1,257 @@
+{
+  "version": 1,
+  "name": "cue-routing-demo",
+  "fps": 30,
+  "smpteRate": "30",
+  "durationSeconds": 180,
+  "tracks": [
+    {
+      "id": "trk_scene",
+      "name": "Moments / Markers",
+      "kind": "video",
+      "sortIndex": 0,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_cues",
+      "name": "Cues",
+      "kind": "automation",
+      "sortIndex": 1,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_notes",
+      "name": "Signal Notes",
+      "kind": "automation",
+      "sortIndex": 2,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_anim",
+      "name": "Animation",
+      "kind": "automation",
+      "sortIndex": 3,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_curve",
+      "name": "Automation / Curve",
+      "kind": "automation",
+      "sortIndex": 4,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    },
+    {
+      "id": "trk_mark",
+      "name": "Markers",
+      "kind": "folder",
+      "sortIndex": 5,
+      "muted": false,
+      "solo": false,
+      "parentId": null
+    }
+  ],
+  "clips": [],
+  "markers": [
+    {
+      "id": "marker_intro",
+      "timeSec": 16,
+      "name": "Intro Hit",
+      "color": "#4ec9e8",
+      "source": "manual"
+    }
+  ],
+  "cues": [
+    {
+      "id": "cue_intro_hit",
+      "name": "Intro Hit",
+      "kind": "point",
+      "timeSec": 16,
+      "durationSec": null,
+      "color": "#4ec9e8",
+      "tags": ["intro", "hit"],
+      "curveId": "curve_intro_swell",
+      "mappingIds": ["map_td_brightness", "map_resolume_opacity"],
+      "markerId": "marker_intro",
+      "enabled": true,
+      "notes": "First proof cue for TouchDesigner and Resolume."
+    }
+  ],
+  "music": {
+    "bpm": 120,
+    "timeSignatureNum": 4,
+    "timeSignatureDen": 4,
+    "ppq": 960,
+    "lengthBeats": 360
+  },
+  "notes": [],
+  "curve": {
+    "id": "curve_intro_swell",
+    "mode": "bezier",
+    "presetIndex": 0,
+    "c0x": 0.2,
+    "c0y": 0.0,
+    "c1x": 0.75,
+    "c1y": 1.0
+  },
+  "curvePresets": [
+    {
+      "id": "curve_intro_swell",
+      "name": "Intro Swell",
+      "curve": {
+        "mode": "bezier",
+        "presetIndex": 0,
+        "c0x": 0.2,
+        "c0y": 0.0,
+        "c1x": 0.75,
+        "c1y": 1.0
+      }
+    }
+  ],
+  "mappings": [
+    {
+      "id": "map_td_brightness",
+      "enabled": true,
+      "source": "cue_intro_hit",
+      "sourceType": "cue",
+      "cueId": "cue_intro_hit",
+      "curveId": "curve_intro_swell",
+      "destId": "osc_touchdesigner_local",
+      "path": "/strukture/cue/brightness",
+      "min": 0,
+      "max": 1,
+      "mode": "trigger"
+    },
+    {
+      "id": "map_resolume_opacity",
+      "enabled": true,
+      "source": "cue_intro_hit",
+      "sourceType": "cue",
+      "cueId": "cue_intro_hit",
+      "curveId": "curve_intro_swell",
+      "destId": "osc_resolume_local",
+      "path": "/composition/layers/1/clips/1/video/opacity",
+      "min": 0,
+      "max": 1,
+      "mode": "trigger",
+      "argType": "f"
+    }
+  ],
+  "setlist": [
+    {
+      "id": "set_intro_hit",
+      "title": "Demo Track",
+      "scene": "Intro Hit",
+      "startSec": 16,
+      "tcOffsetSec": 3600,
+      "durationSec": 180,
+      "bpm": 120,
+      "smpteRate": "30",
+      "engineId": "eng_1",
+      "source": "demo",
+      "audioName": "demo.wav",
+      "audioSize": 0,
+      "audioType": "audio/wav",
+      "notes": "Trim and show-clock offset must survive save and reopen for the Performance page."
+    }
+  ],
+  "osc": {
+    "destinations": [
+      {
+        "id": "osc_touchdesigner_local",
+        "label": "TouchDesigner Local",
+        "host": "127.0.0.1",
+        "port": 7000,
+        "enabled": true,
+        "target": "touchdesigner",
+        "lastStatus": "idle",
+        "lastError": ""
+      },
+      {
+        "id": "osc_resolume_local",
+        "label": "Resolume Local",
+        "host": "127.0.0.1",
+        "port": 7000,
+        "enabled": true,
+        "target": "resolume",
+        "lastStatus": "idle",
+        "lastError": ""
+      }
+    ],
+    "receivers": [],
+    "defaultDestId": "osc_touchdesigner_local",
+    "engineRuntime": {
+      "enabled": true,
+      "intervalMs": 33,
+      "routes": [
+        {
+          "destId": "osc_touchdesigner_local",
+          "bpmAddress": "/strukture/bpm",
+          "tcAddress": "/strukture/timecode",
+          "laneAddressPrefix": "/strukture/lane",
+          "enabled": true
+        }
+      ]
+    }
+  },
+  "syncSources": {
+    "priority": ["ltc", "mtc", "artnet", "prodjlink", "stagelinq"],
+    "sources": {
+      "ltc": { "enabled": true, "status": "searching", "lockConfidence": 0, "lastError": "", "device": "default input" },
+      "mtc": { "enabled": true, "status": "idle", "lockConfidence": 0, "lastError": "", "device": "default midi" },
+      "artnet": { "enabled": true, "status": "idle", "lockConfidence": 0, "lastError": "", "port": 6454 },
+      "prodjlink": { "enabled": false, "status": "beta", "lockConfidence": 0, "lastError": "" },
+      "stagelinq": { "enabled": false, "status": "beta", "lockConfidence": 0, "lastError": "" }
+    }
+  },
+  "assets": {
+    "audio": [
+      {
+        "id": "asset_audio_main",
+        "kind": "audio",
+        "path": "Songs/demo/Source Audio/demo.wav",
+        "label": "Demo Track",
+        "available": false,
+        "sourceId": null,
+        "createdAt": "2026-06-02"
+      }
+    ],
+    "analysis": [
+      {
+        "id": "asset_analysis_main",
+        "kind": "analysis",
+        "path": "Songs/demo/Analysis/analysis.json",
+        "label": "Offline Analysis",
+        "available": false,
+        "sourceId": "asset_audio_main",
+        "createdAt": "2026-06-02"
+      }
+    ],
+    "stems": [
+      {
+        "id": "asset_stems_main",
+        "kind": "stems",
+        "path": "Songs/demo/Stems",
+        "label": "Offline Stems",
+        "available": false,
+        "sourceId": "asset_audio_main",
+        "createdAt": "2026-06-02"
+      }
+    ],
+    "realtimeStemPreview": {
+      "enabled": false,
+      "beta": true,
+      "status": "disabled",
+      "lastError": ""
+    }
+  }
+}

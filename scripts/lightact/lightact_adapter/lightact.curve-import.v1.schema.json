@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LightAct curve import package v1",
+  "description": "The native importer additionally validates project fingerprints, IDs, supported storage, timing, bounds and quantization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "target", "duration_seconds", "value_space", "parameters"],
+  "properties": {
+    "schema": {"const": "lightact.curve-import.v1"},
+    "value_space": {"const": "normalized_0_1"},
+    "duration_seconds": {"type": "number", "exclusiveMinimum": 0},
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_sha256", "lightact_version", "group_id", "timeline_id", "track_id", "layer_id"],
+      "properties": {
+        "project_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "lightact_version": {"enum": ["4.16.0-0-geeb329161", "4.16.5-0-g99f45723d"]},
+        "group_id": {"$ref": "#/$defs/id"},
+        "timeline_id": {"$ref": "#/$defs/id"},
+        "track_id": {"$ref": "#/$defs/id"},
+        "layer_id": {"$ref": "#/$defs/id"}
+      }
+    },
+    "parameters": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["name", "kind", "components"],
+        "properties": {
+          "name": {"type": "string", "minLength": 1},
+          "kind": {"enum": ["float", "vec2", "vec3", "vec4", "color"]},
+          "components": {"type": "array", "items": {"$ref": "#/$defs/component"}}
+        },
+        "allOf": [
+          {"if": {"properties": {"kind": {"const": "float"}}}, "then": {"properties": {"components": {"minItems": 1, "maxItems": 1}}}},
+          {"if": {"properties": {"kind": {"const": "vec2"}}}, "then": {"properties": {"components": {"minItems": 2, "maxItems": 2}}}},
+          {"if": {"properties": {"kind": {"const": "vec3"}}}, "then": {"properties": {"components": {"minItems": 3, "maxItems": 3}}}},
+          {"if": {"properties": {"kind": {"enum": ["vec4", "color"]}}}, "then": {"properties": {"components": {"minItems": 4, "maxItems": 4}}}}
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "id": {"type": "integer", "minimum": 0, "maximum": 4294967293},
+    "component": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "variable_id", "curve_id", "keys"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "variable_id": {"$ref": "#/$defs/id"},
+        "curve_id": {"$ref": "#/$defs/id"},
+        "keys": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "array", "minItems": 3, "maxItems": 3,
+            "prefixItems": [
+              {"type": "number", "minimum": 0},
+              {"type": "number", "minimum": 0, "maximum": 1},
+              {"enum": ["linear", "hold"]}
+            ]
+          }
+        }
+      }
+    }
+  }
+}

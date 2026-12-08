@@ -1,0 +1,43 @@
+/* DECK HISTORY — every track the DJ played, kept on this computer [0.37.0] */
+.dh-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; container-type: inline-size; }
+.dh-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dh-search { flex: 0 1 240px; min-width: 120px; background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 10px 'Red Hat Mono', monospace; padding: 3px 7px; }
+.dh-search:focus { outline: none; border-color: var(--k-7dd8ff); }
+.dh-count { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); white-space: nowrap; }
+.dh-auto { display: flex; align-items: center; gap: 5px; font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); }
+.dh-btn { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 3px 7px; background: transparent; color: var(--t-c9ccd6); cursor: pointer; white-space: nowrap; }
+.dh-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.dh-btn:disabled { opacity: .4; cursor: default; }
+.dh-btn.danger { border-color: var(--k-f36f7c); color: var(--t-f36f7c); }
+.dh-confirm { display: flex; gap: 4px; }
+.dh-note { font: 8.5px 'Red Hat Mono', monospace; color: var(--t-575d6d); }
+.dh-empty { font: 10px 'Red Hat Display', sans-serif; color: var(--t-8b91a0); line-height: 1.5; padding: 10px; background: var(--k-0f1015); border: 1px dashed var(--k-262a35); border-radius: 6px; }
+.dh-day { display: flex; flex-direction: column; gap: 2px; }
+.dh-dayhead { font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .14em; color: var(--t-8b91a0); padding: 6px 2px 2px; }
+.dh-dayhead em { font-style: normal; font-weight: 400; color: var(--t-575d6d); margin-left: 6px; letter-spacing: .04em; }
+.dh-row { display: flex; align-items: center; gap: 8px; min-width: 0; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 5px; padding: 4px 6px; }
+.dh-row.kept { border-color: var(--k-ffc94d55); }
+.dh-art { width: 34px; height: 34px; border-radius: 3px; object-fit: cover; flex: none; background: var(--k-1c1f27); }
+.dh-art-none { display: inline-block; border: 1px dashed var(--k-262a35); background: transparent; }
+.dh-time { font: 700 10px 'Red Hat Mono', monospace; color: var(--t-7dd8ff); flex: none; width: 38px; }
+.dh-deck { font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8b91a0); flex: none; width: 46px; }
+.dh-names { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.dh-names b { font: 700 10.5px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-names em { font: 9px 'Red Hat Display', sans-serif; font-style: normal; color: var(--t-8b91a0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dh-stat { font: 700 9.5px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); flex: none; width: 40px; text-align: right; }
+.dh-len { color: var(--t-8b91a0); }
+.dh-inset { font: 800 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-6ee7b7); border: 1px solid var(--k-6ee7b7); border-radius: 3px; padding: 0 4px; flex: none; }
+.dh-keep { flex: none; padding: 1px 6px; }
+.dh-keep.on { background: var(--k-ffc94d); border-color: var(--k-ffc94d); color: var(--t-0b0c0f); }
+.dh-saved { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-6ee7b7); flex: none; }
+.dh-progress { position: relative; width: 70px; height: 14px; border: 1px solid var(--k-262a35); border-radius: 3px; overflow: hidden; flex: none; }
+.dh-progress > span { position: absolute; inset: 0 auto 0 0; background: var(--k-7dd8ff); opacity: .5; }
+.dh-progress em { position: relative; font: 700 8px 'Red Hat Mono', monospace; font-style: normal; color: var(--t-e8eaf0); padding-left: 5px; line-height: 14px; }
+.dh-x { border: none; background: transparent; color: var(--t-575d6d); cursor: pointer; font: 700 10px 'Red Hat Mono', monospace; flex: none; }
+.dh-x:hover { color: var(--t-f36f7c); }
+
+/* a narrow panel: the title keeps its room, the deck and the length give theirs up */
+@container (max-width: 560px) {
+  .dh-deck, .dh-len { display: none; }
+  .dh-names { min-width: 90px; }
+}

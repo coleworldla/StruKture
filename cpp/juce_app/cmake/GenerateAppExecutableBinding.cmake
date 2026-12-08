@@ -1,0 +1,22 @@
+if(NOT DEFINED INPUT_FILE OR NOT DEFINED OUTPUT_FILE)
+    message(FATAL_ERROR "INPUT_FILE and OUTPUT_FILE are required")
+endif()
+
+if(NOT EXISTS "${INPUT_FILE}")
+    message(FATAL_ERROR "StruKture app executable is unavailable: ${INPUT_FILE}")
+endif()
+
+file(SHA256 "${INPUT_FILE}" APP_EXECUTABLE_SHA256)
+string(LENGTH "${APP_EXECUTABLE_SHA256}" APP_EXECUTABLE_SHA256_LENGTH)
+if(NOT APP_EXECUTABLE_SHA256_LENGTH EQUAL 64
+   OR NOT APP_EXECUTABLE_SHA256 MATCHES "^[0-9a-f]+$")
+    message(FATAL_ERROR "Could not compute the StruKture app executable SHA-256")
+endif()
+
+get_filename_component(OUTPUT_DIRECTORY "${OUTPUT_FILE}" DIRECTORY)
+file(MAKE_DIRECTORY "${OUTPUT_DIRECTORY}")
+set(TEMPORARY_FILE "${OUTPUT_FILE}.tmp")
+file(WRITE "${TEMPORARY_FILE}"
+    "#pragma once\n"
+    "#define STRUKTURE_TRUSTED_APP_EXECUTABLE_SHA256 \"${APP_EXECUTABLE_SHA256}\"\n")
+file(RENAME "${TEMPORARY_FILE}" "${OUTPUT_FILE}")

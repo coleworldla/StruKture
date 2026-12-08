@@ -1,0 +1,42 @@
+/* Above START SCREEN; keep the search and close controls visible while results scroll. */
+.ks-scrim { z-index: 210; }
+.about-modal.ks-modal {
+  box-sizing: border-box; width: min(780px, 94vw); height: min(740px, 90vh); max-height: 90vh;
+  padding: 0; overflow: hidden; align-items: stretch; text-align: left; gap: 0;
+}
+.ks-header { flex: none; display: flex; align-items: flex-start; gap: 14px; padding: 20px 22px 12px; }
+.ks-header > div { min-width: 0; flex: 1; }
+.ks-modal .about-name { text-align: left; font-size: 13px; }
+.ks-note { margin: 6px 0 0; font-size: 11px; color: var(--t-8a90a0); }
+.ks-close { flex: none; width: 26px; height: 26px; border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-8a90a0); background: var(--k-14161c); cursor: pointer; }
+.ks-close:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.ks-tools { flex: none; padding: 0 22px 12px; display: flex; flex-direction: column; gap: 10px; border-bottom: 1px solid var(--k-1c1f27); }
+.ks-search-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ks-search-row input { flex: 1; min-width: 0; padding: 9px 10px; border-radius: 5px; border: 1px solid var(--k-343949); background: var(--k-1a1d25); color: var(--t-e8eaf0); font: 11px 'Red Hat Mono', monospace; }
+.ks-search-row input::placeholder { color: var(--t-8a90a0); }
+.ks-categories { display: flex; flex-wrap: wrap; gap: 5px; }
+.ks-categories button, .ks-clear { border: 1px solid var(--k-262a35); border-radius: 4px; background: var(--k-14161c); color: var(--t-8a90a0); padding: 5px 7px; font: 700 8.5px 'Red Hat Mono', monospace; cursor: pointer; }
+.ks-categories button:hover, .ks-clear:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.ks-categories button[aria-pressed=true] { color: var(--t-7dd8ff); border-color: var(--k-7dd8ff); background: var(--k-7dd8ff14); }
+.ks-modal :is(button, input):focus-visible, .topbar .ks-help:focus-visible { outline: 2px solid var(--k-7dd8ff); outline-offset: 2px; }
+.ks-count { font: 9px 'Red Hat Mono', monospace; color: var(--t-8a90a0); }
+.ks-results { flex: 1; min-height: 0; overflow: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 12px; }
+.ks-group { flex: none; display: flex; flex-direction: column; border: 1px solid var(--k-1d2029); border-radius: 6px; overflow: hidden; }
+.ks-title { margin: 0; font-size: 9px; font-weight: 800; letter-spacing: .16em; color: var(--t-7dd8ff); padding: 8px 10px; background: var(--k-0a0b0e); }
+.ks-context { margin: 0; padding: 0 10px 8px; font-size: 10px; line-height: 1.5; color: var(--t-8a90a0); border-bottom: 1px solid var(--k-1d2029); background: var(--k-0a0b0e); }
+.ks-row { display: grid; grid-template-columns: minmax(110px, 34%) minmax(0, 1fr); gap: 14px; padding: 8px 10px; font-size: 11px; border-bottom: 1px solid var(--k-1c1f27); align-items: baseline; }
+.ks-row:last-child { border-bottom: 0; }
+.ks-keys { font: 500 10px/1.55 'Red Hat Mono', monospace; color: var(--t-ffc94d); overflow-wrap: anywhere; }
+.ks-does { color: var(--t-c9cede); line-height: 1.55; overflow-wrap: anywhere; }
+.ks-empty { padding: 26px 8px; text-align: center; color: var(--t-8a90a0); line-height: 1.5; font-size: 11px; }
+.ks-empty b { color: var(--t-e8eaf0); }
+.ks-footer { flex: none; border-top: 1px solid var(--k-1c1f27); padding: 10px 22px; font-size: 10px; color: var(--t-8a90a0); line-height: 1.5; }
+.ks-footer span { color: var(--t-c6cbd8); }
+.topbar .ks-help { flex: none; padding: 6px 9px; font-size: 10px; }
+@media (max-width: 560px) {
+  .ks-header { padding: 14px 12px 10px; }
+  .ks-tools { padding: 0 12px 10px; }
+  .ks-results { padding: 10px 12px; }
+  .ks-row { grid-template-columns: minmax(0, 1fr); gap: 3px; }
+  .ks-footer { padding: 8px 12px; }
+}

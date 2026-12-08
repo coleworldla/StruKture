@@ -1,0 +1,36 @@
+{
+  "op_type": "STRUKTURE_Sync",
+  "op_label": "StruKture Sync",
+  "op_group": "Timing",
+  "op_color": [0.0, 0.85, 1.0],
+  "op_version": "0.1.0",
+  "isFilter": true,
+  "compatible_types": ["CHOP"],
+  "summary": "Receives StruKture sync data and outputs stable timing channels.",
+  "doc_url": "https://example.local/strukture/docs/sync",
+  "search_words": [
+    "sync",
+    "bpm",
+    "beat",
+    "bar",
+    "phrase",
+    "StruKture",
+    "StruKture"
+  ],
+  "tags": [
+    "sync",
+    "bpm",
+    "beat",
+    "bar",
+    "phrase",
+    "StruKture"
+  ],
+  "retained_parameters": [
+    "Useinput",
+    "Currentbpm",
+    "Originalbpm",
+    "Fallbackbpm",
+    "Minplaybackrate",
+    "Maxplaybackrate"
+  ]
+}

@@ -1,0 +1,30 @@
+# Every Monday (and on demand): one issue, labelled fork-watch, listing the forks with new commits — each fork branch
+# from the last 7 days that is ahead of main, with its compare link. Last week's issue is closed.
+# The script and its tests: .github/scripts/fork-watch.mjs, node --test ".github/scripts/*.test.mjs".
+name: Fork watch
+
+on:
+  schedule:
+    - cron: '0 9 * * 1'
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  contents: read
+
+jobs:
+  watch:
+    if: github.repository == 'coleworldla/StruKture'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: List the forks with new commits
+        run: node .github/scripts/fork-watch.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

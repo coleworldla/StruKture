@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest';
+import { stemCurves } from './stems';
+import { stemEngineLine, stemJobOptions, stemsDeviceText, lastLogLine, type StemEngineStatus } from './stemEngine';
+import { encodeWav } from './jobs';
+
+const READY: StemEngineStatus = { state: 'ready', message: '', version: '', pythonPath: '', root: '', log: '', busy: false, exists: true, stemsDevice: '', stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], progress: 1, stage: '', earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '' };
+
+describe('real stems', () => {
+  it('derives 30 fps energy / low / high curves from a stem channel', () => {
+    const sr = 48000;
+    const n = sr * 2; // 2 s
+    const ch = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      ch[i] = t < 1 ? 0.8 * Math.sin(2 * Math.PI * 60 * t) : 0.8 * Math.sin(2 * Math.PI * 6000 * t);
+    }
+    const c = stemCurves(ch, sr);
+    expect(c.energy.length).toBe(60);
+    expect(c.low[10]).toBeGreaterThan(0.6);   // bass second → low curve high
+    expect(c.low[50]).toBeLessThan(0.3);      // treble second → low curve low
+    expect(c.high[50]).toBeGreaterThan(0.6);
+    expect(c.high[10]).toBeLessThan(0.3);
+    expect(Math.max(...c.energy)).toBeCloseTo(1, 5);
+  });
+
+  it('builds Demucs job options only when the managed engine is ready', () => {
+    expect(stemJobOptions({ state: 'missing', pythonPath: '', stemsDevice: 'cuda' })).toBeNull();
+    // before a check names a device, Demucs chooses (no device option)
+    expect(stemJobOptions({ state: 'ready', pythonPath: 'C:/x/python.exe', stemsDevice: '' })).toEqual({ backend: 'demucs', model: 'htdemucs', allowModelDownload: true, pythonPath: 'C:/x/python.exe' });
+    expect(stemEngineLine({ ...READY, version: 'demucs 4.1.0 torch 2.14.0+cpu' }).text).toBe('READY · demucs 4.1.0 torch 2.14.0+cpu');
+    expect(lastLogLine('a\nb\n\nc \n')).toBe('c');
+  });
+
+  it('GPU STEMS: passes the engine\'s device, and the CPU when Stems run on says so', () => {
+    const gpu = { state: 'ready' as const, pythonPath: 'C:/x/python.exe', stemsDevice: 'cuda' as const };
+    expect(stemJobOptions(gpu)).toMatchObject({ device: 'cuda' });
+    expect(stemJobOptions(gpu, 'cpu')).toMatchObject({ device: 'cpu' });
+    expect(stemJobOptions({ ...gpu, stemsDevice: 'cpu' })).toMatchObject({ device: 'cpu' });
+    expect(stemJobOptions({ ...gpu, stemsDevice: 'mps' })).toMatchObject({ device: 'mps' });
+    // a CPU-only engine with Stems run on left on auto still says CPU, and an unchecked engine on CPU forces it
+    expect(stemJobOptions({ ...gpu, stemsDevice: '' }, 'cpu')).toMatchObject({ device: 'cpu' });
+  });
+
+  it('GPU STEMS: the Settings line names the device, and why a GPU is not used', () => {
+    const rtx = { ...READY, version: 'demucs 4.1.0 torch 2.11.0+cu128', stemsDevice: 'cuda' as const, stemsGpu: 'NVIDIA GeForce RTX 5090 Laptop GPU', stemsCuda: '12.8' };
+    expect(stemEngineLine(rtx).text).toBe('READY · demucs 4.1.0 torch 2.11.0+cu128 · GPU · NVIDIA GeForce RTX 5090 Laptop GPU');
+    expect(stemEngineLine(rtx, 'cpu').text).toBe('READY · demucs 4.1.0 torch 2.11.0+cu128 · CPU (set in Stems run on; the engine has the GPU · NVIDIA GeForce RTX 5090 Laptop GPU)');
+    expect(stemEngineLine({ ...READY, version: 'demucs 4.1.0 torch 2.15.0+cpu', stemsDevice: 'cpu' }).text).toBe('READY · demucs 4.1.0 torch 2.15.0+cpu · CPU');
+    expect(stemEngineLine({ ...READY, version: 'demucs 4.1.0 torch 2.11.0+cu128', stemsDevice: 'cpu', stemsNote: 'the GPU did not run: no kernel image' }).text)
+      .toBe('READY · demucs 4.1.0 torch 2.11.0+cu128 · CPU — the GPU did not run: no kernel image');
+    expect(stemsDeviceText({ stemsDevice: 'mps', stemsGpu: 'Apple GPU' })).toBe('Apple GPU');
+    expect(stemsDeviceText({ stemsDevice: '', stemsGpu: '' })).toBe('');
+  });
+
+  it('encodes a decoded buffer as 16-bit PCM WAV', () => {
+    const buf = { numberOfChannels: 1, length: 4, sampleRate: 8000, getChannelData: () => Float32Array.from([0, 0.5, -0.5, 1]) } as unknown as AudioBuffer;
+    const wav = new DataView(encodeWav(buf));
+    expect(String.fromCharCode(wav.getUint8(0), wav.getUint8(1), wav.getUint8(2), wav.getUint8(3))).toBe('RIFF');
+    expect(wav.getUint16(22, true)).toBe(1);
+    expect(wav.getUint32(24, true)).toBe(8000);
+    expect(wav.getInt16(44 + 2, true)).toBe(Math.round(0.5 * 0x7fff));
+    expect(wav.getInt16(44 + 6, true)).toBe(0x7fff);
+  });
+});
+
+describe('stem engine install progress', () => {
+  it('shows the installer phase and percent while installing', async () => {
+    const { stemEngineLine } = await import('./stemEngine');
+    const base = { message: 'installing', version: '', pythonPath: '', root: '', log: 'pip output line', busy: true, exists: false, stemsDevice: '' as const, stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], earshotState: 'unknown' as const, earshotMessage: '', earshot: null, earshotHome: '' };
+    expect(stemEngineLine({ ...base, state: 'installing', progress: 0.42, stage: 'downloading the large-v3 model (3 GB)' }).text).toBe('INSTALLING 42% · downloading the large-v3 model (3 GB)');
+    expect(stemEngineLine({ ...base, state: 'installing', progress: 0, stage: '' }).text).toBe('INSTALLING 0% · pip output line');
+  });
+});

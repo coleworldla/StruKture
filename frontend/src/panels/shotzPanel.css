@@ -1,0 +1,96 @@
+/* SHOTZ [0.61.0] — camera cuts for SHOTZ: the song over time, SHOTZ's cuts, the proposed ones, send */
+.szp-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.szp-body > * { flex-shrink: 0; }
+.szp-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.szp-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--k-575d6d); }
+.szp-dot.szp-ok { background: var(--k-6ee7b7); box-shadow: 0 0 6px var(--k-6ee7b7); }
+.szp-dot.szp-wait { background: var(--k-7dd8ff); }
+.szp-dot.szp-warn { background: var(--k-ffc94d); }
+.szp-dot.szp-bad { background: var(--k-f36f7c); }
+.szp-strip-text { flex: 1 1 260px; min-width: 0; }
+.szp-strip-song { color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 50%; }
+
+.szp-view { flex: none; display: flex; flex-direction: column; gap: 4px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; }
+.szp-toolbar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.szp-zoom { display: flex; align-items: center; gap: 6px; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); }
+.szp-zoom input { width: 140px; }
+/* the window label keeps one width (viewTimeLabel, tabular digits) and the hint takes what is left, cut short with … - so a
+   playing song never changes the toolbar's height and the song view below it stays put (0.61.1 bounced 17 px a second) */
+.szp-window { flex: none; white-space: nowrap; font: 600 9px 'Red Hat Mono', monospace; font-variant-numeric: tabular-nums; color: var(--t-c9ccd6); }
+.szp-hint { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; font: 8px 'Red Hat Mono', monospace; color: var(--t-575d6d); }
+.szp-timeline { flex: none; display: flex; gap: 6px; }
+.szp-labels { display: flex; flex-direction: column; gap: 3px; flex: none; width: 74px; }
+.szp-labels .szp-l-ruler { height: 18px; line-height: 18px; flex: none; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); }
+.szp-lab { position: relative; flex: none; display: flex; align-items: center; box-sizing: border-box; border-radius: 2px; background: var(--k-0b0c10); padding-left: 6px; overflow: hidden; }
+.szp-lab span { font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); white-space: nowrap; }
+.szp-resize { position: absolute; left: 0; right: 0; bottom: -1px; height: 6px; cursor: ns-resize; border-bottom: 2px solid transparent; }
+.szp-resize:hover, .szp-resize:focus-visible { border-bottom-color: var(--k-7dd8ff); outline: none; }
+.szp-rows { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; cursor: crosshair; user-select: none; touch-action: none; }
+.szp-row { position: relative; height: 26px; flex: none; background: var(--k-0b0c10); border-radius: 2px; overflow: hidden; }
+.szp-ruler { height: 18px; background: transparent; border-bottom: 1px solid var(--k-1c1f27); border-radius: 0; }
+.szp-tick { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--k-262a35); padding-left: 3px; font: 8px 'Red Hat Mono', monospace; line-height: 18px; color: var(--t-8b91a0); white-space: nowrap; }
+.szp-wave { padding: 0; }
+.szp-wave canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.szp-cams { }
+.szp-sec, .szp-run { position: absolute; top: 0; bottom: 0; box-sizing: border-box; font: 700 9px 'Red Hat Mono', monospace; line-height: 26px; padding-left: 4px; color: var(--t-0b0c0f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--k-0b0c10); }
+.szp-cams .szp-run { display: flex; align-items: center; line-height: normal; font-size: 9px; }
+.szp-run b { font-size: 12px; margin-right: 2px; }
+.szp-sec { opacity: .6; color: var(--t-e8eaf0); display: flex; align-items: center; line-height: normal; }
+.szp-line { position: absolute; top: 4px; bottom: 4px; background: var(--k-7dd8ff33); border-left: 2px solid var(--k-7dd8ff); border-radius: 2px; box-sizing: border-box; padding-left: 3px; font: 8px 'Red Hat Mono', monospace; line-height: 18px; color: var(--t-c9ccd6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.szp-ghost { background: transparent !important; border: 1px dashed; border-right-width: 1px; font-weight: 600; }
+.szp-heard { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--k-ffc94d); }
+.szp-heard span { position: absolute; left: 3px; top: 0; font: 8px 'Red Hat Mono', monospace; line-height: 26px; color: var(--t-ffc94d); white-space: nowrap; }
+.szp-head { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--k-ff4d8f); box-shadow: 0 0 4px var(--k-ff4d8f); pointer-events: none; display: none; }
+.szp-nav { display: flex; align-items: center; gap: 8px; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); padding-left: 80px; }
+.szp-nav input { flex: 1; }
+
+.szp-box { display: flex; flex-direction: column; gap: 2px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; flex: 1 1 auto; min-height: 120px; }
+.szp-list { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+.szp-row-h { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; padding: 2px 0 4px; }
+.szp-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); }
+.szp-dim { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); min-width: 0; }
+.szp-cut { display: flex; align-items: center; gap: 8px; padding: 2px 4px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); border-radius: 3px; min-width: 0; }
+.szp-cut:hover { background: var(--k-151720); }
+.szp-cut.off { opacity: .45; }
+.szp-t { flex: none; width: 54px; color: var(--t-e8eaf0); cursor: pointer; }
+.szp-t:hover { color: var(--t-7dd8ff); }
+.szp-select { background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 1px 3px; max-width: 200px; }
+.szp-tr { width: 70px; }
+.szp-hold { flex: none; width: 44px; text-align: right; color: var(--t-8b91a0); }
+.szp-reason { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-c9ccd6); }
+.szp-x { background: none; border: 0; color: var(--t-575d6d); cursor: pointer; font-size: 10px; padding: 0 4px; }
+.szp-x:hover { color: var(--t-f36f7c); }
+
+.szp-foot { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
+.szp-grow { flex: 1; }
+.szp-btn { background: var(--k-1c1f27); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; padding: 4px 9px; cursor: pointer; white-space: nowrap; }
+.szp-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.szp-btn:disabled { opacity: .45; cursor: default; }
+.szp-btn.pink { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.szp-btn.pink:hover:not(:disabled) { background: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.szp-btn.on { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.szp-btn.small { padding: 3px 7px; font-size: 7.5px; }
+.szp-seg { display: inline-flex; }
+.szp-seg .szp-btn { border-radius: 0; margin-left: -1px; }
+.szp-seg .szp-btn:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+.szp-seg .szp-btn:last-child { border-radius: 0 3px 3px 0; }
+
+.szp-empty { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); line-height: 1.6; padding: 8px 10px; background: var(--k-0f1015); border: 1px dashed var(--k-262a35); border-radius: 6px; }
+.szp-empty b { color: var(--t-e8eaf0); font-weight: 600; }
+.szp-warn { font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); padding: 2px 4px; }
+.szp-report { padding: 4px 8px; background: var(--k-0b0c10); border-left: 2px solid var(--k-6ee7b7); border-radius: 0 4px 4px 0; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.szp-report.bad { border-left-color: var(--k-f36f7c); color: var(--t-f3a7ae); }
+
+/* the right-click camera menu on a shot (IN SHOTZ: changed in SHOTZ at once; PROPOSED: changed in the proposal) [0.61.3] */
+.szp-menu { position: fixed; z-index: 110; width: 230px; padding: 4px; border: 1px solid var(--k-262a35); border-radius: 6px; background: var(--k-0e0f13); box-shadow: 0 14px 36px var(--k-000000aa); }
+.szp-menu-h { display: block; padding: 5px 6px; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8a90a0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.szp-menu-f { display: block; padding: 5px 6px 3px; border-top: 1px solid var(--k-1a1d25); margin-top: 3px; font: 8px 'Red Hat Mono', monospace; color: var(--t-575d6d); }
+.szp-menu > button { display: flex; width: 100%; align-items: center; gap: 7px; height: 24px; padding: 0 6px; border: none; border-radius: 3px; background: none; color: var(--t-c6cbd8); text-align: left; font: 9px 'Red Hat Mono', monospace; cursor: pointer; }
+.szp-menu > button:hover:not(:disabled) { background: var(--k-1a1d25); }
+.szp-menu > button:disabled { opacity: .45; cursor: default; }
+.szp-menu > button.on { background: var(--k-1a1d25); color: var(--t-e8eaf0); }
+.szp-menu > button.on::after { content: '✓'; margin-left: 4px; color: var(--t-7dd8ff); }
+.szp-menu > button i { flex: none; width: 9px; height: 9px; border-radius: 2px; }
+.szp-menu > button b { flex: none; font-weight: 800; }
+.szp-menu > button em { flex: 1; min-width: 0; font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.szp-menu > button small { flex: none; font-size: 8px; color: var(--t-575d6d); }

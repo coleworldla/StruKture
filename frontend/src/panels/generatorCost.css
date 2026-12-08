@@ -1,0 +1,6 @@
+/* GENERATOR [0.25.0] — the line naming the range (RANGE, SELECTION → RANGE, SECTION) and the export cost of a bound
+   lane beside the key count: grey, amber near the 400,000 a LightAct lane takes, red over it. */
+.gn-rname { color: var(--t-7dd8ff); letter-spacing: 0; }
+.gn-cost { color: var(--t-8a90a0); white-space: nowrap; }
+.gn-cost.near { color: var(--t-ffc94d); }
+.gn-cost.over { color: var(--t-ff5c33); }

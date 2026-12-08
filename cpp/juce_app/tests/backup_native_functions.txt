@@ -1,0 +1,203 @@
+# BACKUP STRUKTURE [0.43.0]: every native function and event listener cpp/juce_app/src/MainComponent.cpp registers, with what
+# it is to a STANDBY computer. Checked by tests/test_backup_coverage.cpp: a new registration must be classed here, and no
+# entry may be stale. name<TAB>class<TAB>note; classes: read, local, output-held (a gate G1-G4 holds it), refused-when-held
+# (G5: answers {ok:false, held:"standby"}), two-way (G5: the listening role), backup, file.
+strukture_diag	local	event: the page's boot and error diagnostics
+strukture_backup_out	backup	event: the page's BACKUP messages (pushes, publishes, file plans)
+saveProject	local	save dialog
+saveTextFile	local	save dialog
+saveBinaryFile	local	save dialog
+openProject	local	open dialog
+smpteFormat	read	pure
+pickFolder	local	dialog
+pickFile	local	dialog
+pickFiles	local	dialog
+readAudioFileInfo	read	file metadata
+registerAudioFile	file	the file route
+registerDataFile	file	the file route
+mcpStart	local	loopback gateway; page H3 refuses model writes on a STANDBY
+mcpStop	local	loopback gateway
+mcpStatus	read	status
+netAddresses	read	this computer's addresses
+netInterfaces	read	this computer's adapters
+ndiStatus	read	status
+ndiConnect	local	receive only
+ndiDisconnect	local	receive only
+ndiConfigure	local	receive only
+ndiStop	local	receive only
+lightactHelperStatus	read	status
+lightactJobCreate	local	a job folder
+lightactJobStart	refused-when-held	writes into LightAct (PUBLISH)
+lightactJobStatus	read	status
+lightactJobCancel	local	stops a local job
+lightactOpenProject	refused-when-held	starts LightAct
+notchLinkStart	two-way	TEST LIVE forced off while held
+notchLinkStop	two-way	TEST LIVE off
+notchLinkStatus	read	status
+notchLinkSetLanes	two-way	data for the Notch link; nothing flows while TEST LIVE is off
+notchLinkTransport	two-way	data for the Notch link; nothing flows while TEST LIVE is off
+notchHelperStatus	read	status
+notchJobCreate	local	a job folder
+notchJobStart	refused-when-held	PREPARE / BAKE / RENDER write Notch projects
+notchJobStatus	read	status
+notchJobCancel	local	stops a local job
+notchSaveAsset	refused-when-held	writes the StruKture Link node's loader
+unrealBridgeStart	two-way	TEST LIVE and the beacon forced off while held
+unrealBridgeStop	two-way	stops the bridge
+unrealBridgeStatus	read	status
+unrealBridgeSetLive	two-way	refused while held
+unrealBridgeSetInfo	two-way	the project name for Unreal
+unrealBridgeTransport	two-way	the playhead for Unreal; TEST LIVE off while held
+unrealBridgeSetLanes	two-way	lanes for Unreal
+unrealBridgeSetMoods	two-way	moods for Unreal
+unrealBridgeOfferAudio	two-way	audio offers for Unreal
+unrealBridgeRequest	refused-when-held	inspect / bake write to Unreal
+unrealBridgeTake	read	a stored answer
+unrealBridgeNewToken	local	the bridge token
+unrealBridgeSetToken	local	the bridge token
+unrealBridgeInterfaces	read	this computer's adapters
+unrealBridgeClock	read	the clock
+unrealBridgeClearLockouts	local	the bridge's lockouts
+shotzBridgeStart	two-way	the SHOTZ BRIDGE listens; a held computer serves mirror, never transport
+shotzBridgeStop	two-way	stops the SHOTZ BRIDGE
+shotzBridgeStatus	read	status
+shotzBridgeTransport	two-way	the playhead for SHOTZ (mirror while held)
+shotzBridgeSetShow	two-way	the set list notice for SHOTZ
+shotzBridgeSetInfo	two-way	the SHOTZ plugin's presence for SHOTZ
+shotzBridgeNewToken	local	the SHOTZ BRIDGE token
+shotzBridgeSetToken	local	the SHOTZ BRIDGE token
+shotzBridgeToken	local	the SHOTZ BRIDGE token for COPY and SHOW
+shotzBridgeClearLockouts	local	the SHOTZ BRIDGE's lockouts
+shotzBridgeClock	read	the clock
+packageCreateStart	local	writes a package file
+packageExtractStart	local	reads a package file
+packageJobStatus	read	status
+packageJobCancel	local	stops a local job
+packageList	read	a package's entries
+packageReadText	read	a package's manifest
+oscViewerStart	local	read-only viewer
+oscViewerStop	local	read-only viewer
+oscViewerStatus	read	status
+oscViewerPublish	local	read-only viewer
+mcpRespond	local	loopback gateway
+writeStemSourceFile	local	a local file
+startAudioAnalysis	local	local analysis
+getAudioAnalysisStatus	read	status
+cancelAudioAnalysis	local	local analysis
+startStemSeparation	local	local job
+startDemucsSeparation	local	local job
+getStemSeparationStatus	read	status
+getDemucsSeparationStatus	read	status
+cancelStemSeparation	local	local job
+cancelDemucsSeparation	local	local job
+startTimedTranscript	local	local job
+getTimedTranscriptStatus	read	status
+cancelTimedTranscript	local	local job
+listStemModels	read	local files
+revealProjectAssets	local	Explorer / Finder
+ensureProjectAssets	local	the asset home
+ensureSongAssetFolder	local	the asset home
+stemEngineStatus	read	status
+stemEngineCheck	local	the stem engine
+stemEngineInstall	local	the stem engine
+stemEngineInstallEarshot	local	earshot in the stem engine's Python (0.46.0; unclassed until 0.51.0)
+stemEngineCancel	local	the stem engine
+revealPath	local	Explorer / Finder
+fsReadText	read	a local file
+fsWriteText	local	a local file (the page queues writes into older song folders on a STANDBY)
+fsWriteBinary	local	a local file
+fsList	read	a local folder
+fsStat	read	a local file
+fsMkdir	local	a local folder
+fsRemove	local	a local file
+fsSha256	read	a local file
+cacheSongAudio	local	a local file
+renderLiveMix	local	a local job: renders a Live Set song to a WAV on this computer
+cancelLiveMix	local	local job
+fsSpecialPaths	read	this computer's paths
+fsVolumes	read	this computer's drives
+pickSaveFile	local	dialog
+setCurrentProject	local	this computer's state
+getCurrentProject	read	this computer's state
+setWindowTitle	local	the window (BACKUP adds its STANDBY prefix natively)
+setWorkspaces	local	the menu
+appInfo	read	the version
+machineLoad	read	this computer's CPU
+openUrl	local	the default browser
+setRecentProjects	local	the menu
+webRemoteStart	local	WEB REMOTE: the phone server; a phone's writes run through the page's MCP layer, which refuses them on a STANDBY (H3)
+webRemoteStop	local	WEB REMOTE
+webRemoteStatus	read	WEB REMOTE status
+webRemoteAccess	local	WEB REMOTE: VIEW ONLY / CONTROL
+webRemoteNewPin	local	WEB REMOTE: a new pairing PIN
+webRemotePublish	local	WEB REMOTE: the snapshot phones read
+webRemoteRespond	local	WEB REMOTE: the page's answer to a phone
+phoneAlert	local	PHONE ALERTS: a short text to the user's own ntfy topic, never the show; a STANDBY sends too
+httpGetText	read	GET only
+httpRequest	refused-when-held	any verb but GET / HEAD is refused while held
+oscSend	output-held	G1
+oscBatch	output-held	G1
+artnetDmx	output-held	G2
+oscOpenReceiver	local	receive only
+oscCloseReceiver	local	receive only
+oscListSenders	read	status
+oscSyncDestinations	local	pre-warms senders, sends nothing
+oscEngineConfigure	output-held	G1 (through OscRouter::send)
+oscEngineUpdate	output-held	G1 (through OscRouter::send)
+nativeEngineConfigure	output-held	G1 (through EngineRuntimeOsc)
+nativeEngineTransport	output-held	G1 (through EngineRuntimeOsc)
+nativeEngineSnapshot	read	status
+resolumeTimelineConnect	two-way	read-only connection to Arena
+resolumeTimelineSnapshot	read	status
+resolumeTimelineProgram	two-way	the baked program; the worker writes only while armed
+resolumeTimelineTransport	two-way	the clock anchor; the worker writes only while armed
+resolumeTimelineArm	refused-when-held	LIVE ON refused while held; adopt at a takeover
+resolumeTimelineDisconnect	two-way	read-only connection to Arena
+resolumeTimelineThumbnail	read	a thumbnail
+nativeAudioLoad	local	a local file
+nativeAudioTransport	refused-when-held	native playback (dormant)
+nativeAudioSnapshot	read	status
+listRealtimeAudioDevices	read	this computer's devices
+startRealtimeAudio	local	capture
+stopRealtimeAudio	local	capture
+getRealtimeAudioSnapshot	read	status
+realtimeMixFeatures	read	capture features
+essentiaLive	read	capture features
+essentiaSongStart	local	local analysis
+essentiaSongStatus	read	status
+essentiaSongCancel	local	local analysis
+timecodeConfigure	output-held	G3 / G4 / G5
+timecodeSnapshot	read	status
+timecodeSetEngine	output-held	G3
+timecodeSetShowLock	local	the TIMECODE panel's lock
+timecodeBackupExport	read	the TIMECODE panel's export (not BACKUP)
+timecodeBackupImport	output-held	the TIMECODE panel's import (not BACKUP); G3
+timecodeGeneratorControl	output-held	G3 / G4
+timecodeSeekEngine	output-held	G3 / G4
+timecodeLtcOut	output-held	G4
+timecodeLtcOutStatus	read	status
+timecodeLtcOutDevices	read	this computer's devices
+tcDeviceStatus	read	status
+tcDeviceInstall	local	the Mac's TC Out device
+timecodeListMtcDevices	read	this computer's devices
+timecodeScanProDJLink	two-way	G5: listen-only while held
+timecodeScanStageLinQ	two-way	G5: not started while held
+djLinkConfigure	two-way	G5: join and metadata forced off while held
+djLinkSnapshot	read	status
+djLinkTrackVisual	read	cached track
+djLinkTrackArt	read	cached track
+djLinkTrackCues	read	cached track
+djLinkSaveTrack	refused-when-held	DECK HISTORY > SAVE talks dbserver and NFS
+djLinkSaveStatus	read	status
+djLinkSaveCancel	local	stops a local job
+abletonLinkConfigure	two-way	G5: FOLLOW while held
+abletonLinkState	read	status
+abletonLinkLead	two-way	G5: never LEAD while held
+backupStatus	backup	read
+backupConfigure	backup	Settings only
+backupNewToken	backup	Settings only
+backupSetToken	backup	Settings only
+backupTakeOver	backup	Settings / the chip only; never the model
+backupInterfaces	backup	read
+backupClock	backup	read
+backupServe	backup	the file route, under <home>/Backup only

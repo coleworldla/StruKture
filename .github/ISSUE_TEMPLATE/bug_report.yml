@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in StruKture does not work as the user guide says it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. A security problem goes through the Security tab instead (see SECURITY.md), not here.
+  - type: input
+    id: version
+    attributes:
+      label: Version and build
+      description: Help › About StruKture › COPY VERSION, pasted here.
+      placeholder: StruKture 0.62.0 · build 207
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: From opening StruKture to the problem. A small project or song that shows it helps most (no audio you may not share).
+      placeholder: |
+        1. Open a project with …
+        2. In KEYFRAMES, …
+        3. …
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: The LOG
+      description: The LOG panel's lines around the problem — or, if StruKture did not start, COPY LOG on the start-up splash.
+      render: text
+  - type: textarea
+    id: rig
+    attributes:
+      label: Your rig
+      description: The Windows version, the audio device, and which outputs and bridges were on (OSC, MIDI, Art-Net, timecode, DECK SYNC, LightAct, Notch, Unreal, disguise, Resolume, SHOTZ, BACKUP …).
+    validations:
+      required: true
+  - type: checkboxes
+    id: latest
+    attributes:
+      label: Checks
+      options:
+        - label: I tried the latest release.
+        - label: I searched the open issues for this one.

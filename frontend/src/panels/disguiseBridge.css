@@ -1,0 +1,67 @@
+/* DISGUISE BRIDGE — lanes into disguise Designer: connect, link, live, follow, bake, plugin */
+.dg-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.dg-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.dg-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--k-575d6d); }
+.dg-dot.dg-ok { background: var(--k-6ee7b7); box-shadow: 0 0 6px var(--k-6ee7b7); }
+.dg-dot.dg-wait { background: var(--k-ffc94d); }
+.dg-dot.dg-bad { background: var(--k-f36f7c); }
+.dg-strip-text { flex: 1 1 260px; min-width: 0; }
+.dg-strip-song { color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+
+.dg-sec { display: flex; flex-direction: column; gap: 4px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; }
+.dg-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.dg-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); min-width: 74px; }
+.dg-dim { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); }
+.dg-ok-text { font: 9px 'Red Hat Mono', monospace; color: var(--t-6ee7b7); }
+.dg-warn { font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); }
+.dg-note { font: 9px 'Red Hat Mono', monospace; color: var(--t-7dd8ff); min-width: 0; }
+.dg-error { font: 9px 'Red Hat Mono', monospace; color: var(--t-f36f7c); padding: 4px 8px; background: var(--k-1a1015); border: 1px solid var(--k-3a1f27); border-radius: 4px; }
+.dg-name { font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+.dg-btn { background: var(--k-1c1f27); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+.dg-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.dg-btn:disabled { opacity: .45; cursor: default; }
+.dg-btn.pink { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.dg-btn.pink:hover:not(:disabled) { background: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.dg-btn.on { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.dg-btn.small { padding: 2px 6px; font-size: 7.5px; }
+.dg-seg { display: inline-flex; }
+.dg-seg .dg-btn { border-radius: 0; margin-left: -1px; }
+.dg-seg .dg-btn:first-child { border-radius: 3px 0 0 3px; margin-left: 0; }
+.dg-seg .dg-btn:last-child { border-radius: 0 3px 3px 0; }
+.dg-input, .dg-select, .dg-num { background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; }
+.dg-input { width: 120px; }
+.dg-select { max-width: 260px; }
+.dg-num { width: 56px; }
+.dg-opt { display: flex; align-items: center; gap: 4px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8b91a0); }
+
+.dg-binds { display: flex; flex-direction: column; gap: 1px; max-height: 300px; overflow-y: auto; }
+.dg-bind { display: flex; align-items: center; gap: 8px; padding: 2px 4px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); border-radius: 3px; min-width: 0; }
+.dg-bind:hover { background: var(--k-151720); }
+.dg-bind.bad { box-shadow: inset 2px 0 0 var(--k-f36f7c); }
+.dg-bind.bound { box-shadow: inset 2px 0 0 var(--k-ff4d8f); }
+.dg-lane { flex: 0 1 200px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); }
+.dg-arrow { color: var(--t-575d6d); }
+.dg-target { flex: 1 1 160px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-ff4d8f); }
+.dg-chip { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .06em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; color: var(--t-8b91a0); white-space: nowrap; }
+.dg-chip.warn { border-color: var(--k-6b5a2a); color: var(--t-ffc94d); }
+.dg-range { display: flex; align-items: center; gap: 2px; }
+.dg-rng { width: 46px; }
+
+.dg-picker { display: flex; flex-direction: column; gap: 4px; padding: 6px; margin: 2px 0 4px 20px; background: var(--k-0b0c10); border: 1px solid var(--k-262a35); border-radius: 4px; }
+.dg-pick-list { display: flex; flex-direction: column; gap: 1px; max-height: 240px; overflow-y: auto; }
+.dg-pick-layer { font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); padding: 4px 2px 1px; }
+.dg-pick { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 12px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); border-radius: 3px; cursor: pointer; }
+.dg-pick:hover { background: var(--k-151720); color: var(--t-7dd8ff); }
+.dg-pick.suggested { box-shadow: inset 2px 0 0 var(--k-7dd8ff); }
+.dg-pick-name { flex: 0 1 180px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-choices { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 0 2px 20px; }
+
+.dg-busy { display: flex; align-items: center; gap: 8px; background: var(--k-121318); border: 1px solid var(--k-ff4d8f55); border-radius: 6px; padding: 6px 10px; }
+.dg-bar { flex: 1; height: 6px; background: var(--k-1c1f27); border-radius: 3px; overflow: hidden; min-width: 60px; }
+.dg-bar > div { height: 100%; background: var(--k-ff4d8f); transition: width .15s; }
+.dg-pct { font: 800 11px 'Red Hat Mono', monospace; color: var(--t-ff4d8f); min-width: 42px; text-align: right; }
+.dg-report { padding: 4px 8px; background: var(--k-0b0c10); border-left: 2px solid var(--k-6ee7b7); border-radius: 0 4px 4px 0; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); display: flex; flex-direction: column; gap: 1px; }
+.dg-report.bad { border-left-color: var(--k-f36f7c); color: var(--t-f3a7ae); }
+.dg-report-line { color: var(--t-8b91a0); }
+.dg-help { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); line-height: 1.5; padding: 2px 2px 4px; }

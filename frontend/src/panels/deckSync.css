@@ -1,0 +1,60 @@
+/* DECK SYNC — Pro DJ Link decks and the rekordbox links of the set list */
+.ds-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; overflow-y: auto; }
+.ds-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 7px 10px; }
+.ds-mode { background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; }
+.ds-trim { display: flex; align-items: center; gap: 4px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8b91a0); }
+.ds-trim input { width: 52px; background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; }
+.ds-status { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); padding: 0 2px; line-height: 1.5; }
+.ds-net { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; background: var(--k-0f1015); border: 1px dashed var(--k-262a35); border-radius: 6px; padding: 7px 10px; }
+.ds-opt { display: flex; align-items: center; gap: 6px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8b91a0); }
+.ds-opt select { background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; max-width: 220px; }
+
+.ds-deck { display: flex; align-items: center; gap: 10px; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 7px 10px; }
+.ds-deck.following { border-color: var(--k-6ee7b7); box-shadow: inset 3px 0 0 var(--k-6ee7b7); }
+.ds-player { width: 26px; height: 26px; border-radius: 5px; background: var(--k-1c1f27); color: var(--t-e8eaf0); display: grid; place-items: center; font: 800 13px 'Red Hat Mono', monospace; flex: none; }
+.ds-deck.following .ds-player { background: var(--k-6ee7b7); color: var(--t-0b0c0f); }
+.ds-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ds-line1, .ds-line2 { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ds-chip { height: auto; width: auto; line-height: 1.4; font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 1px 4px; color: var(--t-575d6d); flex: none; }
+.ds-chip.ds-chip-play { background: var(--k-6ee7b7); border-color: var(--k-6ee7b7); color: var(--t-0b0c0f); }
+.ds-chip.ds-chip-air { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.ds-chip.ds-chip-master { background: var(--k-ffc94d); border-color: var(--k-ffc94d); color: var(--t-0b0c0f); }
+.ds-track { font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ds-line2 { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); flex-wrap: wrap; row-gap: 2px; }
+.ds-line2 > span { white-space: nowrap; }
+.ds-pos { color: var(--t-7dd8ff); font-weight: 700; }
+.ds-timing { border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; font-size: 7.5px; letter-spacing: .08em; }
+.ds-name { color: var(--t-575d6d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-song { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; flex: none; max-width: 40%; }
+.ds-matched { font: 600 9.5px 'Red Hat Display', sans-serif; color: var(--t-6ee7b7); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.ds-unmatched { font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); }
+.ds-link { background: var(--k-0d0e12); color: var(--t-8b91a0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; padding: 1px 3px; max-width: 160px; }
+
+.ds-links { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
+.ds-links-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0; }
+.ds-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); margin-right: 4px; }
+.ds-btn { background: var(--k-1c1f27); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; padding: 3px 7px; cursor: pointer; }
+.ds-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.ds-btn:disabled { opacity: .45; cursor: default; }
+.ds-note { font: 9px 'Red Hat Mono', monospace; color: var(--t-7dd8ff); padding: 0 2px; }
+.ds-link-row { display: flex; align-items: center; gap: 8px; font: 9.5px 'Red Hat Display', sans-serif; padding: 3px 6px; border-radius: 4px; background: var(--k-0f1015); min-width: 0; }
+.ds-link-row.active { box-shadow: inset 2px 0 0 var(--k-ff4d8f); }
+.ds-link-song { color: var(--t-e8eaf0); flex: 0 1 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-link-rb { color: var(--t-6ee7b7); flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds-link-none { color: var(--t-575d6d); flex: 1; font-family: 'Red Hat Mono', monospace; font-size: 8.5px; }
+.ds-x { background: none; border: none; color: var(--t-575d6d); cursor: pointer; font-size: 10px; padding: 0 3px; }
+.ds-x:hover { color: var(--t-f36f7c); }
+
+/* MIX — listening to the DJ's mix */
+.ds-mix { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; }
+.ds-warn { color: var(--t-ffc94d); }
+.ds-mixtest { display: flex; flex-direction: column; gap: 2px; padding: 2px 0; }
+.ds-mixtest-line { font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); padding: 0 2px; line-height: 1.5; }
+.ds-deck.ds-heard .ds-player { font-size: 8px; letter-spacing: .04em; }
+.ds-chip.ds-chip-heard { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+
+/* ABLETON LINK — the session's bar, beat by beat */
+.ds-linkbeat { display: flex; gap: 3px; align-items: center; }
+.ds-linkbeat i { display: block; width: 9px; height: 9px; border: 1px solid var(--k-262a35); border-radius: 2px; }
+.ds-linkbeat i.on { background: var(--k-6ee7b7); border-color: var(--k-6ee7b7); }
+.ds-linkbeat i:first-child.on { background: var(--k-ffc94d); border-color: var(--k-ffc94d); }

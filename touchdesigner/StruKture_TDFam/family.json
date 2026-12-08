@@ -1,0 +1,12 @@
+{
+  "family": "StruKture",
+  "display_name": "StruKture",
+  "version": "0.1.0",
+  "summary": "TouchDesigner operator family for StruKture sync, mapping, event routing, and projector-safe output.",
+  "doc_url": "https://example.local/strukture/docs",
+  "support_url": "https://example.local/strukture/support",
+  "color": [0.0, 0.85, 1.0],
+  "operators": [
+    "STRUKTURE_Sync"
+  ]
+}

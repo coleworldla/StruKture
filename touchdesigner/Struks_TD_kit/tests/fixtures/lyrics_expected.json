@@ -1,0 +1,18 @@
+{
+  "about": "What a lyric reader shows at song second t for lyrics_words.csv (StruKture's words CSV, written by the app's lyricsCsv), with preroll 1 s and hold 1 s; live_text is the line only while it is sung, from its first word to the end of its last [0.48.1]. Checked against Notch's StruKture Lyrics.js (frontend/src/engine/notchLyricsRuntime.test.ts) and the TD kit's strukture_lyrics.py (tests/test_strukture_lyrics.py).",
+  "preroll": 1.0,
+  "hold": 1.0,
+  "states": [
+    { "t": 5.0, "why": "before the first line's preroll", "line": 0, "word": 0, "line_text": "", "line_so_far": "", "word_text": "", "next_text": "Hello, world", "word_progress": 0, "line_progress": 0, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 9.5, "why": "the first line's preroll: shown, nothing sung yet", "line": 1, "word": 0, "line_text": "Hello, world", "line_so_far": "", "word_text": "", "next_text": "Say \"hi\" now", "word_progress": 0, "line_progress": 0, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 10.25, "why": "halfway through the first word", "line": 1, "word": 1, "line_text": "Hello, world", "line_so_far": "Hello,", "word_text": "Hello,", "next_text": "Say \"hi\" now", "word_progress": 0.5, "line_progress": 0.125, "sung": 1, "live_text": "Hello, world", "live": 1 },
+    { "t": 10.55, "why": "between two words of a line", "line": 1, "word": 0, "line_text": "Hello, world", "line_so_far": "Hello,", "word_text": "", "next_text": "Say \"hi\" now", "word_progress": 0, "line_progress": 0.275, "sung": 0, "live_text": "Hello, world", "live": 1 },
+    { "t": 11.3, "why": "halfway through the last word", "line": 1, "word": 2, "line_text": "Hello, world", "line_so_far": "Hello, world", "word_text": "world", "next_text": "Say \"hi\" now", "word_progress": 0.5, "line_progress": 0.65, "sung": 1, "live_text": "Hello, world", "live": 1 },
+    { "t": 12.4, "why": "held after the line, the next one not due yet", "line": 1, "word": 0, "line_text": "Hello, world", "line_so_far": "Hello, world", "word_text": "", "next_text": "Say \"hi\" now", "word_progress": 0, "line_progress": 1, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 12.5, "why": "the next line's preroll wins over the hold", "line": 2, "word": 0, "line_text": "Say \"hi\" now", "line_so_far": "", "word_text": "", "next_text": "Last line", "word_progress": 0, "line_progress": 0, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 14.2, "why": "a quoted word", "line": 2, "word": 4, "line_text": "Say \"hi\" now", "line_so_far": "Say \"hi\"", "word_text": "\"hi\"", "next_text": "Last line", "word_progress": 0.5, "line_progress": 0.4666667, "sung": 1, "live_text": "Say \"hi\" now", "live": 1 },
+    { "t": 16.5, "why": "a long gap: nothing on show, the coming line as next", "line": 0, "word": 0, "line_text": "", "line_so_far": "", "word_text": "", "next_text": "Last line", "word_progress": 0, "line_progress": 0, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 21.5, "why": "the last line held", "line": 3, "word": 0, "line_text": "Last line", "line_so_far": "Last line", "word_text": "", "next_text": "", "word_progress": 0, "line_progress": 1, "sung": 0, "live_text": "", "live": 0 },
+    { "t": 30.0, "why": "after everything", "line": 0, "word": 0, "line_text": "", "line_so_far": "", "word_text": "", "next_text": "", "word_progress": 0, "line_progress": 0, "sung": 0, "live_text": "", "live": 0 }
+  ]
+}

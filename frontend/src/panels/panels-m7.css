@@ -1,0 +1,59 @@
+/* TIMELINE section strip editing */
+.tl-sec.movable { cursor: grab; }
+.tl-sec.dragging { cursor: grabbing; box-shadow: inset 0 0 0 1px var(--k-e8eaf080); }
+.tl-sec:hover { box-shadow: inset 0 0 0 1px var(--k-e8eaf040); }
+.tl-sec:focus-visible { outline: 1px solid var(--k-7dd8ff); outline-offset: -2px; }
+.tl-sechandle { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 2; touch-action: none; }
+.tl-sechandle.start { left: 0; }
+.tl-sechandle.end { right: 0; }
+.tl-sechandle::after { content: ''; position: absolute; top: 7px; bottom: 7px; left: 3px; border-left: 1px solid var(--k-e8eaf050); }
+.tl-sechandle:hover { background: var(--k-7dd8ff44); }
+.tl-sechandle:hover::after { border-color: var(--k-e8eaf0); }
+.tl-sectools { width: 110px; flex: none; display: grid; place-items: center; border-right: 1px solid var(--k-1c1f27); box-sizing: border-box; }
+.tl-secsnap { font: 8px 'Red Hat Mono', monospace; letter-spacing: .03em; border: 1px solid var(--k-343947); border-radius: 3px; padding: 3px 7px; background: var(--k-14161c); color: var(--t-8a90a0); cursor: pointer; }
+.tl-secsnap.on { color: var(--t-7dd8ff); border-color: var(--k-7dd8ff70); background: var(--k-7dd8ff14); }
+.tl-secsnap:focus-visible { outline: 1px solid var(--k-7dd8ff); outline-offset: 2px; }
+.tl-secfeedback { position: absolute; right: 4px; top: calc(100% + 4px); max-width: calc(100% - 8px); z-index: 5; pointer-events: none; padding: 6px 9px; border: 1px solid var(--k-7dd8ff80); border-radius: 4px; background: var(--k-10141ff5); box-shadow: 0 4px 14px var(--k-00000088); color: var(--t-e8eaf0); font: 10px 'Red Hat Mono', monospace; overflow-wrap: anywhere; }
+.tl-secfeedback span { display: block; margin-top: 3px; color: var(--t-8a90a0); font-size: 8px; }
+.tl-secedit { width: 100%; min-width: 0; background: var(--k-0b0c0f); border: 1px solid var(--k-ff4d8f); border-radius: 3px; padding: 0 3px; font-weight: 700; font-size: 9.5px; font-family: Manrope, sans-serif; outline: none; }
+
+/* SECTIONS editor (floating) */
+.sec-editor { position: absolute; width: 380px; max-height: 72%; z-index: 60; background: var(--k-0e0f13); border: 1px solid var(--k-262a35); border-radius: 8px; box-shadow: 0 14px 36px var(--k-000000aa); display: flex; flex-direction: column; overflow: hidden; }
+.sec-hd { flex: none; height: 28px; display: flex; align-items: center; gap: 7px; padding: 0 8px; background: var(--k-14161c); border-bottom: 1px solid var(--k-1c1f27); cursor: grab; }
+.sec-grip { color: var(--t-575d6d); font-size: 10px; letter-spacing: 2px; }
+.sec-title { font-weight: 800; font-size: 10px; letter-spacing: .12em; }
+.sec-cap { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-575d6d); }
+.sec-x { width: 19px; height: 19px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--t-8a90a0); font-size: 10px; }
+.sec-x:hover { background: var(--k-262a35); color: var(--t-e8eaf0); }
+.sec-rows { flex: 1; min-height: 0; overflow-y: auto; }
+.sec-row { display: flex; align-items: center; gap: 5px; padding: 5px 8px; border-bottom: 1px solid var(--k-14161c); }
+.sec-row.on { background: var(--k-171922); }
+.sec-num { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-575d6d); width: 18px; flex: none; cursor: pointer; }
+.sec-num:hover { color: var(--t-e8eaf0); }
+.sec-sw { width: 10px; height: 10px; border-radius: 2px; flex: none; cursor: pointer; }
+.sec-name { flex: 1; min-width: 0; font-weight: 700; font-size: 10px; font-family: Manrope, sans-serif; background: transparent; border: none; border-bottom: 1px solid transparent; outline: none; padding: 1px 0; }
+.sec-name:hover { border-bottom-color: var(--k-3a3f4d); }
+.sec-name:focus { border-bottom-color: var(--k-ff4d8f); }
+.sec-time { width: 54px; flex: none; background: var(--k-1a1d25); color: var(--t-c6cbd8); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 2px 4px; font-family: 'Red Hat Mono', monospace; font-size: 8.5px; outline: none; text-align: center; }
+.sec-time:disabled { color: var(--t-575d6d); background: transparent; border-color: transparent; }
+.sec-time:focus { border-color: var(--k-ff4d8f); }
+.sec-arrow { color: var(--t-3a3f4d); font-size: 9px; flex: none; }
+.sec-btn { width: 18px; height: 18px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--t-8a90a0); border: 1px solid var(--k-262a35); font-size: 10px; flex: none; }
+.sec-btn:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.sec-btn.del:hover { color: var(--t-f36f7c); border-color: var(--k-f36f7c66); }
+.sec-btn.off { opacity: .3; pointer-events: none; }
+.sec-empty { padding: 18px; text-align: center; font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-575d6d); }
+.sec-ft { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 8px; border-top: 1px solid var(--k-1c1f27); background: var(--k-121318); }
+.sec-hint { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); white-space: nowrap; }
+
+/* right-click section menu */
+.sec-menu { position: absolute; z-index: 80; min-width: 168px; background: var(--k-0e0f13); border: 1px solid var(--k-262a35); border-radius: 6px; padding: 4px; box-shadow: 0 14px 36px var(--k-000000aa); }
+.sec-mtitle { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px 6px; font-weight: 800; font-size: 10px; letter-spacing: .06em; border-bottom: 1px solid var(--k-1c1f27); margin-bottom: 3px; }
+.sec-mtitle span { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); font-weight: 400; letter-spacing: 0; }
+.sec-swatches { display: flex; gap: 4px; padding: 4px 8px 6px; }
+.sec-swatch { width: 12px; height: 12px; border-radius: 3px; cursor: pointer; }
+.sec-mitem { padding: 5px 8px; font-size: 9.5px; color: var(--t-c6cbd8); cursor: pointer; border-radius: 4px; white-space: nowrap; }
+.sec-mitem:hover { background: var(--k-1a1d25); color: var(--t-e8eaf0); }
+.sec-mitem.del:hover { color: var(--t-f36f7c); }
+.sec-mitem.off { color: var(--t-575d6d); cursor: default; }
+.sec-mitem.off:hover { background: transparent; color: var(--t-575d6d); }

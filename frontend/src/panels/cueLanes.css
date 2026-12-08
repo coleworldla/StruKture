@@ -1,0 +1,37 @@
+/* CUE LANES [0.59.0]: the song's waveform on top, then a lane a cue type — its name (a button: drop a cue), its key and
+   count on the left, its cues along the song on the right. One playhead through all of it. Its classes are cln-, not cl-:
+   cl- is CURVE LAB's, and 0.59.0's .cl-body turned CURVE LAB's row into a column (0.59.1, theme/cssClassOwners.test.ts) */
+.cln-body { flex: 1; min-height: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 6px; }
+.cln-empty { font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-575d6d); padding: 12px 4px; }
+.cln-area { position: relative; display: flex; flex-direction: column; border: 1px solid var(--k-1c1f27); border-radius: 6px; overflow: hidden; background: var(--k-121318); }
+.cln-row { display: flex; align-items: stretch; min-height: 22px; border-top: 1px solid var(--k-14161c); }
+.cln-row:first-child { border-top: 0; }
+.cln-side { width: 132px; flex: none; box-sizing: border-box; display: flex; align-items: center; gap: 6px; padding: 0 7px; background: var(--k-14161c); border-right: 1px solid var(--k-1c1f27); cursor: pointer; min-width: 0; }
+.cln-side:hover { background: var(--k-171922); }
+.cln-songside { cursor: default; }
+.cln-songside:hover { background: var(--k-14161c); }
+.cln-song { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-575d6d); }
+.cln-dot { width: 7px; height: 7px; border-radius: 2px; flex: none; }
+.cln-name { flex: 1; font-weight: 700; font-size: 9px; letter-spacing: .06em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.cln-n { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); flex: none; }
+.cln-key { font-family: 'Red Hat Mono', monospace; font-size: 8px; font-weight: 700; color: var(--t-c6cbd8); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; flex: none; }
+.cln-x { font-size: 8.5px; color: var(--t-575d6d); flex: none; padding: 0 1px; }
+.cln-x:hover { color: var(--t-e8eaf0); }
+.cln-track { position: relative; flex: 1; min-width: 0; }
+.cln-wave { height: 34px; cursor: pointer; }
+.cln-wave canvas { width: 100%; height: 34px; display: block; }
+.cln-cue { position: absolute; top: 2px; bottom: 2px; box-sizing: border-box; display: flex; align-items: center; border-left: 2px solid var(--k-a8aec0); border-radius: 0 3px 3px 0; padding: 0 0 0 4px; cursor: grab; white-space: nowrap; max-width: 100%; }
+.cln-cue.long { overflow: hidden; }
+.cln-cue.sel { outline: 1px solid var(--k-e8eaf0); outline-offset: -1px; }
+.cln-cue:hover { z-index: 2; }
+.cln-cuename { font-family: 'Red Hat Mono', monospace; font-size: 8px; font-weight: 700; pointer-events: none; overflow: hidden; text-overflow: ellipsis; }
+.cln-len { width: 7px; align-self: stretch; flex: none; cursor: ew-resize; margin-left: 3px; }
+.cln-cue.long .cln-len { position: absolute; right: 0; top: 0; bottom: 0; margin: 0; }
+.cln-cue:hover .cln-len { background: var(--k-3a3f4d); }
+.cln-phwrap { position: absolute; top: 0; bottom: 0; left: 132px; right: 0; pointer-events: none; }
+.cln-foot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cln-addtype { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.cln-typename { background: var(--k-1a1d25); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 3px 6px; font-family: 'Red Hat Mono', monospace; font-size: 9px; outline: none; width: 150px; }
+.cln-sw { width: 12px; height: 12px; border-radius: 3px; cursor: pointer; flex: none; border: 1px solid transparent; }
+.cln-sw.on { border-color: var(--k-e8eaf0); }
+.cln-why { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-ffc94d); }

@@ -1,0 +1,87 @@
+/* UNREAL BRIDGE [0.41.0] — Unreal Engine follows the lanes over the network: connection, test live, bindings, create lanes, bake */
+.ub-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.ub-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.ub-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--k-575d6d); }
+.ub-dot.ub-ok { background: var(--k-6ee7b7); box-shadow: 0 0 6px var(--k-6ee7b7); }
+.ub-dot.ub-wait { background: var(--k-ffc94d); }
+.ub-dot.ub-bad { background: var(--k-f36f7c); }
+.ub-strip-text { flex: 1 1 260px; min-width: 0; }
+.ub-strip-song { color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+
+.ub-sec { display: flex; flex-direction: column; gap: 4px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; transition: box-shadow .3s; }
+.ub-sec.ub-dim { padding: 10px; }
+.ub-flash { box-shadow: inset 0 0 0 1px var(--k-ff4d8f); }
+.ub-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.ub-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); }
+.ub-path { font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; max-width: 50%; }
+.ub-dim { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); }
+.ub-ok { font: 9px 'Red Hat Mono', monospace; color: var(--t-6ee7b7); }
+.ub-warn { font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); }
+.ub-note { font: 9px 'Red Hat Mono', monospace; color: var(--t-7dd8ff); min-width: 0; line-height: 1.5; }
+.ub-error { font: 9px 'Red Hat Mono', monospace; color: var(--t-f36f7c); padding: 4px 8px; background: var(--k-1a1015); border: 1px solid var(--k-3a1f27); border-radius: 4px; }
+
+.ub-btn { background: var(--k-1c1f27); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+.ub-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.ub-btn:disabled { opacity: .45; cursor: default; }
+.ub-btn.pink { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.ub-btn.pink:hover:not(:disabled) { background: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.ub-btn.small { padding: 2px 6px; font-size: 7.5px; }
+.ub-select, .ub-search, .ub-num, .ub-text { background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; }
+.ub-select { max-width: 220px; }
+.ub-search { flex: 1 1 160px; min-width: 100px; }
+.ub-num { width: 52px; }
+.ub-rng { width: 44px; }
+.ub-text { width: 200px; }
+.ub-opt { display: flex; align-items: center; gap: 4px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-8b91a0); }
+
+.ub-chip { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .06em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; color: var(--t-8b91a0); white-space: nowrap; }
+.ub-chip.ok { border-color: var(--k-2a5f4a); color: var(--t-6ee7b7); }
+.ub-chip.bad { border-color: var(--k-3a1f27); color: var(--t-f36f7c); }
+.ub-chip.warn { border-color: var(--k-6b5a2a); color: var(--t-ffc94d); }
+.ub-chip.fake { border-color: var(--k-6b5a2a); color: var(--t-ffc94d); }
+
+.ub-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 2px 10px; }
+.ub-cell { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.ub-k { font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-575d6d); flex: none; }
+.ub-v { font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.ub-v.ok { color: var(--t-6ee7b7); }
+.ub-v.wait { color: var(--t-ffc94d); }
+.ub-v.bad { color: var(--t-f36f7c); }
+
+.ub-moods { background: var(--k-1a1610); border: 1px solid var(--k-6b5a2a); color: var(--t-ffc94d); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; }
+.ub-live-line { flex: 1 1 260px; min-width: 0; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+
+.ub-table { width: 100%; border-collapse: collapse; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.ub-table th { text-align: left; font: 800 7.5px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-575d6d); padding: 2px 4px; border-bottom: 1px solid var(--k-1c1f27); }
+.ub-table td { padding: 2px 4px; border-bottom: 1px solid var(--k-16181f); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.ub-table tr.grouped td:first-child { box-shadow: inset 2px 0 0 var(--k-b48cff); }
+.ub-lane { background: none; border: none; padding: 0; font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-ff4d8f); cursor: pointer; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ub-lane:hover { text-decoration: underline; }
+
+.ub-props { display: flex; flex-direction: column; gap: 2px; max-height: 320px; overflow-y: auto; }
+.ub-actor-head { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 3px 4px; border-radius: 3px; }
+.ub-actor-head:hover { background: var(--k-151720); }
+.ub-caret { color: var(--t-575d6d); font-size: 9px; width: 9px; }
+.ub-actor-name { font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); }
+.ub-prop { display: flex; align-items: center; gap: 8px; padding: 2px 4px 2px 22px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); min-width: 0; border-radius: 3px; }
+.ub-prop.bound { box-shadow: inset 2px 0 0 var(--k-ff4d8f); }
+.ub-prop input { margin: 0; }
+.ub-pname { flex: 0 1 220px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: 'Red Hat Display', sans-serif; font-size: 10px; color: var(--t-e8eaf0); }
+.ub-pval { width: 80px; text-align: right; color: var(--t-7dd8ff); }
+.ub-prange { width: 90px; color: var(--t-8b91a0); }
+.ub-prange.edit { width: auto; display: flex; align-items: center; gap: 2px; }
+.ub-plane { color: var(--t-ff4d8f); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
+
+.ub-busy { display: flex; align-items: center; gap: 8px; background: var(--k-121318); border: 1px solid var(--k-ff4d8f55); border-radius: 6px; padding: 6px 10px; }
+.ub-bar { flex: 1; height: 6px; background: var(--k-1c1f27); border-radius: 3px; overflow: hidden; min-width: 60px; }
+.ub-bar > div { height: 100%; background: var(--k-ff4d8f); transition: width .15s; }
+.ub-pct { font: 800 11px 'Red Hat Mono', monospace; color: var(--t-ff4d8f); min-width: 42px; text-align: right; }
+.ub-confirm { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-1a1610); border: 1px solid var(--k-6b5a2a); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); }
+.ub-report { padding: 4px 8px; background: var(--k-0b0c10); border-left: 2px solid var(--k-6ee7b7); border-radius: 0 4px 4px 0; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); display: flex; flex-direction: column; gap: 1px; align-items: flex-start; }
+.ub-report.bad { border-left-color: var(--k-f36f7c); color: var(--t-f3a7ae); }
+.ub-report-head { color: var(--t-e8eaf0); }
+.ub-report-line { color: var(--t-8b91a0); }
+.ub-report-note { color: var(--t-ffc94d); }
+.ub-stamp { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); }
+.ub-stamp.stale { color: var(--t-ffc94d); }
+.ub-help { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); line-height: 1.5; padding: 2px 2px 4px; }

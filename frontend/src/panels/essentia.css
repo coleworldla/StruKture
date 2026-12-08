@@ -1,0 +1,71 @@
+/* ESSENTIA — Essentia's audio features, live from the capture and per song */
+.ess-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.ess-strip { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 5px 8px; }
+.ess-listen { display: flex; align-items: center; gap: 5px; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-8b91a0); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 2px 7px; cursor: pointer; margin-left: 6px; }
+.ess-listen:hover { border-color: var(--k-3a3f4d); color: var(--t-e8eaf0); }
+.ess-listen.on { border-color: var(--k-6ee7b7); color: var(--t-6ee7b7); }
+.ess-status { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.ess-credit { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-575d6d); white-space: nowrap; }
+
+.ess-sec { display: flex; flex-direction: column; gap: 5px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; }
+.ess-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
+.ess-h { font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); }
+.ess-dim { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); }
+.ess-song { font: 600 10.5px 'Red Hat Display', sans-serif; color: var(--t-7dd8ff); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 45%; }
+.ess-field { display: flex; align-items: center; gap: 4px; margin-right: 6px; }
+.ess-field em { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); font-style: normal; }
+.ess-field input[type="range"] { width: 90px; accent-color: var(--k-ff4d8f); }
+.ess-field .nb-num { width: 46px; }
+
+.ess-progress { position: relative; flex: 1 1 160px; min-width: 100px; height: 14px; background: var(--k-0b0c10); border: 1px solid var(--k-262a35); border-radius: 3px; overflow: hidden; }
+.ess-progress-fill { position: absolute; inset: 0 auto 0 0; background: var(--k-ff4d8f); opacity: .55; }
+.ess-progress em { position: relative; font: 700 8.5px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); font-style: normal; padding-left: 6px; line-height: 14px; }
+
+.ess-facts { gap: 14px; }
+.ess-facts > span { font: 700 12px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); white-space: nowrap; }
+.ess-facts em { font-style: normal; font-size: 8px; color: var(--t-8b91a0); letter-spacing: .08em; }
+.ess-facts i { font-style: normal; font-size: 8.5px; color: var(--t-575d6d); }
+
+.ess-curves { display: flex; flex-direction: column; gap: 4px; }
+.ess-song-canvas { width: 100%; height: 86px; display: block; border-radius: 4px; cursor: pointer; }
+
+.ess-spec-row { display: flex; gap: 6px; min-width: 0; }
+.ess-spec { flex: 1 1 auto; min-width: 0; height: 74px; border: 1px solid var(--k-1c1f27); border-radius: 4px; overflow: hidden; }
+.ess-spec canvas { width: 100%; height: 100%; display: block; }
+.ess-spec-gap { flex: 1 1 auto; }
+.ess-chroma { flex: none; display: grid; grid-template-columns: repeat(6, 22px); grid-auto-rows: 35px; gap: 3px; }
+.ess-cell { --v: 0; --h: 0; position: relative; border-radius: 3px; border: 1px solid var(--k-1c1f27); background: hsl(var(--h), 70%, calc(10% + var(--v) * 48%)); display: flex; align-items: flex-end; justify-content: center; }
+/* the cells' colour is worked out here, not a token: each skin has its own lightness ramp [0.36.0] */
+:root[data-skin="midday"] .ess-cell { background: hsl(var(--h), 55%, calc(78% - var(--v) * 40%)); }
+:root[data-skin="light"] .ess-cell { background: hsl(var(--h), 70%, calc(93% - var(--v) * 45%)); }
+.ess-cell span { font: 700 7.5px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); padding-bottom: 2px; text-shadow: 0 0 3px var(--k-000000); }
+.ess-cell.tonic { border-color: var(--k-e8eaf0); box-shadow: 0 0 0 1px var(--k-e8eaf0); }
+
+.ess-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 6px; }
+.ess-group { display: flex; flex-direction: column; gap: 2px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 5px 7px; }
+.ess-gh { font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .14em; color: var(--t-8b91a0); margin-bottom: 2px; }
+.ess-meter { display: grid; grid-template-columns: 92px 1fr 64px; align-items: center; gap: 6px; height: 14px; }
+.ess-label { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .06em; color: var(--t-c9ccd6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ess-track { position: relative; height: 6px; background: var(--k-181a21); border-radius: 3px; overflow: hidden; }
+.ess-fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; }
+.ess-val { font: 600 8.5px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); text-align: right; white-space: nowrap; overflow: hidden; }
+
+/* the decks and what ESSENTIA knows of their songs [0.35.1] */
+.ess-decks { gap: 8px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 4px 8px; }
+.ess-deck { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 340px; }
+.ess-deck b { color: var(--t-8b91a0); font-weight: 800; margin-right: 2px; }
+.ess-deck.ok { color: var(--t-6ee7b7); }
+.ess-deck.todo { color: var(--t-ffc94d); }
+.ess-deck.player { color: var(--t-7dd8ff); }
+
+/* DECKS: each deck's Essentia sources, from ESSENTIA or the player [0.35.5] */
+.ess-deckgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px; }
+.ess-deckhead { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.ess-deckhead b { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-e8eaf0); white-space: nowrap; }
+.ess-src { font: 800 7px 'Red Hat Mono', monospace; letter-spacing: .1em; border: 1px solid currentColor; border-radius: 3px; padding: 0 4px; line-height: 11px; white-space: nowrap; }
+.ess-src.essentia { color: var(--t-6ee7b7); }
+.ess-src.player { color: var(--t-7dd8ff); }
+.ess-src.none { color: var(--t-575d6d); }
+.ess-decktrack { flex: 1; min-width: 0; font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ess-deckfacts { font: 700 10px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); white-space: pre; margin: 1px 0 3px; }
+.ess-meter.none { opacity: .3; }

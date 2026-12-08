@@ -1,0 +1,8 @@
+/* LIVE ANALYSIS */
+.lv-src { max-width: 190px; background: var(--k-1a1d25); color: var(--t-c6cbd8); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 2px 5px; font-family: 'Red Hat Mono', monospace; font-size: 9px; outline: none; flex: none; }
+
+/* ROUTING auto-name */
+.rt-addr { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.rt-addr input { flex: 1; min-width: 0; }
+.rt-auto { flex: none; width: 14px; height: 14px; display: grid; place-items: center; border-radius: 3px; font-size: 10px; color: var(--t-575d6d); cursor: pointer; }
+.rt-auto:hover { color: var(--t-ff4d8f); background: var(--k-1a1d25); }

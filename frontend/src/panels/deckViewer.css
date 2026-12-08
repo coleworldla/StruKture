@@ -1,0 +1,120 @@
+/* DECK VIEWER — the decks on the Pro DJ Link network, live */
+.dv-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; overflow-y: auto; }
+.dv-bar { display: flex; align-items: center; gap: 6px; }
+.dv-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); margin-right: 2px; }
+.dv-status { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
+.dv-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font: 10px 'Red Hat Display', sans-serif; color: var(--t-8b91a0); line-height: 1.5; padding: 10px; background: var(--k-0f1015); border: 1px dashed var(--k-262a35); border-radius: 6px; }
+.dv-deck { display: flex; flex-direction: column; gap: 4px; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 7px 9px; }
+.dv-deck.following { border-color: var(--k-6ee7b7); box-shadow: inset 3px 0 0 var(--k-6ee7b7); }
+.dv-head { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.dv-num { width: 22px; height: 22px; border-radius: 4px; background: var(--k-1c1f27); color: var(--t-e8eaf0); display: grid; place-items: center; font: 800 12px 'Red Hat Mono', monospace; flex: none; }
+.dv-deck.following .dv-num { background: var(--k-6ee7b7); color: var(--t-0b0c0f); }
+.dv-chip { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 1px 4px; color: var(--t-575d6d); flex: none; line-height: 1.4; }
+.dv-chip.dv-on-play { background: var(--k-6ee7b7); border-color: var(--k-6ee7b7); color: var(--t-0b0c0f); }
+.dv-chip.dv-on-air { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.dv-chip.dv-on-master { background: var(--k-ffc94d); border-color: var(--k-ffc94d); color: var(--t-0b0c0f); }
+.dv-title { flex: 1; min-width: 0; font: 600 10.5px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-stat { font: 700 10px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); white-space: nowrap; flex: none; }
+.dv-stat em { font-style: normal; font-size: 7.5px; color: var(--t-8b91a0); letter-spacing: .08em; }
+.dv-scroll { width: 100%; height: 88px; display: block; border-radius: 4px; }
+.dv-foot { display: flex; align-items: center; gap: 8px; }
+.dv-over { flex: 1; min-width: 0; height: 28px; display: block; border-radius: 3px; }
+.dv-time, .dv-remain { font: 700 11px 'Red Hat Mono', monospace; color: var(--t-7dd8ff); width: 64px; flex: none; }
+.dv-remain { color: var(--t-8b91a0); text-align: right; }
+.dv-sub { display: flex; align-items: center; gap: 10px; font: 8.5px 'Red Hat Mono', monospace; color: var(--t-575d6d); min-width: 0; flex-wrap: wrap; }
+/* a deck's show clock [0.59.0]: its place in the show's timecode; lit on the deck DECK SYNC follows */
+.dv-tc { display: inline-flex; align-items: baseline; gap: 6px; font: 700 11px 'Red Hat Mono', monospace; color: var(--t-8b91a0); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 5px; }
+.dv-tc.out { color: var(--t-6ee7b7); border-color: var(--k-6ee7b755); }
+.dv-tc em { font: 700 7.5px 'Red Hat Mono', monospace; font-style: normal; letter-spacing: .08em; }
+.dv-song { font: 600 9.5px 'Red Hat Display', sans-serif; color: var(--t-6ee7b7); }
+.dv-nosong { color: var(--t-ffc94d); }
+.dv-warn { color: var(--t-f36f7c); }
+.dv-num.dv-num-mix { font-size: 8px; letter-spacing: .04em; }
+
+/* AHEAD: the DECK· routes read the waveform this far ahead of the playhead [0.34.2] */
+.dv-ahead { display: flex; align-items: center; gap: 5px; margin-left: 10px; }
+.dv-ahead input { width: 56px; background: var(--k-0d0e12); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 9px 'Red Hat Mono', monospace; padding: 2px 4px; }
+.dv-ahead em { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); font-style: normal; }
+
+/* ESSENTIA has (or has not) analysed the deck's song [0.35.1] */
+.dv-ess { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-6ee7b7); }
+.dv-ess-no { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-575d6d); }
+
+/* the decks one under another, or side by side [0.37.0] */
+.dv-list { display: flex; flex-direction: column; gap: 6px; }
+.dv-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 6px; }
+.dv-list.grid .dv-head { flex-wrap: wrap; row-gap: 3px; }
+.dv-list.grid .dv-title { order: 9; flex: 1 0 100%; }
+.dv-gap { margin-left: 10px; }
+
+/* album art and SAVE [0.37.0] */
+.dv-art { width: 22px; height: 22px; border-radius: 3px; object-fit: cover; flex: none; background: var(--k-1c1f27); }
+.dv-art-none { display: inline-block; border: 1px dashed var(--k-262a35); background: transparent; }
+.dv-save { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 2px 6px; background: transparent; color: var(--t-8b91a0); cursor: pointer; flex: none; }
+.dv-save:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.dv-save:disabled { opacity: .4; cursor: default; }
+.dv-saved { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-6ee7b7); flex: none; }
+.dv-adopt-fail { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-ffc94d); flex: none; }
+
+/* the beat bar: the bar's beats, bar.beat, rekordbox's phrase and the next one [0.37.0] */
+.dv-beatbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.dv-beats { display: flex; gap: 3px; flex: none; }
+.dv-b { width: 22px; height: 10px; border-radius: 2px; background: var(--k-1c1f27); border: 1px solid var(--k-262a35); }
+.dv-b.on { background: var(--k-e8eaf0); border-color: var(--k-e8eaf0); }
+.dv-b.one.on { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); }
+.dv-barbeat { font: 700 11px 'Red Hat Mono', monospace; color: var(--t-e8eaf0); min-width: 44px; flex: none; }
+.dv-phrase { font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-0b0c0f); border-radius: 3px; padding: 1px 6px; flex: none; white-space: nowrap; }
+.dv-phrase:empty { display: none; }
+.dv-phrase.from-grid { color: var(--t-e8eaf0); background: transparent !important; border: 1px solid var(--k-262a35); }
+.dv-phrasepos { font: 700 10px 'Red Hat Mono', monospace; color: var(--t-8b91a0); flex: none; }
+.dv-next { font: 700 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dv-next.soon { color: var(--t-ffc94d); }
+
+/* SLOTS 1-6, DESIGNATORS M / A / B, TEST DECKS [0.59.6] */
+.dv-desigbar { flex-wrap: wrap; row-gap: 4px; }
+.dv-desig { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; }
+.dv-pin { min-width: 14px; text-align: center; }
+.dv-marks { display: inline-flex; gap: 3px; flex: none; }
+.dv-mark { width: 16px; height: 16px; border-radius: 3px; display: inline-grid; place-items: center; font: 800 9px 'Red Hat Mono', monospace; background: var(--k-1c1f27); color: var(--t-b48cff); border: 1px solid var(--k-b48cff); flex: none; }
+.dv-mark.m { color: var(--t-0b0c0f); background: var(--k-6ee7b7); border-color: var(--k-6ee7b7); }
+.dv-name { width: 92px; flex: none; background: transparent; border: 1px solid transparent; border-radius: 3px; color: var(--t-e8eaf0); font: 700 10px 'Red Hat Display', sans-serif; padding: 1px 4px; outline: none; }
+.dv-name::placeholder { color: var(--t-575d6d); font-weight: 400; }
+.dv-name:hover, .dv-name:focus { border-color: var(--k-262a35); background: var(--k-0f1015); }
+.dv-test { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.dv-chip.dv-test-tag { color: var(--t-ffc94d); border-color: var(--k-6b5a2a); }
+.dv-chip.dv-click { cursor: pointer; }
+.dv-tbtn { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .06em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 2px 6px; background: transparent; color: var(--t-c6cbd8); cursor: pointer; flex: none; }
+.dv-tbtn:hover { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.dv-over.dv-seek { cursor: pointer; }
+.dv-slot { padding: 5px 9px; }
+.dv-slot .dv-num { background: transparent; border: 1px dashed var(--k-3a3f4d); color: var(--t-575d6d); }
+.dv-slot.held { opacity: .6; }
+.dv-noplayer { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); flex: 1; }
+.dv-held { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-load { font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .06em; background: var(--k-0f1015); color: var(--t-c6cbd8); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 2px 4px; max-width: 170px; flex: none; }
+.dv-empty.dv-empty-slim { flex-direction: row; align-items: center; flex-wrap: wrap; padding: 6px 10px; }
+.dv-tbtn.dv-clear { margin-left: 10px; }
+.dv-tbtn:disabled { opacity: .4; cursor: default; }
+.dv-tbtn:disabled:hover { border-color: var(--k-262a35); color: var(--t-c6cbd8); }
+/* ARM [0.59.10]: a song armed on the slot — NEXT ▸ waits for the next track loaded, ARMED holds the track it took */
+.dv-armbox { display: inline-flex; align-items: center; gap: 4px; flex: none; min-width: 0; }
+.dv-arm { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .08em; border: 1px solid var(--k-7dd8ff55); border-radius: 3px; padding: 1px 4px; color: var(--t-7dd8ff); flex: none; line-height: 1.4; max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dv-arm.next { border-style: dashed; color: var(--t-8b91a0); }
+.dv-arm.on { background: var(--k-7dd8ff); border-color: var(--k-7dd8ff); color: var(--t-0b0c0f); }
+.dv-arm.ok { border-color: var(--k-6ee7b755); color: var(--t-6ee7b7); }
+.dv-arm.bad { border-color: var(--k-ffc94d); color: var(--t-ffc94d); }
+.dv-arm.wait { color: var(--t-575d6d); }
+.dv-armsel { max-width: 92px; }
+.dv-how { font: 700 7px 'Red Hat Mono', monospace; letter-spacing: .08em; color: var(--t-575d6d); flex: none; }
+.dv-how.weak { color: var(--t-ffc94d); }
+.dv-tbtn.dv-armfill { margin-left: 6px; }
+/* DECK FADERS [0.59.11]: the DJ's channel fader beside each deck, from the mixer over the DJ network — green up to where
+   it stands, the cap at its value; until the mixer's fader levels are read, ON AIR as a dim full / empty bar */
+.dv-deck.dv-withfader { flex-direction: row; gap: 8px; }
+.dv-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.dv-fader { flex: none; width: 30px; display: grid; grid-template-columns: 11px 1fr; gap: 3px; align-self: stretch; }
+.dv-fader-scale { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font: 700 6.5px 'Red Hat Mono', monospace; color: var(--t-575d6d); padding: 1px 0; }
+.dv-fader-track { position: relative; min-height: 56px; background: var(--k-0b0c0f); border: 1px solid var(--k-262a35); border-radius: 3px; overflow: hidden; }
+.dv-fader-fill { position: absolute; left: 3px; right: 3px; bottom: 0; background: repeating-linear-gradient(to top, var(--k-6ee7b7) 0 3px, var(--k-6ee7b733) 3px 5px); }
+.dv-fader.air .dv-fader-fill { background: repeating-linear-gradient(to top, var(--k-6ee7b755) 0 3px, transparent 3px 5px); }
+.dv-fader-cap { position: absolute; left: 0; right: 0; height: 4px; margin-bottom: -2px; background: var(--k-e8eaf0); border-radius: 1px; box-shadow: 0 0 4px var(--k-000000aa); }

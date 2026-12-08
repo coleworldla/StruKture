@@ -1,0 +1,13 @@
+[workspace]
+members = [
+  "crates/strukture-core",
+  "crates/strukture-ffi",
+  "crates/strukture-cli",
+]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+publish = false
+

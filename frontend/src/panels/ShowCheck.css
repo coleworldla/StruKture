@@ -1,0 +1,65 @@
+/* SHOW CHECK — is the show ready? The verdict, every finding by area and its fix [0.39.0] */
+.sc-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.sc-body button, .sc-hbtn { margin: 0; background: transparent; font-family: 'Red Hat Mono', monospace; }
+.sc-body button:focus-visible, .sc-hbtn:focus-visible { outline: 2px solid var(--k-7dd8ff); outline-offset: 1px; }
+.sc-body [aria-disabled="true"], .sc-hbtn[aria-disabled="true"] { opacity: .45; cursor: default; }
+.sc-empty { font-size: 11px; line-height: 1.5; color: var(--t-8a90a0); padding: 12px; background: var(--k-0f1015); border: 1px dashed var(--k-262a35); border-radius: 6px; }
+
+/* the verdict */
+.sc-verdict { display: flex; align-items: center; justify-content: space-between; gap: 6px 12px; flex-wrap: wrap; padding: 8px 10px; border-radius: 6px; border: 1px solid var(--k-262a35); background: var(--k-121318); }
+.sc-verdict.ok { border-color: var(--k-6ee7b755); background: var(--k-6ee7b70a); }
+.sc-verdict.warn { border-color: var(--k-ffc94d66); background: var(--k-ffc94d0a); }
+.sc-verdict.bad { border-color: var(--k-f36f7c66); background: var(--k-f36f7c0f); }
+.sc-vmain { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1 1 220px; }
+.sc-vword { font: 700 18px 'Red Hat Mono', monospace; letter-spacing: .04em; color: var(--t-8a90a0); }
+.sc-verdict.ok .sc-vword { color: var(--t-6ee7b7); }
+.sc-verdict.warn .sc-vword { color: var(--t-ffc94d); }
+.sc-verdict.bad .sc-vword { color: var(--t-f36f7c); }
+.sc-vline { font-size: 11px; line-height: 1.4; color: var(--t-c6cbd8); }
+.sc-vhost { font: 8.5px 'Red Hat Mono', monospace; line-height: 1.5; color: var(--t-575d6d); text-align: right; flex: 0 1 auto; min-width: 0; }
+
+/* OK: what was looked at */
+.sc-ok { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; }
+.sc-okhead { font-weight: 700; font-size: 11.5px; color: var(--t-6ee7b7); }
+.sc-fresh { font-size: 10.5px; line-height: 1.5; color: var(--t-8a90a0); }
+.sc-checkedh { font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8a90a0); margin-bottom: 3px; }
+.sc-checked ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sc-checked li { display: flex; gap: 8px; font-size: 10px; line-height: 1.45; color: var(--t-c6cbd8); }
+.sc-checked li span { flex: none; width: 84px; font: 800 8px 'Red Hat Mono', monospace; letter-spacing: .1em; line-height: 14px; color: var(--t-8a90a0); }
+.sc-checked li.off, .sc-checked li.off span { color: var(--t-575d6d); }
+
+/* the findings, by area */
+.sc-area { display: flex; flex-direction: column; gap: 4px; }
+.sc-area h3 { margin: 0; padding: 4px 2px 0; font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8a90a0); }
+.sc-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.sc-item { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-left: 2px solid var(--k-262a35); border-radius: 5px; }
+.sc-item.sev-problem { border-left-color: var(--k-f36f7c); }
+.sc-item.sev-warning { border-left-color: var(--k-ffc94d); }
+.sc-item.sev-info { border-left-color: var(--k-7dd8ff); }
+.sc-item.checking, .sc-item.acknowledged { opacity: .62; }
+.sc-ihead { display: flex; align-items: baseline; gap: 4px 7px; flex-wrap: wrap; min-width: 0; }
+.sc-sev { flex: none; font: 800 7.5px 'Red Hat Mono', monospace; letter-spacing: .1em; padding: 1px 5px; border-radius: 3px; }
+.sc-sev.problem { color: var(--t-f36f7c); background: var(--k-f36f7c18); }
+.sc-sev.warning { color: var(--t-ffc94d); background: var(--k-ffc94d12); }
+.sc-sev.info { color: var(--t-7dd8ff); background: var(--k-7dd8ff12); }
+.sc-title { flex: 1 1 160px; min-width: 0; font-weight: 600; font-size: 11px; line-height: 1.35; color: var(--t-e8eaf0); }
+.sc-since { flex: none; font: 8.5px 'Red Hat Mono', monospace; white-space: nowrap; color: var(--t-575d6d); }
+.sc-detail { font-size: 10.5px; line-height: 1.5; color: var(--t-8a90a0); }
+.sc-stale { font-size: 9.5px; line-height: 1.5; font-style: italic; color: var(--t-575d6d); }
+.sc-subjects { display: flex; flex-wrap: wrap; gap: 4px; }
+.sc-subj { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 8.5px 'Red Hat Mono', monospace; padding: 1px 7px; border: 1px solid var(--k-262a35); border-radius: 9px; color: var(--t-c6cbd8); cursor: pointer; }
+button.sc-subj:hover:not([aria-disabled="true"]) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.sc-subj.static { cursor: default; color: var(--t-8a90a0); }
+.sc-subj.more { border-style: dashed; color: var(--t-7dd8ff); }
+.sc-actions { display: flex; flex-wrap: wrap; gap: 4px; }
+.sc-actions:empty { display: none; }
+
+/* BEING CONFIRMED, NOT CHECKED, ACKNOWLEDGED: collapsed until asked */
+.sc-fold { display: flex; flex-direction: column; gap: 4px; }
+.sc-foldbtn { align-self: flex-start; padding: 2px 0; border: none; font: 800 8.5px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8a90a0); cursor: pointer; }
+.sc-foldbtn:hover { color: var(--t-e8eaf0); }
+.sc-nc { display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; padding: 5px 8px; border: 1px dashed var(--k-262a35); border-radius: 5px; font-size: 10.5px; line-height: 1.5; color: var(--t-8a90a0); }
+.sc-nc b { font-weight: 600; color: var(--t-c6cbd8); }
+.sc-nctext { flex: 1 1 200px; min-width: 0; }
+.sc-tag { flex: none; font: 800 7.5px 'Red Hat Mono', monospace; letter-spacing: .1em; color: var(--t-575d6d); }
+.sc-foot { padding: 2px 2px 0; font: 8.5px 'Red Hat Mono', monospace; line-height: 1.5; color: var(--t-575d6d); }

@@ -1,0 +1,43 @@
+# BACKUP STRUKTURE [0.43.0]: every file under cpp/juce_app/src that can put bytes on a wire or a device (it holds one of
+# DatagramSocket, StreamingSocket, OSCSender, MidiOutput, WinHttpSendRequest, addAudioCallback, sendSome(, InputStreamOptions)
+# and how a STANDBY computer holds it. Checked by tests/test_backup_coverage.cpp: a new egress file must be listed, and the
+# file named as its gate site must carry the literal comment OUTPUT-GATE: G<n>. path<TAB>class<TAB>gate site<TAB>note;
+# classes G1-G5, peer, input, local, exempt.
+OscRouter.cpp	G1	OscRouter.cpp	send / sendBundle
+OscRouter.h	G1	OscRouter.cpp	declarations
+WebBridge.cpp	G2	WebBridge.cpp	artnetDmx; G5 sites (Link, Resolume arm, Unreal, Notch, jobs, httpRequest)
+WebBridge.h	G2	WebBridge.cpp	artnetDmxSocket member
+timecode/ArtnetTimecodeService.cpp	G3	timecode/TimecodeEngineManager.cpp	output gated upstream; input socket
+timecode/ArtnetTimecodeService.h	G3	timecode/TimecodeEngineManager.cpp	declarations
+timecode/MtcTimecodeService.cpp	G3	timecode/TimecodeEngineManager.cpp	output gated upstream
+timecode/MtcTimecodeService.h	G3	timecode/TimecodeEngineManager.cpp	declarations
+timecode/NativeLtcOutput.cpp	G4	timecode/NativeLtcOutput.cpp	renderBlock
+timecode/NativeLtcOutput.h	G4	timecode/NativeLtcOutput.cpp	declarations
+timecode/ProDjLinkService.cpp	G5	timecode/ProDjLinkService.cpp	sendBroadcast talk hold; config in TimecodeEngineManager.cpp
+timecode/ProDjLinkService.h	G5	timecode/ProDjLinkService.cpp	declarations
+timecode/ProDjLinkDbClient.cpp	G5	timecode/TimecodeEngineManager.cpp	metadata needs a join; SAVE refused
+timecode/ProDjLinkNfs.cpp	G5	timecode/TimecodeEngineManager.cpp	SAVE refused
+timecode/StageLinqService.cpp	G5	timecode/StageLinqService.cpp	talk hold
+timecode/StageLinqService.h	G5	timecode/StageLinqService.cpp	declarations
+ResolumeTimelineService.cpp	G5	ResolumeTimelineService.cpp	worker hold flag
+UnrealBridgeServer.cpp	G5	WebBridge.cpp	live and beacon forced off
+UnrealBridgeServer.h	G5	WebBridge.cpp	declarations
+ShotzBridgeServer.cpp	G5	WebBridgeBackup.cpp	a held computer serves mirror, never transport; never a witness
+ShotzBridgeServer.h	G5	WebBridgeBackup.cpp	declarations
+NotchLinkServer.cpp	G5	WebBridge.cpp	loopback; live forced off
+NotchLinkServer.h	G5	WebBridge.cpp	declarations
+NativeAudioTransport.cpp	G5	WebBridge.cpp	nativeAudioTransport refused while held (dormant)
+McpGateway.cpp	local	-	loopback; page H3 refuses writes
+McpGateway.h	local	-	declarations
+OscViewerServer.cpp	local	-	read-only viewer
+OscViewerServer.h	local	-	declarations
+WebRemoteServer.cpp	local	-	phones; the page refuses their writes on a STANDBY (H3)
+WebRemoteServer.h	local	-	declarations
+NdiReceiver.cpp	input	-	receive only
+NdiReceiver.h	input	-	declarations
+NativeRealtimeAudioAnalyzer.cpp	input	-	capture
+NativeRealtimeAudioAnalyzer.h	input	-	declarations
+net/SocketIo.cpp	exempt	-	helpers
+net/SocketIo.h	exempt	-	helpers
+backup/BackupPeer.cpp	peer	-	its own sockets, never OscRouter
+backup/BackupFiles.cpp	peer	-	its own session

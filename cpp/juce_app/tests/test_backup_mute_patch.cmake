@@ -1,0 +1,131 @@
+# test_backup_mute_patch.cmake - BACKUP STRUKTURE [0.43.0]: cmake/PatchJuceWebView2Mute.cmake on a copy of a fixture of
+# JUCE's WebView2 source (tests/fixtures/juce_webview2_windows_fixture.cpp, CRLF like a populated tree [X11]): it applies
+# once (the hook at the top of the namespace, the call after the core webview anchor, the file's CRLF kept), a second run
+# says "already applied" and changes nothing, and a source without an anchor fails without writing.
+#
+# cmake -DPATCH_SCRIPT=<patch> -DFIXTURE=<fixture> -DWORK_DIR=<scratch> -P test_backup_mute_patch.cmake
+
+foreach(_var PATCH_SCRIPT FIXTURE WORK_DIR)
+    if(NOT DEFINED ${_var})
+        message(FATAL_ERROR "test_backup_mute_patch: ${_var} is not set")
+    endif()
+endforeach()
+
+# read as HEX: on Windows file(READ) is text mode and turns CRLF into LF (and file(WRITE) turns LF back into CRLF), so
+# only the bytes show the line endings
+function(_crlf_lines path out)
+    file(READ "${path}" _hex HEX)
+    string(REGEX MATCHALL "0d0a" _pairs "${_hex}")
+    list(LENGTH _pairs _count)
+    set(${out} ${_count} PARENT_SCOPE)
+endfunction()
+function(_lone_lf path out)
+    file(READ "${path}" _hex HEX)
+    # a 0a byte whose byte before is not 0d (the hex string is read two characters a byte)
+    string(REGEX MATCHALL "([0-9a-f][0-9a-f])" _bytes "${_hex}")
+    set(_prev "")
+    set(_lone 0)
+    foreach(_b IN LISTS _bytes)
+        if(_b STREQUAL "0a" AND NOT _prev STREQUAL "0d")
+            math(EXPR _lone "${_lone} + 1")
+        endif()
+        set(_prev "${_b}")
+    endforeach()
+    set(${out} ${_lone} PARENT_SCOPE)
+endfunction()
+function(_run_patch tree result output)
+    execute_process(COMMAND ${CMAKE_COMMAND} -P "${PATCH_SCRIPT}" "${tree}"
+                    RESULT_VARIABLE _result OUTPUT_VARIABLE _out ERROR_VARIABLE _err)
+    set(${result} ${_result} PARENT_SCOPE)
+    set(${output} "${_out}${_err}" PARENT_SCOPE)
+endfunction()
+
+_crlf_lines("${FIXTURE}" _fixtureCrlf)
+if(_fixtureCrlf EQUAL 0)
+    message(FATAL_ERROR "FAIL: the fixture lost its CRLF line endings (a populated JUCE tree has them)")
+endif()
+message(STATUS "ok   the fixture has CRLF line endings (${_fixtureCrlf} lines)")
+
+set(_tree "${WORK_DIR}/juce")
+set(_target "${_tree}/modules/juce_gui_extra/native/juce_WebBrowserComponent_windows.cpp")
+file(REMOVE_RECURSE "${_tree}")
+file(MAKE_DIRECTORY "${_tree}/modules/juce_gui_extra/native")
+configure_file("${FIXTURE}" "${_target}" COPYONLY)
+
+# 1. the first run applies it
+_run_patch("${_tree}" _result _out)
+if(NOT _result EQUAL 0)
+    message(FATAL_ERROR "FAIL: the mute patch failed on the fixture: ${_out}")
+endif()
+if(NOT _out MATCHES "mute hook applied")
+    message(FATAL_ERROR "FAIL: the first run did not say it applied the hook: ${_out}")
+endif()
+message(STATUS "ok   the first run applies the mute hook")
+
+file(READ "${_target}" _patched)
+string(FIND "${_patched}" "std::atomic<void (*) (void*)> struktureWebView2Created { nullptr };" _decl)
+string(FIND "${_patched}" "namespace juce" _ns)
+string(FIND "${_patched}" "struct FixtureWebView2" _body)
+if(_decl EQUAL -1 OR _decl LESS _ns OR _decl GREATER _body)
+    message(FATAL_ERROR "FAIL: the hook variable is not at the top of namespace juce")
+endif()
+message(STATUS "ok   the hook variable sits at the top of namespace juce")
+
+set(_anchor "controller->get_CoreWebView2 (weakThis->webView.resetAndGetPointerAddress());")
+string(FIND "${_patched}" "${_anchor}" _anchorAt)
+string(FIND "${_patched}" "hook (static_cast<ICoreWebView2*> (weakThis->webView));" _call)
+string(FIND "${_patched}" "the MIDI permission handler sits here" _midi)
+if(_call EQUAL -1 OR _call LESS _anchorAt OR _call GREATER _midi)
+    message(FATAL_ERROR "FAIL: the hook call is not right after the core webview anchor")
+endif()
+string(REGEX MATCHALL "STRUKTURE_WEBVIEW2_MUTE" _markers "${_patched}")
+list(LENGTH _markers _markerCount)
+if(NOT _markerCount EQUAL 2)
+    message(FATAL_ERROR "FAIL: expected the marker twice (the hook and the call), found ${_markerCount}")
+endif()
+message(STATUS "ok   the call follows the core webview anchor, ahead of the MIDI patch's handler")
+
+_lone_lf("${_target}" _lone)
+_crlf_lines("${_target}" _patchedCrlf)
+if(NOT _lone EQUAL 0 OR NOT _patchedCrlf GREATER _fixtureCrlf)
+    message(FATAL_ERROR "FAIL: the patched file is not all CRLF (${_lone} bare LF, ${_patchedCrlf} CRLF)")
+endif()
+message(STATUS "ok   the patched file keeps CRLF on every line, the inserted ones too")
+
+# 2. a second run says so and changes nothing
+file(READ "${_target}" _before HEX)
+_run_patch("${_tree}" _result _out)
+file(READ "${_target}" _after HEX)
+if(NOT _result EQUAL 0 OR NOT _out MATCHES "already applied")
+    message(FATAL_ERROR "FAIL: a second run did not report the hook already applied: ${_out}")
+endif()
+if(NOT _before STREQUAL _after)
+    message(FATAL_ERROR "FAIL: a second run changed the file")
+endif()
+message(STATUS "ok   a second run reports it already applied and changes nothing")
+
+# 3. a JUCE source without the core webview anchor fails, and nothing is written
+file(READ "${FIXTURE}" _fixture)
+string(REPLACE "${_anchor}" "controller->get_CoreWebView2 (webView.resetAndGetPointerAddress());" _noAnchor "${_fixture}")
+file(WRITE "${_target}" "${_noAnchor}")
+file(READ "${_target}" _before HEX)
+_run_patch("${_tree}" _result _out)
+file(READ "${_target}" _after HEX)
+if(_result EQUAL 0)
+    message(FATAL_ERROR "FAIL: the patch ran clean on a source without its anchor")
+endif()
+if(NOT _before STREQUAL _after)
+    message(FATAL_ERROR "FAIL: a failed patch wrote to the file")
+endif()
+message(STATUS "ok   a source without the core webview anchor fails and is left as it was")
+
+# 4. and one without the namespace anchor
+string(REPLACE "namespace juce" "namespace juce_renamed" _noNamespace "${_fixture}")
+file(WRITE "${_target}" "${_noNamespace}")
+_run_patch("${_tree}" _result _out)
+if(_result EQUAL 0)
+    message(FATAL_ERROR "FAIL: the patch ran clean on a source without its namespace anchor")
+endif()
+message(STATUS "ok   a source without the namespace anchor fails")
+
+file(REMOVE_RECURSE "${_tree}")

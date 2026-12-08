@@ -1,0 +1,120 @@
+/* WEB REMOTE phone page [0.44.0] — big touch targets, one column, the skin's tokens (each colour as it looks in DARK) */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--k-0b0c0f); color: var(--t-e8eaf0);
+  font-family: Manrope, system-ui, sans-serif; font-size: 15px;
+  -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  overscroll-behavior: none;
+}
+button { font: inherit; color: inherit; }
+#root { max-width: 720px; margin: 0 auto; padding: 10px 12px 80px; }
+
+.rm-logo { font-weight: 800; letter-spacing: 0.12em; font-size: 14px; }
+.rm-logo span { color: var(--t-7dd8ff); }
+
+.rm-top { display: flex; align-items: center; gap: 10px; padding: 4px 0 10px; }
+.rm-top .rm-logo { flex: 1; }
+.rm-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--k-575d6d); }
+.rm-dot.ok { background: var(--k-6ee7b7); }
+.rm-dot.warn { background: var(--k-ffc94d); }
+.rm-dot.bad { background: var(--k-f36f7c); }
+
+.rm-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 10px; }
+.rm-chip {
+  font-family: 'Red Hat Mono', monospace; font-size: 12px; font-weight: 600; letter-spacing: 0.04em;
+  padding: 4px 8px; border-radius: 6px; border: 1px solid var(--k-262a35); background: var(--k-14161c); color: var(--t-a9afbd);
+}
+.rm-chip.ctl { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.rm-chip.ok { border-color: var(--k-2f6b55); color: var(--t-6ee7b7); }
+.rm-chip.warn { border-color: var(--k-7a6224); color: var(--t-ffc94d); }
+.rm-chip.bad { border-color: var(--k-7a2f37); color: var(--t-f36f7c); }
+
+.rm-banner { border-radius: 8px; padding: 10px 12px; margin: 0 0 10px; font-weight: 700; font-size: 14px; }
+.rm-banner.warn { background: var(--k-3a3018); color: var(--t-ffc94d); }
+.rm-banner.bad { background: var(--k-3a1a1e); color: var(--t-f36f7c); }
+
+.rm-now { background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 12px; padding: 12px 14px; margin-bottom: 12px; }
+.rm-song { font-weight: 700; font-size: 16px; color: var(--t-c9cdd8); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-clock { font-family: 'Red Hat Mono', monospace; font-size: 46px; font-weight: 600; line-height: 1.1; margin: 4px 0 6px; }
+.rm-clock span.play { color: var(--t-6ee7b7); }
+.rm-clock small { font-size: 16px; color: var(--t-8a90a0); margin-left: 6px; }
+.rm-sec .now { font-weight: 800; font-size: 22px; text-transform: uppercase; letter-spacing: 0.04em; }
+.rm-sec .bar { height: 6px; border-radius: 3px; background: var(--k-262a35); margin: 6px 0; overflow: hidden; }
+.rm-sec .bar i { display: block; height: 100%; background: var(--k-7dd8ff); }
+.rm-sec .next { color: var(--t-a9afbd); font-size: 14px; }
+.rm-sec .next b { color: var(--t-e8eaf0); }
+
+.rm-btn {
+  position: relative; overflow: hidden; border: 1px solid var(--k-2c3140); background: var(--k-1b1e26); border-radius: 12px;
+  min-height: 64px; font-weight: 800; font-size: 17px; letter-spacing: 0.06em; cursor: pointer; touch-action: manipulation;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 8px;
+}
+.rm-btn small { font-weight: 600; font-size: 12px; letter-spacing: 0; color: var(--t-8a90a0); margin-top: 2px; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-btn:active:not(:disabled) { background: var(--k-262a35); }
+.rm-btn:disabled { opacity: 0.35; cursor: default; }
+.rm-btn .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--k-ffffff26); }
+.rm-btn.holding .fill { width: 100%; transition: width var(--hold) linear; }
+.rm-btn .lb, .rm-btn .sub { position: relative; }
+.rm-btn .sub { font-size: 10px; letter-spacing: 0.12em; color: var(--t-8a90a0); }
+
+.rm-transport, .rm-songs, .rm-show { display: grid; gap: 8px; margin-bottom: 8px; }
+.rm-transport { grid-template-columns: 1.4fr 1fr 1fr; }
+.rm-transport .rm-btn { min-height: 84px; font-size: 20px; }
+.rm-play { border-color: var(--k-2f6b55); }
+.rm-play.on { background: var(--k-1d3b30); color: var(--t-6ee7b7); }
+.rm-songs { grid-template-columns: 1fr 1fr; }
+.rm-show { grid-template-columns: 1fr 1fr; margin-bottom: 14px; }
+.rm-black { border-color: var(--k-575d6d); }
+.rm-black.on { background: var(--k-3a1a1e); color: var(--t-f36f7c); border-color: var(--k-f36f7c); }
+.rm-panic { border-color: var(--k-7a2f37); color: var(--t-f36f7c); }
+
+.rm-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; position: sticky; top: 0; background: var(--k-0b0c0f); padding: 4px 0; z-index: 2; }
+.rm-tabs button { border: 0; background: var(--k-14161c); border-radius: 8px; padding: 12px 0; font-weight: 800; font-size: 12px; letter-spacing: 0.08em; color: var(--t-8a90a0); }
+.rm-tabs button.on { background: var(--k-262a35); color: var(--t-e8eaf0); }
+
+.rm-list { display: flex; flex-direction: column; gap: 4px; }
+.rm-row {
+  display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: center; text-align: left;
+  border: 1px solid var(--k-1f222b); background: var(--k-111318); border-radius: 10px; min-height: 52px; padding: 8px 12px;
+}
+.rm-row .t { font-family: 'Red Hat Mono', monospace; color: var(--t-8a90a0); font-size: 13px; }
+.rm-row .n { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-row .d { font-family: 'Red Hat Mono', monospace; color: var(--t-8a90a0); font-size: 12px; }
+.rm-row.on { border-color: var(--k-7dd8ff); background: var(--k-152430); }
+.rm-row.armed { border-color: var(--k-ffc94d); }
+.rm-row:disabled { opacity: 1; }
+.rm-empty { color: var(--t-8a90a0); padding: 16px 4px; }
+
+.rm-deck { border: 1px solid var(--k-1f222b); background: var(--k-111318); border-radius: 10px; padding: 10px 12px; }
+.rm-deck.air { border-color: var(--k-2f6b55); }
+.rm-deck.follow { border-color: var(--k-7dd8ff); }
+.rm-deck .hd { font-size: 13px; color: var(--t-a9afbd); display: flex; gap: 4px; }
+.rm-deck .hd b { color: var(--t-e8eaf0); }
+.rm-deck .hd span, .rm-deck .ph span { margin-left: auto; font-family: 'Red Hat Mono', monospace; }
+.rm-deck .ti { font-weight: 700; margin: 4px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rm-deck .ti small { font-weight: 500; color: var(--t-8a90a0); }
+.rm-deck .ph { font-size: 13px; color: var(--t-a9afbd); display: flex; gap: 4px; }
+.rm-deck .sg { font-size: 12px; color: var(--t-8a90a0); margin-top: 2px; }
+
+.rm-toast {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: calc(100% - 24px);
+  background: var(--k-1d3b30); color: var(--t-6ee7b7); border-radius: 10px; padding: 10px 14px; font-weight: 700; z-index: 5;
+}
+.rm-toast.bad { background: var(--k-3a1a1e); color: var(--t-f36f7c); }
+
+.rm.blackout .rm-now { border-color: var(--k-f36f7c); }
+
+.rm-pair { display: flex; flex-direction: column; gap: 14px; padding-top: 40px; }
+.rm-pair p { color: var(--t-a9afbd); margin: 0; line-height: 1.4; }
+.rm-pin {
+  font-family: 'Red Hat Mono', monospace; font-size: 40px; letter-spacing: 0.3em; text-align: center; padding: 12px;
+  border-radius: 12px; border: 1px solid var(--k-2c3140); background: var(--k-14161c); color: var(--t-e8eaf0);
+}
+.rm-field { display: flex; flex-direction: column; gap: 6px; color: var(--t-8a90a0); font-size: 13px; }
+.rm-field input { font: inherit; font-size: 16px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--k-2c3140); background: var(--k-14161c); color: var(--t-e8eaf0); }
+.rm-go { background: var(--k-152430); border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.rm-msg.bad { color: var(--t-f36f7c); }
+/* the footer on both views [0.62.0]: StruKture is free software, and the page says where its source is */
+.rm-source { margin-top: 18px; padding: 12px 0 4px; text-align: center; font-size: 11px; color: var(--t-6f778a); }
+.rm-source a { color: var(--t-a9afbd); }

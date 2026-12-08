@@ -1,0 +1,400 @@
+/* ROUTING per song [0.17.35]: the SONG / ALL scope chip and the hidden-routes footer */
+.rt-scope { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 8px; letter-spacing: .06em; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--k-262a35); color: var(--t-8a90a0); cursor: pointer; user-select: none; }
+.rt-scope:hover { border-color: var(--k-3a3f4d); color: var(--t-e8eaf0); }
+.rt-scope.song { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.rt-scope.off { opacity: .5; cursor: default; }
+/* FLOAT / INT: the OSC type an OSC route sends (amber = INT, the unusual one), in front of the destination under the address — the row is no wider for it, and MIDI / DMX routes have no such line */
+.rt-destline { display: flex; align-items: center; gap: 5px; min-width: 0; margin-top: 2px; }
+.rt-destline .rt-dest { flex: 1; min-width: 0; margin-top: 0; }
+.rt-argt { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .06em; line-height: 1; padding: 2px 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-b6bccb); cursor: pointer; user-select: none; }
+.rt-argt:hover { border-color: var(--k-575d6d); color: var(--t-e8eaf0); }
+.rt-argt.int { border-color: var(--k-ffc94d); color: var(--t-ffc94d); }
+.rt-univ { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .06em; line-height: 1; height: 15px; padding: 0 2px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); background: var(--k-12141a); color: var(--t-b6bccb); cursor: pointer; }
+.rt-univ:hover { border-color: var(--k-575d6d); color: var(--t-e8eaf0); }
+.rt-foot { margin-left: auto; font-style: normal; color: var(--t-575d6d); white-space: nowrap; flex: none; }
+.rt-empty { padding: 14px 6px; color: var(--t-575d6d); font-family: 'Red Hat Mono', monospace; font-size: 9px; line-height: 1.6; }
+/* the destination a route resolves to [0.17.40]; amber when the target has no destination of its name */
+.rt-dest { font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.rt-dest.warn { color: var(--t-ffc94d); }
+/* a route whose source is gone: said on the row (it sends nothing), and the picker's address choice */
+.rt-pick.gone .rt-pickname { color: var(--t-ffc94d); text-decoration: line-through; text-decoration-color: var(--k-8a6d1f); }
+.rt-gone { flex: none; font-size: 7px; letter-spacing: .08em; color: var(--t-14161c); background: var(--k-ffc94d); border-radius: 2px; padding: 1px 3px; line-height: 1; }
+.rt-gone.rt-muted { background: var(--k-f36f7c); margin-left: 3px; }
+.srcpick-addr { display: flex; align-items: center; gap: 6px; margin-top: 5px; padding: 4px 2px 0; border-top: 1px solid var(--k-262a35); font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); cursor: pointer; user-select: none; }
+.srcpick-addr.off { cursor: default; }
+.srcpick-addrchip { flex: none; letter-spacing: .06em; font-size: 7.5px; line-height: 1; padding: 2px 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-b6bccb); }
+.srcpick-addr:not(.off):hover .srcpick-addrchip { border-color: var(--k-575d6d); color: var(--t-e8eaf0); }
+.srcpick-addr.keep .srcpick-addrchip { border-color: var(--k-6ee7b7); color: var(--t-6ee7b7); }
+.srcpick-addrval { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ✕ removes the route [0.17.46] */
+.rt-acts { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.rt-dup { width: 16px; height: 16px; display: grid; place-items: center; border-radius: 3px; font-size: 10px; color: var(--t-575d6d); cursor: pointer; }
+.rt-dup:hover, .rt-dup.on { color: var(--t-91eee0); background: var(--k-1a1d25); }
+.rt-del { flex: none; width: 16px; height: 16px; display: grid; place-items: center; border-radius: 3px; font-size: 10px; color: var(--t-575d6d); cursor: pointer; }
+.rt-del:hover { color: var(--t-f36f7c); background: var(--k-1a1d25); }
+
+/* RESOLUME panel [0.17.35]: Arena's composition as copyable OSC addresses */
+.rz-bar { flex: none; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--k-1c1f27); background: var(--k-0e0f13); }
+.rz-bar label { font-family: 'Red Hat Mono', monospace; font-size: 8px; letter-spacing: .06em; color: var(--t-575d6d); }
+.rz-bar input { background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); font-family: 'Red Hat Mono', monospace; font-size: 9px; padding: 2px 6px; outline: none; }
+.rz-bar input:focus { border-color: var(--k-7dd8ff); }
+.rz-src { background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); font-family: 'Red Hat Mono', monospace; font-size: 9px; padding: 2px 4px; outline: none; max-width: 240px; cursor: pointer; }
+.rz-src:focus { border-color: var(--k-7dd8ff); }
+.rz-targets { background: var(--k-0b0c0f); padding-top: 4px; padding-bottom: 4px; }
+.rz-destname { font-family: Manrope, sans-serif; font-size: 9px; color: var(--t-e8eaf0); white-space: nowrap; }
+.rz-host { width: 120px; }
+.rz-port { width: 52px; }
+.rz-q { flex: 1 1 110px; min-width: 80px; }
+.rz-status { flex: 1 1 100%; font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-8a90a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rz-status.err { color: var(--t-f36f7c); white-space: normal; }
+.rz-chips { flex: none; display: flex; gap: 4px; flex-wrap: wrap; padding: 5px 8px; border-bottom: 1px solid var(--k-1c1f27); }
+.rz-chip { font-family: 'Red Hat Mono', monospace; font-size: 8px; letter-spacing: .06em; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--k-262a35); color: var(--t-8a90a0); cursor: pointer; user-select: none; }
+.rz-chip:hover { border-color: var(--k-3a3f4d); color: var(--t-e8eaf0); }
+.rz-chip.on { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.rz-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 8px 8px; display: flex; flex-direction: column; gap: 2px; }
+.rz-row { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 4px; border: 1px solid transparent; }
+.rz-row:hover { background: var(--k-121318); border-color: var(--k-1c1f27); }
+.rz-row.routed { border-color: var(--k-1f3a44); }
+.rz-addr { font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-e8eaf0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: copy; }
+.rz-addr:hover { color: var(--t-7dd8ff); }
+.rz-meta { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.rz-lbl { font-family: Manrope, sans-serif; font-size: 9px; color: var(--t-8a90a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rz-hint { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rz-btn { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 8px; letter-spacing: .06em; padding: 2px 6px; border-radius: 3px; border: 1px solid var(--k-262a35); color: var(--t-8a90a0); cursor: pointer; user-select: none; white-space: nowrap; }
+.rz-btn:hover { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.rz-btn.done { border-color: var(--k-6ee7b7); color: var(--t-6ee7b7); }
+.rz-empty { padding: 16px 12px; color: var(--t-8a90a0); font-family: Manrope, sans-serif; font-size: 10px; line-height: 1.7; max-width: 560px; }
+.rz-empty b { color: var(--t-e8eaf0); font-weight: 700; }
+.rz-empty code { font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-7dd8ff); }
+.rz-more { padding: 8px 6px; color: var(--t-575d6d); font-family: 'Red Hat Mono', monospace; font-size: 8.5px; }
+
+/* NDI VIEWER [0.18.1]: a proxy monitor of one NDI source */
+.rz-bar select { background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); font-family: 'Red Hat Mono', monospace; font-size: 9px; padding: 2px 6px; outline: none; max-width: 320px; }
+.rz-bar select:focus { border-color: var(--k-7dd8ff); }
+.ndi-bar-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-left: auto; }
+.ndi-bar-chips label { margin-left: 6px; }
+.ndi-stage { flex: 1; min-height: 0; position: relative; background: var(--k-000000); display: grid; place-items: center; overflow: hidden; }
+.ndi-stage .rz-empty { max-width: 520px; }
+/* the whole stage, the picture fitted inside it at its own aspect ratio (letterboxed), up or down with the panel:
+   max-width / max-height in the centring grid resolved against the picture's own row, so a short panel cut it off */
+.ndi-frame { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; user-select: none; }
+.ndi-meta { position: absolute; left: 8px; bottom: 6px; right: 8px; font-family: 'Red Hat Mono', monospace; font-size: 8.5px; letter-spacing: .04em; color: var(--t-8a90a0); background: var(--k-0b0c0fb8); padding: 2px 6px; border-radius: 3px; pointer-events: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ndi-live { color: var(--t-6ee7b7); }
+.ndi-stale { color: var(--t-ffc94d); }
+.cbtn.off { opacity: .45; }
+
+/* KEYFRAMES rows follow the canvas rows (engine/parameterGroups.ts kfRows): same heights, same scroll */
+.kf-tracks { overflow: hidden; width: 168px; }   /* a parameter header needs room for its name, kind and KEY · LINK · x */
+.kf-rows { flex: none; will-change: transform; }
+.kf-track { box-sizing: border-box; overflow: hidden; }
+.kf-track.comp { padding-left: 16px; background: var(--k-0c0d11); }
+.kf-track.comp.on { background: var(--k-171922); }
+.kf-group { box-sizing: border-box; display: flex; align-items: center; gap: 5px; padding: 0 6px; background: var(--k-14161c); border-bottom: 1px solid var(--k-1c1f27); border-top: 1px solid var(--k-1c1f27); overflow: hidden; }
+.kf-group.closed { align-items: flex-start; padding-top: 6px; flex-wrap: wrap; align-content: flex-start; }
+.kf-gtoggle { flex: none; width: 12px; color: var(--t-8a90a0); font-size: 9px; cursor: pointer; }
+.kf-gtoggle:hover { color: var(--t-e8eaf0); }
+.kf-gname { flex: 1; min-width: 0; font-weight: 800; font-size: 9.5px; font-family: Manrope, sans-serif; background: transparent; border: none; outline: none; color: var(--t-e8eaf0); padding: 0; }
+.kf-gkind { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; color: var(--t-7dd8ff); border: 1px solid var(--k-7dd8ff55); border-radius: 3px; padding: 0 3px; }
+.kf-gtuple { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-6ee7b7); }
+.kf-group:not(.closed) .kf-gtuple { display: none; }
+.kf-gbtn { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .04em; color: var(--t-575d6d); cursor: pointer; padding: 1px 2px; border-radius: 2px; }
+.kf-gbtn:hover { color: var(--t-e8eaf0); background: var(--k-262a35); }
+.kf-gbtn.on { color: var(--t-ffc94d); }
+.kf-clabel { flex: none; width: 22px; font-family: 'Red Hat Mono', monospace; font-size: 8px; font-weight: 700; background: var(--k-1a1d25); border: none; outline: none; color: var(--t-e8eaf0); border-radius: 3px; padding: 1px 3px; text-align: center; }
+.kf-bound { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; font-weight: 700; color: var(--t-0b0c0f); background: var(--k-6ee7b7); border-radius: 2px; padding: 0 3px; }
+.kf-pick { flex: none; min-width: 12px; text-align: center; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); border: 1px solid var(--k-262a35); border-radius: 3px; cursor: pointer; line-height: 11px; }
+.kf-pick:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.kf-pick.on { color: var(--t-0b0c0f); background: var(--k-7dd8ff); border-color: var(--k-7dd8ff); }
+.kf-const { display: flex; align-items: center; gap: 4px; margin-top: 3px; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-8a90a0); }
+.kf-const input { width: 48px; font: inherit; background: var(--k-1a1d25); border: 1px solid var(--k-262a35); border-radius: 3px; color: var(--t-e8eaf0); padding: 0 3px; outline: none; }
+
+/* NOTCH PARAMETERS… and EXPORT TO LIGHTACT… */
+.la-scrim { z-index: 125; }
+.la-modal { position: relative; width: min(760px, 94vw); max-height: 90vh; display: flex; flex-direction: column; gap: 8px; padding: 16px 18px 12px; background: var(--k-0e0f13); border: 1px solid var(--k-262a35); border-radius: 12px; box-shadow: 0 30px 80px var(--k-000000d0); font-size: 10px; color: var(--t-e8eaf0); overflow: hidden; }
+.la-modal.wide { width: min(920px, 96vw); }
+.la-head { display: flex; align-items: baseline; gap: 10px; padding-right: 26px; }
+.la-title { font-weight: 800; letter-spacing: .16em; font-size: 12px; }
+.la-sub { color: var(--t-8a90a0); font-size: 9.5px; }
+.la-h { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; letter-spacing: .12em; color: var(--t-8a90a0); margin-bottom: 4px; }
+.la-h em { font-style: normal; letter-spacing: 0; color: var(--t-575d6d); margin-left: 8px; }
+.la-sec { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+.la-sec.grow { flex: 1; }
+.la-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.la-file, .la-count { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.la-count { color: var(--t-8a90a0); margin-left: auto; }
+.la-line { font-size: 9.5px; color: var(--t-b6bccb); line-height: 1.5; }
+.la-line.err { color: var(--t-f36f7c); }
+.la-hint { font-size: 8.5px; color: var(--t-575d6d); line-height: 1.5; }
+.la-note { font-size: 9px; line-height: 1.5; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--k-262a35); }
+.la-note.warn { color: var(--t-ffc94d); border-color: var(--k-ffc94d40); background: var(--k-ffc94d0c); }
+.la-note.err { color: var(--t-f36f7c); border-color: var(--k-f36f7c40); background: var(--k-f36f7c0c); }
+.la-cols { display: flex; gap: 10px; min-height: 0; flex: 1; }
+.la-comps { width: 210px; flex: none; overflow-y: auto; }
+.la-comp { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border-radius: 5px; cursor: pointer; color: var(--t-b6bccb); }
+.la-comp span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.la-comp em { font-style: normal; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); }
+.la-comp:hover { background: var(--k-171922); }
+.la-comp.on { background: var(--k-1f2330); color: var(--t-e8eaf0); }
+.la-comp.off { opacity: .4; cursor: default; }
+.la-params { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.la-list { flex: 1; min-height: 60px; max-height: 42vh; overflow-y: auto; display: flex; flex-direction: column; gap: 3px; padding-right: 4px; }
+.la-param, .la-lane { border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 5px 8px; background: var(--k-121318); }
+.la-param.on { border-color: var(--k-ff4d8f66); }
+.la-param.off, .la-lane.off { opacity: .55; }
+.la-prow { display: flex; align-items: center; gap: 8px; }
+.la-pname { font-weight: 700; font-size: 10px; white-space: nowrap; }
+.la-pmeta { flex: 1; min-width: 0; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-tag { font-family: 'Red Hat Mono', monospace; font-size: 7px; color: var(--t-6ee7b7); border: 1px solid var(--k-6ee7b755); border-radius: 3px; padding: 0 4px; }
+.la-why { font-size: 8.5px; color: var(--t-ffc94d); margin: 3px 0 0 22px; line-height: 1.45; }
+.la-choice { display: flex; align-items: center; gap: 6px; margin: 5px 0 1px 22px; flex-wrap: wrap; }
+.la-choice select, .la-dest select, .la-bind { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); padding: 2px 4px; outline: none; max-width: 100%; }
+.la-comp-edit { display: inline-flex; gap: 3px; }
+.la-lbl { width: 30px; }
+.la-num { width: 62px; }
+.la-lbl, .la-num { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; background: var(--k-1a1d25); border: 1px solid var(--k-262a35); border-radius: 3px; color: var(--t-e8eaf0); padding: 1px 4px; outline: none; }
+.la-dest { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--t-575d6d); }
+.la-dest select { min-width: 120px; flex: 1; }
+.la-bind { width: 210px; flex: none; }
+.la-ex { display: inline-flex; align-items: center; gap: 4px; font-size: 8.5px; color: var(--t-8a90a0); white-space: nowrap; cursor: pointer; }
+.la-ex.warn { color: var(--t-ffc94d); }
+.la-row { display: flex; align-items: center; gap: 8px; margin: 3px 0 0 14px; font-size: 8.5px; color: var(--t-8a90a0); }
+.la-row .la-rtext { flex: 1; min-width: 0; line-height: 1.45; }
+.la-verdict { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .05em; width: 74px; }
+.la-row.verified .la-verdict { color: var(--t-6ee7b7); }
+.la-row.wired .la-verdict { color: var(--t-7dd8ff); }
+.la-row.unverified .la-verdict, .la-row.hint .la-verdict { color: var(--t-ffc94d); }
+.la-row.error { color: var(--t-f36f7c); }
+.la-row.error .la-verdict { color: var(--t-f36f7c); }
+.la-accept { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-7dd8ff); border: 1px solid var(--k-7dd8ff66); border-radius: 3px; padding: 0 5px; cursor: pointer; }
+.la-empty { padding: 14px 4px; color: var(--t-575d6d); font-size: 9.5px; line-height: 1.6; }
+.la-prog { height: 4px; background: var(--k-1a1d25); border-radius: 2px; overflow: hidden; }
+.la-prog > div { height: 100%; background: var(--k-ff4d8f); transition: width .15s linear; }
+.la-result { display: flex; flex-direction: column; gap: 3px; }
+.la-path { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-7dd8ff); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-path:hover { color: var(--t-e8eaf0); }
+.la-miles { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); }
+.la-miles .on { color: var(--t-6ee7b7); }
+.la-miles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+.la-foot { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--k-1c1f27); }
+.la-foot .la-hint { flex: 1; }
+.la-bind.wide { width: 300px; }
+.la-row.custom .la-verdict { color: var(--t-b6bccb); }
+.la-kind { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .05em; padding: 0 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-b6bccb); cursor: pointer; user-select: none; }
+.la-kind.notch { border-color: var(--k-6ee7b766); color: var(--t-6ee7b7); }
+.la-kind:hover { border-color: var(--k-e8eaf0); color: var(--t-e8eaf0); }
+/* BINDINGS as routes: the control chip on a row opens the searchable picker [0.19.2] */
+.la-row.remapped .la-verdict, .la-row.unbound .la-verdict { color: var(--t-ffc94d); }
+.la-ctl { flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 46%; font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-e8eaf0); background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 2px 6px; cursor: pointer; user-select: none; }
+.la-ctl:hover { border-color: var(--k-575d6d); }
+.la-ctl.off { opacity: .5; cursor: default; }
+.la-ctl.add { color: var(--t-8a90a0); font-size: 7.5px; letter-spacing: .05em; }
+.la-ctl.la-ctl-unset { border-color: var(--k-ffc94d66); color: var(--t-ffc94d); }
+/* ⇣ KEYS FROM LIGHTACT [0.57.0]: the lane takes the curve LightAct plays on the row's control */
+.la-ctl.la-keys { color: var(--t-7dd8ff); border-color: var(--k-7dd8ff55); font-size: 7.5px; letter-spacing: .05em; }
+.la-ctlname { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-ctlid { flex: none; color: var(--t-575d6d); font-size: 7.5px; }
+.la-lanesearch { width: 190px; flex: none; }
+.la-note.ok { color: var(--t-6ee7b7); border-color: var(--k-6ee7b740); background: var(--k-6ee7b70c); }
+.la-hint.warn { color: var(--t-ffc94d); }
+.la-foot .la-hint.blocked { color: var(--t-f36f7c); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-foot .la-hint.blocked b { font-weight: 600; color: var(--t-ffb3ba); }
+.la-pickscrim { position: fixed; inset: 0; z-index: 130; }
+.la-pick { position: fixed; z-index: 131; }
+.la-picktitle { font-family: 'Red Hat Mono', monospace; font-size: 8px; letter-spacing: .08em; color: var(--t-8a90a0); padding: 1px 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-picklist { max-height: 270px; }
+.la-pickgrp { position: sticky; top: 0; z-index: 1; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--t-575d6d); background: var(--k-0e0f13); padding: 5px 7px 2px; }
+.la-pickitem { gap: 8px; }
+.la-pickitem.at { background: var(--k-1e2029); }
+.la-pickitem.cur .la-pickname { color: var(--t-ff4d8f); }
+.la-pickitem.off { opacity: .4; cursor: default; }
+.la-pickitem.off:hover { background: transparent !important; }
+.la-pickname { flex: none; max-width: 150px; font-size: 10px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-pickid { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-575d6d); white-space: nowrap; }
+.la-pickdrives { flex: 1; min-width: 0; font-size: 8px; color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-pickheld { flex: none; max-width: 90px; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .04em; color: var(--t-ffc94d); border: 1px solid var(--k-ffc94d55); border-radius: 3px; padding: 0 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-pickheld.cur { color: var(--t-ff4d8f); border-color: var(--k-ff4d8f66); }
+.la-pickfoot { margin-top: 2px; }
+/* LIGHTACT BRIDGE panel: the songs of the set list beside the bindings of the one in view [0.20.0] */
+.lx { display: flex; gap: 10px; height: 100%; min-height: 0; padding: 8px 10px; box-sizing: border-box; }
+.lx-songs { width: 250px; flex: none; display: flex; flex-direction: column; gap: 6px; min-height: 0; }
+.lx-h { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; letter-spacing: .12em; color: var(--t-8a90a0); }
+.lx-h em { font-style: normal; letter-spacing: 0; color: var(--t-575d6d); margin-left: 8px; }
+/* CREATE TIMELINES… is the panel's own action: a bordered cyan button like ANOTHER PROJECT…, a size up so it reads as one */
+.lx-create { text-align: center; font-size: 9.5px; letter-spacing: .08em; padding: 6px 10px; }
+.lx-list { flex: 1; min-height: 40px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; padding-right: 3px; }
+.lx-song { display: flex; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid var(--k-1c1f27); border-radius: 6px; background: var(--k-121318); cursor: pointer; font-size: 9.5px; color: var(--t-b6bccb); }
+.lx-song:hover { border-color: var(--k-3a3f4d); }
+.lx-song.on { border-color: var(--k-ff4d8f88); color: var(--t-e8eaf0); background: var(--k-171922); }
+.lx-song.skip { opacity: .55; }
+/* a song of the set list without lanes [0.56.0]: listed, so the whole set list is there to scroll; greyed — nothing of it goes out */
+.lx-song.none { opacity: .5; }
+.lx-song.none.on { opacity: .85; }
+.lx-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.lx-name i { font-style: normal; color: var(--t-6ee7b7); font-size: 7px; }
+.lx-to { flex: none; max-width: 78px; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lx-state { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .05em; padding: 1px 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-8a90a0); }
+.lx-state.ready { border-color: var(--k-6ee7b766); color: var(--t-6ee7b7); }
+.lx-state.notes { border-color: var(--k-ffc94d66); color: var(--t-ffc94d); }
+.lx-state.blocked, .lx-state.unmapped { border-color: var(--k-f36f7c66); color: var(--t-f36f7c); }
+.la-body { flex: 1; min-width: 0; min-height: 0; display: flex; }
+.la-modal.inpanel { width: auto; max-height: none; flex: 1; min-width: 0; padding: 0; background: transparent; border: none; border-radius: 0; box-shadow: none; overflow-y: auto; }
+.la-modal.inpanel .la-list { max-height: none; overflow: visible; flex: none; }
+/* in the panel the whole editor scrolls as one page: nothing is squeezed to fit */
+.la-modal.inpanel > * { flex: none; }
+.la-modal.inpanel .la-sec.grow { flex: none; }
+.la-modal.inpanel .la-foot { position: sticky; bottom: 0; background: var(--k-0b0c10); padding-bottom: 4px; z-index: 2; }
+@container (max-width: 640px) { .lx { flex-direction: column; } }
+.lx { container-type: inline-size; }
+@container (max-width: 640px) { .lx-songs { width: auto; max-height: 150px; } }
+/* a CHOICE row: the objects a lane switches a Mapping between, band by band */
+.la-row.choice .la-verdict { color: var(--t-b48cff); }
+.la-choices { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 3px 0 1px 96px; }
+.la-choice { display: inline-flex; align-items: center; gap: 4px; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); }
+.la-choice em { font-style: normal; color: var(--t-575d6d); }
+.la-choice select { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); padding: 1px 3px; outline: none; max-width: 190px; }
+.la-picktracks { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.la-picktrack { font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .06em; line-height: 1; padding: 3px 6px; border-radius: 3px; border: 1px solid var(--k-262a35); color: var(--t-8a90a0); cursor: pointer; user-select: none; }
+.la-picktrack:hover { border-color: var(--k-575d6d); color: var(--t-e8eaf0); }
+.la-picktrack.on { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.la-picktrack.none { border-color: transparent; color: var(--t-ffc94d); cursor: default; }
+/* the layers of the chosen timeline: every one is a destination */
+.la-layers { display: flex; flex-direction: column; gap: 1px; max-height: 84px; overflow-y: auto; }
+.la-layer { font-size: 9px; color: var(--t-8a90a0); line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.la-layer b { color: var(--t-b6bccb); font-weight: 600; }
+.la-layer.on b { color: var(--t-e8eaf0); }
+.la-layer.off { opacity: .5; }
+.la-layer i { font-style: normal; color: var(--t-b6bccb); }
+.la-layer em { font-style: normal; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; color: var(--t-6ee7b7); border: 1px solid var(--k-6ee7b755); border-radius: 3px; padding: 0 4px; margin-left: 8px; }
+.la-ctlname i { font-style: normal; color: var(--t-8a90a0); }
+
+/* TRANSFER WORK FROM ANOTHER SONG [0.22.9]: the windows the alignment was measured in, left to right */
+.la-windows { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 5px; }
+.la-win { font-family: 'Red Hat Mono', monospace; font-size: 7.5px; padding: 1px 5px; border-radius: 3px; border: 1px solid var(--k-262a35); color: var(--t-8a90a0); cursor: default; user-select: none; }
+.la-win.same { border-color: var(--k-6ee7b766); color: var(--t-6ee7b7); background: var(--k-6ee7b70c); }
+.la-win.close { border-color: var(--k-ffc94d66); color: var(--t-ffc94d); }
+.la-win.none { border-color: var(--k-f36f7c66); color: var(--t-f36f7c); }
+.la-num.wide { width: 92px; }
+.la-status { flex: 1; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* KEYFRAMES lanes: row height, EXPAND (one lane alone) */
+.kf-track { position: relative; }
+.kf-track.mini { padding-top: 2px; padding-bottom: 2px; }
+.kf-track.mini .kf-addr, .kf-track.mini .kf-bar, .kf-track.mini .kf-const { display: none; }
+.kf-track.solo .kf-name { text-shadow: 0 0 8px currentColor; }
+.kf-solo { flex: none; font-size: 9px; color: var(--t-2e323d); cursor: pointer; padding: 0 2px; line-height: 11px; }
+.kf-track:hover .kf-solo { color: var(--t-575d6d); }
+.kf-track .kf-solo:hover { color: var(--t-e8eaf0); }
+.kf-track .kf-solo.on { color: var(--t-ff4d8f); }
+.kf-lrsz { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; cursor: ns-resize; }
+.kf-lrsz:hover { background: var(--k-ffffff14); }
+
+/* KEYFRAMES right-click dialog (shell/KfMenus.tsx) */
+/* above every floating panel (a float's z grows with each click on it) */
+.scrim.kfscrim { z-index: 99990; }
+.menu.kfmenu { z-index: 99991; width: 300px; overflow-y: auto; scrollbar-width: thin; }
+.kfmenu .cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.kfmenu .item.off { cursor: default; }
+.kfmenu .item.off:hover { background: transparent; }
+.kfm-row { display: flex; flex-direction: column; gap: 3px; padding: 4px 7px; }
+.kfm-rcap { font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .12em; color: var(--t-575d6d); }
+.kfm-chips { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.kfm-chip { display: inline-flex; align-items: center; gap: 3px; font-family: 'Red Hat Mono', monospace; font-size: 8px; font-weight: 700; letter-spacing: .04em; color: var(--t-8a90a0); background: var(--k-14161c); border: 1px solid var(--k-262a35); border-radius: 4px; padding: 3px 6px; cursor: pointer; user-select: none; }
+.kfm-chip:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.kfm-chip.on { color: var(--t-0b0c0f); background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); }
+.kfm-chip.off { color: var(--t-2e323d); border-color: var(--k-1c1f27); cursor: default; }
+.kfm-glyph { font-size: 10px; line-height: 1; }
+.kfm-swatch { width: 16px; height: 16px; border-radius: 4px; cursor: pointer; border: 2px solid transparent; box-sizing: border-box; }
+.kfm-swatch.on { border-color: var(--k-e8eaf0); }
+.kfm-num { display: inline-flex; align-items: center; gap: 4px; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); }
+.kfm-num input { width: 64px; font: inherit; font-size: 9px; background: var(--k-1a1d25); border: 1px solid var(--k-262a35); border-radius: 3px; color: var(--t-e8eaf0); padding: 2px 4px; outline: none; }
+.kfm-num input:focus { border-color: var(--k-ff4d8f); }
+.kfm-sep { height: 1px; background: var(--k-1c1f27); margin: 4px 2px; }
+.kfm-bend { width: 100%; accent-color: var(--k-ff4d8f); margin: 2px 0 0; }
+/* a colour parameter's COLOUR row: a label before each pair of chips, the channel order read-only under them */
+.kfm-lbl { width: 38px; flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .1em; color: var(--t-575d6d); }
+.kfm-rnote { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); }
+
+/* KEYFRAMES key inspector (panels/KfInspector.tsx): always there, one line */
+.kf-insp { flex: none; height: 24px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-top: 1px solid var(--k-1c1f27); background: var(--k-0e0f13); font-family: 'Red Hat Mono', monospace; font-size: 8.5px; color: var(--t-8a90a0); white-space: nowrap; overflow: hidden; }
+.kf-insp.dim { color: var(--t-575d6d); }
+.kf-insp-lane { font-weight: 700; letter-spacing: .06em; color: var(--t-c6cbd8); }
+.kf-insp-dim { color: var(--t-575d6d); }
+.kf-insp .kfm-num input { width: 56px; }
+.kf-insp-glyphs { display: inline-flex; gap: 2px; }
+.kf-insp-g { width: 16px; height: 16px; display: inline-flex; align-items: center; justify-content: center; font-size: 10px; border: 1px solid var(--k-262a35); border-radius: 3px; cursor: pointer; color: var(--t-8a90a0); }
+.kf-insp-g:hover { color: var(--t-e8eaf0); border-color: var(--k-3a3f4d); }
+.kf-insp-g.on { color: var(--t-0b0c0f); background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); }
+.kf-insp-g.off { color: var(--t-2e323d); cursor: default; }
+.kf-insp-bend { width: 90px; accent-color: var(--k-ff4d8f); }
+.kf-insp-hint { margin-left: auto; color: var(--t-3a3f4d); overflow: hidden; text-overflow: ellipsis; }
+.kf-canvas.draw canvas { cursor: crosshair; }
+
+/* KEYFRAMES groups [0.49.0]: a group's header in the list (the canvas draws its strip), grouped / LOCKED / MUTED lanes, a drag's drop */
+.kf-folder { box-sizing: border-box; display: flex; align-items: center; gap: 4px; padding-right: 5px; background: var(--k-14161c); border-left: 3px solid transparent; border-top: 1px solid var(--k-1c1f27); border-bottom: 1px solid var(--k-1c1f27); overflow: hidden; }
+.kf-folder.closed { background: var(--k-171922); }
+.kf-folder.solo .kf-fname { text-shadow: 0 0 8px currentColor; }
+.kf-folder.drop, .kf-track.drop { box-shadow: inset 0 0 0 1px var(--k-7dd8ff); background: var(--k-7dd8ff1a); }
+.kf-fdot { flex: none; width: 7px; height: 7px; border-radius: 2px; cursor: grab; }
+.kf-fdot:active { cursor: grabbing; }
+.kf-fname { flex: 1; min-width: 0; font-weight: 800; font-size: 9px; letter-spacing: .04em; font-family: Manrope, sans-serif; background: transparent; border: none; outline: none; color: var(--t-e8eaf0); padding: 0; text-transform: uppercase; }
+.kf-fname::placeholder { color: var(--t-575d6d); }
+.kf-fcount { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; color: var(--t-575d6d); }
+.kf-gbtn.off { color: var(--t-2e323d); cursor: default; }
+.kf-gbtn.off:hover { background: transparent; color: var(--t-2e323d); }
+.kf-gbtn.lock.on { color: var(--t-ffc94d); }
+.kf-gbtn.mute.on { color: var(--t-f36f7c); }
+.kf-gbtn.lock.by, .kf-gbtn.mute.by { color: var(--t-8a90a0); text-decoration: underline dotted; }
+.kf-folder.muted .kf-fname { color: var(--t-8a90a0); }
+.kf-track .kf-dot { cursor: grab; }
+.kf-track.locked .kf-name, .kf-track.locked .kf-addr { color: var(--t-8a90a0); }
+.kf-track.muted .kf-name { color: var(--t-8a90a0); text-decoration: line-through; text-decoration-color: var(--k-f36f7c88); }
+.kf-group.locked .kf-gname { color: var(--t-8a90a0); }
+/* the dialog's MOVE TO GROUP chips and COPY GROUPS TO… */
+.kfm-gdot { display: inline-block; width: 6px; height: 6px; border-radius: 2px; margin-right: 3px; }
+.kfm-note { margin: 4px 10px 6px; font-size: 9px; line-height: 1.45; color: var(--t-8a90a0); max-width: 300px; }
+.kfm-songs { display: flex; flex-direction: column; gap: 2px; max-height: 220px; overflow-y: auto; margin: 0 10px 4px; }
+.kfm-song { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: var(--t-c6cbd8); cursor: pointer; }
+.kfm-song input { margin: 0; }
+/* LIGHTACT BRIDGE › CREATE TIMELINES: a song per row, its plan, its cues when opened */
+.lt-count { font-style: normal; letter-spacing: 0; color: var(--t-575d6d); margin-left: 8px; }
+.lt-list { display: flex; flex-direction: column; gap: 2px; }
+.lt-song { border: 1px solid var(--k-1c1f27); border-radius: 6px; background: var(--k-121318); }
+.lt-song.blocked { border-color: var(--k-f36f7c40); }
+.lt-song.skip { opacity: .55; }
+.lt-row { display: flex; align-items: center; gap: 7px; padding: 5px 7px; cursor: pointer; font-size: 9.5px; color: var(--t-b6bccb); }
+.lt-row:hover { background: var(--k-171922); }
+.lt-caret { flex: none; width: 8px; color: var(--t-575d6d); font-size: 8px; }
+.lt-name { flex: none; width: 150px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; color: var(--t-e8eaf0); }
+.lt-pick { flex: none; max-width: 170px; font-size: 8.5px; }
+.lt-act { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .05em; padding: 1px 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-8a90a0); }
+.lt-act.create { border-color: var(--k-6ee7b766); color: var(--t-6ee7b7); }
+.lt-act.update { border-color: var(--k-7dd8ff66); color: var(--t-7dd8ff); }
+.lt-act.blocked { border-color: var(--k-f36f7c66); color: var(--t-f36f7c); }
+.lt-sum { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 8.5px; color: var(--t-8a90a0); }
+.lt-song.blocked .lt-sum { color: var(--t-f36f7c); }
+.lt-cues { padding: 2px 8px 6px 22px; display: flex; flex-direction: column; gap: 1px; }
+.lt-cue { display: flex; align-items: baseline; gap: 8px; font-size: 8.5px; color: var(--t-b6bccb); }
+.lt-ca { flex: none; width: 82px; font-family: 'Red Hat Mono', monospace; font-size: 7.5px; letter-spacing: .04em; color: var(--t-8a90a0); }
+.lt-t { flex: none; width: 62px; font-family: 'Red Hat Mono', monospace; color: var(--t-8a90a0); }
+.lt-cn { flex: none; min-width: 80px; font-weight: 600; }
+.lt-was { flex: 1; min-width: 0; color: var(--t-575d6d); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-cue.add .lt-ca { color: var(--t-6ee7b7); }
+.lt-cue.update .lt-ca { color: var(--t-7dd8ff); }
+.lt-cue.remove .lt-ca, .lt-cue.drop .lt-ca { color: var(--t-ffc94d); }
+.lt-cue.hand, .lt-cue.yours { color: var(--t-8a90a0); }
+@container (max-width: 640px) { .lt-name { width: 96px; } .lt-sum { display: none; } }
+.la-dest select.lt-group { flex: none; width: auto; max-width: 260px; }
+/* TIMECODE & ORDER [0.59.12]: each song's Start TC now → then, and each group's timelines as they are → as they will be */
+.lt-act.retime, .lt-act.set { border-color: var(--k-7dd8ff66); color: var(--t-7dd8ff); }
+.lt-act.keep { border-color: var(--k-6ee7b766); color: var(--t-6ee7b7); }
+.lt-tops { display: flex; gap: 4px; margin: 4px 0 8px; flex-wrap: wrap; }
+.lt-order { border: 1px solid var(--k-1c1f27); border-radius: 6px; background: var(--k-121318); padding: 6px 8px; margin-bottom: 6px; }
+.lt-order-h { font: 700 9px 'Red Hat Mono', monospace; letter-spacing: .06em; color: var(--t-c6cbd8); margin-bottom: 4px; }
+.lt-order-h em { font-style: normal; color: var(--t-575d6d); }
+.lt-order-cols { display: flex; align-items: flex-start; gap: 10px; }
+.lt-order-arrow { color: var(--t-575d6d); padding-top: 2px; }
+.lt-order-list { margin: 0; padding-left: 18px; font: 9.5px 'Red Hat Mono', monospace; color: var(--t-c6cbd8); flex: 1; min-width: 0; }
+.lt-order-list li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lt-order-list.was { color: var(--t-575d6d); }
+.lt-order-list li.song { color: var(--t-e8eaf0); }
+.lt-order-list em { font-style: normal; color: var(--t-575d6d); }

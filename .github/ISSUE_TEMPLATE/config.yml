@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and help
+    url: https://github.com/coleworldla/StruKture/discussions/categories/q-a
+    about: How do I …? Ask in Discussions › Q&A — the user guide (+ PANEL › USER GUIDE in the app) may already say.
+  - name: Show what you built
+    url: https://github.com/coleworldla/StruKture/discussions/categories/show-and-tell
+    about: Tools, plugins and shows made with StruKture.
+  - name: A security problem
+    url: https://github.com/coleworldla/StruKture/security/advisories/new
+    about: Report it privately, as SECURITY.md says — never in a public issue.

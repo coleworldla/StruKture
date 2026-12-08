@@ -1,0 +1,466 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://local/strukture/project.schema.json",
+  "title": "StruKture .struk project",
+  "type": "object",
+  "required": [
+    "version",
+    "name",
+    "durationSeconds",
+    "tracks",
+    "clips",
+    "markers",
+    "cues",
+    "music",
+    "notes",
+    "curve",
+    "mappings",
+    "osc",
+    "syncSources",
+    "assets"
+  ],
+  "additionalProperties": true,
+  "properties": {
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Schema version for migrations."
+    },
+    "name": {
+      "type": "string",
+      "description": "Human-readable project name."
+    },
+    "fps": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "description": "Legacy timeline frame rate."
+    },
+    "smpteRate": {
+      "type": "string",
+      "description": "Canonical SMPTE rate key used by the app runtime."
+    },
+    "durationSeconds": {
+      "type": "number",
+      "minimum": 0,
+      "description": "Total timeline length in seconds."
+    },
+    "tracks": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/track" }
+    },
+    "clips": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/clip" }
+    },
+    "markers": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/marker" }
+    },
+    "cues": {
+      "type": "array",
+      "description": "Show-programmer cue points or ranges that can drive mapped outputs.",
+      "items": { "$ref": "#/$defs/cue" }
+    },
+    "music": { "$ref": "#/$defs/music" },
+    "notes": {
+      "type": "array",
+      "description": "Beat-grid note sequence events.",
+      "items": { "$ref": "#/$defs/note" }
+    },
+    "curve": {
+      "$ref": "#/$defs/curve",
+      "description": "Default project response curve."
+    },
+    "curvePresets": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/curvePreset" }
+    },
+    "mappings": {
+      "type": "array",
+      "description": "Routes from cue, analysis, runtime, or manual sources to outputs.",
+      "items": { "$ref": "#/$defs/mapping" }
+    },
+    "setlist": {
+      "type": "array",
+      "description": "Performance-page track queue with editable timecode offsets.",
+      "items": { "$ref": "#/$defs/setlistItem" }
+    },
+    "osc": { "$ref": "#/$defs/osc" },
+    "syncSources": { "$ref": "#/$defs/syncSources" },
+    "assets": { "$ref": "#/$defs/assets" }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tagList": {
+      "type": "array",
+      "items": { "type": "string" },
+      "uniqueItems": true
+    },
+    "curve": {
+      "type": "object",
+      "required": ["mode"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "mode": {
+          "type": "string",
+          "enum": ["preset", "bezier"]
+        },
+        "presetIndex": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "c0x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "c0y": { "type": "number", "minimum": 0, "maximum": 1 },
+        "c1x": { "type": "number", "minimum": 0, "maximum": 1 },
+        "c1y": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "curvePreset": {
+      "type": "object",
+      "required": ["id", "name", "curve"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "curve": { "$ref": "#/$defs/curve" }
+      }
+    },
+    "music": {
+      "type": "object",
+      "required": ["bpm", "timeSignatureNum", "timeSignatureDen", "ppq", "lengthBeats"],
+      "additionalProperties": true,
+      "properties": {
+        "bpm": { "type": "number", "exclusiveMinimum": 0 },
+        "timeSignatureNum": { "type": "integer", "minimum": 1 },
+        "timeSignatureDen": { "type": "integer", "enum": [1, 2, 4, 8, 16, 32] },
+        "ppq": { "type": "integer", "minimum": 1 },
+        "lengthBeats": { "type": "number", "minimum": 0 }
+      }
+    },
+    "note": {
+      "type": "object",
+      "required": ["id", "startBeat", "durationBeats", "lane", "velocity"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "startBeat": { "type": "number", "minimum": 0 },
+        "durationBeats": { "type": "number", "exclusiveMinimum": 0 },
+        "lane": { "type": "integer", "minimum": 0 },
+        "velocity": { "type": "number", "minimum": 0, "maximum": 1 },
+        "label": { "type": "string" },
+        "color": { "type": "string" },
+        "tag": { "type": "string" }
+      }
+    },
+    "track": {
+      "type": "object",
+      "required": ["id", "name", "kind", "sortIndex"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "kind": {
+          "type": "string",
+          "enum": ["video", "audio", "automation", "subtitle", "folder"]
+        },
+        "sortIndex": { "type": "integer" },
+        "muted": { "type": "boolean" },
+        "solo": { "type": "boolean" },
+        "parentId": { "type": ["string", "null"] }
+      }
+    },
+    "clip": {
+      "type": "object",
+      "required": ["id", "trackId", "startSec", "durationSec"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "trackId": { "$ref": "#/$defs/id" },
+        "startSec": { "type": "number" },
+        "durationSec": { "type": "number", "minimum": 0 },
+        "sourcePath": { "type": "string" },
+        "sourceInSec": { "type": "number" },
+        "label": { "type": "string" }
+      }
+    },
+    "marker": {
+      "type": "object",
+      "required": ["id", "timeSec"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "timeSec": { "type": "number", "minimum": 0 },
+        "name": { "type": "string" },
+        "color": { "type": "string" },
+        "source": { "type": "string" }
+      }
+    },
+    "cue": {
+      "type": "object",
+      "required": ["id", "name", "timeSec", "kind", "enabled"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "type": "string" },
+        "kind": { "type": "string", "enum": ["point", "range"] },
+        "timeSec": { "type": "number", "minimum": 0 },
+        "durationSec": { "type": ["number", "null"], "minimum": 0 },
+        "color": { "type": "string" },
+        "tags": { "$ref": "#/$defs/tagList" },
+        "curveId": { "type": ["string", "null"] },
+        "mappingIds": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/id" },
+          "uniqueItems": true
+        },
+        "markerId": { "type": ["string", "null"] },
+        "enabled": { "type": "boolean" },
+        "notes": { "type": "string" }
+      }
+    },
+    "mapping": {
+      "type": "object",
+      "required": ["id", "enabled", "source", "path", "min", "max", "mode"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "enabled": { "type": "boolean" },
+        "source": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["", "cue", "analysis", "runtime", "manual", "signal", "animation"] },
+        "cueId": { "type": ["string", "null"] },
+        "curveId": { "type": ["string", "null"] },
+        "destId": { "type": ["string", "null"] },
+        "path": { "type": "string" },
+        "min": { "type": "number" },
+        "max": { "type": "number" },
+        "mode": { "type": "string" },
+        "argType": {
+          "type": "string",
+          "enum": ["f", "i"],
+          "description": "OSC type the route's value is sent as: f = float32 (the default when absent; an exact 0 or 1 is still a float), i = int32 (the 0-1 value rounded to 0 or 1)."
+        },
+        "autoCreatedForCue": { "type": "boolean" },
+        "lastValue": { "type": "number" }
+      }
+    },
+    "setlistItem": {
+      "type": "object",
+      "required": ["id", "title", "startSec", "durationSec"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "scene": { "type": "string" },
+        "startSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "In-song trim/start position in seconds."
+        },
+        "tcOffsetSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Absolute show-clock value when the local song playhead is at zero."
+        },
+        "durationSec": { "type": "number", "minimum": 0 },
+        "bpm": { "type": "number", "exclusiveMinimum": 0 },
+        "smpteRate": { "type": "string" },
+        "engineId": { "type": "string" },
+        "source": { "type": "string" },
+        "audioName": { "type": "string" },
+        "audioSize": { "type": "number", "minimum": 0 },
+        "audioType": { "type": "string" },
+        "audioSourcePath": { "type": "string" },
+        "audioObjectUrl": { "type": "string" },
+        "audioSampleRate": { "type": "number", "minimum": 0 },
+        "audioKey": { "type": "string" },
+        "audioAssetSongDir": { "type": "string" },
+        "audioAssetSourceDir": { "type": "string" },
+        "audioAssetStemsDir": { "type": "string" },
+        "audioAssetWaveformsDir": { "type": "string" },
+        "audioAssetAnalysisDir": { "type": "string" },
+        "audioAssetExportsDir": { "type": "string" },
+        "notes": { "type": "string" }
+      }
+    },
+    "osc": {
+      "type": "object",
+      "required": ["destinations", "receivers", "defaultDestId", "engineRuntime"],
+      "additionalProperties": true,
+      "properties": {
+        "destinations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/oscDestination" }
+        },
+        "receivers": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/oscReceiver" }
+        },
+        "defaultDestId": { "type": "string" },
+        "engineRuntime": { "$ref": "#/$defs/oscEngineRuntime" }
+      }
+    },
+    "oscDestination": {
+      "type": "object",
+      "required": ["id", "label", "host", "port", "enabled"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "host": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "enabled": { "type": "boolean" },
+        "target": { "type": "string", "enum": ["generic", "touchdesigner", "resolume"] },
+        "lastStatus": { "type": "string" },
+        "lastError": { "type": "string" }
+      }
+    },
+    "oscReceiver": {
+      "type": "object",
+      "required": ["id", "label", "port", "enabled"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "type": "string" },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "enabled": { "type": "boolean" }
+      }
+    },
+    "oscEngineRuntime": {
+      "type": "object",
+      "required": ["enabled", "intervalMs", "routes"],
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "intervalMs": { "type": "integer", "minimum": 5 },
+        "routes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": true,
+            "properties": {
+              "destId": { "type": "string" },
+              "bpmAddress": { "type": "string" },
+              "tcAddress": { "type": "string" },
+              "laneAddressPrefix": { "type": "string" },
+              "enabled": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "syncSources": {
+      "type": "object",
+      "required": ["priority", "sources"],
+      "additionalProperties": true,
+      "properties": {
+        "priority": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["ltc", "mtc", "artnet", "prodjlink", "stagelinq"] }
+        },
+        "sources": {
+          "type": "object",
+          "required": ["ltc", "mtc", "artnet", "prodjlink", "stagelinq"],
+          "additionalProperties": false,
+          "properties": {
+            "ltc": { "$ref": "#/$defs/syncSource" },
+            "mtc": { "$ref": "#/$defs/syncSource" },
+            "artnet": { "$ref": "#/$defs/syncSource" },
+            "prodjlink": { "$ref": "#/$defs/syncSource" },
+            "stagelinq": { "$ref": "#/$defs/syncSource" }
+          }
+        }
+      }
+    },
+    "syncSource": {
+      "type": "object",
+      "required": ["enabled", "status", "lockConfidence", "lastError"],
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["disabled", "idle", "searching", "locked", "lost", "error", "beta"] },
+        "lockConfidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "lastError": { "type": "string" },
+        "device": { "type": "string" },
+        "port": { "type": ["integer", "null"], "minimum": 1, "maximum": 65535 }
+      }
+    },
+    "assets": {
+      "type": "object",
+      "required": ["audio", "analysis", "stems", "realtimeStemPreview"],
+      "additionalProperties": true,
+      "properties": {
+        "audio": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "analysis": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "stems": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "midi": {
+          "type": "array",
+          "description": "Stem-derived MIDI and candidate-note artifacts with engine and source lineage.",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "transcripts": {
+          "type": "array",
+          "description": "Hash-bound raw timed-transcript artifacts. User edits remain separate assets.",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "lyrics": {
+          "type": "array",
+          "description": "User-edited or generated lyric revisions; never conflated with raw transcripts.",
+          "items": { "$ref": "#/$defs/assetRef" }
+        },
+        "realtimeStemPreview": {
+          "type": "object",
+          "required": ["enabled", "beta", "status"],
+          "additionalProperties": true,
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "beta": { "type": "boolean", "const": true },
+            "status": { "type": "string" },
+            "lastError": { "type": "string" }
+          }
+        }
+      }
+    },
+    "assetRef": {
+      "type": "object",
+      "required": ["id", "kind", "path", "available"],
+      "additionalProperties": true,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "kind": { "type": "string" },
+        "path": { "type": "string" },
+        "label": { "type": "string" },
+        "available": { "type": "boolean" },
+        "sourceId": { "type": ["string", "null"] },
+        "createdAt": { "type": "string" },
+        "bytes": { "type": "number", "minimum": 0 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "sourceFingerprint": { "type": "string" },
+        "parentTrackId": { "type": ["string", "null"] },
+        "sourceGroupId": { "type": ["string", "null"] },
+        "rightsStatus": { "type": "string", "enum": ["unknown", "pending", "verified", "restricted", "blocked"] },
+        "rightsBasis": { "type": "string" },
+        "verifiedAt": { "type": "string" },
+        "engine": { "type": "string" },
+        "engineVersion": { "type": "string" },
+        "modelSha256": { "type": "string", "pattern": "^[0-9a-fA-F]{64}$" },
+        "reviewStatus": { "type": "string", "enum": ["candidate", "reviewed", "approved", "rejected", "quarantined"] },
+        "trusted": { "type": "boolean" },
+        "correctionApplied": { "type": "boolean" }
+      }
+    }
+  }
+}

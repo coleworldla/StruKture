@@ -1,0 +1,39 @@
+{
+  "tables": {
+    "group_mapping": {
+      "Connect": [
+        "strukture_link"
+      ],
+      "Signals": [
+        "strukture_lanes",
+        "strukture_live",
+        "strukture_audio"
+      ],
+      "Timing": [
+        "musical_clock"
+      ],
+      "Output": [
+        "strukture_recorder"
+      ]
+    },
+    "label_replacements": {},
+    "os_incompatible": {
+      "kit_demo": {
+        "windows": 1,
+        "mac": 1,
+        "exclude": 1
+      },
+      "tdfam_create": {
+        "windows": 1,
+        "mac": 1,
+        "exclude": 1
+      },
+      "struks_fam": {
+        "windows": 1,
+        "mac": 1,
+        "exclude": 1
+      }
+    }
+  },
+  "settings": {}
+}

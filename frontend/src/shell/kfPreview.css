@@ -1,0 +1,29 @@
+/*
+ * PREVIEW EXPORT and the EXPORT COST chips [0.25.0]. A chip is SOLID once PREVIEW EXPORT counted the lane as it is
+ * (exact), OUTLINED while it is an estimate from the keys — never solid red on a guess. Grey below 200,000 native keys,
+ * amber up to the 400,000 a LightAct lane takes, red past it.
+ */
+.kf-cost { flex: none; display: inline-flex; align-items: center; font-family: 'Red Hat Mono', monospace; font-size: 7px; font-weight: 700; letter-spacing: .02em; line-height: 9px; border: 1px solid transparent; border-radius: 3px; padding: 0 3px; cursor: pointer; white-space: nowrap; user-select: none; }
+.kf-cost:hover { filter: brightness(1.25); }
+.kf-cost.exact { color: var(--t-0b0c0f); }
+.kf-cost.exact.ok { background: var(--k-8a90a0); border-color: var(--k-8a90a0); }
+.kf-cost.exact.near { background: var(--k-ffc94d); border-color: var(--k-ffc94d); }
+.kf-cost.exact.over { background: var(--k-ff5c33); border-color: var(--k-ff5c33); }
+.kf-cost.est { background: transparent; }
+.kf-cost.est.ok { color: var(--t-8a90a0); border-color: var(--k-8a90a066); }
+.kf-cost.est.near { color: var(--t-ffc94d); border-color: var(--k-ffc94d99); }
+.kf-cost.est.over { color: var(--t-ff5c33); border-color: var(--k-ff5c33aa); }
+.kf-cost.switches { color: var(--t-8a90a0); background: var(--k-262a35); border-color: var(--k-262a35); }
+
+/* the PREVIEW EXPORT body */
+.kfpv-lines { display: flex; flex-direction: column; gap: 2px; }
+.kfpv-line { font-family: 'Red Hat Mono', monospace; font-size: 8px; line-height: 11px; color: var(--t-c6cbd8); }
+.kfpv-line.dim { color: var(--t-8a90a0); }
+.kfpv-line.warn { color: var(--t-ffc94d); }
+.kfpv-line.bad { color: var(--t-ff5c33); }
+.kfpv-line .kfm-chip { display: inline-flex; margin-left: 4px; padding: 0 4px; font-size: 7px; vertical-align: 1px; }
+.kfpv-total { font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-8a90a0); padding: 2px 7px; }
+.kfpv-total.over { color: var(--t-ff5c33); }
+.kfpv-spin { display: inline-block; width: 8px; height: 8px; border: 1.5px solid var(--k-3a3f4d); border-top-color: var(--k-7dd8ff); border-radius: 50%; animation: kfpv-spin .8s linear infinite; }
+.kfpv-busy { display: inline-flex; align-items: center; gap: 4px; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-7dd8ff); }
+@keyframes kfpv-spin { to { transform: rotate(360deg); } }

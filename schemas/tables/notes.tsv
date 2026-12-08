@@ -1,0 +1,3 @@
+id	startBeat	durationBeats	lane	velocity	label	color	tag
+note_1	0	1	2	0.9	Hit	#5b9bd5	default
+note_2	2	0.5	4	0.7		#6bc26b	default

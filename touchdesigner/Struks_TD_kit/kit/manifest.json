@@ -1,0 +1,189 @@
+{
+    "strukture_link": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_link",
+            "op_name": "strukture_link",
+            "op_label": "Link",
+            "op_group": "Connect",
+            "summary": "StruKture in TouchDesigner: syncs the song, lanes, cues and live routes. out1 lanes, out2 live routes, out3 musical clock. One per project (op.StruKture).",
+            "isFilter": false,
+            "search_words": [
+                "strukture",
+                "sync",
+                "song",
+                "cues",
+                "osc",
+                "gateway",
+                "lanes",
+                "clock"
+            ]
+        },
+        "ParRetain": {
+            ".": [
+                "!Status"
+            ]
+        },
+        "StateRetain": {
+            ".": {
+                "dats": [
+                    "song_json",
+                    "keys_json",
+                    "cues_json",
+                    "grid_json"
+                ]
+            }
+        }
+    },
+    "strukture_lanes": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_lanes",
+            "op_name": "strukture_lanes",
+            "op_label": "Lanes",
+            "op_group": "Signals",
+            "summary": "A take's KEYFRAMES lanes by prefix, with defaults for missing lanes, stable names and optional smoothing.",
+            "isFilter": false,
+            "search_words": [
+                "keyframes",
+                "lanes",
+                "automation",
+                "prefix",
+                "defaults"
+            ]
+        },
+        "ParRetain": {
+            ".": []
+        },
+        "StateRetain": {
+            ".": {
+                "dats": [
+                    "defaults"
+                ]
+            }
+        }
+    },
+    "strukture_live": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_live",
+            "op_name": "strukture_live",
+            "op_label": "Live",
+            "op_group": "Signals",
+            "summary": "Live ROUTING values conditioned per channel: wrap-safe phase smoothing, kick shaping with a soft-knee guard, one-euro smoothing.",
+            "isFilter": false,
+            "search_words": [
+                "routes",
+                "routing",
+                "osc",
+                "live",
+                "smoothing",
+                "kick",
+                "phase",
+                "one euro"
+            ]
+        },
+        "ParRetain": {
+            ".": []
+        },
+        "StateRetain": {}
+    },
+    "musical_clock": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "musical_clock",
+            "op_name": "musical_clock",
+            "op_label": "Musical Clock",
+            "op_group": "Timing",
+            "summary": "Beat and bar pulses, a seamless N-bar loop phase, per-bar seeds, hold-until-downbeat and a trail for travelling waves.",
+            "isFilter": false,
+            "search_words": [
+                "beat",
+                "bar",
+                "phrase",
+                "loop",
+                "pulse",
+                "tempo",
+                "bpm",
+                "seed",
+                "trail"
+            ]
+        },
+        "ParRetain": {
+            ".": []
+        },
+        "StateRetain": {}
+    },
+    "strukture_recorder": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_recorder",
+            "op_name": "strukture_recorder",
+            "op_label": "Recorder",
+            "op_group": "Output",
+            "summary": "One Record button: offline, baked or realtime render with the song's audio, then a self-check of the file into Lastcheck and StruKture's LOG.",
+            "isFilter": false,
+            "search_words": [
+                "render",
+                "record",
+                "export",
+                "movie",
+                "bake",
+                "capture",
+                "self-check"
+            ]
+        },
+        "ParRetain": {
+            ".": [
+                "!Status",
+                "!Progress"
+            ]
+        },
+        "StateRetain": {
+            ".": {
+                "dats": [
+                    "check"
+                ]
+            }
+        }
+    },
+    "strukture_audio": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "0.1.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_audio",
+            "op_name": "strukture_audio",
+            "op_label": "Audio",
+            "op_group": "Signals",
+            "summary": "The song's audio (StruKture's audioPath) inside TouchDesigner, locked to Link's song time. out1 audio, out2 spectrum; Monitor plays it out.",
+            "isFilter": false,
+            "search_words": [
+                "audio",
+                "sound",
+                "song",
+                "music",
+                "spectrum",
+                "fft",
+                "playback",
+                "monitor"
+            ]
+        },
+        "ParRetain": {
+            ".": [
+                "!Audiofile"
+            ]
+        },
+        "StateRetain": {}
+    }
+}

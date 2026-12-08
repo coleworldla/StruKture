@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>StruKture</title>
+    <script>
+      // the skin's backdrop before the app has loaded (Settings › LOOK › Skin; src/theme/skin.ts sets every colour after)
+      try { var skin = localStorage.getItem('strukture-skin-v1'); document.documentElement.dataset.skin = skin === 'midday' || skin === 'light' ? skin : 'dark'; } catch (e) { document.documentElement.dataset.skin = 'dark'; }
+    </script>
+    <style>
+      html { background: #0b0c0f; }
+      html[data-skin="midday"] { background: #b6b6b6; }
+      html[data-skin="light"] { background: #f5f6f9; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

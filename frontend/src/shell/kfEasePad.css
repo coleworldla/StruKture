@@ -1,0 +1,12 @@
+.kf-ease { display:flex; align-items:center; gap:10px; color:var(--t-a8afbf); font:9px 'Red Hat Mono',monospace; }
+.kf-ease-plane { width:116px; height:120px; flex:none; touch-action:none; cursor:crosshair; outline:none; }
+.kf-ease-plane:focus { filter:drop-shadow(0 0 2px var(--k-7dd8ff)); }
+.kf-ease-plane text { fill:var(--k-8a90a0); font-size:6px; }
+.kf-ease-bg { fill:var(--k-0b0c0f); stroke:var(--k-3a3f4d); }
+.kf-ease-grid { fill:none; stroke:var(--k-ffffff10); }
+.kf-ease-arm { fill:none; stroke:var(--k-ffffff38); }
+.kf-ease-detail { display:flex; flex-direction:column; gap:8px; }
+.kf-ease-help { color:var(--t-687082); line-height:1.5; }
+.kf-ease-fields { display:flex; align-items:center; gap:6px; }
+.kf-insp-act { border:1px solid var(--k-3a3f4d); background:var(--k-141720); color:var(--t-a8afbf); font:8px 'Red Hat Mono',monospace; padding:2px 5px; cursor:pointer; white-space:nowrap; }
+.kf-ease-popover { position:fixed; z-index:10000; padding:12px; border:1px solid var(--k-414958); background:var(--k-141720); box-shadow:0 8px 28px var(--k-00000099); }

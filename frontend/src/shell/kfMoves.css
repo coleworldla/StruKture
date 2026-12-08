@@ -1,0 +1,7 @@
+/* KEYFRAMES REPEAT… / LOOP… / STUTTER ×N… / CHASE… (shell/KfMovesBody.tsx) — the kfm-* rows, plus a select, the summary and its levels */
+.kfm-num select { font: inherit; font-size: 9px; background: var(--k-1a1d25); border: 1px solid var(--k-262a35); border-radius: 3px; color: var(--t-e8eaf0); padding: 1px 3px; outline: none; max-width: 200px; }
+.kfm-num select:focus { border-color: var(--k-ff4d8f); }
+.kfmv-sum, .kfmv-note { padding: 3px 7px; white-space: normal; line-height: 1.5; }
+.kfmv-near { color: var(--t-ffc94d); }
+.kfmv-over, .kfmv-refused { color: var(--t-f36f7c); }
+.kfmv-go { padding-bottom: 6px; }

@@ -1,0 +1,102 @@
+/* The tempo dialog uses the same matte surfaces as Studio. */
+.tempo-backdrop { position: fixed; inset: 0; z-index: 10000; display: grid; place-items: center; padding: 12px; background: var(--k-00000099); }
+.tempo-editor { width: min(1600px, 100%); height: min(1120px, 100%); min-height: 0; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--k-262a35); border-radius: 6px; background: var(--k-0b0c0f); color: var(--t-e8eaf0); font: 13px Manrope, sans-serif; }
+.tempo-editor:focus { outline: none; }
+.tempo-editor button, .tempo-editor input, .tempo-editor select { box-sizing: border-box; border: 1px solid var(--k-262a35); border-radius: 4px; color: var(--t-e8eaf0); font: 12px 'Red Hat Mono', monospace; }
+.tempo-editor button { padding: 8px 10px; min-height: 34px; background: var(--k-14161c); cursor: pointer; white-space: nowrap; }
+.tempo-editor button:hover:not(:disabled) { background: var(--k-1a1d25); border-color: var(--k-3a3f4d); }
+.tempo-editor button:disabled { opacity: .4; cursor: default; }
+.tempo-editor :focus-visible { outline: 2px solid var(--k-ff4d8f); outline-offset: 2px; }
+.tempo-editor label { display: flex; flex-direction: column; gap: 7px; min-width: 0; color: var(--t-8a90a0); font: 11px 'Red Hat Mono', monospace; }
+.tempo-editor input:not([type="checkbox"]):not([type="range"]) { min-width: 0; width: 100%; height: 35px; padding: 7px 8px; background: var(--k-08090b); font-size: 12px; }
+.tempo-editor input:disabled { opacity: .55; }
+.tempo-editor input::placeholder { color: var(--t-575d6d); font-size: 10px; }
+.tempo-editor p { line-height: 1.5; }
+.tempo-header, .tempo-footer { display: flex; align-items: center; gap: 14px; padding: 14px 18px; flex: none; }
+.tempo-header { border-bottom: 1px solid var(--k-1c1f27); }
+.tempo-header > div { display: flex; align-items: center; gap: 20px; min-width: 0; flex: 1; }
+.tempo-header strong { font-size: 14px; white-space: nowrap; }
+.tempo-song { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--t-8a90a0); font-size: 12px; }
+.tempo-intro { flex: none; color: var(--t-a8aec0); margin: 12px 18px; font-size: 12px; }
+.tempo-song-overview-slot { flex: none; min-width: 0; margin: 0 16px 12px; }
+.tempo-workspace { display: grid; grid-template-columns: minmax(260px, 27%) minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
+.tempo-marker-sidebar { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; padding: 0 16px 16px; border-right: 1px solid var(--k-1c1f27); scrollbar-width: thin; scrollbar-color: var(--k-3a3f4d) var(--k-08090b); }
+.tempo-section-heading { display: flex; align-items: center; gap: 10px; min-height: 40px; flex: none; }
+.tempo-section-heading > strong { flex: 1; min-width: 0; font-size: 13px; }
+.tempo-section-heading > strong span { color: var(--t-8a90a0); font-weight: 500; }
+.tempo-section-heading button { font-size: 10px; padding: 6px 8px; min-height: 30px; }
+.tempo-marker-list { flex: 1; min-height: 95px; overflow: auto; margin-top: 8px; padding: 2px; scrollbar-width: thin; scrollbar-color: var(--k-3a3f4d) var(--k-08090b); }
+.tempo-editor .tempo-marker-item { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 10px; margin-bottom: 5px; background: var(--k-0e0f13); border-color: var(--k-1c1f27); text-align: left; font-size: 13px; }
+.tempo-editor .tempo-marker-item.selected, .tempo-editor .tempo-marker-item.selected:hover { border-color: var(--k-6b2c48); background: var(--k-ff4d8f16); box-shadow: inset 3px 0 var(--k-6ee7b7); }
+.tempo-marker-number { color: var(--t-6ee7b7); font-size: 10px; }
+.tempo-marker-bpm { text-align: right; }
+.tempo-marker-bpm small { font-size: 8px; color: var(--t-8a90a0); }
+.tempo-marker-add { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; gap: 10px; margin-top: 12px; flex: none; }
+.tempo-marker-add button { font-size: 10px; }
+.tempo-selected-marker { border-top: 1px solid var(--k-1c1f27); margin-top: 16px; padding-top: 8px; flex: none; }
+.tempo-marker-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 8px; }
+.tempo-editor .tempo-remove { color: var(--t-b18495); background: transparent; }
+.tempo-detail-column { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; padding: 0 16px 14px; scrollbar-width: thin; scrollbar-color: var(--k-3a3f4d) var(--k-08090b); }
+.tempo-detail-column > .tempo-detail { display: flex; flex-direction: column; flex: 1 0 auto; min-height: 250px; }
+.tempo-detail-column .tempo-wave-view--detail { flex: 1 0 250px; height: auto; }
+.tempo-marker-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 0; flex: none; }
+.tempo-marker-actions button { min-width: 44px; }
+.tempo-analysis { flex: none; border-top: 1px solid var(--k-1c1f27); padding-top: 7px; }
+.tempo-hint { color: var(--t-8a90a0); font-size: 10px; }
+.tempo-analysis-controls { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto auto; align-items: end; gap: 10px; margin-top: 10px; }
+.tempo-bound-field { display: flex; align-items: end; gap: 7px; min-width: 0; }
+.tempo-bound-field label { flex: 1; }
+.tempo-bound-field button { font-size: 9px; padding: 8px 7px; }
+.tempo-analysis-run { grid-template-columns: minmax(60px, 1fr) minmax(60px, 1fr) auto auto minmax(60px, 1fr); }
+.tempo-editor .tempo-auto-detect { color: var(--t-6ee7b7); border-color: var(--k-315d4d); background: var(--k-6ee7b707); }
+.tempo-analysis-progress { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+.tempo-analysis-progress progress { flex: 1; min-width: 0; accent-color: var(--k-6ee7b7); height: 8px; }
+.tempo-results { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--k-315d4d); }
+.tempo-results-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11px; }
+.tempo-results-title > span { flex: 1; color: var(--t-8a90a0); }
+.tempo-results-title button { font-size: 10px; }
+.tempo-results p { color: var(--t-a8aec0); font-size: 11px; margin: 8px 0; }
+.tempo-suggestion-list { max-height: 200px; overflow-y: auto; }
+.tempo-suggestion { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--k-1c1f27); font: 10px 'Red Hat Mono', monospace; }
+.tempo-suggestion label { display: flex; flex-direction: row; align-items: center; min-width: 95px; }
+.tempo-suggestion input { accent-color: var(--k-6ee7b7); }
+.tempo-suggestion > span { color: var(--t-a8aec0); }
+.tempo-suggestion > span:last-of-type { flex: 1; }
+.tempo-suggestion button { font-size: 10px; min-height: 28px; padding: 5px 8px; }
+.tempo-editor .tempo-warning { font-size: 11px; color: var(--t-ffc94d); margin: 8px 0 0; }
+.tempo-error, .tempo-status { margin: 0; padding: 7px 18px; flex: none; font-size: 11px; }
+.tempo-editor .tempo-error { color: var(--t-ff9b81); border-top: 1px solid var(--k-402a24); }
+.tempo-status { color: var(--t-a8aec0); }
+.tempo-status:empty { display: none; }
+.tempo-footer { border-top: 1px solid var(--k-1c1f27); }
+.tempo-footer span { flex: 1; color: var(--t-a8aec0); font-size: 11px; }
+.tempo-editor .tempo-apply { padding-inline: 20px; color: var(--t-08090b); border-color: var(--k-ff4d8f); background: var(--k-ff4d8f); font-weight: 700; }
+.tempo-editor .tempo-apply:hover:not(:disabled) { border-color: var(--k-ff77aa); background: var(--k-ff77aa); }
+@media (max-width: 1100px) {
+  .tempo-workspace { grid-template-columns: 260px minmax(0, 1fr); }
+  .tempo-marker-bpm small { display: none; }
+  .tempo-analysis-controls { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .tempo-analysis-run { grid-template-columns: minmax(60px, 1fr) minmax(60px, 1fr) auto; }
+  .tempo-marker-fields { grid-template-columns: 1fr 1fr; }
+  .tempo-marker-fields label:last-child { grid-column: 1 / -1; }
+  .tempo-marker-add { grid-template-columns: 1fr; }
+  .tempo-analysis .tempo-hint { display: none; }
+}
+@media (max-width: 720px) {
+  .tempo-backdrop { padding: 6px; }
+  .tempo-header, .tempo-footer { padding: 10px; gap: 8px; }
+  .tempo-header > div { gap: 4px; flex-direction: column; align-items: start; }
+  .tempo-header strong { font-size: 12px; }
+  .tempo-song { font-size: 10px; max-width: 250px; }
+  .tempo-intro { margin: 8px 10px; font-size: 10px; }
+  .tempo-song-overview-slot { margin: 0 10px 8px; }
+  .tempo-workspace { display: flex; flex-direction: column; overflow-y: auto; }
+  .tempo-marker-sidebar { flex: none; padding: 0 10px 10px; border-right: 0; border-bottom: 1px solid var(--k-1c1f27); }
+  .tempo-marker-list { max-height: 132px; min-height: 88px; }
+  .tempo-marker-add { grid-template-columns: auto minmax(0, 1fr); margin-top: 8px; }
+  .tempo-selected-marker { margin-top: 8px; }
+  .tempo-marker-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tempo-marker-fields label:last-child { grid-column: auto; }
+  .tempo-detail-column { flex: none; overflow: visible; padding: 10px; }
+  .tempo-footer span { font-size: 9px; }
+}

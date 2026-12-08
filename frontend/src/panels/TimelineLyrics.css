@@ -1,0 +1,21 @@
+.tl-lyrics { flex: none; min-width: 0; padding: 8px 12px; border-bottom: 1px solid var(--k-303541); background: var(--k-131820); }
+.tl-lyrics-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; min-height: 24px; }
+.tl-lyrics-label { color: var(--t-f0bf69); font-size: 10px; font-weight: 800; letter-spacing: .08em; }
+.tl-lyrics-timing { font-family: 'Red Hat Mono', monospace; color: var(--t-a4adbd); font-size: 10px; }
+.tl-lyrics-timing span { white-space: nowrap; }
+.tl-lyrics-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.tl-lyrics .cbtn { min-height: 24px; color: var(--t-c6cbd8); background: var(--k-1a202a); font-size: 9px; }
+.tl-lyrics .cbtn:hover:not(:disabled) { background: var(--k-2a3545); border-color: var(--k-5b6e8c); }
+.tl-lyrics .cbtn:disabled { opacity: .35; cursor: default; }
+.tl-lyrics .tl-lyrics-nav { min-width: 26px; padding: 0 6px; font-size: 18px; line-height: 1; }
+.tl-lyrics-words { position: relative; max-height: 78px; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; margin: 4px -3px 2px; font-size: 0; line-height: 26px; }
+.tl-lyric-word { display: inline; max-width: 100%; margin: 0 1px; padding: 2px 3px; border: 0; border-radius: 3px; color: var(--t-e8eaf0); background: transparent; font: 600 14px/26px Manrope, sans-serif; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+.tl-lyric-word:hover { background: var(--k-2a3545); }
+.tl-lyric-word.selected { background: var(--k-32374e); box-shadow: inset 0 -1px var(--k-b48cff); }
+.tl-lyric-word.live { color: var(--t-16191f); background: var(--k-f0bf69); }
+.tl-lyric-word.estimated { text-decoration: underline dashed var(--k-8a90a0); text-underline-offset: 4px; }
+.tl-lyrics button:focus-visible { outline: 2px solid var(--k-a6cbff); outline-offset: 2px; }
+.tl-lyrics-next { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 20px; color: var(--t-929eaf); }
+.tl-lyrics-next span { font-size: 9px; font-weight: 700; letter-spacing: .06em; margin-right: 6px; color: var(--t-68798f); }
+.tl-lyrics-empty { display: flex; align-items: center; gap: 10px; color: var(--t-929eaf); font-size: 11px; }
+.tl-lyrics-empty .cbtn { margin-left: auto; }

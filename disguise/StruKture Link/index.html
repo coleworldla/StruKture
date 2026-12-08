@@ -1,0 +1,154 @@
+<!doctype html>
+<!--
+  StruKture Link for disguise Designer [StruKture 0.50.0].
+  A Designer plugin: StruKture's DISGUISE BRIDGE › PLUGIN › INSTALL writes this folder into d3 Projects › common › plugins,
+  and Designer's plugin launcher opens it in Designer's own window. It talks only to Designer: StruKture registers its
+  `strukture_link` module in Designer and pushes what it shows twice a second; this page reads that (plugin_state) and
+  asks for BAKE / LIVE / FOLLOW (plugin_action), which StruKture picks up on its next poll.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="disguise-plugin-window-size" content="380,560">
+<meta name="disguise-plugin-window-min-size" content="300,320">
+<meta name="disguise-plugin-window-resizable" content="true">
+<title>StruKture Link</title>
+<style>
+  :root { --bg: #15171c; --panel: #1d2028; --line: #2c303b; --text: #e6e8ee; --dim: #8b91a1; --ok: #4fd18b; --warn: #f2b84b; --bad: #ff6b6b; --accent: #7aa7ff; }
+  @media (prefers-color-scheme: light) { :root { --bg: #f3f4f7; --panel: #ffffff; --line: #d9dce4; --text: #1d2028; --dim: #5d6474; --ok: #138a4c; --warn: #9a6a05; --bad: #c62828; --accent: #2f62d6; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 10px; background: var(--bg); color: var(--text); font: 12px/1.4 -apple-system, "Segoe UI", Arial, sans-serif; }
+  h1 { font-size: 12px; letter-spacing: .12em; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--dim); flex: none; }
+  .dot.ok { background: var(--ok); } .dot.wait { background: var(--warn); } .dot.bad { background: var(--bad); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; }
+  .lbl { color: var(--dim); font-size: 10px; letter-spacing: .1em; text-transform: uppercase; margin-bottom: 3px; }
+  .row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .big { font-size: 14px; font-weight: 600; }
+  .dim { color: var(--dim); }
+  .warn { color: var(--warn); } .bad { color: var(--bad); } .ok { color: var(--ok); }
+  button { font: inherit; font-weight: 600; letter-spacing: .06em; color: var(--text); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .45; cursor: default; }
+  .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 4px 0 0 4px; margin-left: 0; } .seg button:last-child { border-radius: 0 4px 4px 0; }
+  ul { list-style: none; margin: 0; padding: 0; max-height: 170px; overflow: auto; }
+  li { padding: 3px 0; border-top: 1px solid var(--line); display: flex; gap: 6px; align-items: baseline; }
+  li:first-child { border-top: 0; }
+  .chip { font-size: 9px; letter-spacing: .08em; border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; color: var(--dim); flex: none; }
+  .bar { height: 4px; background: var(--line); border-radius: 2px; overflow: hidden; margin-top: 6px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; }
+  .lines div { color: var(--dim); }
+  .lines div:first-child { color: var(--text); }
+</style>
+</head>
+<body>
+<h1><span id="dot" class="dot"></span>STRUKTURE LINK</h1>
+<div id="conn" class="card dim">Looking for StruKture…</div>
+<div id="main" hidden>
+  <div class="card">
+    <div class="lbl">Song</div>
+    <div class="row"><span id="song" class="big">—</span><span id="time" class="dim"></span></div>
+    <div class="dim" id="track"></div>
+    <div class="warn" id="tempo" hidden></div>
+  </div>
+  <div class="card">
+    <div class="lbl">Bindings</div>
+    <ul id="bindings"></ul>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content: space-between">
+      <div><div class="lbl">Live</div><button id="live" title="Each linked number field follows its lane over OSC while StruKture plays">LIVE</button></div>
+      <div><div class="lbl">Follow</div><div class="seg row" style="gap:0"><button data-f="off">OFF</button><button data-f="api" title="Designer's transport follows StruKture through its web API">API</button><button data-f="timecode" title="Designer chases StruKture's TIMECODE OUT">TC</button></div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="row" style="justify-content: space-between">
+      <div class="lbl" style="margin:0">Bake</div>
+      <button id="bake" title="The linked lanes as Designer keys on a copy of this song's track">BAKE</button>
+    </div>
+    <div id="copy" class="dim" style="margin-top:4px"></div>
+    <div class="bar" id="barw" hidden><i id="bar"></i></div>
+    <div id="lines" class="lines" style="margin-top:4px"></div>
+  </div>
+  <div id="err" class="bad"></div>
+</div>
+<script>
+(function () {
+  'use strict';
+  var params = new URLSearchParams(location.search);
+  var director = params.get('director') || location.host || '127.0.0.1';
+  var MODULE = 'strukture_link';
+  var $ = function (id) { return document.getElementById(id); };
+  var last = null;
+
+  function ascii(obj) {
+    return JSON.stringify(obj).replace(/[\u007f-\uffff]/g, function (c) { return '\\u' + ('000' + c.charCodeAt(0).toString(16)).slice(-4); });
+  }
+  function execute(script) {
+    return fetch('http://' + director + '/api/session/python/execute', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ moduleName: MODULE, script: script })
+    }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j.status && j.status.code) throw new Error(j.status.message || 'Designer refused the call');
+      var v = j.returnValue;
+      for (var i = 0; i < 2 && typeof v === 'string'; i++) { try { v = JSON.parse(v); } catch (e) { break; } }
+      return v;
+    });
+  }
+  function ask(action) {
+    $('err').textContent = '';
+    return execute('return plugin_action(' + JSON.stringify(ascii(action)) + ')').catch(function (e) { $('err').textContent = String(e.message || e); });
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function clock(sec) { sec = Math.max(0, sec || 0); var m = Math.floor(sec / 60), s = sec - m * 60; return m + ':' + (s < 10 ? '0' : '') + s.toFixed(1); }
+
+  function show(conn, tone) {
+    $('conn').textContent = conn; $('conn').hidden = !conn;
+    $('dot').className = 'dot ' + (tone || '');
+  }
+  function render(p) {
+    var st = p && p.state;
+    if (!st || !st.app) { $('main').hidden = true; show('StruKture has not connected to this Designer yet — open StruKture › DISGUISE BRIDGE and press CONNECT.', 'wait'); return; }
+    if (p.seenAgo != null && p.seenAgo > 3) { show('StruKture last answered ' + Math.round(p.seenAgo) + ' s ago — is it still running?', 'bad'); } else show('', 'ok');
+    $('main').hidden = false;
+    $('song').textContent = st.song ? st.song.name : 'no song open in StruKture';
+    $('time').textContent = st.transport ? (st.transport.playing ? '▶ ' : '■ ') + clock(st.transport.sec) : '';
+    $('song').title = st.song && st.song.bpm ? st.song.bpm + ' BPM in StruKture' : '';
+    $('track').textContent = st.track ? ('Designer track: ' + st.track.name + ' · ' + st.track.bpm + ' BPM' + (st.startBeat ? ' · starts on beat ' + st.startBeat : '')) : 'no Designer track for this song — pick one in StruKture';
+    // the track's BPM is Designer's own: keys and FOLLOW go by time, so only Designer's bars are off when it is not the song's
+    $('tempo').textContent = st.track && st.track.tempoNote ? st.track.tempoNote : '';
+    $('tempo').hidden = !(st.track && st.track.tempoNote);
+    var ul = $('bindings'); var html = '';
+    (st.bindings || []).forEach(function (b) {
+      html += '<li><span class="chip">' + (b.kind === 'choice' ? 'CHOICE' : 'VALUE') + '</span><span>' + esc(b.lane) + ' <span class="dim">→</span> ' + esc(b.layer) + ' › ' + esc(b.field) + (b.problem ? ' <span class="bad">' + esc(b.problem) + '</span>' : '') + '</span></li>';
+    });
+    ul.innerHTML = html || '<li class="dim">No lane is linked yet — LINK lanes in StruKture, or name them “Layer › field”.</li>';
+    $('live').className = st.live ? 'on' : '';
+    $('live').textContent = st.live ? 'LIVE ON' : 'LIVE';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.className = b.getAttribute('data-f') === st.follow ? 'on' : ''; });
+    var busy = !!st.busy;
+    $('bake').disabled = busy || !st.track || !(st.bindings || []).length;
+    $('live').disabled = busy;
+    $('copy').innerHTML = st.copy ? ('Baked on <b>' + esc(st.copy.name) + '</b> · ' + st.copy.keys + ' keys in ' + st.copy.fields + ' field' + (st.copy.fields === 1 ? '' : 's') + (st.copy.stale ? ' · <span class="warn">the lanes changed since — BAKE again</span>' : '')) : 'Not baked yet.';
+    $('barw').hidden = !st.progress;
+    if (st.progress) { $('bar').style.width = st.progress.pct + '%'; }
+    var lines = st.progress ? [st.progress.pct + ' % · ' + st.progress.text] : (st.lastBake ? st.lastBake.lines : []);
+    $('lines').innerHTML = lines.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('');
+    $('err').textContent = st.error || '';
+  }
+  function poll() {
+    execute('return plugin_state()').then(function (p) { last = p; render(p); }).catch(function (e) {
+      $('main').hidden = true;
+      var m = String(e.message || e);
+      show(/plugin_state|is not defined|NameError/.test(m) ? 'StruKture has not connected to this Designer yet — open StruKture › DISGUISE BRIDGE and press CONNECT.' : 'Designer did not answer: ' + m, /plugin_state|NameError/.test(m) ? 'wait' : 'bad');
+    }).then(function () { setTimeout(poll, 1000); });
+  }
+  $('bake').onclick = function () { ask({ do: 'bake' }); };
+  $('live').onclick = function () { ask({ do: 'live', value: !(last && last.state && last.state.live) }); };
+  Array.prototype.forEach.call(document.querySelectorAll('[data-f]'), function (b) { b.onclick = function () { ask({ do: 'follow', value: b.getAttribute('data-f') }); }; });
+  poll();
+})();
+</script>
+</body>
+</html>

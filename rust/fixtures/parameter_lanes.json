@@ -1,0 +1,15 @@
+{
+  "animation_lanes": [
+    { "id": "opacity", "name": "Opacity", "enabled": true, "minValue": 0, "maxValue": 1 }
+  ],
+  "animations": [
+    {
+      "laneId": "opacity",
+      "keyframes": [
+        { "timeSec": 0, "value": 0 },
+        { "timeSec": 10, "value": 1 }
+      ]
+    }
+  ]
+}
+
