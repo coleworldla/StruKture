@@ -72,10 +72,11 @@ if(STRUKTURE_USE_RUST_CORE)
         IMPORTED_LOCATION "${STRUKTURE_RUST_FFI_LIB}")
     if(WIN32)
         # Rust's standard library calls ntdll (NtReadFile…), userenv
-        # (GetUserProfileDirectoryW), bcrypt and winsock directly; MSVC does
-        # not link those by default, so carry them on the imported target.
+        # (GetUserProfileDirectoryW), bcrypt, winsock and synchronization
+        # (WaitOnAddress) directly; MSVC does not link those by default, so
+        # carry them on the imported target.
         set_property(TARGET strukture_rust_ffi APPEND PROPERTY
-            INTERFACE_LINK_LIBRARIES ntdll userenv ws2_32 bcrypt advapi32)
+            INTERFACE_LINK_LIBRARIES ntdll userenv ws2_32 bcrypt advapi32 synchronization)
     endif()
     add_dependencies(strukture_rust_ffi strukture_rust_ffi_build)
 endif()

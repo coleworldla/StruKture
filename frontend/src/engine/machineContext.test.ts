@@ -31,6 +31,7 @@ beforeEach(() => {
   for (const name of ['Opener', 'Closer']) useApp.getState().addSong({ name, dur: 20, bpm: 120, nEv: 0, source: '' }, { activate: false });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   useLyrics.setState(saved.lyrics, true); useStemEngine.setState(saved.engine, true); useEssentia.setState(saved.ess, true); useImport.setState(saved.imp, true); useRealtime.setState(saved.rt, true);
   useApp.setState({ songs: [], activeSong: 0 });
   resetMachineHealthForTest();
@@ -38,7 +39,9 @@ afterEach(() => {
 
 describe('readMachineSlice', () => {
   it('carries machine health\'s window: the pauses while the show streamed, the engine\'s answers', async () => {
-    const now = performance.now();
+    // the clock pinned: on a fresh runner the page can be under 3 s old, and a frame stamped before it started is outside the window
+    const now = 120_000;
+    vi.spyOn(performance, 'now').mockReturnValue(now);
     for (let t = now - 3000; t < now - 2000; t += 16) noteFrame(t, true, true);
     noteFrame(now - 1500, true, true);
     for (let k = 0; k < 3; k++) noteBridgeRtt('timecodeSnapshot', now - 1000 + k * 100, now - 995 + k * 100);

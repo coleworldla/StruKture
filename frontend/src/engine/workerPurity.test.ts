@@ -26,7 +26,7 @@
  * would have failed the release build the way the aligner did. The maths is in engine/curveMath.ts now.
  */
 import { describe, expect, it } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -476,7 +476,10 @@ describe('song time imports only pure modules [0.24.0]', () => {
   });
 
   it('a scratch copy of songTime.ts whose closure reaches the app store fails the check — the check really runs on it', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'strukture-songtime-'));
+    // beside the source, not in the temp folder: its imports must be relative, and the temp folder can be on another drive (CI's runner)
+    const scratchRoot = resolve(SRC, '..', 'node_modules', '.cache');
+    mkdirSync(scratchRoot, { recursive: true });
+    const dir = mkdtempSync(join(scratchRoot, 'strukture-songtime-'));
     try {
       // the real source, its relative imports pointed back at the real modules, plus one import that reaches '@/store/app'
       const to = (file: string) => { const r = relative(dir, file).split('\\').join('/'); return r.startsWith('.') ? r : `./${r}`; };
