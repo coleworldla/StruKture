@@ -7,7 +7,7 @@ import { secondsToBeat, songBarCounter, tempoGridLines } from './tempoMap';
  * references — stable across sorts and in-place edits).
  */
 import { create } from 'zustand';
-import { cv } from './draw';
+import { currentWavePaint, cv } from './draw';
 import { allSongData, E, onActiveSong, type KfPoint, type KfTrack } from './state';
 import type { Analysis } from './analysis';
 import { frameNow, fullFrameSince, markDirty, redrawNow, redrawSoon } from './tick';
@@ -658,7 +658,7 @@ function drawLanes(canvas: HTMLCanvasElement | null, kfSel: string | null): void
     const buffer = E.songId ? allSongData().get(E.songId)?.buffer ?? null : null;
     music = {
       view: { w, fromBeat: E.kfOff, pxPerBeat, dpr: Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1) },
-      src: { A, samples: buffer?.getChannelData(0) ?? null, sampleRate: buffer?.sampleRate ?? 0, cues: E.cues },
+      src: { A, samples: buffer?.getChannelData(0) ?? null, sampleRate: buffer?.sampleRate ?? 0, cues: E.cues, paint: currentWavePaint() },
     };
     if (hd.musicH > 0) drawKfMusicStrip(x, hd.musicTop, hd.musicH, music.view, music.src, layers);
   }

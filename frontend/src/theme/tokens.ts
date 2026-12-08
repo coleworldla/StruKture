@@ -116,14 +116,29 @@ export const shadow = {
 
 export const motion = { fade: '120ms' } as const;
 
-/** Waveform colour schemes (Settings › LOOK). Only the waveform changes. */
+/** Waveform colour schemes (Settings › LOOK): low, mid and high. Only the waveforms change. Settings › LOOK also offers
+ * SECTIONS (engine/wavePaint.ts), which paints each section in its own colour [0.62.1]. */
 export const waveformSchemes: Record<string, [number[], number[], number[]]> = {
   'Rekordbox Classic': [[40, 120, 255], [235, 170, 70], [240, 245, 255]],
   'Signal Pink': [[255, 77, 143], [255, 201, 77], [232, 234, 240]],
   Ice: [[77, 201, 255], [125, 216, 255], [240, 245, 255]],
   Heat: [[255, 92, 51], [255, 138, 61], [255, 201, 77]],
   Mono: [[120, 126, 140], [160, 166, 180], [232, 234, 240]],
+  Neon: [[0, 255, 170], [255, 40, 200], [235, 255, 248]],
+  Sunset: [[255, 84, 64], [255, 170, 60], [255, 236, 190]],
+  Ocean: [[0, 136, 255], [0, 224, 230], [215, 248, 255]],
+  Ultraviolet: [[150, 80, 255], [255, 80, 220], [242, 228, 255]],
+  Gold: [[255, 176, 32], [255, 214, 90], [255, 246, 214]],
+  'Fire & Ice': [[255, 72, 48], [80, 200, 255], [240, 250, 255]],
 };
+
+/** The scheme that paints each section in its own colour (engine/wavePaint.ts) [0.62.1]. */
+export const SECTIONS_SCHEME = 'Sections';
+
+/** The choices Settings › LOOK offers, SECTIONS last. */
+export function waveSchemeNames(): string[] {
+  return [...Object.keys(waveformSchemes), SECTIONS_SCHEME];
+}
 
 /** Flatten a nested token object into --kebab-case CSS variable pairs. */
 function flatten(prefix: string, obj: Record<string, unknown>, out: [string, string][]) {

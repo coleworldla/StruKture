@@ -3,6 +3,19 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.62.1
+
+Brighter waveforms, more colours, and a waveform coloured by the song's sections.
+
+- **One colour setting for the song waveforms.** Settings › LOOK › Waveform colour scheme, which coloured WAVEFORM and
+  DECK VIEWER, now also colours the timeline's waveform lane, the overview, SHOTZ's waveform and the KEYFRAMES music
+  strip, all grey until now.
+- **Brighter.** Those four draw in the scheme's colour at near full strength, and WAVEFORM's translucent peak is
+  stronger.
+- **Six new schemes:** Neon, Sunset, Ocean, Ultraviolet, Gold and Fire & Ice.
+- **SECTIONS** paints each section in its own colour, as on the splash page, and redraws when a section is added,
+  moved or recoloured. A song with no sections, and DECK VIEWER, keep Rekordbox Classic.
+
 ## 0.62.0
 
 StruKture is open source.

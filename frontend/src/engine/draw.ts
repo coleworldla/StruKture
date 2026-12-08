@@ -10,7 +10,7 @@ import { FPS } from './analysis';
 import { deptColorOf } from './cueTypes';
 import { fmt } from '@/time/smpte';
 import { useSettings } from '@/settings/settings';
-import { waveformSchemes } from '@/theme/tokens';
+import { bandRgb, paintRegions, rgbCss, SECTIONS_SCHEME, solidRgb, wavePaint, type WavePaint } from './wavePaint';
 import { now, useTransport } from './clock';
 import { drawTempoMarkers, TEMPO_STRIP_H, WF_SECTION_H } from './tempoMarkerDrawing';
 import { timelineWaveformEnvelope } from './timelineWaveform';
@@ -273,17 +273,41 @@ export function drawLane(x: CanvasRenderingContext2D, w: number, ln: Lane, y: nu
     const step = w / columns;
     // A joined, antialiased silhouette remains clear at fractional pixel positions
     // during follow; actual sample extrema reveal transients hidden by overview bins.
-    x.beginPath();
-    for (let column = 0; column < columns; column++) {
-      const px = column * step, py = mid - envelope.max[column] * amp;
-      if (column === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    const trace = (p: CanvasPath) => {
+      for (let column = 0; column < columns; column++) {
+        const px = column * step, py = mid - envelope.max[column] * amp;
+        if (column === 0) p.moveTo(px, py); else p.lineTo(px, py);
+      }
+      p.lineTo(w, mid - envelope.max[columns - 1] * amp);
+      p.lineTo(w, mid - envelope.min[columns - 1] * amp);
+      for (let column = columns - 1; column >= 0; column--) p.lineTo(column * step, mid - envelope.min[column] * amp);
+      p.closePath();
+    };
+    // the silhouette is traced once a frame and filled once a stretch (a Path2D; traced again per stretch without one)
+    const path = typeof Path2D === 'function' ? new Path2D() : null;
+    if (path) trace(path);
+    // Settings › LOOK › Waveform colour scheme [0.62.1]: one colour, or under SECTIONS one stretch per section, clipped to it
+    const paint = currentWavePaint();
+    const regions = paintRegions(paint, viewStart, viewStart + viewDuration);
+    if (!regions.length) { const rgb = solidRgb(paint, viewStart); regions.push({ from: viewStart, to: viewStart, rgb, edge: rgb }); }
+    const clipEach = regions.length > 1;
+    // where two stretches meet, on a whole device pixel: an antialiased clip edge between pixels would leave both
+    // stretches partly covering that column, a faint seam through the waveform
+    const m = clipEach && typeof x.getTransform === 'function' ? x.getTransform() : null;
+    const scale = m && m.a > 0 ? m.a : 1, shift = m && m.a > 0 ? m.e : 0;
+    const joinX = (t: number) => (Math.round((((t - viewStart) / viewDuration) * w) * scale + shift) - shift) / scale;
+    for (let i = 0; i < regions.length; i++) {
+      const r = regions[i];
+      if (clipEach) {
+        const x0 = i === 0 ? ((r.from - viewStart) / viewDuration) * w : joinX(r.from);
+        const x1 = i === regions.length - 1 ? ((r.to - viewStart) / viewDuration) * w : joinX(r.to);
+        x.save(); x.beginPath(); x.rect(x0, y, x1 - x0, LH); x.clip();
+      }
+      x.fillStyle = rgbCss(r.rgb, 0.85);
+      x.strokeStyle = rgbCss(r.edge, 0.9); x.lineWidth = 0.75;
+      if (path) { x.fill(path); x.stroke(path); } else { x.beginPath(); trace(x); x.fill(); x.stroke(); }
+      if (clipEach) x.restore();
     }
-    x.lineTo(w, mid - envelope.max[columns - 1] * amp);
-    x.lineTo(w, mid - envelope.min[columns - 1] * amp);
-    for (let column = columns - 1; column >= 0; column--) x.lineTo(column * step, mid - envelope.min[column] * amp);
-    x.closePath();
-    x.fillStyle = '#64769899'; x.fill();
-    x.strokeStyle = '#a4bbe3aa'; x.lineWidth = 0.75; x.stroke();
     x.strokeStyle = '#ffffff14'; x.lineWidth = 0.5;
     x.beginPath(); x.moveTo(0, mid); x.lineTo(w, mid); x.stroke();
   } else if (ln.kind === 'curve') {
@@ -327,10 +351,13 @@ export function drawMini(canvas: HTMLCanvasElement | null): void {
     x.fillStyle = s.color;
     x.fillRect((s.start / A.dur) * w, 0, 1.5, 36);
   }
-  x.fillStyle = '#8a90a0';
+  const paint = currentWavePaint();
   const mid = 18;
+  let colour = '';
   for (let px = 0; px < w; px++) {
     const v = A.wpk[Math.min(A.wpk.length - 1, Math.round((px / w) * (A.wpk.length - 1)))];
+    const css = rgbCss(solidRgb(paint, (px / w) * A.dur));
+    if (css !== colour) { x.fillStyle = css; colour = css; }
     x.fillRect(px, mid - v * 14, 1, Math.max(1, v * 28));
   }
   const { loopA: la, loopB: lb, loopOn } = useTransport.getState();
@@ -341,9 +368,17 @@ export function drawMini(canvas: HTMLCanvasElement | null): void {
   drawCueFlags(x, w, 36, 0, A.dur, true);
 }
 
-export function wfScheme(): [number[], number[], number[]] {
+let paintMemo: { key: string; paint: WavePaint } | null = null;
+/**
+ * The paint every song waveform draws with (Settings › LOOK › Waveform colour scheme) [0.62.1], made again only when the
+ * scheme changes or, under SECTIONS, a section moves or is recoloured — so KEYFRAMES' cached strip redraws only then.
+ */
+export function currentWavePaint(): WavePaint {
   const name = useSettings.getState().set.scheme;
-  return waveformSchemes[name] ?? waveformSchemes['Rekordbox Classic'];
+  const secs = name === SECTIONS_SCHEME ? (E.A?.sections ?? []) : [];
+  const key = name === SECTIONS_SCHEME ? `${name}|${secs.map((s) => `${s.start},${s.color}`).join(';')}` : name;
+  if (paintMemo?.key !== key) paintMemo = { key, paint: wavePaint(name, secs) };
+  return paintMemo.paint;
 }
 
 /** Zoomable rekordbox-style waveform. Records the visible window in E.wfVS/E.wfVD. */
@@ -390,7 +425,7 @@ export function drawWf(canvas: HTMLCanvasElement | null, buffer: AudioBuffer | n
   const stride = Math.max(1, Math.floor(spp / 220));
   const C = A.C;
   const cLen = C.energy.length;
-  const [L, M, Hc] = wfScheme();
+  const paint = currentWavePaint();
   for (let px2 = 0; px2 < w; px2++) {
     const tt = vs + (px2 / w) * viewDur;
     const s0 = Math.floor(tt * sr);
@@ -408,13 +443,10 @@ export function drawWf(canvas: HTMLCanvasElement | null, buffer: AudioBuffer | n
     const lo = C.low[fi] + C.bass[fi] * 0.5;
     const md = C.mid[fi];
     const hi = C.high[fi];
-    const tot = lo + md + hi + 1e-4;
-    const r = Math.round((L[0] * lo) / tot + (M[0] * md) / tot + (Hc[0] * hi) / tot);
-    const gg = Math.round((L[1] * lo) / tot + (M[1] * md) / tot + (Hc[1] * hi) / tot);
-    const b = Math.round((L[2] * lo) / tot + (M[2] * md) / tot + (Hc[2] * hi) / tot);
-    x.fillStyle = `rgba(${r},${gg},${b},.42)`;
+    const rgb = bandRgb(paint, tt, lo, md, hi);
+    x.fillStyle = rgbCss(rgb, 0.62);
     x.fillRect(px2, mid + mn * amp, 1, Math.max(1, (mx2 - mn) * amp));
-    x.fillStyle = `rgb(${r},${gg},${b})`;
+    x.fillStyle = rgbCss(rgb);
     x.fillRect(px2, mid - rms * amp * 1.6, 1, Math.max(1, rms * amp * 3.2));
   }
   x.restore();

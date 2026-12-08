@@ -1,7 +1,7 @@
 /**
  * Settings › LOOK › Waveform colour scheme repaints the WAVEFORM (0.24.1 regression R1).
  *
- * The scheme is read at draw time (the 'wf' drawer → drawWf → wfScheme() → useSettings.getState().set.scheme) and nothing
+ * The scheme is read at draw time (the 'wf' drawer → drawWf → currentWavePaint() → useSettings.getState().set.scheme) and nothing
  * that gives a frame subscribes to it: useSettings.update only calls markProjectDirty. In 0.24.0 the frame came, by
  * accident, from the top bar: its inline `(el) => registerRef('top_bpm', el)` was detached and attached again on every
  * commit, every registerRef marks every canvas dirty, and the top bar re-renders when the project's unsaved flag flips.

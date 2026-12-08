@@ -119,7 +119,7 @@ export function markDirty(): void {
 }
 
 /**
- * The settings a drawer reads when it draws: the WAVEFORM's colour scheme (draw.ts wfScheme), and the frame rate (song time
+ * The settings a drawer reads when it draws: the song waveforms' colour scheme (draw.ts currentWavePaint), and the frame rate (song time
  * in TC — the transport bar gives its frame too). A change asks for the full frame: useSettings.update only marks the
  * project unsaved, and 0.24.0's frame for it was incidental (the top bar's • flipping, now or at the autosave). Every other
  * setting reaches no canvas, and a slider in Settings still repaints nothing per move.
