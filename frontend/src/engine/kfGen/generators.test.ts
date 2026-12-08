@@ -236,7 +236,7 @@ describe('a boundary computed two ways never flips a cut (generator-3)', () => {
       expectCutsGoFrom(run('exp-saw', { cycleBeats: cyc }, ctx), 1, 0, `exp saw ${from}–${to} / ${cyc}`);
       expectCutsGoFrom(run('curve', { cycleBeats: cyc, shape: { kind: 'easing', name: 'easeOutCubic' } }, ctx), 1, 0, `curve ${from}–${to} / ${cyc}`);
     }
-  });
+  }, 60_000);   // 900 generator runs: about 3 s on a desktop, 18 s on GitHub's Windows runner
 });
 
 describe('the preview\'s fingerprint of a lane (generator-6)', () => {

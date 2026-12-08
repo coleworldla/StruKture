@@ -328,7 +328,9 @@ describe('a dense lane is proven in milliseconds, not minutes', () => {
     expect(differ(attempt(() => verifyLaneModel(model, unsorted, timing, [])), sorted)).toBeNull();   // 'sorted' is the default
   });
 
-  it('bakeLane of a 200k-key lane in under 2 s (the scan proof alone took minutes)', () => {
+  // about 1 s on a desktop and 2–3 s on GitHub's Windows runner: 6 s keeps the guard against the minutes-long scan
+  // without failing a slower machine
+  it('bakeLane of a 200k-key lane in seconds (the scan proof alone took minutes)', () => {
     // a wave sampled every 1/64 beat — 200,001 native keys, under the lane limit
     const keys: KfPoint[] = Array.from({ length: 200_000 }, (_, i) => [Math.round((i / 64) * 1000) / 1000, Math.round((0.5 + 0.4 * Math.sin((i / 64 / 16) * Math.PI)) * 1000) / 1000, 'linear']);
     const Dw = float32(Math.ceil(keys[keys.length - 1][0] * timing.beatDur + 2));
@@ -336,7 +338,7 @@ describe('a dense lane is proven in milliseconds, not minutes', () => {
     const t0 = performance.now();
     const b = bakeLane(s, 'a', { durationSeconds: Dw, errorTarget: 1e-4 });
     const ms = performance.now() - t0;
-    expect(ms).toBeLessThan(2000);
+    expect(ms).toBeLessThan(6000);
     expect(b.sourceKeyCount).toBe(200_000);
     expect(b.modelSamples).toBeGreaterThan(900_000);
     expect([b.maxErrorInitial <= 1e-4, b.maxErrorAfterOneSave <= 1e-4]).toEqual([true, true]);
