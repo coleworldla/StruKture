@@ -9,8 +9,8 @@
 include(FetchContent)
 
 set(STRUKTURE_JUCE_TAG "8.0.4" CACHE STRING "JUCE git tag to fetch")
-set(STRUKTURE_APP_VERSION "0.61.5" CACHE STRING "Numeric desktop app version")
-set(STRUKTURE_APP_BUILD_VERSION "206" CACHE STRING "Numeric desktop app build version")
+set(STRUKTURE_APP_VERSION "0.62.0" CACHE STRING "Numeric desktop app version")
+set(STRUKTURE_APP_BUILD_VERSION "207" CACHE STRING "Numeric desktop app build version")
 # The user-facing version follows STRUKTURE_APP_VERSION. It used to be a CACHE default, which froze at
 # whatever the build tree was first configured with — About StruKture read 0.16.0 in every later build
 # (0.17.47). STRUKTURE_APP_MARKETING_VERSION_OVERRIDE shows something else when a release needs to.
