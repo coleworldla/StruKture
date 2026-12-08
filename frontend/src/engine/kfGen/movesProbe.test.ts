@@ -264,12 +264,15 @@ describe('the probe reads what the moves read', () => {
     expect(off).toBe(0);
   });
 
-  it('2,000 seeded REPEAT ONCE / CHASE / STUTTER plans: a cut note only where the written copies miss their source by more than 1e-4', () => {
+  it('2,000 seeded REPEAT ONCE / CHASE / STUTTER plans: a cut note only where the written copies miss their source by more than 1e-4', async () => {
     const CASES = 2000;
     const seen: Record<string, number> = {};
     const said: string[] = [];
     let plans = 0, notes = 0, over = 0, unsaid = 0, worstUnsaid = 0;
     for (let seed = 1; seed <= CASES; seed++) {
+      // a turn of the event loop every 50 plans, so the worker can answer vitest: run unbroken, the 2,000 held it for
+      // 97 s on GitHub's Windows runner, past vitest's 60 s wait for a reply ("Timeout calling onTaskUpdate")
+      if (seed % 50 === 0) await new Promise((r) => setTimeout(r));
       const c = caseOf(seed);
       if ('refused' in c.plan) { seen[`${c.kind} refused`] = (seen[`${c.kind} refused`] ?? 0) + 1; continue; }
       seen[c.kind] = (seen[c.kind] ?? 0) + 1;
