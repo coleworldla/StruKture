@@ -10,6 +10,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEv
 import { createPortal } from 'react-dom';
 import { useApp } from '@/store/app';
 import { useSections } from '@/engine/sections';
+import { useSettings } from '@/settings/settings';
 import { E, songDataFor } from '@/engine/state';
 import { now, scrubStart, seekTo, useTransport } from '@/engine/clock';
 import { cv, drawLane, drawLyricsLane, timelineLanes } from '@/engine/draw';
@@ -88,7 +89,9 @@ function SongView({ songId, len }: { songId: string; len: number }) {
   useShotzPanel((s) => s.proposals[songId]);
   useShotzPanel((s) => s.song);
   const cameras = useShotzPanel((s) => s.cameras);
-  useSections((x) => x.rev);
+  // the waveform is drawn in the scheme's colours, under SECTIONS in the sections' [0.62.1]: either changing repaints it
+  const sectionsRev = useSections((x) => x.rev);
+  const scheme = useSettings((s) => s.set.scheme);
   useApp((a) => a.analysisRev);
   const [stored, setStored] = useState<View>({ songId, start: 0, span: Infinity });
   const [follow, setFollow] = useState(true);
@@ -162,7 +165,7 @@ function SongView({ songId, len }: { songId: string; len: number }) {
     head.current.style.display = shown ? 'block' : 'none';
     if (shown) head.current.style.left = `${((t - cur.start) / cur.span) * 100}%`;
   }, [songId]);
-  useLayoutEffect(() => { paint(); placeHead(); }, [paint, placeHead, stored, len]);
+  useLayoutEffect(() => { paint(); placeHead(); }, [paint, placeHead, stored, len, scheme, sectionsRev]);
   useEffect(() => {
     const ro = new ResizeObserver(() => paint());
     if (wave.current) ro.observe(wave.current);

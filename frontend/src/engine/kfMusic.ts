@@ -20,6 +20,7 @@ import { beatToSeconds, secondsToBeat } from './tempoMap';
 import { sampleRangeExtrema } from './tempoViewport';
 import { deptColorOf } from './cueTypes';
 import { skinRev } from '@/theme/skin';
+import { DEFAULT_SCHEME, rgbCss, solidRgb, wavePaint, type WavePaint } from './wavePaint';
 
 /** The strip's height in css px when WAVEFORM or HITS is on. */
 export const KF_MUSIC_STRIP_H = 28;
@@ -30,7 +31,11 @@ export interface KfMusicView { w: number; fromBeat: number; pxPerBeat: number; d
 export interface KfMusicLayers { waveform: boolean; hits: boolean; cues: boolean }
 /** What the music is drawn from. `samples` is the decoded buffer's channel 0, null once the buffer was evicted —
  * the analysis peaks (`A.wpk`) stand in then. */
-export interface KfMusicSource { A: Analysis; samples: Float32Array | null; sampleRate: number; cues: readonly Cue[] }
+export interface KfMusicSource {
+  A: Analysis; samples: Float32Array | null; sampleRate: number; cues: readonly Cue[];
+  /** The song waveforms' colours (draw.ts currentWavePaint) [0.62.1]; Rekordbox Classic when left out. */
+  paint?: WavePaint;
+}
 
 type Hit = { b: number; i: number };
 type Ctx2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
@@ -40,8 +45,10 @@ const KIND_COLOR: Record<EventKind, string> = { KICK: '#ff5c33', SNARE: '#ffc94d
 const LINE_COLOR: Partial<Record<EventKind, string>> = { KICK: '#ff5c3322', SNARE: '#ffc94d22' };
 const STRIP_BG = '#0e1016';
 const SEPARATOR = '#ffffff14';
-const WAVE_COLOR = '#8a90a0';
-const WAVE_ALPHA = 0.45;
+/** The waveform's opacity over the strip [0.62.1: 0.85, from 0.45 in grey] — its colour is the paint's. */
+const WAVE_ALPHA = 0.85;
+let defaultPaint: WavePaint | null = null;
+const paintOf = (src: KfMusicSource): WavePaint => src.paint ?? (defaultPaint ??= wavePaint(DEFAULT_SCHEME, []));
 /** Past this many samples in view the buffer costs more than it shows — the 1600 analysis peaks draw it instead
  * (the BPM editor's threshold). */
 const DETAIL_SAMPLES = 2_000_000;
@@ -168,24 +175,30 @@ function columnExtrema(wave: WaveSource, t0: number, t1: number, dur: number): [
   return [-m, m];
 }
 
-/** The waveform as one filled path of 1 px bars, a column per css px, centred in [y0, y0 + h). */
-function drawWave(c: Ctx2D, y0: number, h: number, view: KfMusicView, A: Analysis, wave: WaveSource): void {
+/** The waveform as filled paths of 1 px bars, a column per css px, centred in [y0, y0 + h): one path per colour
+ * run — one in all for a named scheme, one per section under SECTIONS [0.62.1]. */
+function drawWave(c: Ctx2D, y0: number, h: number, view: KfMusicView, A: Analysis, wave: WaveSource, paint: WavePaint): void {
   const cols = Math.ceil(view.w);
   const mid = y0 + h / 2, amp = Math.max(1, h / 2 - 1);
   c.globalAlpha = WAVE_ALPHA;
-  c.fillStyle = WAVE_COLOR;
-  c.beginPath();
+  let colour = '';
   let t0 = beatToSeconds(A, view.fromBeat);
   for (let col = 0; col < cols; col++) {
     const t1 = beatToSeconds(A, x2b(view, col + 1));
     if (t1 > 0 && t0 < A.dur && t1 > t0) {
+      const css = rgbCss(solidRgb(paint, Math.max(0, t0)));
+      if (css !== colour) {
+        if (colour) c.fill();
+        c.fillStyle = css; colour = css;
+        c.beginPath();
+      }
       const [mn, mx] = columnExtrema(wave, Math.max(0, t0), Math.min(A.dur, t1), A.dur);
       const top = mid - mx * amp, bottom = mid - mn * amp;
       c.rect(col, top, 1, Math.max(1, bottom - top));
     }
     t0 = t1;
   }
-  c.fill();
+  if (colour) c.fill();
   c.globalAlpha = 1;
 }
 
@@ -237,14 +250,15 @@ function drawWaveCached(x: CanvasRenderingContext2D, top: number, h: number, vie
   const dpr = Number.isFinite(view.dpr) && view.dpr > 0 ? Math.min(4, view.dpr) : 1;
   const pw = Math.max(1, Math.ceil(view.w * dpr)), ph = Math.max(1, Math.ceil(h * dpr));
   const off = offscreenCtx(pw, ph);
-  if (!off) { drawWave(x, top, h, view, A, wave); return; }
+  const paint = paintOf(src);
+  if (!off) { drawWave(x, top, h, view, A, wave, paint); return; }
   const key = [idOf(A), idOf(A.tempoMap), A.totalBeats, A.beatDur, A.dur, idOf(wave.data), wave.kind === 'samples' ? wave.rate : -1,
-    view.fromBeat, view.pxPerBeat, view.w, dpr, h, skinRev()];
+    view.fromBeat, view.pxPerBeat, view.w, dpr, h, skinRev(), idOf(paint)];
   if (!sameKey(waveKey, key)) {
     waveKey = null;                                                    // a throw half-way leaves no stale key behind
     off.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     off.ctx.clearRect(0, 0, view.w, h);
-    drawWave(off.ctx, 0, h, view, A, wave);
+    drawWave(off.ctx, 0, h, view, A, wave, paint);
     waveKey = key;
   }
   x.drawImage(off.canvas, 0, top, pw / dpr, ph / dpr);

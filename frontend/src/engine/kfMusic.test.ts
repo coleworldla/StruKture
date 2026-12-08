@@ -10,6 +10,7 @@ import { peaks, type AnEvent, type Analysis, type EventKind } from './analysis';
 import { applyTempoMap, secondsToBeat, type TempoRange } from './tempoMap';
 import { sampleRangeExtrema } from './tempoViewport';
 import type { Cue } from './state';
+import { rgbCss, solidRgb, wavePaint, type WavePaint } from './wavePaint';
 
 type KfMusic = typeof import('./kfMusic');
 let M: KfMusic;
@@ -195,6 +196,31 @@ describe('the waveform', () => {
     M.drawKfMusicStrip(panel.ctx, 54, 28, { ...view, fromBeat: 2 }, src, WAVE);
     expect(n.reads).toBeGreaterThan(0);
     expect(made).toHaveLength(1);                                       // one offscreen canvas, reused
+  });
+
+  it('is drawn in the paint it is given [0.62.1]: brighter, one fill per section colour under SECTIONS, a new paint redraws', () => {
+    const made = stubOffscreen();
+    const raw = new Float32Array(20 * 8000).map((_, i) => 0.5 * Math.sin(i / 7));
+    const A = analysis(20);
+    const view = { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 1 };      // beats 0-40: the whole 20 s song
+    const sections = wavePaint('Sections', [{ start: 0, end: 10, color: '#2dd4bf' }, { start: 10, end: 20, color: '#ff4d8f' }]);
+    const draw = (paint?: WavePaint) => M.drawKfMusicStrip(recorder().ctx, 54, 28, view, { A, samples: raw, sampleRate: 8000, cues: [], paint }, WAVE);
+    const fills = () => made[0].rec.calls.filter((c) => c.fn === 'fill');
+    draw(sections);
+    expect(fills().map((c) => c.fillStyle)).toEqual(['rgb(45,212,191)', 'rgb(255,77,143)']);
+    for (const f of fills()) expect(f.globalAlpha).toBeGreaterThanOrEqual(0.8);
+    made[0].rec.calls.length = 0;
+    draw(sections);
+    expect(fills()).toHaveLength(0);                                    // the same paint: blitted
+    const ice = wavePaint('Ice', []);
+    draw(ice);
+    expect(fills().map((c) => c.fillStyle)).toEqual([rgbCss(solidRgb(ice, 0))]);
+  });
+
+  it('with no paint given, Rekordbox Classic\'s solid colour — not the old grey', () => {
+    const made = stubOffscreen();
+    M.drawKfMusicStrip(recorder().ctx, 54, 28, { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 1 }, { A: analysis(20), samples: null, sampleRate: 8000, cues: [] }, WAVE);
+    expect(made[0].rec.calls.filter((c) => c.fn === 'fill').map((c) => c.fillStyle)).toEqual([rgbCss(solidRgb(wavePaint('Rekordbox Classic', []), 0))]);
   });
 
   it('a new tempo map alone redraws the cached image: the song as long in beats, its audio under other beats', () => {
