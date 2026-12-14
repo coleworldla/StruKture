@@ -100,6 +100,8 @@ export function AREA_SUMMARIES(c: ShowCtx): { area: ShowArea; what: string | nul
       // DISGUISE BRIDGE [0.50.0]
       c.integrations.disguise.connected && 'DISGUISE BRIDGE', c.integrations.disguise.live && 'Designer LIVE',
       c.integrations.disguise.follow === 'api' && 'Designer FOLLOW',
+      // TOUCHDESIGNER BRIDGE [Strukture Timeline]
+      c.integrations.touchdesigner.connected && 'TOUCHDESIGNER BRIDGE',
       // SHOTZ BRIDGE [0.51.0]
       c.integrations.shotz.on && 'SHOTZ BRIDGE',
       c.integrations.audioSlice.on && 'AudioSlice lanes',

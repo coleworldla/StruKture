@@ -13,7 +13,7 @@
 
 export type PanelKey =
   | 'timeline' | 'waveform' | 'notes' | 'curves' | 'keyframes' | 'stems' | 'analysis'
-  | 'midi' | 'routing' | 'realtime' | 'live' | 'timecode' | 'perform' | 'cuesheet' | 'log' | 'generator' | 'moods' | 'lyrics' | 'settracker' | 'resolume' | 'resolumeBrowser' | 'resolumeTimeline' | 'ndi' | 'lightact' | 'library' | 'decksync' | 'deckviewer' | 'deckhistory' | 'guide' | 'notch' | 'unreal' | 'essentia' | 'showcheck' | 'cuecaller' | 'cuelanes' | 'disguise' | 'shotz';
+  | 'midi' | 'routing' | 'realtime' | 'live' | 'timecode' | 'perform' | 'cuesheet' | 'log' | 'generator' | 'moods' | 'lyrics' | 'settracker' | 'resolume' | 'resolumeBrowser' | 'resolumeTimeline' | 'ndi' | 'lightact' | 'library' | 'decksync' | 'deckviewer' | 'deckhistory' | 'guide' | 'notch' | 'unreal' | 'essentia' | 'showcheck' | 'cuecaller' | 'cuelanes' | 'disguise' | 'touchdesigner' | 'shotz';
 
 export const PANEL_NAMES: Record<PanelKey, string> = {
   timeline: 'TIMELINE', waveform: 'WAVEFORM', notes: 'SIGNAL NOTES', curves: 'CURVE LAB',
@@ -42,6 +42,8 @@ export const PANEL_NAMES: Record<PanelKey, string> = {
   cuelanes: 'CUE LANES',
   // DISGUISE BRIDGE [0.50.0]: disguise Designer follows the lanes live and takes them baked as its own keys
   disguise: 'DISGUISE BRIDGE',
+  // TOUCHDESIGNER BRIDGE: StruKture's lanes baked as scenes of the Strukture Timeline component, played from timecode
+  touchdesigner: 'TOUCHDESIGNER BRIDGE',
   shotz: 'SHOTZ',
 };
 
@@ -288,8 +290,8 @@ export function addPanel(state: DockState, key: PanelKey, wsW: number, wsH: numb
   // a panel that is a whole tool (LIGHTACT BRIDGE: a songs list beside a bindings editor; USER GUIDE: pages to read;
   // NOTCH BRIDGE: a project's properties above five steps; ESSENTIA: four groups of meters side by side;
   // UNREAL BRIDGE: a connection, bindings and a level's properties above BAKE [0.41.0]; DISGUISE BRIDGE: a connection, a
-  // track's bindings above LIVE / FOLLOW / BAKE [0.50.0]) opens large
-  const big = key === 'lightact' || key === 'guide' || key === 'notch' || key === 'essentia' || key === 'unreal' || key === 'disguise' || key === 'shotz';
+  // track's bindings above LIVE / FOLLOW / BAKE [0.50.0]; TOUCHDESIGNER BRIDGE: a set list beside a scene's inspector) opens large
+  const big = key === 'lightact' || key === 'guide' || key === 'notch' || key === 'essentia' || key === 'unreal' || key === 'disguise' || key === 'touchdesigner' || key === 'shotz';
   const w = big ? Math.min(1180, wsW * 0.86) : Math.min(520, wsW * 0.45);
   const h = big ? Math.min(760, wsH * 0.86) : Math.min(380, wsH * 0.55);
   const n = Object.keys(state.floats).length;

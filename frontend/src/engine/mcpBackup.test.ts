@@ -139,9 +139,13 @@ describe('on a STANDBY every model write is refused', () => {
 
   it('each write tool answers the one sentence, as an error and a warning line; nothing runs', async () => {
     standby();
-    const writes = toolList().map((t) => t.name).filter((n) => !isReadCall(n, { x: 1 }) && n !== 'show' && n !== 'log');
+    const writes = toolList().map((t) => t.name).filter((n) => !isReadCall(n, { x: 1 }) && n !== 'show' && n !== 'log' && n !== 'touchdesigner_open');
     expect(writes.length).toBeGreaterThan(30);
     expect(writes).toEqual(expect.arrayContaining(['add_cue', 'transport', 'set_route', 'set_setting', 'timecode_out', 'activate_song']));
+    // TOUCHDESIGNER BRIDGE: every write (its status and inspect read; OPEN IN TOUCHDESIGNER only starts a program here)
+    expect(writes).toEqual(expect.arrayContaining(['touchdesigner_scene', 'touchdesigner_add_scenes', 'touchdesigner_bind', 'touchdesigner_create_lanes', 'touchdesigner_shorten_lanes', 'touchdesigner_bake', 'touchdesigner_send_times', 'touchdesigner_thumbnail', 'touchdesigner_preview', 'touchdesigner_measure_latency', 'touchdesigner_remove_scene']));
+    expect(writes.filter((n) => n.startsWith('touchdesigner_'))).toHaveLength(11);
+    expect(toolList().map((t) => t.name).filter((n) => n.startsWith('touchdesigner_') && !isReadCall(n, { x: 1 }))).toHaveLength(12);
     for (const name of writes) {
       const r = await call(name, { x: 1 });
       expect([name, r.isError, r.text]).toEqual([name, true, STANDBY_REFUSAL]);
@@ -160,6 +164,8 @@ describe('on a STANDBY every model write is refused', () => {
     expect((await call('log', { message: 'checking the BACKUP' })).isError).toBe(false);
     expect(logEntries().at(-1)).toMatchObject({ src: 'mcp', msg: 'checking the BACKUP' });
     expect((await call('show', { settings: 'backup' })).isError).toBe(false);
+    // OPEN IN TOUCHDESIGNER only starts a program on this computer: it runs (and says why it cannot here), not refused
+    expect((await call('touchdesigner_open', {})).text).not.toBe(STANDBY_REFUSAL);
     setPageHolds({}, 'boot', 0);
     expect((await call('add_cue', { t: 1 })).text).toBe(STANDBY_REFUSAL);
   });

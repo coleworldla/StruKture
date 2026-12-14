@@ -133,6 +133,8 @@ export function App() {
       if (isNative()) void import('@/engine/unrealStore').then((m) => m.bootUnrealBridge());
       // DISGUISE BRIDGE [0.50.0]: connect again to the Designer the last CONNECT reached (quiet when it is not open)
       if (isNative()) void import('@/engine/disguiseStore').then((m) => m.bootDisguise());
+      // TOUCHDESIGNER BRIDGE: AUTO CONNECT — look for the Strukture Timeline component the last CONNECT reached (quiet until it answers)
+      if (isNative()) void import('@/engine/tdStore').then((m) => m.installTdWatch());
       // SHOTZ BRIDGE [0.51.0]: the bridge listens when Settings › SHOTZ BRIDGE's switch is on (THIS COMPUTER ONLY by default)
       if (isNative()) void import('@/engine/shotzBridgeStore').then((m) => m.bootShotzBridge());
       // DECK SYNC: Pro DJ Link decks drive the transport when switched on (after the handshake: bridge calls hang before it)

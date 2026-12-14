@@ -1,0 +1,90 @@
+{
+  "note": "Real seconds of a label = its frame count / the true frame rate (24000/1001 at 23.976, 30000/1001 at both 29.97 rates, else the rate), the exact inverse of StruKture's TIMECODE OUT. Drop-frame frame count = 30 x label seconds + frames - 2 x (minutes - minutes // 10).",
+  "cases": [
+    {
+      "tc": "01:00:00:00",
+      "rate": "23.976",
+      "seconds": 3603.6
+    },
+    {
+      "tc": "01:00:00:00",
+      "rate": "24",
+      "seconds": 3600.0
+    },
+    {
+      "tc": "01:00:00:00",
+      "rate": "25",
+      "seconds": 3600.0
+    },
+    {
+      "tc": "01:00:00:00",
+      "rate": "29.97 NDF",
+      "seconds": 3603.6
+    },
+    {
+      "tc": "01:00:00;00",
+      "rate": "29.97 DF",
+      "seconds": 3599.9964
+    },
+    {
+      "tc": "01:00:00:00",
+      "rate": "30",
+      "seconds": 3600.0
+    },
+    {
+      "tc": "00:59:59:29",
+      "rate": "30",
+      "seconds": 3599.966666667
+    },
+    {
+      "tc": "10:00:00:12",
+      "rate": "25",
+      "seconds": 36000.48
+    },
+    {
+      "tc": "01:00:00;02",
+      "rate": "29.97 DF",
+      "seconds": 3600.063133333
+    },
+    {
+      "tc": "23:59:59:23",
+      "rate": "24",
+      "seconds": 86399.958333333
+    },
+    {
+      "tc": "1:2:3",
+      "rate": "30",
+      "seconds": 0.0
+    },
+    {
+      "tc": "00:00:59;29",
+      "rate": "29.97 DF",
+      "seconds": 60.026633333
+    },
+    {
+      "tc": "00:01:00;02",
+      "rate": "29.97 DF",
+      "seconds": 60.06
+    },
+    {
+      "tc": "00:10:00;00",
+      "rate": "29.97 DF",
+      "seconds": 599.9994
+    },
+    {
+      "tc": "00:00:00:15",
+      "rate": "29.97 NDF",
+      "seconds": 0.5005
+    },
+    {
+      "tc": "00:00:01:12",
+      "rate": "23.976",
+      "seconds": 1.5015
+    },
+    {
+      "tc": "15:00:00:00",
+      "rate": "30",
+      "seconds": 54000.0
+    }
+  ]
+}

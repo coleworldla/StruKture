@@ -31,6 +31,7 @@ import { LightActExportCaption, LightActExportPanel } from './LightActExport';
 import { NotchBridgeCaption, NotchBridgePanel } from './NotchBridge';
 import { UnrealBridgeCaption, UnrealBridgePanel } from './UnrealBridge';
 import { DisguiseBridgeCaption, DisguiseBridgePanel } from './DisguiseBridge';
+import { TouchDesignerBridgeCaption, TouchDesignerBridgePanel } from './TouchDesignerBridge';
 import { ShotzCaption, ShotzPanel } from './ShotzPanel';
 import { EssentiaCaption, EssentiaPanel } from './Essentia';
 import { ShowCheckCaption, ShowCheckExtras, ShowCheckPanel } from './ShowCheck';
@@ -86,6 +87,7 @@ export const PANELS: Record<PanelKey, PanelDef> = {
   notch: { title: 'NOTCH BRIDGE', milestone: 34, body: () => <NotchBridgePanel />, caption: () => <NotchBridgeCaption /> },
   unreal: { title: 'UNREAL BRIDGE', milestone: 41, body: () => <UnrealBridgePanel />, caption: () => <UnrealBridgeCaption /> },
   disguise: { title: 'DISGUISE BRIDGE', milestone: 50, body: () => <DisguiseBridgePanel />, caption: () => <DisguiseBridgeCaption /> },
+  touchdesigner: { title: 'TOUCHDESIGNER BRIDGE', milestone: 62, body: () => <TouchDesignerBridgePanel />, caption: () => <TouchDesignerBridgeCaption /> },
   shotz: { title: 'SHOTZ', milestone: 61, body: () => <ShotzPanel />, caption: () => <ShotzCaption /> },
   essentia: { title: 'ESSENTIA', milestone: 35, body: () => <EssentiaPanel />, caption: () => <EssentiaCaption /> },
   showcheck: { title: 'SHOW CHECK', milestone: 39, body: () => <ShowCheckPanel />, caption: () => <span className="pcap small"><ShowCheckCaption /></span>, extras: () => <ShowCheckExtras /> },

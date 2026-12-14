@@ -7,17 +7,17 @@ import { AREA_ORDER, verdictOf, type ShowArea } from '../showCheckStore';
 /**
  * SHOW CHECK — the registry as a whole: the 95 checks (the 61 of 0.39.0, 8 machine checks and 2 timecode-out checks
  * [0.40.0], 4 UNREAL BRIDGE checks [0.41.0], 3 BEAT GATES and LIVE OVERRIDE checks [0.42.0], 14 BACKUP checks [0.43.0],
- * lyrics-not-voice-timed [0.48.2], 2 SHOTZ BRIDGE checks [0.51.0])
+ * lyrics-not-voice-timed [0.48.2], 2 SHOTZ BRIDGE checks [0.51.0], 6 TOUCHDESIGNER BRIDGE checks [Strukture Timeline])
  * in AREA_ORDER, BACKUP first, one id each, every one saying which parts of the context it reads; and the fresh-show
  * fixture reads OK through all of them.
  */
-const PER_AREA: Record<ShowArea, number> = { BACKUP: 14, PROJECT: 5, SONGS: 7, PLAYBACK: 10, TIMECODE: 17, ROUTING: 7, OUTPUTS: 11, 'DECKS & LIVE': 16, INTEGRATIONS: 14, MCP: 2 };
+const PER_AREA: Record<ShowArea, number> = { BACKUP: 14, PROJECT: 5, SONGS: 7, PLAYBACK: 10, TIMECODE: 17, ROUTING: 7, OUTPUTS: 11, 'DECKS & LIVE': 16, INTEGRATIONS: 26, MCP: 2 };
 
 describe('the registry', () => {
-  it('holds the 103 checks, area by area in AREA_ORDER, BACKUP first', () => {
+  it('holds the 115 checks, area by area in AREA_ORDER, BACKUP first', () => {
     expect(AREA_ORDER[0]).toBe('BACKUP');
     expect(SHOW_CHECKS[0].area).toBe('BACKUP');
-    expect(SHOW_CHECKS).toHaveLength(103);
+    expect(SHOW_CHECKS).toHaveLength(115);
     const counts = Object.fromEntries(AREA_ORDER.map((a) => [a, SHOW_CHECKS.filter((d) => d.area === a).length]));
     expect(counts).toEqual(PER_AREA);
     const order = SHOW_CHECKS.map((d) => AREA_ORDER.indexOf(d.area));

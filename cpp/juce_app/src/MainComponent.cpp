@@ -426,6 +426,10 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.lightactOpenProject(args, std::move(done));
             })
+        .withNativeFunction("tdOpenProject",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.tdOpenProject(args, std::move(done));
+            })
         .withNativeFunction("notchLinkStart",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.notchLinkStart(args, std::move(done));

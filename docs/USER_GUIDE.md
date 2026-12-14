@@ -22,6 +22,7 @@ This guide covers the desktop app through StruKture 0.62.1 — Windows 10/11 x64
 | Drive an Unreal Engine level from your lanes — Unreal on this or another computer | [Install StruKture Link in Unreal](#install-strukture-link-in-unreal), then the [UNREAL BRIDGE](#unreal-bridge--unreal-engine-follows-your-lanes-over-the-network-0410) | [Keyframes](#7-keyframes-generator-and-moods), [MOODS](#moods-reference), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Drive disguise Designer from your lanes — live, or baked as Designer keyframes | [DISGUISE BRIDGE](#disguise-bridge--disguise-designer-follows-your-lanes-and-takes-them-as-its-own-keys-0500) | [Keyframes](#7-keyframes-generator-and-moods), [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Cut cameras in SHOTZ on the music — SHOTZ follows the playhead, on this or another computer | [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510) | [BACKUP](#backup-strukture--a-second-computer-takes-over-0430), [SHOW CHECK](#show-check--is-the-show-ready) |
+| Play baked scenes in TouchDesigner from show timecode — one scene per set-list song, keys TouchDesigner owns | [TOUCHDESIGNER BRIDGE](#touchdesigner-bridge--strukture-timeline) | [Keyframes](#7-keyframes-generator-and-moods), [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Follow the DJ | [DECK SYNC](#deck-sync--follow-the-djs-cdjs-and-rekordbox-0320) for CDJs and rekordbox; [MIX](#deck-sync--mix--follow-serato-traktor-and-turntables-by-ear-0330) for Serato, Traktor and turntables | [DECK VIEWER](#deck-viewer--every-deck-live-0330), [Ableton Link](#ableton-link-0330), [routing and transport](#10-outputs-routing-osc-midi-transport-timecode) |
 | Punt when the DJ plays a track you have no visuals for — a look that loops on the live beat | [FILLER slots](#filler-slots--punt-when-a-track-has-no-visuals-0580) | [DECK SYNC](#deck-sync--follow-the-djs-cdjs-and-rekordbox-0320), [PERFORM](#perform-reference), [routing](#10-outputs-routing-osc-midi-transport-timecode) |
 | React to live audio | [Live audio walkthrough](#live-audio-walkthrough) | [AudioSlice](#audioslice-walkthrough), [SHOTZ plugin](#shotz-plugin--camera-cuts-drive-your-looks-0520), [routing](#10-outputs-routing-osc-midi-transport-timecode) |
@@ -1931,6 +1932,215 @@ Plugin and client authors: the bridge's lines, pairing, the BACKUP rules and the
 | *this song is not in the SHOTZ show* | Import it in SHOTZ (File › Import from StruKture…); *linked to other audio*: Re-sync it there. |
 | *SHOTZ refused the link token* | Restart SHOTZ, then **↻ REFRESH**. |
 | SEND says *SHOTZ took out n cuts but refused the new ones* | Undo once in SHOTZ to get them back, then try again. |
+
+### TOUCHDESIGNER BRIDGE — Strukture Timeline
+
+**TOUCHDESIGNER BRIDGE** [0.63.0] (CONNECTIONS & OUTPUT › TOUCHDESIGNER BRIDGE) bakes your KEYFRAMES lanes into TouchDesigner, where **Strukture Timeline**, a component in your TouchDesigner project, plays them from show timecode. Each set-list song becomes one **scene** in TouchDesigner: the song's look (a COMP of your own), its lanes as TouchDesigner's own keys on the parameters they drive, and its **Start TC**, the song's TC offset in the set list. A bake is checked before anything is sent and read back through TouchDesigner after, so a scene marked BAKED plays what the lanes make, frame for frame. TouchDesigner then plays the show without StruKture: the scene whose Start TC the timecode has reached drives, and the next one starts at its own Start TC. BAKE one song, or BAKE ALL the set list; TouchDesigner keeps the baked scenes in the project and beside it.
+
+**What you need:**
+
+- TouchDesigner (built and tested with 2025.33230) and a project for the show, saved — bakes are kept beside the saved project.
+- The Strukture Timeline component, `strukture_timeline.tox`: StruKture carries it in `Helpers\touchdesigner` of its install folder (**GET COMPONENT** shows it). The one file works in any project, without the rest of the kit.
+- The StruKture desktop app. TouchDesigner can be on this computer or on another one on the show network.
+- For playing the show: the show timecode reaching TouchDesigner — LTC, MTC or Art-Net timecode, from StruKture's TIMECODE OUT or any timecode source.
+
+#### Run it
+
+1. **In TouchDesigner**, put the component in the project and save it — see *Put the component in TouchDesigner*.
+2. **In StruKture**, open **CONNECTIONS & OUTPUT › TOUCHDESIGNER BRIDGE**, open **⚙ CONNECTION** and press **CONNECT** (`127.0.0.1` when TouchDesigner is on this computer). The title bar shows the TouchDesigner project, its rate and the timecode it reads.
+3. **+ ADD SCENE** gives each song its scene COMP — **PICK…** one of yours, or **NEW SCENE COMP** — or **ADD SCENES FOR ALL SONGS** makes one for every song without one.
+4. Check each song's **START TC**: it is the song's TC offset in the set list.
+5. **LINK** the song's lanes to TouchDesigner parameters, or let **CREATE LANES…** make lanes for them.
+6. Press **BAKE** for the song in view, or **BAKE ALL** for every song with a scene. Each row says **BAKED** when TouchDesigner holds what the lanes make.
+7. Point the component's **Timecode OP** at the CHOP that reads the show timecode, switch on StruKture's **TIMECODE OUT** (or your own timecode source) and play the show. Save the TouchDesigner project.
+
+#### Put the component in TouchDesigner
+
+1. Press **GET COMPONENT** in **⚙ CONNECTION**. File Explorer opens on `strukture_timeline.tox` in `Helpers\touchdesigner`. With the Struks kit installed in TouchDesigner it is also **TAB › Struks › Timeline**.
+2. Drag the `.tox` into your project, anywhere — once per project. For TouchDesigner on another computer, copy the file there first.
+3. **Save the project.** An unsaved project plays the bakes, but nothing is kept beside it yet, and the component's **Status** says to save it.
+4. On the component's **Link** page, **Server** is on and **Port** is 47940. **Network** is **This Computer Only** unless StruKture runs on another computer; then choose **All Adapters** and set a **PIN**.
+5. **Open Display** (About page) opens the show display: the live and next scene, the timecode and its lock, the set list and every driven parameter. It can fill a screen as TouchDesigner's Perform window. **Never minimise TouchDesigner during a show:** with its preference *Stop Playing when Minimized* on, a minimised TouchDesigner stops cooking and the output freezes — play from Perform, or turn that preference off.
+
+Other parameters you may want: **Between Scenes** (what parameters do when no scene owns the timecode: Hold Last Values, Let Go or Defaults), **Scenes Root** (where NEW SCENE COMP puts a new scene COMP), **Template COMP** (your own Scene Template, which a new scene COMP made from *custom* copies), **Output TOP** (the picture thumbnails are taken from, when a scene COMP has no Out TOP) and **Write Mode** (Write, or Export: TouchDesigner's own CHOP export, the cheapest, but exported parameters cannot be taken over by hand). The component's README, beside the `.tox`, lists them all.
+
+#### Connect
+
+1. Open **⚙ CONNECTION** in the panel's title bar.
+2. **HOST**: `127.0.0.1` for TouchDesigner on this computer, else its address on the show network. **PORT**: the component's Port, 47940 unless you moved it. **PIN**: the component's PIN — needed as soon as the component listens on All Adapters with a PIN, from this computer too, because TouchDesigner cannot tell a request from this computer from any other then.
+3. Press **CONNECT**. The pill shows the TouchDesigner project, then the component's version and rate, its graphics card when the component reads it (**GPU 52% · 6.2/23.9 GB · 62°C**: load, VRAM used of the card's, temperature — red at load 90 %, VRAM 90 % or 85 °C, and SHOW CHECK warns), the show output's resolution and shape when the component reports it (**1920×1080 · 16:9** — the panel's thumbnails take that shape, 16:9 until it says), the clock source (**LTC/MTC** or **ART-NET** with the rate it reads, **CHOP SECONDS**, **INTERNAL** or **PROJECT**), the timecode, and **LOCKED**, **FREEWHEEL**, **LOST** or **INTERNAL** — plus **HELD** while the timecode stands still, the dropouts and **GLITCHES** counted (timecode readings the component refused), **JUMPS** (jumps of the timecode it followed, the readings after them confirming: a cue, a skip), and **LATENCY** with its Latency (ms) while it reads timecode. From now on StruKture asks TouchDesigner how it is twice a second.
+
+When TouchDesigner's **Show Rate** is not the set list's timecode rate, a line under the title bar says what to do — for example *TouchDesigner plays at 60 fps, the show is 30 — set SHOW RATE 30 in TouchDesigner, press MATCH, then BAKE ALL*: the component bakes and plays scenes at its Show Rate, one scene frame each timecode frame, so set it on its SETTINGS › CLOCK, press **MATCH** there (TouchDesigner then cooks one frame a show frame) and bake again.
+
+**MEASURE LATENCY** (in ⚙ CONNECTION) measures how much later TouchDesigner's show time is than the sound StruKture plays. Play a song at ×1.00 with TouchDesigner following StruKture's timecode (LOCKED), press **MEASURE LATENCY**: for about 3 s StruKture reads TouchDesigner's show time against the song position its speakers play at that moment, and shows the median beyond the Latency TouchDesigner has — *TouchDesigner trails the sound by 150 ms beyond its 0 ms · 30 readings, spread 12 ms*. **SET** then makes TouchDesigner's Latency that much more (it takes 0 to 500 ms), so its scenes play with the sound. Measuring changes nothing; SET takes effect at once. It refuses, with the reason, while StruKture is stopped or not at ×1.00, while TouchDesigner is not LOCKED to show timecode (held, LOST, its own clock), when the readings spread over more than 40 ms, or when TouchDesigner is a second or more away (another timecode, or another Start TC). On a real rig LTC through an audio input measured about 150 ms and Art-Net about 20 ms. A STANDBY computer measures but does not SET.
+
+**AUTO CONNECT** (ticked by a CONNECT that worked) connects by itself when StruKture starts, quietly until TouchDesigner answers. **DISCONNECT** stops talking to TouchDesigner; its scenes keep playing from timecode. HOST, PORT and PIN belong to this computer, not to the project.
+
+**TOUCHDESIGNER PROJECT** (in ⚙ CONNECTION) opens the show's TouchDesigner project from StruKture. **CHOOSE…** picks its `.toe`; it is kept with the StruKture project, so each show opens its own. **OPEN IN TOUCHDESIGNER** starts TouchDesigner on this computer with it — the TouchDesigner that Windows opens a `.toe` with, else `C:\Program Files\Derivative\TouchDesigner\bin\TouchDesigner.exe`; StruKture says so when TouchDesigner is not installed. When the component already answers from that project, nothing starts and the row says it is open. After a start AUTO CONNECT is on, and StruKture keeps asking until the component answers; until then the panel says *Load strukture_timeline.tox (GET COMPONENT) into the project if it isn't there yet*. It works on a STANDBY computer too: it writes nothing to TouchDesigner. An older StruKture build than this guide's cannot start TouchDesigner and says so.
+
+**With BACKUP:** only the LIVE computer writes to TouchDesigner. A STANDBY computer connects and shows what TouchDesigner holds; its BAKE, BAKE ALL, SEND TIMES, LINK and the other buttons that change the show are greyed out and say why.
+
+#### Add scenes and set timecode
+
+The left of the panel is the set list: each song with its thumbnail, its Start TC and its state — and, when the component reports it, its scene COMP's state on the graphics card (**LIVE 25 MB**, **PRE-ROLL**, **TAIL**, **UNLOADING**, **UNLOADED**, **LOADED**, with the memory it holds). Fillers have no scene. Above it, the **show strip** places every scene by its Start TC, the live one outlined, with the playhead where TouchDesigner is. Click a song to see it in the inspector on the right.
+
+- **+ ADD SCENE** picks a song with no scene, then its scene COMP: **PICK…** browses TouchDesigner's operators (↑ for the parent, ▸ to open a COMP, a click to take it, **USE THIS** for a typed path), **NEW SCENE COMP** has TouchDesigner make one named after the song under the component's Scenes Root, from the template chosen beside it: **DEFAULT** (TouchDesigner's Default Template), **2D** or **3D** (the component's 2D or 3D scene template), **CUSTOM** (your own Scene Template, the component's Template COMP) or **EMPTY** (an empty COMP). A component that knows only DEFAULT and EMPTY (1.2.0) refuses 2D, 3D and CUSTOM: StruKture then asks it for DEFAULT and says so under SCENE COMP and in the LOG (GET COMPONENT for the new kinds); one older still (1.1.0) copies its Template COMP for every choice, EMPTY too. While TouchDesigner plays the show NEW SCENE COMP asks for a second click (**NEW SCENE COMP NOW**), as ADD SCENES does. When the component says what it made the COMP from, or noticed something while making it, the inspector shows it under SCENE COMP and the LOG has it.
+- **ADD SCENES FOR ALL SONGS** does NEW SCENE COMP for every set-list song without a scene COMP, one song at a time, from the template chosen beside it (the same choice as NEW SCENE COMP's); songs with one are left as they are. Below the buttons it says what it made, skipped and what TouchDesigner refused (and why), and so does the LOG; when TouchDesigner stops answering it stops there. While TouchDesigner plays the show it asks for a second click (**ADD SCENES NOW**): making COMPs can drop a frame there.
+- **Scene COMPs given in TouchDesigner.** StruKture sends the set list to the component on every CONNECT and whenever it changes (a song added or moved, a Start TC, a scene COMP), FILLER slots aside — only once a project is open and loaded. It never sends a set list of no songs: with no project open, while one opens, or with every song taken out, TouchDesigner keeps the last set list it had. When someone gives a song a scene COMP in TouchDesigner after StruKture's own choice for it reached TouchDesigner, StruKture takes it — no clock is compared, so the two computers' clocks need not agree: the song's SCENE COMP changes, its lanes move along (below), saved with the project, the LOG says *TouchDesigner gave Paper Moons the scene /project1/scenes/paper_moons*, and the song shows **from TD** in the set list and beside its SCENE COMP. Ctrl+Z in that song gives the one before back — that TouchDesigner assignment is never taken again, after a restart too: StruKture tells TouchDesigner it took it, then sends its own. Giving the song a scene COMP in StruKture makes it StruKture's again, and a change made in StruKture that has not reached TouchDesigner yet wins over one made there meanwhile. A STANDBY computer takes nothing — the LIVE one does. BAKE the song afterwards so its scene switches the new COMP on. A component too old for the set list says so under the title bar, with **GET COMPONENT**; everything else works with it.
+- **SCENE COMP** is the song's look in TouchDesigner. TouchDesigner cooks it a little before its Start TC (**Pre-roll**) and for a while after its end (**Tail**), and it drives parameters only while its scene owns the timecode. Type a path or **PICK** another.
+- **Another scene COMP moves the lanes along.** Giving a song another scene COMP — typed, PICKed, NEW SCENE COMP, or given in TouchDesigner — moves every lane bound to the old scene COMP, or to an operator inside it, to the same path under the new one, in the same undo step as the change. StruKture asks TouchDesigner first: a lane whose parameter the new COMP does not have stays on the old one, and the inspector and the LOG name it (*Glow still drives …/glow1 › amount — …/glow1 has no parameter amount*). With TouchDesigner away the lanes move unchecked (BAKE reads them). Names StruKture gave follow the new scene COMP's name (`scene_a › Hue` becomes `scene_b › Hue`); a name you gave a lane stays. A TARGET that is the old scene COMP or inside it moves along the same way (checked the same way; one outside it stays), and the lanes named under it follow. The LOG says *Paper Moons: 5 lanes now drive /project1/scenes/scene_b; TARGET now /project1/scenes/scene_b/orbit*, and BAKE the song afterwards.
+- **Lanes outside the scene COMP.** TouchDesigner cooks and shows a song's scene COMP while it plays and can switch other COMPs off, so a lane bound to an operator outside it may not cook or be on screen. The set-list row says *N lanes outside the scene COMP*, the inspector names them, and SHOW CHECK counts it as a problem (`td-bindings-outside-scene`): move those operators inside the scene COMP and LINK the lanes to them.
+- **One scene COMP inside another's.** TouchDesigner switches a scene COMP off while its song does not play, so a song's scene COMP that holds another song's (`/project1/show` holding `/project1/show/paper_moons`) can black that scene out while it plays. StruKture takes such a COMP all the same, but says so: the set list row reads *contains the scene of Paper Moons* (or *inside the scene of …*) in red, the inspector says it under SCENE COMP, the LOG warns and SHOW CHECK counts it as a problem (`td-scene-overlap`). Give each song a COMP of its own, side by side, then BAKE them. Songs that share one COMP are fine.
+- **TARGET** is the COMP that the bare operator names in lane names are under — `geo1 › tx` means `<TARGET>/geo1`, unless `geo1` is the name of the song's scene COMP: then it is the scene COMP. How many parameters it has shows beside it.
+- **START TC** is the song's TC offset, the same value as the set list's: `HH:MM:SS:FF` at the project's frame rate. Changing it here changes the set list. A malformed one is refused and the old value stays. A scene owns the timecode from its Start TC until the song's end or the next set-list song's Start TC, whichever comes first — exactly as the set list hands over, whether the next song has a scene or not. Each bake sends that length with the scene, so TouchDesigner never plays a scene on into the next song.
+- **SEND TIMES** sends the set list's order, every Start TC and every length to the scenes TouchDesigner holds, without new keys — after you move a Start TC, change a song's length or reorder the set list.
+
+Each song's state:
+
+| State | What it means |
+|---|---|
+| **BAKED** | TouchDesigner holds the scene exactly as the lanes make it now: every linked lane baked, read back and verified. |
+| **STALE** | TouchDesigner holds an older bake: the lanes, links or scene COMP changed since, the read-back did not match, the Start TC or the length moved (SEND TIMES alone fixes those) or TouchDesigner now runs at another rate. BAKE it again. A MOODS fader never makes a scene STALE: moods are not baked. |
+| **INCOMPLETE** | TouchDesigner plays the scene without some of its linked lanes: the last bake left them out, and the inspector names each one and why — an operator or parameter TouchDesigner does not have, one in export or expression mode, or one of another kind now. Fix them in TouchDesigner or LINK them again, then BAKE. |
+| **NOT BAKED** | Lanes are linked, but TouchDesigner holds no scene of the song yet. |
+| **NO LANES** | No lane of the song is linked to a TouchDesigner parameter. BAKE still gives TouchDesigner a scene of no lanes: it switches the song's scene COMP on at its Start TC. |
+| **NO SCENE** | The song has no scene COMP yet: + ADD SCENE. |
+| **NOT IN SET LIST** | TouchDesigner holds a scene of a song this set list no longer has. **REMOVE** takes it out now; BAKE ALL removes it after naming it. |
+
+#### Bind lanes
+
+The **LANES → PARS** row shows each lane of the song: linked (and to what), not linked, or linked to something TouchDesigner does not have. Click a lane to open its link:
+
+- **OPERATOR** (a path, or a name under TARGET — the list offers the target and its children) and **PARAMETER**, then **LINK**. **UNLINK** takes the link off.
+- **A number parameter** takes the lane's 0…1 onto **RANGE** lo…hi, which starts at the parameter's slider range. Type another; hi below lo runs it backwards.
+- **A toggle, an integer or a menu** steps: the lane's 0…1 is cut into one band per value, so a stepped lane switches at its steps and a ramp walks through the values in order.
+- **A text, pulse or similar parameter** cannot be driven, and neither can one in expression, export or bind mode; the panel and TouchDesigner say so.
+
+**CREATE LANES…** lists an operator's parameters — FROM picks the song's scene COMP or a COMP inside it, or the TARGET or a COMP inside it; tick the ones you want and **CREATE** makes one lane each, in one undo step, already LINKED. A lane is named short, by the scene COMP's name and the parameter's label: `scene_a › Hue`, or `scene_a › noise › Period` for an operator inside the scene COMP (its path under the scene COMP in the middle). An operator outside the scene COMP is named by its path under TARGET (`geo1 › tx`). A name another lane of the song has already gets the parameter's name after it (`scene_a › Hue (hue)`), and a parameter a lane drives already is left out. Two songs whose scene COMPs share a name keep their lanes apart: lanes belong to their song.
+
+A lane also links **by its name**, without a LINK: the short name, read against the song's scene COMP, or the long form `<operator> › <parameter> [lo..hi]` — `geo1 › tx [-2..2]`, `/project1/scene/level1 › opacity` — the range optional, the operator a path or a name under TARGET. A name that reads two ways — geo1 › tx where `geo1` is both the scene COMP's name and an operator under TARGET — drives the TARGET's operator, as such a name did before the short names; the lane's hover says so and so does BAKE (LINK it to choose). Lanes named for another song's scene COMP (`night_signal › geo1 › tx`) that bind to nothing — copied from another song without their bindings — are named in the inspector and at BAKE: LINK them, or name them for this song's scene COMP.
+
+**SHORTEN LANE NAMES** (in the song's inspector) gives lanes made before the short names theirs: each lane bound by its long name gets its binding stored as it binds now — operator, parameter, range, kind — then the short name. A bake after makes the same channels, keys and values under the new names (BAKE again so TouchDesigner shows them). It reads the song's operators from TouchDesigner first; a lane whose operator TouchDesigner does not have is left as it is, and the LOG says why. One undo step; the LOG lists every name it changed.
+
+Links are saved with the project. Nothing changes in TouchDesigner until a bake.
+
+#### Bake and Bake all
+
+**BAKE** turns the song's linked lanes into TouchDesigner keys, in its scene:
+
+1. StruKture makes the keys and checks them at every frame of TouchDesigner's rate before anything is sent: each must stay within 1/10 000 of its parameter's range of what the lane makes. A lane that cannot be baked that closely stops the bake and is named.
+2. The scene goes to TouchDesigner whole — in parts when it is big. The old scene plays until the new one is complete.
+3. TouchDesigner evaluates its own keys and StruKture reads them back. The row says **BAKED** only when they match; the inspector shows the keys, channels, the worst difference and the read-back.
+
+A linked lane TouchDesigner cannot take — its operator or parameter is gone, the parameter is in export or expression mode, or it is another kind now — is left out: the rest of the scene is sent and read back, the bake says which lanes were left out and why, and the song is **INCOMPLETE** until they bake. A song with a scene and no linked lane bakes too: its scene only switches its COMP on. What TouchDesigner noticed about a scene it took (in its words, such as a scene COMP rendering at another size than the output) shows under BAKE as *TouchDesigner: …* and in the LOG; the scene plays all the same.
+
+**MOODS are not baked.** A bake takes the lanes as the song keeps them; the MOODS faders are a live layer on top of what StruKture plays, so TouchDesigner plays the keys without them, and riding a fader never makes a scene STALE. When a mood that is up reshapes a linked lane, the inspector says so beside BAKE.
+
+**While TouchDesigner plays the show** — show timecode runs (LOCKED and not HELD, or FREEWHEEL), or its internal show clock plays — BAKE and BAKE ALL ask for a second click (**BAKE NOW**, **BAKE ALL NOW**): taking a scene holds TouchDesigner's main thread for a moment, which can drop frames on the show output. Stopped under HOLD, a bake goes straight through.
+
+A lane edited while a bake is on its way leaves the song STALE straight after — bake again.
+
+**BAKE ALL** bakes every set-list song with a scene, in set-list order, then sends the Start TCs and lengths. Scenes of songs no longer in the set list are named first: **BAKE ALL AND REMOVE** removes them and bakes, **CANCEL** changes nothing. When TouchDesigner stops answering in the middle, BAKE ALL stops at that song and says what was done; nothing it did not verify is marked BAKED. When the times could not be sent at the end, it says so: SEND TIMES.
+
+Every bake is also written beside the saved TouchDesigner project, in its `strukture_timeline` folder. A bake never saves the project itself; the component rebuilds a scene from that folder when the project opens with an older copy. When the file cannot be written, the scene still plays and the inspector says so.
+
+#### Thumbnails
+
+**SET THUMBNAIL…** takes a still of the song's scene in TouchDesigner: type **AT** (song seconds, 5 by default) and **GRAB**. TouchDesigner renders the scene at that moment and keeps the still beside its project; it shows in the set list, on the show strip, in the inspector and on TouchDesigner's display. The scene must be baked first.
+
+**PREVIEW IN TD** plays the song's scene in TouchDesigner on its own time, apart from the show clock, so you see it in TouchDesigner's own output; the title bar says **PREVIEW** with the song while it runs — whichever song you look at in StruKture — and **STOP** (or **STOP PREVIEW** in the song's inspector) ends it, so the show clock drives the scenes again. Stopping when no preview runs changes nothing. A preview started while the timecode stands still ends by itself once it moves.
+
+Neither runs while show timecode is running — they would disturb the show — and TouchDesigner makes one still at a time. The panel and the LOG say when TouchDesigner refused or was busy.
+
+#### Playing from timecode
+
+The component plays from its **Clock** page:
+
+- **Clock Source**: **Timecode** for the show; **Internal** runs one scene (what a preview does); **TouchDesigner Timeline** reads TouchDesigner's own timeline seconds as show seconds.
+- **Timecode OP**: the CHOP that reads the show timecode — an **LTC In** CHOP (LTC on an audio input), a **MIDI In** CHOP (MTC), a **DMX In** CHOP (Art-Net timecode) or a **Timecode** CHOP.
+- **Frame Rate**: From Source, or set. Run the timecode at the set list's rate: when it differs, Status names both rates rather than let a scene land in the wrong place.
+- **Stalled TC**: *Follow it (held)* suits StruKture's TIMECODE OUT, which keeps sending the frame a stopped transport stands on (the title bar says **HELD**). *Lost (freewheel)* suits a source that freezes its last value when its signal goes.
+- **Freewheel (s)** and **After Freewheel**: when the timecode drops, the clock runs on (**FREEWHEEL**) for that long, then holds, stops or lets go (**LOST**).
+
+To follow StruKture's own playhead, switch on its [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode) at the project's frame rate: Art-Net timecode reaches TouchDesigner over the network with no cable, MTC over a virtual MIDI port, LTC over an audio cable or a virtual audio device. TouchDesigner then follows the same clock as the lights.
+
+#### Taking over by hand
+
+Moving a driven parameter by hand in TouchDesigner takes that channel over: it stops following the timeline and the display shows **← BY HAND**; the panel's title bar counts them (**↩ 2 BY HAND**). **Back to Timeline** on the component's Output page (or **← BACK TO TIMELINE** on the display) hands them back: numbers glide back over **Glide (s)**, toggles and menus snap. The next scene hands everything back too. In Export write mode a parameter cannot be taken over.
+
+A key changed in TouchDesigner's Animation Editor marks the scene **EDITED**; the next bake from StruKture replaces it.
+
+#### Moving a show to another computer
+
+- **TouchDesigner:** copy the project **with** its `strukture_timeline` folder (each scene's file and the thumbnails). The component rebuilds from it any scene newer than what the project holds.
+- **StruKture:** each song's scene COMP, target, links and thumbnail moment travel with the StruKture project. HOST, PORT and PIN stay with each computer: set them in ⚙ CONNECTION there.
+- **The component** is in the project once dragged in — nothing to install on the other computer.
+
+#### Over MCP
+
+A model drives the same panel, and every call shows in the LOG:
+
+- **touchdesigner_status**: the whole bridge as it stands — the connection, the clock (with its glitches and jumps), every song's state, and when the component reports them the graphics card and each scene COMP's GPU state, the output resolution and the scene COMPs it sees inside each other.
+- **touchdesigner_open**: OPEN IN TOUCHDESIGNER — the TOUCHDESIGNER PROJECT, or the `.toe` it names (which becomes the project's).
+- **touchdesigner_inspect**: an operator's parameters a lane can drive, and its child COMPs.
+- **touchdesigner_scene**: a song's scene COMP (or NEW SCENE COMP, with its `template` — while TouchDesigner plays the show only once you agree, `confirmLive`), TARGET and Start TC. A new scene COMP moves the song's lanes along, and the answer says which moved and which stayed.
+- **touchdesigner_add_scenes**: ADD SCENES FOR ALL SONGS — made, skipped and failed, each song named. While TouchDesigner plays the show it makes them only once you agree (`confirmLive`). `template` is what they are made from: `"2d"`, `"3d"`, `"custom"` (your own Scene Template), `true` (TouchDesigner's Default Template) or `false` (empty COMPs).
+- **touchdesigner_bind**: LINK and UNLINK a lane, with its range.
+- **touchdesigner_create_lanes**: CREATE LANES — short names, each lane LINKED.
+- **touchdesigner_shorten_lanes**: SHORTEN LANE NAMES.
+- **touchdesigner_bake**: BAKE, or BAKE ALL (it removes stale scenes only after telling you), with what TouchDesigner noticed as warnings and StruKture's own notes on the lanes (outside the scene COMP, a name that reads two ways, lanes named for another song's scene COMP). While TouchDesigner plays the show it bakes only once you agree (`confirmLive`).
+- **touchdesigner_send_times**: SEND TIMES.
+- **touchdesigner_thumbnail**: SET THUMBNAIL.
+- **touchdesigner_preview**: PREVIEW IN TD, and its end (nothing happens when none runs).
+- **touchdesigner_measure_latency**: MEASURE LATENCY, and SET with `set: true`.
+- **touchdesigner_remove_scene**: REMOVE.
+
+With **FOLLOW THE MODEL** on, the panel opens on each call.
+
+#### SHOW CHECK
+
+Once the bridge has been used in a session, or the project gives a song a scene, SHOW CHECK warns:
+
+- `td-not-connected` — TouchDesigner does not answer, so nothing tells whether its scenes are the show's. It still plays what it holds.
+- `td-bake-stale` — a song's scene is older than its lanes.
+- `td-bake-incomplete` — the last bake of a song left linked lanes out, so its scene plays without them.
+- `td-song-not-baked` — a song with a scene that TouchDesigner does not hold.
+- `td-stray-scenes` — TouchDesigner holds scenes of songs no longer in the set list (a problem when one would play in a set-list song's time): REMOVE them, or BAKE ALL.
+- `td-scene-missing` — TouchDesigner lacks a scene COMP or a linked parameter.
+- `td-scene-overlap` — a song's scene COMP holds another song's scene COMP, so switching the outer one off can black out the scene inside it (a problem, read from the songs' scene COMPs in StruKture, so it shows with TouchDesigner away too, and from what TouchDesigner reports while it answers): give each song a COMP of its own.
+- `td-bindings-outside-scene` — lanes drive operators outside their song's scene COMP, which TouchDesigner may not cook or show while the song plays (a problem, read from StruKture's own links, so it shows with TouchDesigner away too, and from what TouchDesigner counts while it answers): move those operators inside the scene COMP and LINK the lanes to them.
+- `td-gpu-hot` — TouchDesigner's graphics card runs at its limit: load 90 % or more, VRAM 90 % or more of the card's, or 85 °C or more (as the title bar shows it in red). The show output can drop frames: let TouchDesigner unload scenes that do not play, lighten the heaviest scenes, or cool the computer.
+- `td-not-locked` — StruKture sends timecode, but TouchDesigner is not locked to it (FREEWHEEL, LOST, or on its own clock).
+- `td-times-differ` — TouchDesigner starts or ends a scene at another time than the set list: SEND TIMES.
+- `td-show-rate` — TouchDesigner's Show Rate is not the set list's timecode rate: set SHOW RATE in TouchDesigner, press MATCH, then BAKE ALL.
+
+#### When something is off
+
+| What you see | What to do |
+|---|---|
+| *TouchDesigner at 127.0.0.1:47940 did not answer … is the Strukture Timeline's Server on?* | Open the project with the component and switch on **Server** (Link page). Check HOST and PORT. For another computer: **Network** All Adapters with a PIN, and that computer's firewall letting TouchDesigner through. |
+| *TouchDesigner listens on all adapters: enter its PIN* | Type the component's PIN in ⚙ CONNECTION — on this computer too. |
+| The component cannot listen on 47940 | Another program has the port. Close it, or give the component another **Port** (Link page) and type it in PORT. |
+| Status: *Timecode is 25 fps but the set list is 30 fps.* | Run the timecode at the set list's rate. StruKture's TIMECODE OUT sends at the project's. |
+| Status: *Set Timecode OP (Clock page)…* | Point Timecode OP at the LTC In, MIDI In, DMX In or Timecode CHOP that reads the show timecode. |
+| The title bar says **LOST** or **FREEWHEEL** while the show plays | TouchDesigner gets no timecode: check the CHOP, its input and StruKture's TIMECODE OUT. SHOW CHECK warns too. |
+| *… start at the same Start TC; the newest bake drives* | Give each song its own TC offset in the set list, then SEND TIMES. |
+| A parameter shows REFUSED, or Status says *… is not driven* | TouchDesigner cannot key it: a text or pulse parameter, or one in expression, export or bind mode. Free it in TouchDesigner, or link the lane to another parameter. |
+| STALE straight after a bake | The lanes changed while it baked, or the read-back did not match. BAKE again. |
+| INCOMPLETE after a bake | A linked lane names an operator or parameter TouchDesigner cannot take; the inspector says which and why. Fix it in TouchDesigner, or LINK the lane again, then BAKE. |
+| BAKE says *show is running — click again* | TouchDesigner plays the show. Bake when it is stopped (or held), or click BAKE NOW if a dropped frame now is acceptable. |
+| SET THUMBNAIL or PREVIEW IN TD is refused | Stop the show timecode first; TouchDesigner never disturbs a running show. |
+| *TouchDesigner plays at 60 fps, the show is 30 …* | Set SHOW RATE to the set list's rate on the component's SETTINGS › CLOCK, press MATCH, then BAKE ALL. |
+| MEASURE LATENCY: *the readings spread over … ms* | The timecode TouchDesigner reads is not steady: look at its GLITCHES and dropouts (an LTC audio buffer of 0.05 s or more), then measure again. |
+| Scenes run a little behind or ahead of the sound | MEASURE LATENCY while the show plays, then SET. |
+| Status: *… could not write its sidecar …* | The scene plays, but its file beside the project was not written: close whatever has it open, or save the project, and BAKE again. |
+| Status asks to save the project | Save it in TouchDesigner, so the bakes are kept beside it and survive a restart. |
+| OPEN IN TOUCHDESIGNER: *TouchDesigner is not installed on this computer* | Install TouchDesigner, or open the project in TouchDesigner yourself. |
+| TouchDesigner opened, but the panel keeps saying *Load strukture_timeline.tox …* | The project has no Strukture Timeline component, or its Server is off: GET COMPONENT, drag the `.tox` in, switch Server on and save the project. |
+| *This Strukture Timeline is too old to take the set list* | GET COMPONENT, load the new `strukture_timeline.tox` into the project in place of the old one, save, and CONNECT again. Until then scene COMPs set in TouchDesigner do not come back to StruKture. |
+| A set-list row says *contains the scene of …* or *inside the scene of …* in red | That song's scene COMP holds another song's, or sits inside one. TouchDesigner switches a scene COMP off while its song does not play, which can black out the scene inside. Give each song a COMP of its own, side by side, then BAKE them. |
+| A song's scene COMP changed by itself, marked **from TD** | Someone gave it that COMP in TouchDesigner after StruKture's own choice reached it; its lanes moved along. Keep it and BAKE the song, or Ctrl+Z in the song for the one before. |
+| ADD SCENES FOR ALL SONGS: *Scenes Root is not a COMP* (or another refusal) | Set the component's **Scenes Root** to a COMP (and **Template COMP** to one outside it), then ADD SCENES FOR ALL SONGS again: songs that got one are skipped. |
 
 ## 11. Client files with timecode [0.11.0 – 0.11.3]
 

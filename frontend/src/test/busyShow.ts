@@ -2,7 +2,8 @@
  * Test-only: a show with everything SHOW CHECK looks at switched on, in the real stores [0.39.0] — timecode out on
  * every path and timecode in that chases, LTC in and out, user routes of every kind and source, TRANSPORT apps,
  * DECK SYNC with MIX and FOLLOW, Ableton Link, ESSENTIA LISTEN, a RESOLUME TIMELINE arrangement, NOTCH BRIDGE TEST
- * LIVE, the UNREAL BRIDGE with TEST LIVE [0.41.0], the SHOTZ BRIDGE [0.51.0], the AudioSlice plugin, OSC COMMANDS › INCOMING, the MCP server, and every playback state that needs the
+ * LIVE, the UNREAL BRIDGE with TEST LIVE [0.41.0], the SHOTZ BRIDGE [0.51.0], the TOUCHDESIGNER BRIDGE connected to a
+ * component that runs on its own clock and holds a scene of a song no longer in the set list, the AudioSlice plugin, OSC COMMANDS › INCOMING, the MCP server, and every playback state that needs the
  * operator — most of it broken, so nearly every check gates in and many find something. BEAT GATES and LIVE OVERRIDE
  * [0.42.0]: an ON·BEAT route on the analysed songs, a MIDI NOTE route and one OVERRIDE standing (set in routeOverrides).
  *
@@ -36,6 +37,8 @@ import { useUnrealLink } from '@/engine/unrealLink';
 import { goldenStatus } from '@/test/unrealHost';
 import { useDisguise } from '@/engine/disguiseStore';
 import { useShotzLink } from '@/engine/shotzBridgeLink';
+import { useTouchDesigner } from '@/engine/tdStore';
+import { TD_PROTOCOL, type TdStatus } from '@/engine/tdProtocol';
 
 const GiB = 1024 ** 3;
 
@@ -106,12 +109,34 @@ function busyShotz(): void {
   useShotzLink.setState({ status: { running: false, errorCode: 'port-in-use', error: 'port 47970 is already in use', port: 47970, interface: '192.168.1.5', interfaceName: 'Ethernet 2', interfaceCategory: 'private', adapterDown: false } as never });
 }
 
+/**
+ * The TOUCHDESIGNER BRIDGE connected [Strukture Timeline]: the component on Clock Source Internal while StruKture sends
+ * timecode, holding one scene of a song no longer in the set list; every song with a scene COMP and a lane bound by its
+ * name, none of them baked.
+ */
+function busyTouchDesigner(songIds: string[]): void {
+  for (const id of songIds) {
+    songDataFor(id).touchdesigner = { sceneComp: `/project1/scenes/${id}`, target: '/project1/scene', bindings: [] };
+    songDataFor(id).kfTracks = [...songDataFor(id).kfTracks, { id: `td_${id}`, name: '/project1/scene/geo1 › tx [0..1]', addr: '', color: '#ffffff', smooth: false, keys: [[0, 0, 'linear'], [8, 1, 'linear']] }];
+  }
+  const status: TdStatus = {
+    ok: true, protocol: TD_PROTOCOL, component: 'Strukture Timeline 1.0', td: '2025.33230', project: 'northline_tour.toe', projectSaved: true, name: 'strukture_timeline', rate: 60,
+    clock: { source: 'internal', state: 'INTERNAL', held: false, tc: null, fps: '30', seconds: 12, dropouts: 0 }, active: null, next: null,
+    scenes: [{
+      id: 'song_gone', name: 'Low Tide', order: 0, startTc: '02:00:00:00', startSec: 7200, length: 20, rate: 60, sceneComp: '/project1/scenes/low_tide', target: null,
+      bakeVersion: 'x', bakedAt: '2026-12-13T10:00:00Z', baker: 'strukture.td-bake.1', worstError: 0, channels: 1, keys: 2, thumb: false, thumbAt: null, editedInTd: false, missing: ['c1'],
+    }],
+    overridden: [], status: 'Clock Source is Internal',
+  };
+  useTouchDesigner.setState({ connected: true, status, rev: 1 });
+}
+
 let seq = 0;
 const route =(over: Partial<Mapping>): Mapping => ({ id: `busy${++seq}`, src: 'AN·ENERGY', curve: 'energy', color: '#ffffff', target: 'Wall', addr: `/busy/${seq}`, kind: 'OSC', on: true, songId: null, ...over });
 
 /** Everything on, on top of the test's show; returns the undo. */
 export function busyShow(): () => void {
-  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useDisguise, useShotzLink] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
+  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useDisguise, useShotzLink, useTouchDesigner] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
   const saved = stores.map((s) => s.getState());
   const S = defaultSettings();
   useSettings.getState().replace({
@@ -157,6 +182,7 @@ export function busyShow(): () => void {
   // DISGUISE BRIDGE [0.50.0]: LIVE and FOLLOW (API) on, Designer gone quiet (its bake check needs a read track: not in use here)
   useDisguise.setState({ connected: false, live: true, liveAt: 1, follow: 'api', rev: 1 } as never);
   busyShotz();
+  busyTouchDesigner(songs.map((s) => s.id));
   busyMachine();
   return () => {
     stores.forEach((s, i) => s.setState(saved[i], true)); resetMachineHealthForTest();

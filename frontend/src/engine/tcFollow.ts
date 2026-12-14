@@ -57,6 +57,14 @@ export function tcRealScale(fpsSel: string): number {
   return fpsSel === '29.97 NDF' || fpsSel === '23.976' ? 1.001 : 1;
 }
 
+/**
+ * A song's TC offset as TIMECODE OUT places it: the show second (real seconds) its first sample goes out at — the
+ * offset generatorShowSec adds to the song position before the generator labels the frame ⌊show second × real rate⌋.
+ */
+export function tcOffsetSec(tc: string | undefined | null, fpsSel: string): number {
+  return tc ? tcToSec(tc, tcFps(fpsSel).fps) * tcRealScale(fpsSel) : 0;
+}
+
 export interface TcRange { i: number; start: number; end: number; dur: number | null; unset: boolean }
 
 /**

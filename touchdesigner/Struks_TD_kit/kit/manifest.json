@@ -185,5 +185,42 @@
             ]
         },
         "StateRetain": {}
+    },
+    "strukture_timeline": {
+        "OpInfo": {
+            "fam_version": "0.1.0",
+            "op_version": "1.0.0",
+            "op_fam": "Struks",
+            "op_type": "strukture_timeline",
+            "op_name": "strukture_timeline",
+            "op_label": "Timeline",
+            "op_group": "Timing",
+            "summary": "Plays StruKture's baked scenes from show timecode: one scene per set-list song, native keys, a show display.",
+            "isFilter": false,
+            "search_words": [
+                "strukture",
+                "timeline",
+                "timecode",
+                "scenes",
+                "keyframes",
+                "ltc",
+                "mtc"
+            ]
+        },
+        "ParRetain": {
+            ".": [
+                "!Status",
+                "!Activescene",
+                "!Scenetime",
+                "!Overridden"
+            ]
+        },
+        "StateRetain": {
+            ".": {
+                "dats": [
+                    "scenes"
+                ]
+            }
+        }
     }
 }

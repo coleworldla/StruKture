@@ -4,13 +4,12 @@
  * the native `httpRequest` (the page itself runs on https://juce.backend, which may not fetch plain http); on the dev
  * page it is a browser fetch (Designer answers CORS with *). Tests swap the whole transport (setDisguiseHttp).
  */
-import { hasNativeFunction, invoke, isNative } from '@/bridge/juce';
+import { makeBridgeHttp, type HttpFn } from './bridgeHttp';
 import { DISGUISE_PY_MODULE_NAME, DISGUISE_PY_SOURCE, DISGUISE_PY_VERSION, pyCallScript } from './disguisePython';
 
 export interface DisguiseEndpoint { host: string; port: number }
-export interface HttpReq { method: 'GET' | 'POST'; url: string; body?: string; timeoutMs?: number }
-export interface HttpRes { ok: boolean; status: number; body: string; error?: string }
-export type DisguiseHttp = (req: HttpReq) => Promise<HttpRes>;
+export type { HttpReq, HttpRes } from './bridgeHttp';
+export type DisguiseHttp = HttpFn;
 
 /** why a call failed: nothing answered, Designer refused it (its message), no answer in time, or the call ran past
  *  Designer's own one-second limit for Python (`limit`: Designer rolled it back whole, so it can go again smaller) */
@@ -19,26 +18,10 @@ export class DisguiseError extends Error {
   constructor(public code: DisguiseErrorCode, message: string) { super(message); this.name = 'DisguiseError'; }
 }
 
-let override: DisguiseHttp | null = null;
+const http = makeBridgeHttp();
 /** Tests and the dev page's pretend Designer: every request goes here instead (null = the real transport). */
-export function setDisguiseHttp(fn: DisguiseHttp | null): void { override = fn; }
-
-async function nativeOrFetch(req: HttpReq): Promise<HttpRes> {
-  if (override) return override(req);
-  const timeoutMs = Math.max(250, Math.min(30000, req.timeoutMs ?? 4000));
-  if (isNative() && hasNativeFunction('httpRequest')) {
-    const r = await invoke<{ ok?: boolean; status?: number; body?: string; error?: string } | null>('httpRequest', [{ method: req.method, url: req.url, body: req.body, timeoutMs }]);
-    return { ok: !!r?.ok, status: Number(r?.status) || 0, body: typeof r?.body === 'string' ? r.body : '', error: r?.error };
-  }
-  const ctl = new AbortController();
-  const t = setTimeout(() => ctl.abort(), timeoutMs);
-  try {
-    const res = await fetch(req.url, { method: req.method, body: req.body, headers: req.body ? { 'Content-Type': 'application/json' } : undefined, signal: ctl.signal });
-    return { ok: res.ok, status: res.status, body: await res.text() };
-  } catch (e) {
-    return { ok: false, status: 0, body: '', error: ctl.signal.aborted ? `no answer in ${Math.round(timeoutMs / 1000)} s` : (e as Error).message };
-  } finally { clearTimeout(t); }
-}
+export function setDisguiseHttp(fn: DisguiseHttp | null): void { http.setOverride(fn); }
+const nativeOrFetch = http.request;
 
 export const d3Url = (ep: DisguiseEndpoint, path: string) => `http://${ep.host}${ep.port && ep.port !== 80 ? `:${ep.port}` : ''}${path}`;
 

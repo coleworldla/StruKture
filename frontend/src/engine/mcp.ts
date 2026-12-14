@@ -83,6 +83,8 @@ import { EARSHOT_TOOLS } from './mcpEarshot';
 import { UNREAL_TOOLS } from './mcpUnreal';
 import { SHOTZ_TOOLS } from './mcpShotz';
 import { DISGUISE_TOOLS } from './mcpDisguise';
+// TOUCHDESIGNER BRIDGE [Strukture Timeline]: scenes, bindings, BAKE / BAKE ALL, SEND TIMES, thumbnails, previews
+import { TOUCHDESIGNER_TOOLS } from './mcpTouchDesigner';
 import { LIGHTACT_TOOLS } from './mcpLightAct';
 import { KF_MOVE_TOOLS } from './mcpKfMoves';
 import { LANES_TOOLS } from './mcpLanes';
@@ -245,6 +247,7 @@ export const TOOLS: McpTool[] = [
   ...NOTCH_TOOLS,
   ...UNREAL_TOOLS,
   ...DISGUISE_TOOLS,
+  ...TOUCHDESIGNER_TOOLS,
   // LIGHTACT BRIDGE [0.59.4]: read a saved project, CREATE LANES from its params, bind, export
   ...LIGHTACT_TOOLS,
   // KEYFRAMES' range tools (REPEAT / LOOP / STUTTER / CHASE / FREEZE), NOTES → KEYFRAMES, MIDI → NOTES [0.59.5]
@@ -1021,8 +1024,11 @@ export function toolList(dev = devToolsOn()): { name: string; description: strin
   return TOOLS.filter((t) => (!t.dev || dev) && !t.gate?.()).map(({ name, description, inputSchema }) => ({ name, description, inputSchema }));
 }
 
-/** BACKUP [0.43.0]: what a STANDBY still takes from a model — a view change and a LOG note */
-const STANDBY_MCP_OK: ReadonlySet<string> = new Set(['show', 'log']);
+/**
+ * BACKUP [0.43.0]: what a STANDBY still takes from a model — a view change, a LOG note, and OPEN IN TOUCHDESIGNER (it
+ * only starts a program on this computer, as the panel's button does there; the project's settings stay the LIVE's)
+ */
+const STANDBY_MCP_OK: ReadonlySet<string> = new Set(['show', 'log', 'touchdesigner_open']);
 /** BACKUP [0.43.0]: why a STANDBY refuses a model's write */
 export const STANDBY_REFUSAL = 'this computer is STANDBY (BACKUP) — model writes go to the LIVE computer; get_backup_status says which one is LIVE';
 
@@ -1109,7 +1115,7 @@ function remember(tool: string, ok: boolean, ms: number, detail: string, read = 
 /** Tools that only read: a model polling one (ndi_frame, get_transport) updates its LOG line (×N) instead of adding lines. */
 // earshot_* [0.46.0] only listen: a STANDBY takes them, and a model listening again keeps one line per tool (each listen
 // that ends is an EARSHOT line of its own, written by the MCP server that heard it)
-const READ_TOOL = /^(get_|estimate_|detect_|earshot_|ndi_sources$|ndi_frame$|dev_state$|dev_log$|essentia_status$|essentia_song_values$|deck_history$|notch_status$|unreal_status$|unreal_inspect$|disguise_status$|lightact_status$|lane_values$|shotz_status$|shotz_cuts$|shotz_proposal$)/;
+const READ_TOOL = /^(get_|estimate_|detect_|earshot_|ndi_sources$|ndi_frame$|dev_state$|dev_log$|essentia_status$|essentia_song_values$|deck_history$|notch_status$|unreal_status$|unreal_inspect$|disguise_status$|touchdesigner_status$|touchdesigner_inspect$|lightact_status$|lane_values$|shotz_status$|shotz_cuts$|shotz_proposal$)/;
 /** Tools that read when called with no argument and write with one [0.41.0]. */
 const READ_WITHOUT_ARGUMENTS = new Set(['timecode_out', 'essentia_settings']);
 
@@ -1194,6 +1200,9 @@ const FOLLOW: Record<string, (a: Record<string, unknown>, r: Record<string, unkn
   unreal_inspect: () => ({ panel: 'unreal' as const }),
   // DISGUISE BRIDGE [0.50.0]: the panel shows the track, the bindings and the reports the model works with
   ...Object.fromEntries(DISGUISE_TOOLS.map((t) => [t.name, () => ({ panel: 'disguise' as const })])),
+  // TOUCHDESIGNER BRIDGE: the panel shows the scenes, the bindings and the bakes the model works with (its reads by the
+  // first read of a session)
+  ...Object.fromEntries(TOUCHDESIGNER_TOOLS.map((t) => [t.name, () => ({ panel: 'touchdesigner' as const })])),
   // LIGHTACT BRIDGE [0.59.4]: the panel shows the project, the params and the bindings the model works with
   ...Object.fromEntries(LIGHTACT_TOOLS.map((t) => [t.name, () => ({ panel: 'lightact' as const })])),
   // KEYFRAMES' moves and notes → lanes [0.59.5]: the lanes they wrote; MIDI → NOTES: the notes it made

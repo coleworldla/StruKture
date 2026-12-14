@@ -1,0 +1,48 @@
+{
+  "protocol": "strukture.timeline.1",
+  "scene": {
+    "id": "night-signal",
+    "name": "Night Signal",
+    "order": 1,
+    "startTc": "01:10:00:00",
+    "startSec": 4200,
+    "fps": "30",
+    "rate": 60,
+    "length": 222,
+    "sceneComp": "/project1/scenes/night_signal",
+    "target": "/project1/scenes/night_signal",
+    "bakeVersion": "v1-3f2a9c",
+    "bakedAt": "2026-12-13T12:41:00Z",
+    "baker": "StruKture 0.62.1",
+    "worstError": 0.00003,
+    "thumbAt": 5
+  },
+  "channels": [
+    {
+      "id": "c0",
+      "op": "/project1/scenes/night_signal",
+      "par": "Hue",
+      "kind": "float",
+      "lane": "Hue",
+      "keys": [
+        [0, 0.25, "linear"],
+        [2, 0.75, "cubic", 0.5, -0.25],
+        [4, 0.5, "linear"],
+        [8, 0.5, "constant"]
+      ]
+    },
+    {
+      "id": "c1",
+      "op": "/project1/scenes/night_signal",
+      "par": "Mood",
+      "kind": "menu",
+      "lane": "Mood",
+      "menu": ["calm", "build", "drop"],
+      "keys": [
+        [0, 0, "constant"],
+        [4, 1, "constant"],
+        [8, 2, "constant"]
+      ]
+    }
+  ]
+}

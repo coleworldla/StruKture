@@ -1632,6 +1632,50 @@ void WebBridge::lightactOpenProject(const Array<var>& args, WebBrowserComponent:
                                           args.size() > 1 ? args[1].toString() : String()));
 }
 
+// ─── TOUCHDESIGNER BRIDGE: OPEN IN TOUCHDESIGNER ───
+namespace {
+    /** TouchDesigner's program: the one Windows opens a .toe with (HKCR\.toe -> its ProgID -> shell\open\command), else
+     *  the default install folder; an empty File when neither is there. */
+    File findTouchDesigner() {
+       #if JUCE_WINDOWS
+        const String progId = WindowsRegistry::getValue("HKEY_CLASSES_ROOT\\.toe\\").trim();
+        if (progId.isNotEmpty()) {
+            const String command = WindowsRegistry::getValue("HKEY_CLASSES_ROOT\\" + progId + "\\shell\\open\\command\\").trim();
+            const String exe = command.startsWithChar('"') ? command.substring(1).upToFirstOccurrenceOf("\"", false, false)
+                                                           : command.upToFirstOccurrenceOf(" ", false, false);
+            if (File::isAbsolutePath(exe) && File(exe).existsAsFile() && File(exe).getFileName().startsWithIgnoreCase("TouchDesigner"))
+                return File(exe);
+        }
+        const File standard("C:\\Program Files\\Derivative\\TouchDesigner\\bin\\TouchDesigner.exe");
+        if (standard.existsAsFile()) return standard;
+       #endif
+        return {};
+    }
+}
+
+void WebBridge::tdOpenProject(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    // allowed on a STANDBY computer: nothing is written to TouchDesigner, and the backup's own TouchDesigner opens the show too
+    const String projectPath = args.size() > 0 ? args[0].toString().trim() : String();
+    const auto fail = [&completion](const char* code, const String& error) {
+        completion(var(makeObj({ { "ok", false }, { "code", String(code) }, { "error", error } }).get()));
+    };
+    if (! File::isAbsolutePath(projectPath) || ! File(projectPath).hasFileExtension("toe")) { fail("BAD_PATH", "Choose a TouchDesigner project (.toe) by its full path"); return; }
+    const File project(projectPath);
+    if (! project.existsAsFile()) { fail("NOT_FOUND", "There is no " + project.getFileName() + " in " + project.getParentDirectory().getFullPathName()); return; }
+    const File exe = findTouchDesigner();
+    if (exe == File()) {
+       #if JUCE_WINDOWS
+        fail("NOT_INSTALLED", "TouchDesigner is not installed on this computer: no program opens .toe files and there is no C:\\Program Files\\Derivative\\TouchDesigner\\bin\\TouchDesigner.exe. Install TouchDesigner, or open the project in it yourself");
+       #else
+        fail("NOT_SUPPORTED", "StruKture starts TouchDesigner on Windows only: open the project in TouchDesigner yourself");
+       #endif
+        return;
+    }
+    // ShellExecute, not ChildProcess: TouchDesigner outlives StruKture and must not inherit its handles (its listening sockets)
+    if (! exe.startAsProcess(project.getFullPathName().quoted())) { fail("START_FAILED", "Could not start " + exe.getFullPathName()); return; }
+    completion(var(makeObj({ { "ok", true }, { "program", exe.getFullPathName() }, { "project", project.getFullPathName() } }).get()));
+}
+
 // ─── NOTCH BRIDGE: the live link (NotchLinkServer) and the helper jobs (NotchBridgeService) ───
 namespace {
     var notchLinkStatusVar(const strukture::notch::NotchLinkServer& link, const String& startError) {

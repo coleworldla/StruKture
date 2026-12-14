@@ -45,7 +45,7 @@ function renderMenu() { act(() => root.render(<AddPanelMenu dock={dock} onOpen={
 describe('panel discovery', () => {
   it('groups all panels and distinguishes docked and floating panels that are already open', () => {
     renderMenu();
-    expect(items()).toHaveLength(37);
+    expect(items()).toHaveLength(38);
     expect(host.querySelectorAll('.addmenu-group')).toHaveLength(6);
     expect(items().filter((el) => el.classList.contains('open')).map((el) => el.getAttribute('aria-label')))
       .toEqual(['TIMELINE — already open', 'LYRICS — already open']);
@@ -64,7 +64,7 @@ describe('panel discovery', () => {
     expect(onOpen).toHaveBeenCalledWith('lyrics');
     click(category('CONNECTIONS & OUTPUT'));
     expect(search().value).toBe('');
-    expect(names()).toEqual(['ROUTING', 'MIDI', 'TIMECODE', 'DECK SYNC', 'OSC COMMANDS', 'LIGHTACT BRIDGE', 'NOTCH BRIDGE', 'UNREAL BRIDGE', 'DISGUISE BRIDGE', 'SHOTZ']);
+    expect(names()).toEqual(['ROUTING', 'MIDI', 'TIMECODE', 'DECK SYNC', 'OSC COMMANDS', 'LIGHTACT BRIDGE', 'NOTCH BRIDGE', 'UNREAL BRIDGE', 'DISGUISE BRIDGE', 'TOUCHDESIGNER BRIDGE', 'SHOTZ']);
   });
 
   it('recovers from an empty result and supports arrows and Enter without triggering app shortcuts', () => {
@@ -75,7 +75,7 @@ describe('panel discovery', () => {
       expect(host.querySelector('[role="status"]')?.textContent).toBe('0 panels');
       key(search(), 'Enter'); expect(onOpen).not.toHaveBeenCalled();
       click(host.querySelector<HTMLButtonElement>('.addmenu-empty button')!);
-      expect(items()).toHaveLength(37); expect(document.activeElement).toBe(search());
+      expect(items()).toHaveLength(38); expect(document.activeElement).toBe(search());
       query('piano roll'); key(search(), 'ArrowDown');
       expect(document.activeElement).toBe(items()[0]);
       key(items()[0], 'ArrowUp'); expect(document.activeElement).toBe(search());

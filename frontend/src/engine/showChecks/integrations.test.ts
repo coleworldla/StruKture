@@ -16,8 +16,9 @@ import { AREA_SUMMARIES } from './index';
 
 /**
  * 0.39.0 SHOW CHECK › INTEGRATIONS — Arena, NOTCH BRIDGE TEST LIVE, the AudioSlice lanes, OSC COMMANDS › INCOMING;
- * UNREAL BRIDGE [0.41.0] — its listener, TEST LIVE, the actors Unreal cannot find, the bakes the lanes moved on from; and
- * the SHOTZ BRIDGE [0.51.0] — its listener and the other computer under BACKUP.
+ * UNREAL BRIDGE [0.41.0] — its listener, TEST LIVE, the actors Unreal cannot find, the bakes the lanes moved on from;
+ * the SHOTZ BRIDGE [0.51.0] — its listener and the other computer under BACKUP; and the TOUCHDESIGNER BRIDGE [Strukture
+ * Timeline] — TouchDesigner answering, stale and unbaked scenes, what it does not have, its clock, Start TCs.
  */
 
 type Over = DeepPartial<ShowCtx>;
@@ -25,6 +26,7 @@ type Arena = ShowCtx['integrations']['arena'];
 type Slice = ShowCtx['integrations']['audioSlice'];
 type Unreal = ShowCtx['integrations']['unreal'];
 type Shotz = ShowCtx['integrations']['shotz'];
+type Td = ShowCtx['integrations']['touchdesigner'];
 
 const def = (id: string) => {
   const d = INTEGRATIONS_CHECKS.find((x) => x.id === id);
@@ -67,6 +69,10 @@ const THREE_SONGS: Over = { songs: { list: [fxSong(), SONG_B, SONG_C] } };
 const shotz = (z: Partial<Shotz> = {}): Over => ({
   integrations: { shotz: { on: true, running: true, errorCode: '', port: 47970, address: '192.168.1.10', interfaceName: 'Ethernet 2', category: 'private', adapterDown: false, ...z } },
 });
+/** the TOUCHDESIGNER BRIDGE used this session, TouchDesigner answering and locked, nothing wrong yet */
+const td = (t: Partial<Td> = {}): Over => ({ integrations: { touchdesigner: { used: true, connected: true, clock: 'LOCKED', ...t } } });
+/** StruKture's timecode out carries the songs' TC offsets */
+const TC_OUT: Over = { tc: { tcOutAny: true } };
 /** BACKUP on, this computer LIVE (a STANDBY would gate out the TEST LIVE checks) */
 const BACKUP_LIVE: Over = { backup: { on: true, role: 'live' } };
 
@@ -163,6 +169,29 @@ const SCENES: [string, Over[]][] = [
   ['shotz-bridge-not-listening', [shotz({ adapterDown: true })]],
   ['shotz-bridge-not-listening', [shotz({ category: 'public' })]],
   ['shotz-bridge-backup', [shotz(), BACKUP_LIVE]],
+  // TOUCHDESIGNER BRIDGE [Strukture Timeline]
+  ['td-not-connected', [td({ connected: false, clock: null })]],
+  ['td-bake-stale', [td({ stale: [FX_SONG_ID] })]],
+  ['td-bake-stale', [THREE_SONGS, td({ stale: ['song_c', FX_SONG_ID] })]],
+  ['td-bake-incomplete', [td({ incomplete: [{ songId: FX_SONG_ID, lanes: ['Hue'] }] })]],
+  ['td-bake-incomplete', [THREE_SONGS, td({ incomplete: [{ songId: 'song_c', lanes: ['Hue', 'Glow'] }, { songId: FX_SONG_ID, lanes: ['geo1 › tx'] }] })]],
+  ['td-song-not-baked', [td({ notBaked: [FX_SONG_ID] })]],
+  ['td-song-not-baked', [THREE_SONGS, td({ notBaked: ['song_b', 'song_c'] })]],
+  ['td-stray-scenes', [td({ strays: [{ id: 'song_gone', overlaps: null }] })]],
+  ['td-stray-scenes', [THREE_SONGS, td({ strays: [{ id: 'song_gone', overlaps: 'song_b' }, { id: 'song_older', overlaps: null }] })]],
+  ['td-scene-missing', [td({ missing: [{ songId: FX_SONG_ID, what: 'the scene COMP /project1/scenes/paper_moons' }] })]],
+  ['td-scene-missing', [THREE_SONGS, td({ missing: [{ songId: 'song_c', what: 'the parameter /project1/scene/geo1 › tx (lane Hue)' }, { songId: FX_SONG_ID, what: '2 bound parameters of its scene' }] })]],
+  ['td-scene-overlap', [THREE_SONGS, td({ overlaps: [{ outer: 'song_b', inner: [FX_SONG_ID, 'song_c'] }] })]],
+  ['td-scene-overlap', [THREE_SONGS, td({ connected: false, clock: null, overlaps: [{ outer: 'song_b', inner: ['song_c'] }] })]],
+  ['td-bindings-outside-scene', [THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_b', lanes: ['Hue', 'Glow'], td: 0 }] })]],
+  ['td-bindings-outside-scene', [THREE_SONGS, td({ connected: false, clock: null, bindingsOutside: [{ songId: 'song_c', lanes: [], td: 2 }] })]],
+  ['td-gpu-hot', [td({ gpuHot: { why: ['load 96 %', '88 °C'] } })]],
+  ['td-not-locked', [TC_OUT, td({ clock: 'INTERNAL' })]],
+  ['td-not-locked', [TC_OUT, td({ clock: 'LOST' })]],
+  ['td-not-locked', [TC_OUT, td({ clock: 'FREEWHEEL' })]],
+  ['td-times-differ', [td({ timesDiffer: [FX_SONG_ID] })]],
+  ['td-times-differ', [THREE_SONGS, td({ timesDiffer: ['song_b', FX_SONG_ID] })]],
+  ['td-show-rate', [td({ showRate: { td: 60, show: 30 } })]],
 ];
 
 describe('INTEGRATIONS — every check', () => {
@@ -171,7 +200,7 @@ describe('INTEGRATIONS — every check', () => {
     const everything: Over[] = [...CONNECTED, slice(), {
       integrations: { notch: { live: true }, oscIn: { prefOn: true }, unreal: { on: true, live: true, paired: true, baked: [{ songId: FX_SONG_ID, stale: 'lanes', at: '14:02' }] },
         disguise: { live: true, follow: 'api', bakeStale: true, bakedSongId: FX_SONG_ID } },
-    }, shotz(), BACKUP_LIVE];
+    }, shotz(), td(), BACKUP_LIVE];
     for (const d of INTEGRATIONS_CHECKS) expect([d.id, d.gate(showCtx(...everything))]).toEqual([d.id, true]);
     for (const d of INTEGRATIONS_CHECKS) expect([d.id, d.gate(showCtx(...everything, { native: false }))]).toEqual([d.id, false]);
   });
@@ -751,6 +780,118 @@ describe('DISGUISE BRIDGE checks [0.50.0]', () => {
     expect(check('disguise-bake-stale', dg({ bakeStale: false, bakedSongId: FX_SONG_ID }))).toBe('gated');
     const f = finding('disguise-bake-stale', dg({ bakeStale: true, bakedSongId: FX_SONG_ID }));
     expect(f.detail).toContain('BAKE again in DISGUISE BRIDGE');
+  });
+});
+
+describe('TOUCHDESIGNER BRIDGE checks [Strukture Timeline]', () => {
+  const TD_IDS = ['td-not-connected', 'td-bake-stale', 'td-bake-incomplete', 'td-song-not-baked', 'td-stray-scenes', 'td-scene-missing', 'td-scene-overlap', 'td-bindings-outside-scene', 'td-gpu-hot', 'td-not-locked', 'td-times-differ', 'td-show-rate'];
+  it('twelve, in INTEGRATIONS after DISGUISE BRIDGE\'s, each opening TOUCHDESIGNER BRIDGE', () => {
+    const ids = INTEGRATIONS_CHECKS.map((d) => d.id);
+    expect(ids.slice(ids.indexOf('disguise-bake-stale') + 1, ids.indexOf('disguise-bake-stale') + 13)).toEqual(TD_IDS);
+    expect(TD_IDS.map((id) => def(id).severity)).toEqual(['warning', 'warning', 'problem', 'warning', 'warning', 'problem', 'problem', 'problem', 'warning', 'problem', 'problem', 'warning']);
+    for (const [id, overs] of SCENES.filter(([x]) => TD_IDS.includes(x))) expect([id, finding(id, ...overs).fix?.show]).toEqual([id, { panel: 'touchdesigner' }]);
+  });
+  it('gated: the bridge not used this session, the browser, or a STANDBY computer', () => {
+    for (const id of TD_IDS) {
+      expect([id, check(id, TC_OUT, td({ used: false, connected: false, clock: null }))]).toEqual([id, 'gated']);
+      expect([id, check(id, TC_OUT, td({ clock: 'LOST' }), { native: false })]).toEqual([id, 'gated']);
+      expect([id, check(id, TC_OUT, td({ clock: 'LOST' }), { backup: { on: true, role: 'standby' } })]).toEqual([id, 'gated']);
+    }
+    // used, answering, everything in order: nothing to say
+    for (const id of TD_IDS) expect([id, check(id, TC_OUT, td())]).toEqual([id, null]);
+  });
+  it('scene COMPs inside each other: a problem named song by song, from StruKture\'s own assignments, TouchDesigner answering or not', () => {
+    const f = finding('td-scene-overlap', THREE_SONGS, td({ overlaps: [{ outer: 'song_b', inner: [FX_SONG_ID, 'song_c'] }] }));
+    expect(f.subjects?.map((x) => x.songId)).toEqual([FX_SONG_ID, 'song_b', 'song_c']);
+    expect(f.detail).toBe('In TOUCHDESIGNER BRIDGE the scene COMP of Song B holds the scene COMP of Song One and Song C. TouchDesigner switches a scene COMP off while its song does not play, which switches off the scene inside it too — that scene can go black while it plays. Give each song a scene COMP of its own, side by side (songs may share one), then BAKE them.');
+    expect(f.fix?.show).toEqual({ panel: 'touchdesigner' });
+    expect(finding('td-scene-overlap', THREE_SONGS, td({ connected: false, clock: null, overlaps: [{ outer: 'song_b', inner: ['song_c'] }] })).detail).toContain('the scene COMP of Song B holds the scene COMP of Song C.');
+    // a song no longer in the set list is not counted
+    expect(check('td-scene-overlap', THREE_SONGS, td({ overlaps: [{ outer: 'song_gone', inner: ['song_c'] }] }))).toBeNull();
+  });
+  it('lanes driving operators outside their song\'s scene COMP: a problem naming the songs and lanes, never a TouchDesigner path; TouchDesigner\'s count when StruKture\'s bindings say nothing', () => {
+    const f = finding('td-bindings-outside-scene', THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_b', lanes: ['Hue', 'Glow'], td: 0 }, { songId: 'song_c', lanes: [], td: 1 }] }));
+    expect(f.subjects?.map((x) => x.songId)).toEqual(['song_b', 'song_c']);
+    expect(f.detail).toBe('In TOUCHDESIGNER BRIDGE lanes of Song B (Hue and Glow); Song C (1 channel, as TouchDesigner counts them) drive operators outside their song\'s scene COMP. TouchDesigner cooks and shows a song\'s scene COMP while it plays and can switch other COMPs off, so what those lanes drive may not cook or be on screen — the scene plays without them. Put those operators inside the scene COMP and LINK the lanes to them (giving a song another scene COMP moves its lanes along), then BAKE.');
+    expect(f.detail).not.toContain('/');
+    expect(f.fix?.show).toEqual({ panel: 'touchdesigner' });
+    // many lanes: three named, the rest counted
+    expect(finding('td-bindings-outside-scene', THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_b', lanes: ['A', 'B', 'C', 'D', 'E'], td: 0 }] })).detail).toContain('Song B (A, B, C and 2 more)');
+    // a song no longer in the set list, or nothing outside: nothing to say
+    expect(check('td-bindings-outside-scene', THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_gone', lanes: ['Hue'], td: 0 }] }))).toBeNull();
+    expect(check('td-bindings-outside-scene', THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_b', lanes: [], td: 0 }] }))).toBeNull();
+  });
+  it('a graphics card past load 90 %, VRAM 90 % or 85 °C is a warning saying which, in figures', () => {
+    const f = finding('td-gpu-hot', td({ gpuHot: { why: ['load 96 %', 'VRAM 22.1 of 23.9 GB'] } }));
+    expect(f.detail).toBe('The graphics card TouchDesigner renders the scenes on runs at its limit — load 96 %, VRAM 22.1 of 23.9 GB — so the show output can drop frames or stall. Let TouchDesigner unload scenes that do not play (its GPU settings), lighten the heaviest scenes, or cool the computer.');
+    expect(f.fix?.show).toEqual({ panel: 'touchdesigner' });
+    expect(check('td-gpu-hot', td({ gpuHot: null }))).toBeNull();
+    expect(check('td-gpu-hot', td({ gpuHot: { why: [] } }))).toBeNull();
+  });
+  it('a Show Rate off the set list\'s timecode rate says both rates and what to do; not while TouchDesigner does not answer', () => {
+    const f = finding('td-show-rate', td({ showRate: { td: 60, show: 30 } }));
+    expect(f.detail).toBe('The Strukture Timeline in TouchDesigner bakes and plays its scenes at 60 fps (its Show Rate), but the set list\'s timecode runs at 30, so its scenes step on another frame grid than the timecode StruKture sends. Set SHOW RATE 30 in TouchDesigner (SETTINGS › CLOCK), press MATCH there so it cooks one frame a show frame, then BAKE ALL in TOUCHDESIGNER BRIDGE.');
+    expect(finding('td-show-rate', td({ showRate: { td: 30, show: 29.97 } })).detail).toMatch(/^.* at 30 fps \(its Show Rate\), but the set list's timecode runs at 29\.97, .* Set SHOW RATE 29\.97 in TouchDesigner/);
+    expect(check('td-show-rate', td({ connected: false, clock: null, showRate: { td: 60, show: 30 } }))).toBeNull();
+  });
+
+  it('stale, not baked and differing Start TCs name the songs in set-list order', () => {
+    const stale = finding('td-bake-stale', THREE_SONGS, td({ stale: ['song_c', FX_SONG_ID] }));
+    expect(stale.subjects?.map((x) => x.songId)).toEqual([FX_SONG_ID, 'song_c']);
+    expect(stale.detail).toMatch(/^The scenes of Song One and Song C in TouchDesigner are not what their lanes make now — .*another frame rate.* BAKE them again, or BAKE ALL, in TOUCHDESIGNER BRIDGE\.$/);
+    expect(stale.detail).not.toContain('moods');
+    expect(finding('td-song-not-baked', td({ notBaked: [FX_SONG_ID] })).detail).toBe('Song One has a scene in TOUCHDESIGNER BRIDGE, but TouchDesigner does not hold it, so nothing of it plays there when its timecode comes (a song with no linked lane still bakes: its scene COMP switches on). BAKE it in TOUCHDESIGNER BRIDGE.');
+    const times = finding('td-times-differ', THREE_SONGS, td({ timesDiffer: ['song_b', FX_SONG_ID] }));
+    expect(times.detail).toContain('Song One and Song B at other times than the set list');
+    expect(times.detail).toContain('on into the next song');
+    expect(times.fix?.help).toContain('SEND TIMES');
+    expect(times.fix?.help).toContain('length');
+    // a song no longer in the set list is not named
+    expect(check('td-bake-stale', td({ stale: ['song_gone'] }))).toBeNull();
+  });
+  it('incomplete names the songs and the lanes their last bake left out — a problem, never BAKED', () => {
+    const one = finding('td-bake-incomplete', td({ incomplete: [{ songId: FX_SONG_ID, lanes: ['Hue', 'geo1 › tx'] }] }));
+    expect(one.severity ?? def('td-bake-incomplete').severity).toBe('problem');
+    expect(one.detail).toBe('The last bake of Song One left bound lanes out — Hue and geo1 › tx — because TouchDesigner could not take them, so its scene plays without them. Fix them in TouchDesigner or LINK them again, then BAKE in TOUCHDESIGNER BRIDGE.');
+    expect(one.fix?.show).toEqual({ panel: 'touchdesigner' });
+    const many = finding('td-bake-incomplete', THREE_SONGS, td({ incomplete: [{ songId: 'song_c', lanes: ['Glow'] }, { songId: FX_SONG_ID, lanes: ['Hue'] }] }));
+    expect(many.subjects?.map((x) => x.songId)).toEqual([FX_SONG_ID, 'song_c']);
+    expect(many.detail).toContain('Song One (Hue); Song C (Glow)');
+    expect(check('td-bake-incomplete', td({ incomplete: [{ songId: 'song_gone', lanes: ['Hue'] }] }))).toBeNull();
+  });
+  it('stray scenes: a warning, a problem when one would play into a set-list song\'s time — never TouchDesigner\'s names', () => {
+    const held = finding('td-stray-scenes', td({ strays: [{ id: 'song_gone', overlaps: null }] }));
+    expect(held.severity ?? def('td-stray-scenes').severity).toBe('warning');
+    expect(held.detail).toContain('TouchDesigner holds a scene of a song no longer in the set list');
+    expect(held.detail).toContain('BAKE ALL');
+    expect(held.detail).not.toContain('song_gone');
+    const into = finding('td-stray-scenes', THREE_SONGS, td({ strays: [{ id: 'song_gone', overlaps: 'song_b' }, { id: 'song_older', overlaps: null }] }));
+    expect(into.severity).toBe('problem');
+    expect(into.subjects?.map((x) => x.songId)).toEqual(['song_b']);
+    expect(into.detail).toContain('2 scenes of songs no longer in the set list, and one starts inside the time of Song B');
+    expect(into.fix?.help).toContain('REMOVE');
+  });
+  it('scene missing names the song and what TouchDesigner does not have', () => {
+    const one = finding('td-scene-missing', td({ missing: [{ songId: FX_SONG_ID, what: 'the scene COMP /project1/scenes/paper_moons' }, { songId: FX_SONG_ID, what: 'the TARGET /project1/scene' }] }));
+    expect(one.detail).toBe('TouchDesigner does not have what the scene of Song One uses — the scene COMP /project1/scenes/paper_moons; the TARGET /project1/scene — so that part of the scene does not play. Add it in TouchDesigner, or pick or LINK it again in TOUCHDESIGNER BRIDGE, then BAKE.');
+    expect(one.subjects?.map((x) => x.id)).toEqual([`song:${FX_SONG_ID}`]);
+    const many = finding('td-scene-missing', THREE_SONGS, td({ missing: [1, 2, 3, 4].map((k) => ({ songId: k % 2 ? 'song_c' : FX_SONG_ID, what: `the operator /project1/geo${k} (lane L${k})` })) }));
+    expect(many.detail).toContain('the scenes of 2 songs use — Song One: the operator /project1/geo2 (lane L2); Song One: the operator /project1/geo4 (lane L4); Song C: the operator /project1/geo1 (lane L1) (+1 more)');
+  });
+  it('not locked: only while StruKture sends timecode with the TC offsets — not when stopped under SILENT', () => {
+    expect(check('td-not-locked', td({ clock: 'LOST' }))).toBeNull();
+    expect(check('td-not-locked', TC_OUT, td({ clock: 'LOCKED' }))).toBeNull();
+    expect(check('td-not-locked', TC_OUT, td({ clock: 'LOST' }), { S: { tcHold: false } })).toBeNull();
+    expect(finding('td-not-locked', TC_OUT, td({ clock: 'LOST' }), { S: { tcHold: false }, transport: { playing: true } }).reason).toBe('lost');
+    expect(finding('td-not-locked', TC_OUT, td({ clock: 'INTERNAL' })).detail).toContain('Set its Clock Source to Timecode');
+    expect(finding('td-not-locked', TC_OUT, td({ clock: 'FREEWHEEL' })).detail).toContain('(FREEWHEEL)');
+    expect(def('td-not-locked')).toMatchObject({ graceMs: 5000, live: true });
+  });
+  it('the INTEGRATIONS "Checked:" line names TOUCHDESIGNER BRIDGE while TouchDesigner answers', () => {
+    const line = (...overs: Over[]) => AREA_SUMMARIES(showCtx(...overs)).find((l) => l.area === 'INTEGRATIONS')!.what;
+    expect(line(td())).toBe('TOUCHDESIGNER BRIDGE');
+    expect(line(td({ connected: false }))).toBeNull();
+    expect(line(td(), shotz())).toBe('TOUCHDESIGNER BRIDGE · SHOTZ BRIDGE');
   });
 });
 

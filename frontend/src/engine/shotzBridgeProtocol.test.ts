@@ -12,7 +12,7 @@ describe('shotzBridgePortProblem [0.51.0]', () => {
       [47979, 'the SHOTZ BRIDGE keeps 47979 for a beacon'],
       [47930, 'the UNREAL BRIDGE uses 47930 and 47939'], [47939, 'the UNREAL BRIDGE uses 47930 and 47939'],
       [47410, 'the MCP server uses 47410 to 47419'], [47425, 'the NETWORK VIEWER uses 47420 to 47429'], [47440, 'the WEB REMOTE uses 47440 to 47449'],
-      [47910, 'the NOTCH BRIDGE uses 47910'], [47950, 'the BACKUP uses 47950 and 47959'], [47959, 'the BACKUP uses 47950 and 47959'],
+      [47910, 'the NOTCH BRIDGE uses 47910'], [47940, 'the TouchDesigner link uses 47940'], [47950, 'the BACKUP uses 47950 and 47959'], [47959, 'the BACKUP uses 47950 and 47959'],
       [8000, "Unreal Editor's own MCP server uses 8000"], [30010, "Unreal's Remote Control uses 30010 and 30020"], [41002, 'nDisplay uses 41000 to 41003'],
       [6454, 'Art-Net uses 6454'], [50001, 'DECK SYNC (Pro DJ Link) uses 50000 to 50002 and 12523'], [12523, 'DECK SYNC (Pro DJ Link) uses 50000 to 50002 and 12523'],
       [51337, 'StageLinQ uses 51337'], [8722, "AudioSlice's API uses 8722"],
