@@ -20,6 +20,7 @@ import { djLinkOf } from './deckMatch';
 import { sanitizeResolumeTimeline } from './resolumeTimelineTypes';
 import { sanitizeUnrealRecord } from './unrealBridge';
 import { sanitizeDisguiseRecord } from './disguiseBridge';
+import { sanitizeTdRecord } from './tdBridge';
 import { sanitizeAbletonOrigin } from './abletonOrigin';
 import { isLegacyDefaultDmxRoute, routeArgType, setMappings, useRouting, type Mapping } from './routing';
 import { validateRouteResponse } from './routeResponse';
@@ -80,6 +81,7 @@ export function projectSongOf(s: Song): ProjectSong {
     resolume: d.resolume ? clone(d.resolume) : undefined,
     unreal: d.unreal ? clone(d.unreal) : undefined,
     disguise: d.disguise ? clone(d.disguise) : undefined,
+    touchdesigner: d.touchdesigner ? clone(d.touchdesigner) : undefined,
     ableton: d.ableton ? clone(d.ableton) : undefined,
     ...(s.filler ? { filler: clone(s.filler) } : {}),
   };
@@ -185,6 +187,7 @@ export function applySongWork(songId: string, p: SongPart, o: ApplyOpts = {}): v
   d.resolume = sanitizeResolumeTimeline(s.resolume, d.kfTracks, d.paramGroups);
   d.unreal = sanitizeUnrealRecord(s.unreal, d.kfTracks);
   d.disguise = sanitizeDisguiseRecord(s.disguise, d.kfTracks);
+  d.touchdesigner = sanitizeTdRecord(s.touchdesigner, d.kfTracks);
   d.ableton = sanitizeAbletonOrigin(s.ableton);
   d.cues = clone(p.cues ?? []);
   d.seeded = true;

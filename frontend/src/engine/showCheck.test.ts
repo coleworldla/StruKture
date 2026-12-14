@@ -471,6 +471,8 @@ describe('what SHOW CHECK may ask the host', () => {
       // a Designer track read [0.50.0]; the SHOTZ BRIDGE's BACKUP reminder is not in use while BACKUP is off [0.51.0]; a show
       // without a FILLER slot has no filler-empty or filler-song-gates in use [0.58.0]
       expect(t!.notApplicable).toBeLessThanOrEqual(4 + BACKUP_CHECKS.length + 1 + 2);
+      // the TOUCHDESIGNER BRIDGE's: songs with a scene it does not hold, its own clock while StruKture sends timecode
+      expect(t!.items.map((i) => i.id)).toEqual(expect.arrayContaining(['td-song-not-baked', 'td-not-locked']));
       expect(new Set(calls(bridge))).toEqual(TIMER);
       bridge.mock.calls.length = 0;
       await runShowCheck({ reason: 'check-now', deep: true, operator: true });

@@ -13,6 +13,7 @@ import type { SongReuseData } from './reuseTypes';
 import type { ResolumeSongTimeline } from './resolumeTimelineTypes';
 import type { UnrealSongRecord } from './unrealBridge';
 import type { DisguiseSongRecord } from './disguiseBridge';
+import type { TdSongRecord } from './tdBridge';
 import type { AbletonOrigin } from './abletonOrigin';
 import { markDirty } from './tick';
 
@@ -289,6 +290,8 @@ export interface SongData {
   unreal?: UnrealSongRecord;
   /** DISGUISE BRIDGE [0.50.0]: the Designer track, START AT, the bindings, LIVE's saved expressions, the last bake */
   disguise?: DisguiseSongRecord;
+  /** TOUCHDESIGNER BRIDGE: the scene COMP, the target, the bindings, the thumbnail's time, the last bake's stamp */
+  touchdesigner?: TdSongRecord;
   /** [0.56.0] where the song sits in the Ableton Live Set it was imported from (a later import lays its sections by set time) */
   ableton?: AbletonOrigin;
   /** notes were seeded from the analysis once */

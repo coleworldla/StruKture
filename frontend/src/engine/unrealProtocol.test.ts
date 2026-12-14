@@ -56,6 +56,7 @@ describe('the bridge port [0.41.0]', () => {
       [47440, 'the WEB REMOTE uses 47440 to 47449'], [47449, 'the WEB REMOTE uses 47440 to 47449'], [47439, ''], [47450, ''],
       [47910, 'the NOTCH BRIDGE uses 47910'],
       [47939, "the bridge's beacon uses 47939"],
+      [47940, 'the TouchDesigner link uses 47940'],
       [8000, "Unreal Editor's own MCP server uses 8000"],
       [30010, "Unreal's Remote Control uses 30010 and 30020"], [30020, "Unreal's Remote Control uses 30010 and 30020"],
       [41000, 'nDisplay uses 41000 to 41003'], [41003, 'nDisplay uses 41000 to 41003'],

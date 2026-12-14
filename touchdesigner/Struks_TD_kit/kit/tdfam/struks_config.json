@@ -10,7 +10,8 @@
         "strukture_audio"
       ],
       "Timing": [
-        "musical_clock"
+        "musical_clock",
+        "strukture_timeline"
       ],
       "Output": [
         "strukture_recorder"

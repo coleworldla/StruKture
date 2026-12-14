@@ -5,7 +5,7 @@ import { PANEL_DETAILS, PANEL_GROUPS, panelMatches } from './panelCatalog';
 describe('panel catalogue', () => {
   it('classifies every registered panel exactly once and gives each a useful description', () => {
     const grouped = PANEL_GROUPS.flatMap((group) => group.panels);
-    expect(grouped).toHaveLength(37);
+    expect(grouped).toHaveLength(38);
     expect(new Set(grouped).size).toBe(grouped.length);
     expect([...grouped].sort()).toEqual([...PANEL_KEYS].sort());
     for (const key of PANEL_KEYS) {
@@ -28,6 +28,7 @@ describe('panel catalogue', () => {
       ['showcheck', 'SHOW CHECK'], ['showcheck', 'is the show ready'], ['showcheck', 'pre-show'],
       // UNREAL BRIDGE [0.41.0]
       ['unreal', 'UNREAL BRIDGE'], ['unreal', 'level sequence'], ['unreal', 'unreal engine'], ['disguise', 'DISGUISE BRIDGE'], ['disguise', 'designer'], ['disguise', 'd3'], ['shotz', 'SHOTZ'], ['shotz', 'camera cuts'], ['shotz', 'claude'],
+      ['touchdesigner', 'TOUCHDESIGNER BRIDGE'], ['touchdesigner', 'strukture timeline'], ['touchdesigner', 'td scenes'], ['touchdesigner', 'bake thumbnail'],
       // CUE CALLER [0.45.0]
       ['cuecaller', 'CUE CALLER'], ['cuecaller', 'standby go'], ['cuecaller', 'stage manager'],
     ];

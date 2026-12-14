@@ -1,8 +1,9 @@
 /**
  * SHOW CHECK › INTEGRATIONS [0.39.0] — Arena (RESOLUME TIMELINE), NOTCH BRIDGE's TEST LIVE, the AudioSlice lanes,
  * OSC COMMANDS › INCOMING and, from 0.41.0, UNREAL BRIDGE (its listener, TEST LIVE, the actors Unreal cannot find and
- * the bakes the lanes moved on from) and, from 0.51.0, the SHOTZ BRIDGE (its listener, and the other computer under
- * BACKUP). Desktop only. Arena's own status error is the one host text a finding shows (its connect error says what to
+ * the bakes the lanes moved on from), from 0.51.0, the SHOTZ BRIDGE (its listener, and the other computer under
+ * BACKUP) and the TOUCHDESIGNER BRIDGE (TouchDesigner answering, scenes stale or not baked, a scene COMP or bound
+ * parameter it does not have, its clock not locked to StruKture's timecode, Start TCs that differ). Desktop only. Arena's own status error is the one host text a finding shows (its connect error says what to
  * fix there); the others are never echoed — UNREAL BRIDGE's findings carry only StruKture's own settings, codes, numbers
  * and lane names, never Unreal's names (host, project, level, actors) or the native error, and the SHOTZ BRIDGE's only
  * StruKture's own settings and codes, never SHOTZ's names or the native error.
@@ -30,6 +31,15 @@ const songName = (c: ShowCtx, id: string | null) => c.songs.list.find((s) => s.i
 const openTimeline: ShowFix = {
   label: 'OPEN RESOLUME TIMELINE', help: 'Open RESOLUME TIMELINE, where the playing song\'s Arena clips, its deck and LIVE ON / OFF are.', show: { panel: 'resolumeTimeline' },
 };
+
+// ---- TOUCHDESIGNER BRIDGE [Strukture Timeline]
+
+/** used this session, in the desktop app, and not a STANDBY (only the LIVE computer writes to TouchDesigner) */
+const tdGate = (c: ShowCtx) => c.native && c.integrations.touchdesigner.used && !backupStandsDown(c);
+const openTd = (help: string): ShowFix => ({ label: 'OPEN TOUCHDESIGNER BRIDGE', help, show: { panel: 'touchdesigner' } });
+const TD_BAKE_FIX = openTd('Open TOUCHDESIGNER BRIDGE, where BAKE writes a song\'s lanes into its scene in TouchDesigner again and BAKE ALL does every song of the set list.');
+/** the set-list songs among `ids`, in set-list order */
+const tdSongsOf = (c: ShowCtx, ids: readonly string[]) => c.songs.list.filter((s) => ids.includes(s.id));
 
 // ---- UNREAL BRIDGE [0.41.0]
 
@@ -433,6 +443,222 @@ export const INTEGRATIONS_CHECKS: CheckDef[] = [
         subjects: [songSubject(s, inSetList(s, 'BAKE again in DISGUISE BRIDGE'))],
         detail: `The lanes of ${s.name} (or its bindings, moods or START AT) changed after its bake into Designer, so its “- StruKture” copy plays the old animation. BAKE again in DISGUISE BRIDGE.`,
         fix: { label: 'OPEN DISGUISE BRIDGE', help: 'Open DISGUISE BRIDGE, whose BAKE writes the song’s lanes onto its Designer track’s copy again.', show: { panel: 'disguise' } },
+      };
+    },
+    graceMs: 0,
+  },
+  // TOUCHDESIGNER BRIDGE [Strukture Timeline]: the component plays the scenes it holds from timecode without StruKture;
+  // these say when what it holds, or the clock it plays them by, is not the show
+  {
+    id: 'td-not-connected', area: AREA, title: 'TOUCHDESIGNER BRIDGE: TouchDesigner does not answer', severity: 'warning', reads: ['integrations'],
+    gate: tdGate,
+    run: (c) => {
+      if (c.integrations.touchdesigner.connected) return null;
+      return {
+        detail: 'The TOUCHDESIGNER BRIDGE was used this session, but the Strukture Timeline component in TouchDesigner does not answer StruKture, so nothing tells whether its scenes match the set list, and BAKE and SEND TIMES cannot reach it. TouchDesigner still plays the scenes it holds from timecode. Open the project with the component and switch its Server on, or check the host, port and PIN in TOUCHDESIGNER BRIDGE.',
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, where ⚙ CONNECTION sets the host, port and PIN and CONNECT reaches the Strukture Timeline component.'),
+      };
+    },
+    graceMs: 10000, live: true,
+  },
+  {
+    id: 'td-bake-stale', area: AREA, title: 'Scenes in TouchDesigner are older than their lanes', severity: 'warning', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const songs = tdSongsOf(c, c.integrations.touchdesigner.stale);
+      if (!songs.length) return null;
+      const why = 'lanes, bindings or scene COMP changed after the bake, its read-back did not match, or TouchDesigner now runs at another frame rate than it was baked at';
+      return {
+        subjects: songs.map((s) => songSubject(s)), fix: TD_BAKE_FIX,
+        detail: songs.length === 1
+          ? `The scene of ${songs[0].name} in TouchDesigner is not what its lanes make now — its ${why} — so TouchDesigner plays the old animation. BAKE it again in TOUCHDESIGNER BRIDGE.`
+          : `The scenes of ${nameList(songs.map((s) => s.name))} in TouchDesigner are not what their lanes make now — their ${why} — so TouchDesigner plays the old animation. BAKE them again, or BAKE ALL, in TOUCHDESIGNER BRIDGE.`,
+      };
+    },
+    // counted at once, as the panel's state chip says STALE at once
+    graceMs: 0,
+  },
+  {
+    id: 'td-bake-incomplete', area: AREA, title: 'Scenes in TouchDesigner play without some of their lanes', severity: 'problem', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const inc = c.integrations.touchdesigner.incomplete;
+      const songs = tdSongsOf(c, inc.map((x) => x.songId));
+      if (!songs.length) return null;
+      const lanes = (id: string) => inc.find((x) => x.songId === id)?.lanes ?? [];
+      const shown = songs.slice(0, 3).map((s) => (songs.length === 1 ? nameList(lanes(s.id)) : `${s.name} (${nameList(lanes(s.id))})`)).join('; ');
+      const more = songs.length > 3 ? ` (+${songs.length - 3} more)` : '';
+      return {
+        subjects: songs.map((s) => songSubject(s)),
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, whose inspector names each lane the last bake left out and why — an operator or parameter TouchDesigner does not have, one in export or expression mode, another kind now.'),
+        detail: songs.length === 1
+          ? `The last bake of ${songs[0].name} left bound lanes out — ${shown} — because TouchDesigner could not take them, so its scene plays without them. Fix them in TouchDesigner or LINK them again, then BAKE in TOUCHDESIGNER BRIDGE.`
+          : `The last bakes of ${plural(songs.length, 'song')} left bound lanes out — ${shown}${more} — because TouchDesigner could not take them, so those scenes play without them. Fix them in TouchDesigner or LINK them again, then BAKE in TOUCHDESIGNER BRIDGE.`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-song-not-baked', area: AREA, title: 'Songs with a scene that TouchDesigner does not hold', severity: 'warning', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const songs = tdSongsOf(c, c.integrations.touchdesigner.notBaked);
+      if (!songs.length) return null;
+      return {
+        subjects: songs.map((s) => songSubject(s)), fix: TD_BAKE_FIX,
+        detail: songs.length === 1
+          ? `${songs[0].name} has a scene in TOUCHDESIGNER BRIDGE, but TouchDesigner does not hold it, so nothing of it plays there when its timecode comes (a song with no linked lane still bakes: its scene COMP switches on). BAKE it in TOUCHDESIGNER BRIDGE.`
+          : `${nameList(songs.map((s) => s.name))} have scenes in TOUCHDESIGNER BRIDGE, but TouchDesigner does not hold them, so nothing of them plays there when their timecode comes (a song with no linked lane still bakes: its scene COMP switches on). BAKE ALL in TOUCHDESIGNER BRIDGE.`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-stray-scenes', area: AREA, title: 'TouchDesigner holds scenes of songs no longer in the set list', severity: 'warning', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const strays = c.integrations.touchdesigner.strays;
+      if (!strays.length) return null;
+      const hit = tdSongsOf(c, strays.map((x) => x.overlaps).filter((x): x is string => !!x));
+      const n = strays.length === 1 ? 'a scene of a song' : `${strays.length} scenes of songs`;
+      const fix = openTd('Open TOUCHDESIGNER BRIDGE, which lists the scenes of songs no longer in the set list (NOT IN SET LIST): REMOVE takes one out, and BAKE ALL names them, then removes them once you confirm.');
+      if (hit.length) {
+        return {
+          severity: 'problem', reason: 'overlaps', subjects: hit.map((s) => songSubject(s)), fix,
+          detail: `TouchDesigner holds ${n} no longer in the set list, and ${strays.filter((x) => x.overlaps).length === 1 ? 'one starts' : 'they start'} inside the time of ${nameList(hit.map((s) => s.name))}, so TouchDesigner can play the old scene there instead. REMOVE ${strays.length === 1 ? 'it' : 'them'} in TOUCHDESIGNER BRIDGE, or BAKE ALL (it names them and removes them once you confirm).`,
+        };
+      }
+      return {
+        reason: 'held', fix,
+        detail: `TouchDesigner holds ${n} no longer in the set list. ${strays.length === 1 ? 'It plays' : 'They play'} whenever timecode reaches ${strays.length === 1 ? 'its' : 'their'} Start TC. REMOVE ${strays.length === 1 ? 'it' : 'them'} in TOUCHDESIGNER BRIDGE, or BAKE ALL (it names them and removes them once you confirm).`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-scene-missing', area: AREA, title: 'TouchDesigner is missing a scene COMP or a bound parameter', severity: 'problem', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const miss = c.integrations.touchdesigner.missing;
+      const songs = tdSongsOf(c, miss.map((m) => m.songId));
+      if (!songs.length) return null;
+      const items = songs.flatMap((s) => miss.filter((m) => m.songId === s.id).map((m) => ({ s, what: m.what })));
+      const shown = items.slice(0, 3).map((x) => (songs.length === 1 ? x.what : `${x.s.name}: ${x.what}`)).join('; ');
+      const more = items.length > 3 ? ` (+${items.length - 3} more)` : '';
+      return {
+        subjects: songs.map((s) => songSubject(s)),
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, where each scene shows its scene COMP, its TARGET and its lanes → parameters, with the ones TouchDesigner does not have marked.'),
+        detail: songs.length === 1
+          ? `TouchDesigner does not have what the scene of ${songs[0].name} uses — ${shown}${more} — so that part of the scene does not play. Add it in TouchDesigner, or pick or LINK it again in TOUCHDESIGNER BRIDGE, then BAKE.`
+          : `TouchDesigner does not have what the scenes of ${plural(songs.length, 'song')} use — ${shown}${more} — so those parts do not play. Add them in TouchDesigner, or pick or LINK them again in TOUCHDESIGNER BRIDGE, then BAKE.`,
+      };
+    },
+    graceMs: 10000,
+  },
+  {
+    id: 'td-scene-overlap', area: AREA, title: 'A scene COMP in TouchDesigner holds another song\'s scene COMP', severity: 'problem', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    // the songs' own assignments in StruKture: true with TouchDesigner away, and with a component that does not report it
+    run: (c) => {
+      const ov = c.integrations.touchdesigner.overlaps.filter((o) => tdSongsOf(c, [o.outer]).length && tdSongsOf(c, o.inner).length);
+      if (!ov.length) return null;
+      const name = (id: string) => c.songs.list.find((s) => s.id === id)?.name ?? id;
+      const ids = [...new Set(ov.flatMap((o) => [o.outer, ...o.inner]))];
+      const said = ov.slice(0, 3).map((o) => `the scene COMP of ${name(o.outer)} holds the scene COMP of ${nameList(o.inner.map(name))}`).join('; ');
+      const more = ov.length > 3 ? ` (+${ov.length - 3} more)` : '';
+      return {
+        subjects: tdSongsOf(c, ids).map((s) => songSubject(s)),
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, where each song\'s SCENE COMP is set (PICK, or a path) and the set list marks the scene COMPs inside each other.'),
+        detail: `In TOUCHDESIGNER BRIDGE ${said}${more}. TouchDesigner switches a scene COMP off while its song does not play, which switches off the scene inside it too — that scene can go black while it plays. Give each song a scene COMP of its own, side by side (songs may share one), then BAKE them.`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-bindings-outside-scene', area: AREA, title: 'Lanes drive TouchDesigner operators outside their song\'s scene COMP', severity: 'problem', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    // StruKture's own bindings (true with TouchDesigner away) and, while it answers, the channels TouchDesigner counts
+    run: (c) => {
+      const hits = c.integrations.touchdesigner.bindingsOutside.filter((x) => (x.lanes.length || x.td > 0) && tdSongsOf(c, [x.songId]).length);
+      if (!hits.length) return null;
+      const name = (id: string) => c.songs.list.find((s) => s.id === id)?.name ?? id;
+      const one = (x: { songId: string; lanes: string[]; td: number }) => x.lanes.length
+        ? `${name(x.songId)} (${x.lanes.length > 3 ? `${x.lanes.slice(0, 3).join(', ')} and ${x.lanes.length - 3} more` : nameList(x.lanes)})`
+        : `${name(x.songId)} (${x.td} channel${x.td === 1 ? '' : 's'}, as TouchDesigner counts them)`;
+      const said = hits.slice(0, 3).map(one).join('; ');
+      const more = hits.length > 3 ? ` (+${hits.length - 3} more songs)` : '';
+      return {
+        subjects: tdSongsOf(c, hits.map((x) => x.songId)).map((s) => songSubject(s)),
+        fix: openTd('Open TOUCHDESIGNER BRIDGE: the set list marks the songs whose lanes drive operators outside their scene COMP, and each lane says what it drives.'),
+        detail: `In TOUCHDESIGNER BRIDGE lanes of ${said}${more} drive operators outside their song's scene COMP. TouchDesigner cooks and shows a song's scene COMP while it plays and can switch other COMPs off, so what those lanes drive may not cook or be on screen — the scene plays without them. Put those operators inside the scene COMP and LINK the lanes to them (giving a song another scene COMP moves its lanes along), then BAKE.`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-gpu-hot', area: AREA, title: 'TouchDesigner\'s graphics card runs hot', severity: 'warning', reads: ['integrations'],
+    gate: tdGate,
+    // the component's own reading of the card (status.gpu.card), past load 90 %, VRAM 90 % or 85 °C
+    run: (c) => {
+      const hot = c.integrations.touchdesigner.gpuHot;
+      if (!hot || !hot.why.length) return null;
+      return {
+        detail: `The graphics card TouchDesigner renders the scenes on runs at its limit — ${hot.why.join(', ')} — so the show output can drop frames or stall. Let TouchDesigner unload scenes that do not play (its GPU settings), lighten the heaviest scenes, or cool the computer.`,
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, whose title bar shows the card\'s load, VRAM and temperature, and each song\'s scene with its GPU state and memory.'),
+      };
+    },
+    graceMs: 10000, live: true,
+  },
+  {
+    id: 'td-not-locked', area: AREA, title: 'TouchDesigner is not locked to StruKture\'s timecode', severity: 'problem', reads: ['integrations', 'timecode', 'transport', 'settings'],
+    gate: tdGate,
+    // SILENT sends nothing while stopped: TouchDesigner losing the timecode then is what it should do
+    run: (c) => {
+      const t = c.integrations.touchdesigner;
+      if (!t.connected || !t.clock || t.clock === 'LOCKED' || !c.tc.tcOutAny) return null;
+      if (!c.transport.playing && c.S.tcHold === false) return null;
+      const sends = 'StruKture sends timecode with the songs\' TC offsets';
+      const detail = t.clock === 'INTERNAL'
+        ? `${sends}, but the Strukture Timeline in TouchDesigner runs on its own clock (Clock Source Internal or TouchDesigner Timeline), so its scenes do not follow the show. Set its Clock Source to Timecode in TouchDesigner.`
+        : t.clock === 'LOST'
+          ? `${sends}, but the Strukture Timeline in TouchDesigner reads none (LOST), so its scenes do not follow the show. Check that its Timecode OP — an LTC In, MIDI In (MTC) or Timecode CHOP — gets StruKture's TIMECODE OUT.`
+          : `${sends}, but the Strukture Timeline in TouchDesigner lost it and runs on by itself (FREEWHEEL) — its scenes stop following the show in a moment. Check that its Timecode OP — an LTC In, MIDI In (MTC) or Timecode CHOP — gets StruKture's TIMECODE OUT.`;
+      return {
+        reason: t.clock.toLowerCase(), detail,
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, whose title bar shows the timecode TouchDesigner reads and whether it is LOCKED, FREEWHEEL or LOST.'),
+      };
+    },
+    // a locate or the first frames of play leave TouchDesigner a moment to lock
+    graceMs: 5000, live: true,
+  },
+  {
+    id: 'td-times-differ', area: AREA, title: 'TouchDesigner plays scenes at other times than the set list', severity: 'problem', reads: ['integrations', 'songs'],
+    gate: tdGate,
+    run: (c) => {
+      const songs = tdSongsOf(c, c.integrations.touchdesigner.timesDiffer);
+      if (!songs.length) return null;
+      return {
+        subjects: songs.map((s) => songSubject(s)),
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, where SEND TIMES sends the set list\'s order, every song\'s Start TC and its length to TouchDesigner, without a new bake.'),
+        detail: songs.length === 1
+          ? `TouchDesigner starts or ends the scene of ${songs[0].name} at another time than the set list (its TC offset, and its end or the next song's Start TC), so the scene plays at the wrong time or on into the next song. SEND TIMES in TOUCHDESIGNER BRIDGE sends the set list's times — no new bake is needed.`
+          : `TouchDesigner starts or ends the scenes of ${nameList(songs.map((s) => s.name))} at other times than the set list (their TC offsets, and their ends or the next songs' Start TCs), so they play at the wrong time or on into the next song. SEND TIMES in TOUCHDESIGNER BRIDGE sends the set list's times — no new bake is needed.`,
+      };
+    },
+    graceMs: 0,
+  },
+  {
+    id: 'td-show-rate', area: AREA, title: 'TouchDesigner plays at another frame rate than the show\'s timecode', severity: 'warning', reads: ['integrations', 'settings'],
+    gate: tdGate,
+    run: (c) => {
+      const t = c.integrations.touchdesigner;
+      if (!t.connected || !t.showRate) return null;
+      const f = (r: number) => String(Math.round(r * 1000) / 1000);
+      const td = f(t.showRate.td), show = f(t.showRate.show);
+      return {
+        reason: `${td}/${show}`,
+        detail: `The Strukture Timeline in TouchDesigner bakes and plays its scenes at ${td} fps (its Show Rate), but the set list's timecode runs at ${show}, so its scenes step on another frame grid than the timecode StruKture sends. Set SHOW RATE ${show} in TouchDesigner (SETTINGS › CLOCK), press MATCH there so it cooks one frame a show frame, then BAKE ALL in TOUCHDESIGNER BRIDGE.`,
+        fix: openTd('Open TOUCHDESIGNER BRIDGE, which says TouchDesigner\'s Show Rate against the set list\'s timecode rate, and where BAKE ALL bakes every scene again once the Show Rate is set.'),
       };
     },
     graceMs: 0,

@@ -21,6 +21,8 @@ export const LS = {
   unreal: 'strukture-unreal-v1',
   /** DISGUISE BRIDGE: Designer's host and port, LIVE's OSC port, FOLLOW (this device) */
   disguise: 'strukture-disguise-v1',
+  /** TOUCHDESIGNER BRIDGE: the Strukture Timeline's host, port and PIN, CONNECT at start (this device) */
+  touchdesigner: 'strukture-touchdesigner-v1',
 } as const;
 
 export function readJSON<T>(key: string, fallback: T): T {

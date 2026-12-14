@@ -19,7 +19,7 @@ export const PANEL_POLICY: Readonly<Record<PanelKey, PanelPolicy>> = Object.free
   midi: 'readonly', routing: 'readonly', realtime: 'view', live: 'view', timecode: 'readonly', perform: 'readonly', cuesheet: 'readonly', log: 'view',
   generator: 'readonly', moods: 'readonly', lyrics: 'readonly', settracker: 'readonly', resolume: 'readonly', resolumeBrowser: 'readonly',
   resolumeTimeline: 'readonly', ndi: 'view', lightact: 'readonly', library: 'readonly', decksync: 'readonly', deckviewer: 'view',
-  deckhistory: 'view', guide: 'view', notch: 'readonly', unreal: 'readonly', essentia: 'readonly', showcheck: 'view', cuecaller: 'view', cuelanes: 'readonly', disguise: 'readonly', shotz: 'readonly',
+  deckhistory: 'view', guide: 'view', notch: 'readonly', unreal: 'readonly', essentia: 'readonly', showcheck: 'view', cuecaller: 'view', cuelanes: 'readonly', disguise: 'readonly', touchdesigner: 'readonly', shotz: 'readonly',
 } satisfies Record<PanelKey, PanelPolicy>);
 
 export function panelPolicy(key: PanelKey): PanelPolicy {

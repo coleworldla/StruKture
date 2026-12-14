@@ -18,6 +18,7 @@ import type { SongChannel } from '../channel';
 import type { TransportCmd, TransportPreset } from '@/settings/transportPresets';
 import type { NetInterface } from '../oscViewerStore';
 import type { UnrealErrorCode, UnrealNetworkCategory, UnrealRefusalCode } from '../unrealProtocol';
+import type { TdClockState } from '../tdProtocol';
 
 /** The parts of the context, each read on its own: one that throws is listed in `ShowCtx.failed` and filled with idle defaults. */
 export type SliceKey = 'project' | 'songs' | 'library' | 'transport' | 'settings' | 'timecode' | 'audio' | 'midi' | 'routes' | 'decks' | 'integrations' | 'mcp' | 'machine';
@@ -686,6 +687,36 @@ export interface ShowIntegrations {
    * bake (null: not baked, or the track not read), `bakedSongId` = that song.
    */
   disguise: { connected: boolean; live: boolean; liveForMs: number; oscReceiving: boolean | null; follow: 'off' | 'api' | 'timecode'; bakeStale: boolean | null; bakedSongId: string | null };
+  /**
+   * TOUCHDESIGNER BRIDGE [Strukture Timeline] — read only once its store was used this session (`used`), and only
+   * StruKture's own state: the song ids are set-list songs, in set-list order; TouchDesigner's names and sentences never
+   * enter a finding (`what` names StruKture's own paths and lanes). `connected` = the component answered its last
+   * polls; `clock` = its clock's state (null while not connected). The lists are filled only while connected: `stale` —
+   * a scene TouchDesigner holds is another bake than the lanes make now (lanes, bindings or scene COMP changed — MOODS are
+   * never baked), its read-back was not verified, or it was baked at another rate than TouchDesigner runs at (a moved
+   * Start TC or length alone is `timesDiffer`); `incomplete` — its last bake left bound lanes out (StruKture's lane
+   * labels; why is the panel's to say); `notBaked` — a song with a scene COMP that TouchDesigner does not hold (with
+   * lanes, or with none: then its COMP never switches on); `missing` — its scene COMP, its TARGET or a bound parameter
+   * is known not to be in TouchDesigner; `timesDiffer` — TouchDesigner's Start TC or length for a scene is not the set
+   * list's (SEND TIMES); `strays` — scenes TouchDesigner holds of songs no longer in the set list (by count: their names
+   * are TouchDesigner's), `overlaps` = the set-list song whose time one of them would play into (null: none).
+   */
+  touchdesigner: {
+    used: boolean; connected: boolean; clock: TdClockState | null; stale: string[]; incomplete: { songId: string; lanes: string[] }[]; notBaked: string[];
+    missing: { songId: string; what: string }[]; timesDiffer: string[]; strays: { id: string; overlaps: string | null }[];
+    /** TouchDesigner's Show Rate when it is not the set list's timecode rate (both in frames per second), else null */
+    showRate: { td: number; show: number } | null;
+    /** set-list songs whose scene COMP holds other songs' scene COMPs (`inner`), by StruKture's own assignments —
+     *  known with TouchDesigner away too — and, while it answers, what TouchDesigner reports */
+    overlaps: { outer: string; inner: string[] }[];
+    /** TouchDesigner's graphics card past a TD_GPU_HOT threshold, while it answers: why, in StruKture's words (load,
+     *  VRAM, temperature — figures only); null when not hot, not connected or not reported */
+    gpuHot: { why: string[] } | null;
+    /** songs whose lanes drive operators outside the song's scene COMP: `lanes` by StruKture's own bindings (known with
+     *  TouchDesigner away too, lane names), `td` how many channels TouchDesigner counts so while it answers (0: none,
+     *  or a component that does not say) */
+    bindingsOutside: { songId: string; lanes: string[]; td: number }[];
+  };
   /**
    * SHOTZ BRIDGE [0.51.0] — StruKture's own settings, codes and numbers; SHOTZ's names and the native error text never
    * enter a finding. `on` = the preference (Settings › SHOTZ BRIDGE), `running` = the native listener is up, `errorCode`

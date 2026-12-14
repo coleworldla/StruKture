@@ -57,6 +57,7 @@ import { djLinkOf, type DjLink } from './deckMatch';
 import type { ResolumeSongTimeline } from './resolumeTimelineTypes';
 import type { UnrealSongRecord } from './unrealBridge';
 import type { DisguiseSongRecord } from './disguiseBridge';
+import type { TdSongRecord } from './tdBridge';
 import type { AbletonOrigin } from './abletonOrigin';
 
 export { useProject } from './projectStore';
@@ -94,6 +95,8 @@ export interface ProjectSong {
   unreal?: UnrealSongRecord;
   /** DISGUISE BRIDGE [0.50.0]: the Designer track, START AT, the bindings, LIVE's saved expressions, the last bake (additive: schema 10 stays) */
   disguise?: DisguiseSongRecord;
+  /** TOUCHDESIGNER BRIDGE: the scene COMP, the target, the bindings, the thumbnail's time, the last bake's stamp (additive: schema 11 stays) */
+  touchdesigner?: TdSongRecord;
   /** [0.56.0] where the song sits in the Ableton Live Set it was imported from (additive: schema 10 stays) */
   ableton?: AbletonOrigin;
   id: string;

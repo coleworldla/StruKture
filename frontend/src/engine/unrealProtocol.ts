@@ -69,6 +69,7 @@ export function unrealPortProblem(port: number): string {
   if (port >= 47440 && port <= 47449) return 'the WEB REMOTE uses 47440 to 47449';
   if (port === 47910) return 'the NOTCH BRIDGE uses 47910';
   if (port === UNREAL_BEACON_PORT) return "the bridge's beacon uses 47939";
+  if (port === 47940) return 'the TouchDesigner link uses 47940';
   // BACKUP STRUKTURE [0.43.0]: its TCP port and the heartbeat's UDP port (Settings › UNREAL BRIDGE also refuses a pair set
   // elsewhere; backupPortProblem never refuses this one, the BACKUP's own)
   if (port === 47950 || port === 47959) return 'the BACKUP uses 47950 and 47959';

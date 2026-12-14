@@ -3,6 +3,45 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.63.0
+
+Strukture Timeline: your KEYFRAMES lanes baked into TouchDesigner, one scene per set-list song, played from show
+timecode.
+
+- **TOUCHDESIGNER BRIDGE** (CONNECTIONS & OUTPUT) connects to **Strukture Timeline**, a new TouchDesigner component
+  (`strukture_timeline.tox`, in `Helpers\touchdesigner` and the TouchDesigner kit, MIT). Each set-list song gets a
+  scene COMP and a Start TC. **BAKE** / **BAKE ALL** writes the song's lanes as TouchDesigner's own keys, checked
+  before sending and read back after. TouchDesigner then plays the show from LTC, MTC or Art-Net timecode, or from
+  its own internal show clock, without StruKture running. It locks to the show rate frame for frame at 23.976, 24,
+  25, 29.97 (drop and non-drop) and 30 fps.
+- **Scenes:**
+  - **+ ADD SCENE** gives one song a scene.
+  - **ADD SCENES FOR ALL SONGS** gives every song without one a scene.
+  - **ADD SCENES FROM FOLDER** opens a folder browser and matches each `.tox` to a song by name.
+  - A `.tox` or COMP can be dropped onto a song.
+  - **GENERATE SCENE** builds a ready **2D** or **3D** scene, or one from your own template.
+  - Changing a song's scene takes its lanes along.
+- **The show display in TouchDesigner:**
+  - It shows the live and next scene, the timecode and its lock, the set list with thumbnails, and every driven
+    parameter, grouped like your KEYFRAMES groups.
+  - **CURVES** draws StruKture's curve over what TouchDesigner plays.
+  - Every setting is on its SETTINGS page, and the display can fill a screen as the Perform window.
+- **GPU:**
+  - **Control Cook** cooks only the scene on screen.
+  - **Unload GPU** frees a scene's memory a set number of frames after it leaves the screen, either spread over
+    frames within a budget or all at once. Coming back first cancels it.
+  - A GPU strip shows the card's load, VRAM, temperature and dropped frames, with each scene's memory.
+  - StruKture's panel shows the card in its title bar, and SHOW CHECK warns when it runs hot.
+- **One output size for the project:** resolution, aspect and fit, which the 2D and 3D scenes follow.
+- **MEASURE LATENCY** measures how far TouchDesigner trails the sound, and **SET** makes up for it.
+- **Lane names:** lanes made for TouchDesigner read `scene › Parameter`, and **SHORTEN LANE NAMES** tidies older
+  ones.
+- **SHOW CHECK** gains TouchDesigner items: scene COMPs inside one another, lanes driving operators outside their
+  scene, a hot card, and the show rate.
+- **For models:** `touchdesigner_*` MCP tools do all of the above, and the user guide covers it.
+- **Never minimise TouchDesigner during a show:** with its *Stop Playing when Minimized* preference on, the output
+  freezes.
+
 ## 0.62.1
 
 Brighter waveforms, more colours, and a waveform coloured by the song's sections.

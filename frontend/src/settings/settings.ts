@@ -138,6 +138,8 @@ export interface Settings {
   abletonLink: AbletonLinkConfig;
   /** ESSENTIA: Essentia's audio features, live from the capture and per song */
   essentia: EssentiaConfig;
+  /** TOUCHDESIGNER BRIDGE › TOUCHDESIGNER PROJECT: the .toe OPEN IN TOUCHDESIGNER starts, '' none (this project's own) */
+  tdProject: string;
 }
 
 export function defaultSettings(): Settings {
@@ -171,6 +173,7 @@ export function defaultSettings(): Settings {
     deckSync: { ...DECK_SYNC_DEFAULTS },
     abletonLink: { ...ABLETON_LINK_DEFAULTS },
     essentia: { ...ESSENTIA_DEFAULTS },
+    tdProject: '',
   };
 }
 
@@ -215,7 +218,8 @@ export function mergeSavedSettings(current: Settings, saved: Partial<Settings>):
   const since038: Partial<Settings> = { anTcOut: !!saved.tcGen && !!saved.anHost, tcOutSource: fresh.tcOutSource, tcOutLevelDb: fresh.tcOutLevelDb, tcOutCh: fresh.tcOutCh, tcHold: fresh.tcHold };
   const missing = Object.fromEntries(Object.entries(since038).filter(([k]) => !(k in saved)));
   // the native LTC device is this machine's: a project that names none (older, or saved on Windows) keeps it
-  return { ...current, ...missing, ...saved, pulseModel: pulseModelFor(saved), tcOutNative: saved.tcOutNative || current.tcOutNative || '' } as Settings;
+  // TOUCHDESIGNER PROJECT is the project's own: a project saved without one opens without one
+  return { ...current, ...missing, ...saved, pulseModel: pulseModelFor(saved), tcOutNative: saved.tcOutNative || current.tcOutNative || '', tdProject: typeof saved.tdProject === 'string' ? saved.tdProject : '' } as Settings;
 }
 
 /**
@@ -294,6 +298,8 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     tcOutNative: typeof s.tcOutNative === 'string' ? s.tcOutNative : '',
     // CUE CALLER [0.45.0]: projects saved before it call STANDBY 4 bars ahead
     cueStandbyBars: cueLeadBars(s.cueStandbyBars),
+    // TOUCHDESIGNER PROJECT: projects saved before it have none
+    tdProject: typeof s.tdProject === 'string' ? s.tdProject : '',
   } });
   },
   updateTransportApp: (id, patch) => {

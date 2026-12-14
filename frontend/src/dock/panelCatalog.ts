@@ -13,7 +13,7 @@ export const PANEL_GROUPS: readonly PanelGroup[] = [
   { id: 'song', label: 'SONG & ANALYSIS', panels: ['timeline', 'waveform', 'analysis', 'essentia', 'stems', 'lyrics'] },
   { id: 'programming', label: 'SHOW PROGRAMMING', panels: ['notes', 'keyframes', 'resolumeBrowser', 'resolumeTimeline', 'curves', 'generator', 'moods', 'library', 'cuesheet', 'cuelanes'] },
   { id: 'live', label: 'LIVE & PERFORMANCE', panels: ['perform', 'cuecaller', 'settracker', 'deckviewer', 'deckhistory', 'realtime', 'live'] },
-  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'disguise', 'shotz'] },
+  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'disguise', 'touchdesigner', 'shotz'] },
   { id: 'monitoring', label: 'MONITORING', panels: ['showcheck', 'ndi', 'log'] },
   { id: 'help', label: 'HELP', panels: ['guide'] },
 ];
@@ -149,6 +149,11 @@ export const PANEL_DETAILS: Record<PanelKey, { description: string; keywords: st
   disguise: {
     description: 'Drive disguise Designer from lanes: live over OSC, bake them as Designer keyframes on a copy of the track, the StruKture Link plugin.',
     keywords: 'disguise designer d3 r32 media server timeline track layers fields keyframes bake osc expressions sockpuppet plugin transport',
+  },
+  // like DISGUISE's: no word of another section's name in here
+  touchdesigner: {
+    description: 'Play baked keyframe scenes in TouchDesigner from timecode: a scene a set-list track with its thumbnail and Start TC, lanes bound to parameters, BAKE and BAKE ALL.',
+    keywords: 'touchdesigner td strukture timeline scenes timecode keyframes bake thumbnail ltc mtc component tox derivative parameters animation comp',
   },
   shotz: {
     description: "Cut cameras for SHOTZ with a model that hears the music: SHOTZ's cuts for the song, the cuts a model proposes with its reasons, and SEND TO SHOTZ.",

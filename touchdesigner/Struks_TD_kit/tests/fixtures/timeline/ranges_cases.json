@@ -1,0 +1,118 @@
+{
+  "sets": [
+    {
+      "name": "cuts",
+      "scenes": [
+        {
+          "id": "Paper Moons",
+          "start": 100,
+          "length": 50,
+          "order": 0
+        },
+        {
+          "id": "Night Signal",
+          "start": 120,
+          "length": 100,
+          "order": 1
+        },
+        {
+          "id": "Glass Harbor",
+          "start": 300,
+          "length": null,
+          "order": 2
+        },
+        {
+          "id": "Low Tide",
+          "start": 0,
+          "length": 30,
+          "order": 3
+        }
+      ],
+      "cases": [
+        {
+          "t": 10,
+          "driving": "Low Tide"
+        },
+        {
+          "t": 50,
+          "driving": null
+        },
+        {
+          "t": 100,
+          "driving": "Paper Moons"
+        },
+        {
+          "t": 119.9,
+          "driving": "Paper Moons"
+        },
+        {
+          "t": 120,
+          "driving": "Night Signal"
+        },
+        {
+          "t": 150,
+          "driving": "Night Signal"
+        },
+        {
+          "t": 219.9,
+          "driving": "Night Signal"
+        },
+        {
+          "t": 220,
+          "driving": null
+        },
+        {
+          "t": 250,
+          "driving": null
+        },
+        {
+          "t": 300,
+          "driving": "Glass Harbor"
+        },
+        {
+          "t": 9999,
+          "driving": "Glass Harbor"
+        }
+      ]
+    },
+    {
+      "name": "unset fallback",
+      "scenes": [
+        {
+          "id": "Low Tide",
+          "start": 0,
+          "length": null,
+          "order": 0
+        },
+        {
+          "id": "Paper Moons",
+          "start": 100,
+          "length": 10,
+          "order": 1
+        }
+      ],
+      "cases": [
+        {
+          "t": 5,
+          "driving": "Low Tide"
+        },
+        {
+          "t": 99.9,
+          "driving": "Low Tide"
+        },
+        {
+          "t": 100,
+          "driving": "Paper Moons"
+        },
+        {
+          "t": 105,
+          "driving": "Paper Moons"
+        },
+        {
+          "t": 110,
+          "driving": null
+        }
+      ]
+    }
+  ]
+}

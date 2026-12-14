@@ -2192,6 +2192,12 @@ set(STRUKTURE_BACKUP_KIT_FILES
 set(STRUKTURE_SHOTZ_KIT_FILES
     "${CMAKE_SOURCE_DIR}/../docs/SHOTZ_BRIDGE_PROTOCOL.md"
     "${CMAKE_SOURCE_DIR}/../scripts/shotz_bridge_fake.py")
+# TOUCHDESIGNER BRIDGE: the Strukture Timeline component for TouchDesigner (Helpers/touchdesigner) - the self-contained
+# .tox the panel's GET COMPONENT reveals, and its README (use, parameters, moving a show). Windows only, like the UNREAL kit.
+set(STRUKTURE_TOUCHDESIGNER_KIT_DIR "${CMAKE_SOURCE_DIR}/../touchdesigner/Struks_TD_kit/kit/strukture_timeline")
+set(STRUKTURE_TOUCHDESIGNER_KIT_FILES
+    "${STRUKTURE_TOUCHDESIGNER_KIT_DIR}/strukture_timeline.tox"
+    "${STRUKTURE_TOUCHDESIGNER_KIT_DIR}/README.md")
 # StruKture Link, the plugin for Unreal Engine the UNREAL BRIDGE talks to (0.2.0 for UE 5.8.3, Win64, editor only)
 # [0.41.1]: a shipping artifact pinned by SHA-256 like SectionNet and PulseNet. The Windows POST_BUILD step below checks
 # the hash again and unpacks it into Helpers/unreal (INSTALL.md, RELEASE_NOTES.md and the StruKtureLink folder beside
@@ -2401,6 +2407,13 @@ else()
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${STRUKTURE_SHOTZ_KIT_FILES}
             "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/shotz/"
         COMMENT "Bundling the SHOTZ BRIDGE test kit"
+        VERBATIM)
+    add_custom_command(TARGET StruKtureApp POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/touchdesigner"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${STRUKTURE_TOUCHDESIGNER_KIT_FILES}
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/touchdesigner/"
+        COMMENT "Bundling the Strukture Timeline component for TouchDesigner"
         VERBATIM)
     # StruKture Link for Unreal Engine, unpacked from its pinned zip into Helpers/unreal/StruKtureLink [0.41.1]
     add_custom_command(TARGET StruKtureApp POST_BUILD

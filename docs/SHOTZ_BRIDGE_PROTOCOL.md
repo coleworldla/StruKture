@@ -96,7 +96,7 @@ Draft 2, 2026-11-02 (after review; see the Review notes at the end). The contrac
 <why>`). The bridge is TCP, so only the TCP entries can really collide; the UDP ones are refused too, for consistency
 with `unrealPortProblem`'s conservative list:
 - every port `unrealPortProblem` refuses (`S:frontend/src/engine/unrealProtocol.ts:65-83`): MCP 47410–47419, NETWORK
-  VIEWER 47420–47429, WEB REMOTE 47440–47449, NOTCH BRIDGE 47910, 47939, BACKUP 47950 and 47959, 8000, 30010, 30020,
+  VIEWER 47420–47429, WEB REMOTE 47440–47449, NOTCH BRIDGE 47910, 47939, TouchDesigner link 47940, BACKUP 47950 and 47959, 8000, 30010, 30020,
   41000–41003, 6454, 50000–50002, 12523, 51337, 8722;
 - the UNREAL BRIDGE's 47930 and the port it is set to; the BACKUP pair as it is set;
 - the MCP port and the NETWORK VIEWER port as they are set, when set outside their default ranges (both TCP;

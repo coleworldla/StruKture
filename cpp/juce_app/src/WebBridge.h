@@ -201,6 +201,9 @@ public:
     void lightactJobStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactJobCancel(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactOpenProject(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // TOUCHDESIGNER BRIDGE › OPEN IN TOUCHDESIGNER: TouchDesigner (what opens a .toe, else Program Files\Derivative) with the project
+    // JS: const { ok, program, project, code, error } = await invoke("tdOpenProject", [toePath])   // code: BAD_PATH NOT_FOUND NOT_INSTALLED START_FAILED
+    void tdOpenProject(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
 
     // NOTCH BRIDGE: the live link on 127.0.0.1:47910 (NotchLinkServer.h) and the bundled helper (Helpers/notch) as jobs
     // (NotchBridgeService.h).

@@ -8,10 +8,10 @@
 import { create } from 'zustand';
 import { invoke, isNative, onNativeEvent } from '@/bridge/juce';
 import { useSettings } from '@/settings/settings';
-import { FPS_TO_NATIVE, smpte, tcFps, tcToSec, type FpsSel } from '@/time/smpte';
+import { FPS_TO_NATIVE, smpte, type FpsSel } from '@/time/smpte';
 import { currentJumpCause, hasAudio, heardPosAt, now, pause, play, rate, rateIsUnity, seekTo, TC_DRIFT_SEC, transportOwner, useTransport, whenAudioHeard, withJumpCause, type TcJumpWhy } from './clock';
 import { useApp } from '@/store/app';
-import { FOLLOW_LEAD_MAX, followable, followTick, newFollowMem, TC_ADOPT_MS, tcAdoptVerdict, tcRealScale, type FollowMem, type TcAdoptVerdict } from './tcFollow';
+import { FOLLOW_LEAD_MAX, followable, followTick, newFollowMem, TC_ADOPT_MS, tcAdoptVerdict, tcOffsetSec, type FollowMem, type TcAdoptVerdict } from './tcFollow';
 import { backupOn } from './backupGate';
 import { E, onActiveSong } from './state';
 import { songSwitchingIn } from './transportReading';
@@ -479,8 +479,7 @@ export function clockSong(a = useApp.getState()): { id: string; tcOffset?: strin
 }
 
 export function generatorShowSec(pos: number, song: { tcOffset?: string } | undefined, fpsSel: string): number {
-  const off = song?.tcOffset ? tcToSec(song.tcOffset, tcFps(fpsSel).fps) * tcRealScale(fpsSel) : 0;
-  return Math.max(0, pos + off);
+  return Math.max(0, pos + tcOffsetSec(song?.tcOffset, fpsSel));
 }
 
 /**

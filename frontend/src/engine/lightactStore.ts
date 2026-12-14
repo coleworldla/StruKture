@@ -5,9 +5,8 @@
  */
 import { create } from 'zustand';
 import LightActBakeWorker from './lightactBake.worker?worker&inline';
-import { E, songDataFor, type KfTrack, type ParameterGroup, type ParameterKind } from './state';
-import type { TempoRange } from './tempoMap';
-import { useApp, type Song } from '@/store/app';
+import { E, songDataFor, type ParameterKind } from './state';
+import { useApp } from '@/store/app';
 import { useMoods } from './moods';
 import { bumpKeyframes } from './keyframes';
 import { createParameters, newParamId, type NewParameter } from './parameterGroups';
@@ -33,6 +32,7 @@ import { noteOwnLightactPath } from './backupOverlay';
 import type { ExportIssue, ExportJobState, LaBindingReport, LaBindingRow, LaCatalog, LaDestination, LaReferenceOption, LaVariable, LightActExportPreset } from './lightactTypes';
 import type { OscLinkSong } from './lightactOsc';
 import { matchTimeline } from './lightactTimelines';
+import { songContextFor, type SongContext } from './songContext';
 
 let runner: HelperRunner = nativeHelper;
 /** Tests and the dev page swap the helper (a scripted runner instead of the native bridge). */
@@ -122,16 +122,9 @@ function viewSongId(): string | null {
  * timing is the analysis' when the song was opened in this session, else its saved tempo map; a song with neither
  * has to be opened once (its beat length is only known from the analysis).
  */
-export interface SongContext { id: string; song: Song; tracks: KfTrack[]; groups: ParameterGroup[]; timing: { beatDur: number; tempoMap?: TempoRange[] } | null; duration: number; active: boolean }
+export type { SongContext };
 export function songContext(id: string | null = viewSongId()): SongContext | null {
-  const song = id ? useApp.getState().songs.find((x) => x.id === id) : undefined;
-  if (!id || !song) return null;
-  const d = songDataFor(id);
-  const active = id === E.songId;
-  const A = active ? E.A ?? d.analysis : d.analysis;
-  const tempoMap = A?.tempoMap ?? d.tempoMap;
-  const timing = A ? { beatDur: A.beatDur, tempoMap } : tempoMap?.length ? { beatDur: 60 / tempoMap[0].bpm, tempoMap } : null;
-  return { id, song, tracks: active ? E.kfTracks : d.kfTracks, groups: active ? E.paramGroups : d.paramGroups, timing, duration: A?.dur ?? song.dur ?? 0, active };
+  return id ? songContextFor(id) : null;
 }
 
 async function pick(title: string, filter: string, start: string): Promise<string> {

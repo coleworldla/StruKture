@@ -307,6 +307,7 @@ juce::String portProblem(int port, const std::vector<PortUse>& inUse) {
     if (port >= 47440 && port <= 47449) return "the WEB REMOTE uses 47440 to 47449";
     if (port == 47910) return "the NOTCH BRIDGE uses 47910";
     if (port == 47930 || port == 47939) return "the UNREAL BRIDGE uses 47930 and 47939";
+    if (port == 47940) return "the TouchDesigner link uses 47940";
     if (port == 47950 || port == 47959) return "the BACKUP uses 47950 and 47959";
     if (port == kReservedPort) return "the SHOTZ BRIDGE keeps 47979 for a beacon";
     if (port == 8000) return "Unreal Editor's own MCP server uses 8000";

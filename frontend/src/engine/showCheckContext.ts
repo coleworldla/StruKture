@@ -411,6 +411,12 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
       };
     }
   }
+  // TOUCHDESIGNER BRIDGE: once its store was used this session, or once the project gives a song a scene
+  if (c.native) {
+    const td = await import('./tdStore');
+    // used this session, or the project gives a set-list song a scene (a show opened and not yet connected is seen too)
+    if (td.useTouchDesigner.getState().rev > 0 || c.songs.list.some((s) => !s.filler && !!td.tdRecord(s.id)?.sceneComp)) out.touchdesigner = readTouchDesigner(c, td, await import('./tdBridge'), (await import('./tcFollow')).tcRanges);
+  }
   // LightAct's project is read only where a LightAct app is on: its store may not have been touched this session
   if ((c.S.transportApps || []).some((a) => a.on && !a.chase && a.preset === 'lightact')) {
     const [{ useLightAct, useLightActOsc, addressIssues, matchTimeline }, { samePath }, { allSongData }] = await Promise.all([import('./lightactStore'), import('./lightactExport'), import('./state')]);
@@ -426,6 +432,65 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     out.lightact = { read: !!catalog, mismatched };
   }
   c.integrations = out;
+}
+
+/**
+ * TOUCHDESIGNER BRIDGE: the store's last status of the component, what StruKture read of its operators and each song's
+ * record — no request goes out. The lists only while TouchDesigner answers (what it holds is not known otherwise), in
+ * set-list order; `overlaps` (scene COMPs inside each other) from the records, with TouchDesigner's own report while it answers; `bindingsOutside` (lanes driving operators outside their song's scene COMP) likewise; `gpuHot` the card past TD_GPU_HOT. A moved Start TC alone is `timesDiffer`, not `stale`: SEND TIMES fixes it without a bake.
+ */
+function readTouchDesigner(c: ShowCtx, td: typeof import('./tdStore'), bridge: typeof import('./tdBridge'), tcRanges: typeof import('./tcFollow').tcRanges): ShowCtx['integrations']['touchdesigner'] {
+  const s = td.useTouchDesigner.getState();
+  const out: ShowCtx['integrations']['touchdesigner'] = { used: true, connected: s.connected, clock: null, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] };
+  // scene COMPs inside each other: the songs' own assignments, whatever TouchDesigner answers, and what it reports
+  out.overlaps = td.tdSceneOverlapsNow();
+  // lanes driving operators outside their song's scene COMP: StruKture's own bindings, and TouchDesigner's count
+  for (const song of c.songs.list) {
+    if (song.filler) continue;
+    const lanes = td.tdBindingsOutsideOf(song.id).map((x) => x.lane);
+    const n = td.tdBindingsOutsideInTd(song.id);
+    if (lanes.length || n) out.bindingsOutside.push({ songId: song.id, lanes, td: n });
+  }
+  if (!s.connected || !s.status) return out;
+  out.clock = s.status.clock.state;
+  const gpu = bridge.tdGpuOf(s.status);
+  if (gpu?.hot) out.gpuHot = { why: gpu.why };
+  out.showRate = bridge.tdShowRateMismatch(s.status, c.S.fps);
+  const states = td.tdSongStates({ startTcAsSong: true });
+  const differ = td.tdTimesDiffer();
+  // scenes of songs no longer in the set list, and the set-list song whose time each would play into
+  const ranges = tcRanges(c.songs.list.map((x) => ({ tcOffset: x.tcOffset, dur: x.dur, missing: x.missing })), c.S.fps);
+  for (const x of td.plannedRemovals()) {
+    const held = s.status.scenes.find((h) => h.id === x.id);
+    const a = held?.startSec ?? NaN, b = a + (held?.length ?? 0);
+    // the same start: TouchDesigner's startSec for that song's Start TC (tdStartSec, on the frame TIMECODE OUT sends)
+    const hit = Number.isFinite(a) ? ranges.find((r) => !c.songs.list[r.i].filler && !r.unset && (Math.abs(bridge.tdStartSec(c.songs.list[r.i].tcOffset, c.S.fps) - a) < 1e-6 || (a < r.end && b > r.start) || (a >= r.start && a < r.end))) : undefined;
+    out.strays.push({ id: x.id, overlaps: hit ? c.songs.list[hit.i].id : null });
+  }
+  /** known not to be there: its parent was read from TouchDesigner and does not list it */
+  const gone = (path: string) => { const p = s.inspects[path.slice(0, path.lastIndexOf('/')) || '/']; return !!p && !s.inspects[path] && !p.children.some((x) => x.path === path); };
+  for (const song of c.songs.list) {
+    if (song.filler) continue;
+    const record = td.tdRecord(song.id);
+    const held = s.status.scenes.find((x) => x.id === song.id);
+    if (states[song.id] === 'STALE') out.stale.push(song.id);
+    if (states[song.id] === 'INCOMPLETE') out.incomplete.push({ songId: song.id, lanes: (record?.bake?.leftOut ?? []).map((x) => x.lane) });
+    if (record?.sceneComp && !held && (states[song.id] === 'NOT BAKED' || states[song.id] === 'NO LANES')) out.notBaked.push(song.id);
+    if (held && differ[song.id]) out.timesDiffer.push(song.id);
+    if (!record?.sceneComp) continue;
+    const what: string[] = [];
+    if (gone(record.sceneComp)) what.push(`the scene COMP ${record.sceneComp}`);
+    if (record.target && gone(record.target)) what.push(`the TARGET ${record.target}`);
+    for (const r of td.tdBindings(song.id).rows) {
+      if (r.problem === 'no-op') what.push(`the operator ${r.binding.op} (lane ${r.label})`);
+      else if (r.problem === 'no-par') what.push(`the parameter ${r.binding.op} › ${r.binding.par} (lane ${r.label})`);
+    }
+    // TouchDesigner's own count, when StruKture's last read of the operators names nothing
+    const n = held?.missing.length ?? 0;
+    if (!what.length && n) what.push(n === 1 ? 'a bound parameter of its scene' : `${n} bound parameters of its scene`);
+    for (const w of what) out.missing.push({ songId: song.id, what: w });
+  }
+  return out;
 }
 
 async function readMcp(c: ShowCtx): Promise<void> {

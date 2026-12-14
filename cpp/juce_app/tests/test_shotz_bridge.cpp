@@ -512,7 +512,7 @@ int main() {
 
         check(wire::portProblem(47970).isEmpty(), "1b: 47970, its own, is fine");
         check(wire::portProblem(47979).contains("47979"), "1b: 47979 is kept");
-        for (int p : { 47410, 47425, 47445, 47910, 47930, 47939, 47950, 47959, 8000, 30010, 41001, 6454, 50001, 12523, 51337, 8722, 9010, 7420, 7430, 31004, 9110, 9120 })
+        for (int p : { 47410, 47425, 47445, 47910, 47930, 47939, 47940, 47950, 47959, 8000, 30010, 41001, 6454, 50001, 12523, 51337, 8722, 9010, 7420, 7430, 31004, 9110, 9120 })
             check(wire::portProblem(p).isNotEmpty(), "1b: port " + String(p) + " is refused (" + wire::portProblem(p) + ")");
         check(wire::portProblem(1023).isNotEmpty() && wire::portProblem(65536).isNotEmpty(), "1b: outside 1024..65535");
         check(wire::portProblem(47931, { { 47931, "the UNREAL BRIDGE is set to 47931" } }) == "the UNREAL BRIDGE is set to 47931", "1b: a configured port in use");

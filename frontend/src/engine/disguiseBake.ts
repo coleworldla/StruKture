@@ -284,6 +284,33 @@ export function disguiseBand(value: number, count: number): number {
 }
 
 /**
+ * Every band change of a lane's model, in time order, the band at 0 s first — exact: a step switches AT the step (its
+ * `at`), an eased piece where it crosses a band edge (to a nanosecond). Nothing merged: a bridge merges switches its
+ * program cannot tell apart (TOUCHDESIGNER BRIDGE reuses this).
+ */
+export function choiceSwitches(model: LaneModel, count: number): { seconds: number; band: number }[] {
+  const raw: { seconds: number; band: number }[] = [];
+  const at = (seconds: number, band: number) => { if (!raw.length || raw[raw.length - 1].band !== band) raw.push({ seconds: Math.max(0, seconds), band }); };
+  for (const p of model.pieces) {
+    if (p.kind === 'const') { at(p.t0, disguiseBand(p.value, count)); continue; }
+    if (p.kind === 'ramp') { at(p.t0, disguiseBand(p.v0, count)); at(p.at, disguiseBand(p.v1, count)); continue; }
+    const v0 = evalPiece(p, p.t0), v1 = evalPiece(p, p.t1);
+    at(p.t0, disguiseBand(v0, count));
+    const rising = v1 > v0;
+    const edges: number[] = [];
+    for (let k = 1; k < count; k++) { const e = k / count; if (e > Math.min(v0, v1) && e <= Math.max(v0, v1)) edges.push(e); }
+    edges.sort((a, b) => (rising ? a - b : b - a));
+    for (const e of edges) {
+      let lo = p.t0, hi = p.t1;
+      for (let i = 0; i < 80 && hi - lo > 1e-9; i++) { const mid = (lo + hi) / 2; if ((evalPiece(p, mid) >= e) === rising) hi = mid; else lo = mid; }
+      at(hi, disguiseBand(evalPiece(p, hi), count));
+    }
+    at(p.t1, disguiseBand(v1, count));
+  }
+  return raw;
+}
+
+/**
  * When the lane changes band — exact, from the lane's model: a step switches AT the step, an eased piece where it
  * crosses a band edge. Two switches closer than Designer's key spacing are one (the later wins).
  */
@@ -294,24 +321,7 @@ export function bakeDisguiseChoice(tr: EvalTrack, timing: EvalTiming, moods: rea
   const D = o.durationSec;
   const model = buildLaneModel(tr, timing, moods, D, constant, holdSeconds(o.bpm));
   verifyLaneModel(model, tr, timing, moods, constant);
-  const raw: { seconds: number; band: number }[] = [];
-  const at = (seconds: number, band: number) => { if (!raw.length || raw[raw.length - 1].band !== band) raw.push({ seconds: Math.max(0, seconds), band }); };
-  for (const p of model.pieces) {
-    if (p.kind === 'const') { at(p.t0, disguiseBand(p.value, o.count)); continue; }
-    if (p.kind === 'ramp') { at(p.t0, disguiseBand(p.v0, o.count)); at(p.at, disguiseBand(p.v1, o.count)); continue; }
-    const v0 = evalPiece(p, p.t0), v1 = evalPiece(p, p.t1);
-    at(p.t0, disguiseBand(v0, o.count));
-    const rising = v1 > v0;
-    const edges: number[] = [];
-    for (let k = 1; k < o.count; k++) { const e = k / o.count; if (e > Math.min(v0, v1) && e <= Math.max(v0, v1)) edges.push(e); }
-    edges.sort((a, b) => (rising ? a - b : b - a));
-    for (const e of edges) {
-      let lo = p.t0, hi = p.t1;
-      for (let i = 0; i < 80 && hi - lo > 1e-9; i++) { const mid = (lo + hi) / 2; if ((evalPiece(p, mid) >= e) === rising) hi = mid; else lo = mid; }
-      at(hi, disguiseBand(evalPiece(p, hi), o.count));
-    }
-    at(p.t1, disguiseBand(v1, o.count));
-  }
+  const raw = choiceSwitches(model, o.count);
   const minDt = minKeySeconds(o.bpm);
   const out: { seconds: number; band: number }[] = [];
   for (const s of raw) {
