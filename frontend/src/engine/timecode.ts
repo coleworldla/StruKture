@@ -377,6 +377,15 @@ export async function syncNative(): Promise<void> {
 }
 
 /**
+ * syncNative once a configure on its way has landed [0.63.1]: one running swallows every call made meanwhile, so
+ * settings changed while it runs would reach the host only at the next change.
+ */
+export async function syncNativeSettled(): Promise<void> {
+  for (let i = 0; syncing && i < 50; i++) await new Promise((r) => setTimeout(r, 20));
+  await syncNative();
+}
+
+/**
  * RE-OPEN MTC PORT (SHOW CHECK) [0.39.0]: close the MTC output and open it again — what setting MTC output to None and
  * back does — without touching the setting. The host opens the port only when it is configured, so a port made (or
  * freed by another program) after StruKture set MTC up stays closed until then. Nothing is marked unsaved.

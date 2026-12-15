@@ -42,7 +42,7 @@ describe('TOUCHDESIGNER BRIDGE in the user guide', () => {
 
   it('names every touchdesigner_ tool under Over MCP and every td- check under SHOW CHECK', () => {
     expect(TOOLS).toHaveLength(14);
-    expect(CHECKS).toHaveLength(12);
+    expect(CHECKS).toHaveLength(13);
     const mcp = part('Over MCP')!.own;
     for (const t of TOOLS) expect([t, mcp.includes(`**${t}**`)]).toEqual([t, true]);
     const check = part('SHOW CHECK')!.own;
@@ -56,7 +56,7 @@ describe('TOUCHDESIGNER BRIDGE in the user guide', () => {
       'SEND TIMES', 'REMOVE', 'SET THUMBNAIL…', 'GRAB', 'PREVIEW IN TD', 'STOP PREVIEW', 'BAKED', 'STALE', 'INCOMPLETE', 'BAKE NOW', 'MOODS are not baked', 'NOT BAKED', 'NO LANES', 'NOT IN SET LIST', 'NO SCENE',
       'LOCKED', 'FREEWHEEL', 'LOST', 'INTERNAL', 'HELD', 'BY HAND', 'LTC/MTC', 'ART-NET', 'CHOP SECONDS', 'PROJECT', 'GLITCHES', 'LATENCY', 'MEASURE LATENCY', 'SET',
       'Show Rate', 'SHOW RATE', 'MATCH', 'Back to Timeline', '47940', 'All Adapters', 'Timecode OP', 'LTC In', 'MIDI In', 'DMX In',
-      'TIMECODE OUT', 'Stalled TC', 'Between Scenes', 'Scenes Root', 'Template COMP', 'Output TOP', 'Open Display', '`strukture_timeline`', 'STANDBY'])
+      'TIMECODE OUT', 'NO ART-NET TC SENT', 'TURN ON ART-NET TC OUT', 'NO TIMECODE SENT', 'OPEN TIMECODE', 'Stalled TC', 'Between Scenes', 'Scenes Root', 'Template COMP', 'Output TOP', 'Open Display', '`strukture_timeline`', 'STANDBY'])
       expect([must, section!.text.includes(must)]).toEqual([must, true]);
   });
 

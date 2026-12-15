@@ -17,12 +17,12 @@ export const AREA_ORDER: readonly ShowArea[] = ['BACKUP', 'PROJECT', 'SONGS', 'P
 export type ShowAction = 'save' | 'save-as' | 'relink' | 'load-song' | 'loop-off' | 'listen-off' | 'tempo-unity' | 'learn-off'
   | 'midi-start' | 'output-music' | 'generator-on' | 'mtc-reopen' | 'ltc-to-cable' | 'ltc-source-auto' | 'capture-start'
   | 'decksync-retry' | 'decksync-adapter-auto' | 'ess-listen-off' | 'ess-analyze-all' | 'arena-connect' | 'arena-live-on' | 'osc-incoming-view'
-  | 'reveal-folder' | 'time-lyrics';
+  | 'reveal-folder' | 'time-lyrics' | 'td-artnet-tc-on';
 
 export const SHOW_ACTIONS: readonly ShowAction[] = ['save', 'save-as', 'relink', 'load-song', 'loop-off', 'listen-off', 'tempo-unity', 'learn-off',
   'midi-start', 'output-music', 'generator-on', 'mtc-reopen', 'ltc-to-cable', 'ltc-source-auto', 'capture-start',
   'decksync-retry', 'decksync-adapter-auto', 'ess-listen-off', 'ess-analyze-all', 'arena-connect', 'arena-live-on', 'osc-incoming-view',
-  'reveal-folder', 'time-lyrics'];
+  'reveal-folder', 'time-lyrics', 'td-artnet-tc-on'];
 
 export interface ShowFix {
   /** the button, SHOUTED (LOOP OFF, OPEN SETTINGS › TIMECODE) */

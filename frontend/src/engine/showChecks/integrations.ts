@@ -14,6 +14,7 @@ import { inSetList, nameList, plural, skip, songSubject, subject } from './util'
 import type { UnrealRefusalCode, UnrealRow } from '../unrealProtocol';
 // a STANDBY leaves Arena LIVE and TEST LIVE off by design: they are judged on the LIVE computer [0.43.0]
 import { backupStandsDown } from './backup';
+import { tdTcSent, tdTimecodeGap } from './tdTimecodeGap';
 
 const AREA = 'INTEGRATIONS' as const;
 
@@ -610,19 +611,56 @@ export const INTEGRATIONS_CHECKS: CheckDef[] = [
     graceMs: 10000, live: true,
   },
   {
-    id: 'td-not-locked', area: AREA, title: 'TouchDesigner is not locked to StruKture\'s timecode', severity: 'problem', reads: ['integrations', 'timecode', 'transport', 'settings'],
+    // [0.63.1] TIMECODE OUT is saved with each project and starts off: a new project left the component waiting (LOST)
+    // while td-not-locked, which speaks only while StruKture sends timecode, said nothing
+    id: 'td-no-timecode', area: AREA, title: 'TouchDesigner waits for timecode StruKture does not send', severity: 'problem', reads: ['integrations', 'timecode', 'settings'],
     gate: tdGate,
+    run: (c) => {
+      const t = c.integrations.touchdesigner;
+      if (!t.connected || !t.clock || !t.clockSource) return null;
+      // Settings › TIMECODE's own switches, as the panel reads them (LTC OUT counts whatever its source); quiet while
+      // StruKture chases another clock or another device was seen feeding the component: a stopped show clock is theirs
+      const sent = tdTcSent(c.S, c.native && c.tc.gen >= 0);
+      const gap = tdTimecodeGap({ source: t.clockSource, state: t.clock }, sent, { chasing: c.tc.chasing, elsewhere: t.clockElsewhere });
+      if (!gap) return null;
+      const elsewhere = 'If another device is the show\'s clock, nothing of it has reached TouchDesigner either.';
+      if (gap === 'artnet') {
+        return {
+          reason: gap,
+          detail: `The Strukture Timeline in TouchDesigner reads Art-Net timecode, but StruKture sends none — ART-NET OUT is off (each project keeps its own TIMECODE OUT, and a new project starts with it off) or no Generator runs — so its scenes do not follow the show. Switch Art-Net timecode out on, to the computer TouchDesigner runs on. ${elsewhere}`,
+          fix: {
+            label: 'TURN ON ART-NET TC OUT', act: 'td-artnet-tc-on', show: { panel: 'touchdesigner' },
+            help: 'Switch Art-Net timecode out on (Settings › TIMECODE, kept with the project) to TouchDesigner\'s IP address — a broadcast address already set for the show network stays — and the show clock\'s Generator with it when none runs (with ART-NET OUT already on, only the show clock starts); then open TOUCHDESIGNER BRIDGE, whose title bar shows the timecode it reads.',
+          },
+        };
+      }
+      return {
+        reason: gap,
+        detail: `The Strukture Timeline in TouchDesigner reads LTC or MTC through its Timecode OP, but StruKture sends no timecode — every TIMECODE OUT is off (each project keeps its own, and a new project starts with them off) — so its scenes do not follow the show. Switch LTC OUT or MTC OUT on in Settings › TIMECODE, to the audio cable or MIDI port its Timecode OP reads. ${elsewhere}`,
+        fix: { label: 'OPEN SETTINGS › TIMECODE', show: { settings: 'tc' }, help: 'Open Settings › TIMECODE, where LTC OUT and MTC OUT are switched on and their device or port picked.' },
+      };
+    },
+    // a project opening, or TouchDesigner starting, leaves it a moment to lock
+    graceMs: 5000, live: true,
+  },
+  {
+    id: 'td-not-locked', area: AREA, title: 'TouchDesigner is not locked to StruKture\'s timecode', severity: 'problem', reads: ['integrations', 'timecode', 'transport', 'settings'],
+    gate: tdGate, suppressedBy: ['td-no-timecode'],
     // SILENT sends nothing while stopped: TouchDesigner losing the timecode then is what it should do
     run: (c) => {
       const t = c.integrations.touchdesigner;
       if (!t.connected || !t.clock || t.clock === 'LOCKED' || !c.tc.tcOutAny) return null;
       if (!c.transport.playing && c.S.tcHold === false) return null;
       const sends = 'StruKture sends timecode with the songs\' TC offsets';
+      // an ART-NET clock reads no Timecode OP: where StruKture's Art-Net goes is what to check [0.63.1]
+      const reach = t.clockSource === 'artnet'
+        ? `Check that ART-NET OUT sends to the computer TouchDesigner runs on — it sends to ${c.S.anHost}:${c.S.anPort || '6454'} — and that nothing else holds TouchDesigner's Art-Net port there.`
+        : 'Check that its Timecode OP — an LTC In, MIDI In (MTC) or Timecode CHOP — gets StruKture\'s TIMECODE OUT.';
       const detail = t.clock === 'INTERNAL'
         ? `${sends}, but the Strukture Timeline in TouchDesigner runs on its own clock (Clock Source Internal or TouchDesigner Timeline), so its scenes do not follow the show. Set its Clock Source to Timecode in TouchDesigner.`
         : t.clock === 'LOST'
-          ? `${sends}, but the Strukture Timeline in TouchDesigner reads none (LOST), so its scenes do not follow the show. Check that its Timecode OP — an LTC In, MIDI In (MTC) or Timecode CHOP — gets StruKture's TIMECODE OUT.`
-          : `${sends}, but the Strukture Timeline in TouchDesigner lost it and runs on by itself (FREEWHEEL) — its scenes stop following the show in a moment. Check that its Timecode OP — an LTC In, MIDI In (MTC) or Timecode CHOP — gets StruKture's TIMECODE OUT.`;
+          ? `${sends}, but the Strukture Timeline in TouchDesigner reads none (LOST), so its scenes do not follow the show. ${reach}`
+          : `${sends}, but the Strukture Timeline in TouchDesigner lost it and runs on by itself (FREEWHEEL) — its scenes stop following the show in a moment. ${reach}`;
       return {
         reason: t.clock.toLowerCase(), detail,
         fix: openTd('Open TOUCHDESIGNER BRIDGE, whose title bar shows the timecode TouchDesigner reads and whether it is LOCKED, FREEWHEEL or LOST.'),

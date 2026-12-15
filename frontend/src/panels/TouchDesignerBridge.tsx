@@ -23,11 +23,15 @@ import {
   tdSongStates, unlinkLane, useTouchDesigner, TD_ADD_SCENES_HOLDS, TD_MEASURE_SPREAD_MS, TD_NEW_SCENE_HOLDS, type TdBusy,
 } from '@/engine/tdStore';
 import { trackLabel, type KfTrack } from '@/engine/state';
-import type { TdGpuSceneState, TdPar, TdSceneSummary, TdSceneTemplate } from '@/engine/tdProtocol';
+import type { TdClockState, TdGpuSceneState, TdPar, TdSceneSummary, TdSceneTemplate, TdStatus } from '@/engine/tdProtocol';
+import { effectiveEngine, outputEngineIndex, TC_ENGINE_COUNT, useTimecode } from '@/engine/timecode';
+import { followable } from '@/engine/tcFollow';
+import { sendArtnetTimecodeToTd, tdTcSent, tdTimecodeGap } from '@/engine/tdTimecodeFeed';
 import { useStandby } from '@/shell/StandbyGuard';
 import { basename } from '@/persist/paths';
 import './touchDesignerBridge.css';
 
+type TdClockSource = TdStatus['clock']['source'];
 const errText = (e: unknown) => (e instanceof Error ? e.message : String(e));
 /** an action's failure is its result (the store already wrote the LOG line), never the connection's error */
 const actionFailed = (action: string, e: unknown) => useTouchDesigner.setState({ actionError: { action, text: errText(e) } });
@@ -292,6 +296,7 @@ function TitleBar() {
       <span className="tdb-lbl" data-help-title="Clock source" data-help="Where the component takes its time from (its Clock Source): LTC/MTC through its Timecode OP or ART-NET timecode — StruKture's TIMECODE OUT, or the show's — with the rate it reads, CHOP SECONDS (a CHOP channel of show seconds), INTERNAL (its own show clock) or PROJECT (TouchDesigner's own timeline).">{source}</span>
       <span className={`tdb-tc${c?.tc ? '' : ' idle'}`} data-help-title="Timecode" data-help="The timecode the component reads now, as SMPTE. Scenes start where their Start TC says.">{c?.tc ?? '--:--:--:--'}</span>
       {c && s.connected && <span className={`tdb-lock lk-${c.state.toLowerCase()}`} data-help-title={c.state} data-help={c.state === 'LOCKED' ? 'Timecode arrives steadily and the component plays from it.' : c.state === 'FREEWHEEL' ? 'Timecode stopped arriving a moment ago: the component carries on at its rate for a short while, then lets go.' : c.state === 'LOST' ? 'No timecode: the component holds the last frame. Check the timecode cable or TIMECODE OUT.' : 'The component runs on TouchDesigner\'s internal clock (a preview, or Clock Source Internal).'}>{c.state}</span>}
+      {c && s.connected && <TimecodeFeed clock={c} />}
       {c && s.connected && c.held && <span className="tdb-lock lk-held" data-help-title="HELD" data-help="Timecode is stopped and held (StruKture stopped under HOLD): the scene stands still on its frame, and thumbnails and previews are allowed.">HELD</span>}
       {c && s.connected && c.dropouts > 0 && <span className="tdb-drops" data-help-title="Dropouts" data-help="How many times timecode stopped arriving since the component started.">{c.dropouts} DROPOUT{c.dropouts === 1 ? '' : 'S'}</span>}
       {c && s.connected && (c.glitches ?? 0) > 0 && <span className="tdb-drops" data-help-title="Glitches" data-help="Timecode readings the component refused since it started: a frame with impossible fields, or a jump the readings after it did not confirm (an LTC decoder fed too short an audio buffer reads a flipped bit now and then). The scene runs on through them; many mean the timecode path needs a look.">{c.glitches} GLITCH{c.glitches === 1 ? '' : 'ES'}</span>}
@@ -311,6 +316,48 @@ function TitleBar() {
       </span>
       {open && <ConnectionPopover onClose={() => setOpen(false)} />}
     </div>
+  );
+}
+
+/**
+ * [0.63.1] The component waits for timecode StruKture does not send (TIMECODE OUT is kept with each project and starts
+ * off): say which, with TURN ON ART-NET TC OUT for an ART-NET clock, OPEN TIMECODE for LTC / MTC. SHOW CHECK says it too
+ * (td-no-timecode).
+ */
+function TimecodeFeed({ clock }: { clock: { source: TdClockSource; state: TdClockState } }) {
+  const standby = useStandby();
+  const anTcOut = useSettings((x) => x.set.anTcOut);
+  const anHost = useSettings((x) => x.set.anHost);
+  const tcOutOn = useSettings((x) => x.set.tcOutOn);
+  const mtcOut = useSettings((x) => x.set.mtcOut);
+  const gen = useTimecode((x) => outputEngineIndex(x.engines) >= 0);
+  useSettings((x) => x.set.tcAutoPlay); // Auto-play makes every input engine chase: re-read when it changes
+  const chasing = useTimecode((x) => x.engines.slice(0, TC_ENGINE_COUNT).some((en) => followable(effectiveEngine(en))));
+  const elsewhere = useTouchDesigner((x) => x.clockElsewhere);
+  const gap = tdTimecodeGap(clock, tdTcSent({ anTcOut, anHost, tcOutOn, mtcOut }, gen), { chasing, elsewhere });
+  if (!gap) return null;
+  const keeps = 'each project keeps its own TIMECODE OUT, and a new project starts with it off';
+  if (gap === 'artnet') {
+    return (
+      <>
+        <span className="tdb-lock lk-lost tdb-nofeed" data-help-title="NO ART-NET TC SENT"
+          data-help={`The component reads Art-Net timecode (its Clock Source), but StruKture sends none: ART-NET OUT is off or no Generator runs — ${keeps}. TURN ON ART-NET TC OUT switches it on, to the computer TouchDesigner runs on. SHOW CHECK says it too.`}>NO ART-NET TC SENT</span>
+        <button className="tdb-btn small warn" disabled={standby} onClick={() => run(sendArtnetTimecodeToTd().then((r) => { if (typeof r === 'string') throw new Error(r); }), 'TURN ON ART-NET TC OUT')} data-help-title="TURN ON ART-NET TC OUT"
+          data-help="Switch Art-Net timecode out on (Settings › TIMECODE, kept with the project) to TouchDesigner's IP address — a broadcast address already set for the show network stays — and the show clock's Generator with it when none runs. When ART-NET OUT is already on, only the show clock starts. The LOG says where it now goes."
+          data-help-disabled={STANDBY_HELP}>TURN ON ART-NET TC OUT</button>
+      </>
+    );
+  }
+  const openTimecode = () => { const a = useApp.getState(); a.setSettingsTab('tc'); a.openSettings(true); };
+  return (
+    <>
+      <span className="tdb-lock lk-lost tdb-nofeed" data-help-title="NO TIMECODE SENT"
+        data-help={`The component reads LTC or MTC through its Timecode OP, but StruKture sends no timecode: every TIMECODE OUT is off — ${keeps}. OPEN TIMECODE opens Settings › TIMECODE, where LTC OUT or MTC OUT goes on. SHOW CHECK says it too.`}>NO TIMECODE SENT</span>
+      <span data-standby-ok="">
+        <button className="tdb-btn small warn" onClick={openTimecode} data-help-title="OPEN TIMECODE"
+          data-help="Open Settings › TIMECODE, where LTC OUT and MTC OUT are switched on and their audio device or MIDI port picked — the one TouchDesigner's Timecode OP reads.">OPEN TIMECODE</button>
+      </span>
+    </>
   );
 }
 
