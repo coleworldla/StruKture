@@ -56,6 +56,7 @@ import {
   type TdBinding, type TdRepointPlan, type TdResolvedBinding, type TdSceneState, type TdSongRecord,
 } from './tdBridge';
 import { fnv1a } from './disguiseBridge';
+import { newTdClockMemory, noteTdClock, tdTcSent, type TdClockElsewhere } from './showChecks/tdTimecodeGap';
 import { TD_DEFAULT_PORT, TD_PROTOCOL, type TdChannelPayload, type TdInspect, type TdPar, type TdScenePayload, type TdSceneTemplate, type TdSetlistSong, type TdStatus } from './tdProtocol';
 
 // ---------- settings (this computer) ----------
@@ -179,14 +180,33 @@ export interface TdState extends TdSettings {
   lastNewScene: ({ songId: string } & TdMadeSceneComp) | null;
   /** the last scene COMP change that moved lanes (setSceneComp, an assignment from TouchDesigner, NEW SCENE COMP) */
   lastRepoint: TdRepointReport | null;
+  /** [0.63.1] the kinds of timecode another device was seen feeding the component this session (LOCKED while StruKture
+   *  sent none of it): then a stopped show clock is not StruKture's to send, and the panel and SHOW CHECK say nothing */
+  clockElsewhere: TdClockElsewhere;
   rev: number;
 }
 
 export const useTouchDesigner = create<TdState>()(() => ({
   ...readSettings(), connected: false, status: null, error: '', actionError: null, busy: null, progress: null, selected: null, inspects: {}, thumbs: {}, lastBake: null, lastBakeAll: null, opening: null, latency: null,
-  setlistTooOld: false, setlistSentAt: null, lastAddScenes: null, lastNewScene: null, lastRepoint: null, rev: 0,
+  setlistTooOld: false, setlistSentAt: null, lastAddScenes: null, lastNewScene: null, lastRepoint: null, clockElsewhere: {}, rev: 0,
 }));
 const set = (patch: Partial<TdState>) => useTouchDesigner.setState((s) => ({ ...patch, rev: s.rev + 1 }));
+
+// [0.63.1] every status reading, with what Settings › TIMECODE sends then (a Generator taken as running: the engines are
+// not read here, so a reading only ever counts as someone else's when StruKture's own switch was off)
+let clockMemory = newTdClockMemory();
+/** another TouchDesigner (DISCONNECT, another host or port): what fed the last one says nothing of it */
+function forgetClockElsewhere(): void {
+  clockMemory = newTdClockMemory();
+  if (Object.keys(useTouchDesigner.getState().clockElsewhere).length) useTouchDesigner.setState({ clockElsewhere: {} });
+}
+useTouchDesigner.subscribe((s, prev) => {
+  if (s.status === prev.status || !s.status) return;
+  if (noteTdClock(clockMemory, s.status.clock, tdTcSent(useSettings.getState().set, true), Date.now())) {
+    useTouchDesigner.setState({ clockElsewhere: { ...clockMemory.elsewhere } });
+    for (const k of ['artnet', 'timecode'] as const) if (clockMemory.elsewhere[k] && !prev.clockElsewhere[k]) log('info', 'touchdesigner', `the component locks to ${k === 'artnet' ? 'Art-Net' : 'LTC / MTC'} timecode StruKture does not send — another device is the show's clock`);
+  }
+});
 
 /** `192.0.2.5:47940` typed as the HOST: the host and its port (an IPv6 address has more than one colon) */
 function splitHostPort(host: string): { host: string; port?: number } {
@@ -201,7 +221,7 @@ export function setTdSettings(patch: Partial<TdSettings>): void {
   const next: TdSettings = {
     host: typed.host || DEFAULTS.host, port: typed.port ?? patch.port ?? s.port, pin: (patch.pin ?? s.pin).trim(), autoConnect: patch.autoConnect ?? s.autoConnect,
   };
-  if (next.host !== s.host || next.port !== s.port) set({ connected: false, status: null, inspects: {} });
+  if (next.host !== s.host || next.port !== s.port) { forgetClockElsewhere(); set({ connected: false, status: null, inspects: {} }); }
   set(next);
   writeJSON(LS.touchdesigner, next);
 }
@@ -1243,6 +1263,7 @@ export async function connectTd(quiet = false, o: { byModel?: boolean } = {}): P
 export function disconnectTd(): void {
   const was = useTouchDesigner.getState().connected || !!pollTimer;
   stopPoll();
+  forgetClockElsewhere();
   set({ connected: false, latency: null });
   if (useTouchDesigner.getState().autoConnect) setTdSettings({ autoConnect: false });
   if (was) log('info', 'touchdesigner', 'DISCONNECT — StruKture no longer talks to TouchDesigner');

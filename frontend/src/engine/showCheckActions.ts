@@ -203,6 +203,11 @@ const ACTIONS: Record<ShowAction, (args: Args) => Promise<boolean | string>> = {
     const timed = await lyrics.timeLyricsToVoice(a.songId);
     return timed == null ? `TIME TO VOICE did not finish — ${lyrics.useLyrics.getState().message || 'the LOG says why'}` : true;
   },
+  // [0.63.1] TOUCHDESIGNER BRIDGE's TURN ON ART-NET TC OUT: Art-Net timecode out to TouchDesigner, a Generator with it
+  'td-artnet-tc-on': async () => {
+    const { sendArtnetTimecodeToTd } = await import('./tdTimecodeFeed');
+    return sendArtnetTimecodeToTd();
+  },
 };
 
 /**

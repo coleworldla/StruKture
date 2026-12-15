@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { INTEGRATIONS_CHECKS, SHOTZ_GUIDE } from './integrations';
-import { factoryRoutes, fxData, fxRoute, fxSong, FX_SONG_ID, NATIVE_SENTINEL, nativeSentinels, showCtx, type DeepPartial } from './fixtures';
+import { engines, factoryRoutes, fxData, fxRoute, fxSong, FX_SONG_ID, NATIVE_SENTINEL, nativeSentinels, showCtx, type DeepPartial } from './fixtures';
 import { isSkip } from './util';
 import type { RawFinding, ShowCtx, ShowRoute, Skip } from './types';
 import { SHOW_ACTIONS, type ShowFix } from '../showCheckStore';
@@ -186,6 +186,9 @@ const SCENES: [string, Over[]][] = [
   ['td-bindings-outside-scene', [THREE_SONGS, td({ bindingsOutside: [{ songId: 'song_b', lanes: ['Hue', 'Glow'], td: 0 }] })]],
   ['td-bindings-outside-scene', [THREE_SONGS, td({ connected: false, clock: null, bindingsOutside: [{ songId: 'song_c', lanes: [], td: 2 }] })]],
   ['td-gpu-hot', [td({ gpuHot: { why: ['load 96 %', '88 °C'] } })]],
+  ['td-no-timecode', [td({ clock: 'LOST', clockSource: 'artnet' })]],
+  ['td-no-timecode', [TC_OUT, td({ clock: 'FREEWHEEL', clockSource: 'artnet' })]],
+  ['td-no-timecode', [td({ clock: 'LOST', clockSource: 'timecode' })]],
   ['td-not-locked', [TC_OUT, td({ clock: 'INTERNAL' })]],
   ['td-not-locked', [TC_OUT, td({ clock: 'LOST' })]],
   ['td-not-locked', [TC_OUT, td({ clock: 'FREEWHEEL' })]],
@@ -784,12 +787,15 @@ describe('DISGUISE BRIDGE checks [0.50.0]', () => {
 });
 
 describe('TOUCHDESIGNER BRIDGE checks [Strukture Timeline]', () => {
-  const TD_IDS = ['td-not-connected', 'td-bake-stale', 'td-bake-incomplete', 'td-song-not-baked', 'td-stray-scenes', 'td-scene-missing', 'td-scene-overlap', 'td-bindings-outside-scene', 'td-gpu-hot', 'td-not-locked', 'td-times-differ', 'td-show-rate'];
-  it('twelve, in INTEGRATIONS after DISGUISE BRIDGE\'s, each opening TOUCHDESIGNER BRIDGE', () => {
+  const TD_IDS = ['td-not-connected', 'td-bake-stale', 'td-bake-incomplete', 'td-song-not-baked', 'td-stray-scenes', 'td-scene-missing', 'td-scene-overlap', 'td-bindings-outside-scene', 'td-gpu-hot', 'td-no-timecode', 'td-not-locked', 'td-times-differ', 'td-show-rate'];
+  it('thirteen, in INTEGRATIONS after DISGUISE BRIDGE\'s, each opening TOUCHDESIGNER BRIDGE — or Settings › TIMECODE for the timecode StruKture does not send', () => {
     const ids = INTEGRATIONS_CHECKS.map((d) => d.id);
-    expect(ids.slice(ids.indexOf('disguise-bake-stale') + 1, ids.indexOf('disguise-bake-stale') + 13)).toEqual(TD_IDS);
-    expect(TD_IDS.map((id) => def(id).severity)).toEqual(['warning', 'warning', 'problem', 'warning', 'warning', 'problem', 'problem', 'problem', 'warning', 'problem', 'problem', 'warning']);
-    for (const [id, overs] of SCENES.filter(([x]) => TD_IDS.includes(x))) expect([id, finding(id, ...overs).fix?.show]).toEqual([id, { panel: 'touchdesigner' }]);
+    expect(ids.slice(ids.indexOf('disguise-bake-stale') + 1, ids.indexOf('disguise-bake-stale') + 14)).toEqual(TD_IDS);
+    expect(TD_IDS.map((id) => def(id).severity)).toEqual(['warning', 'warning', 'problem', 'warning', 'warning', 'problem', 'problem', 'problem', 'warning', 'problem', 'problem', 'problem', 'warning']);
+    for (const [id, overs] of SCENES.filter(([x]) => TD_IDS.includes(x))) {
+      const f = finding(id, ...overs);
+      expect([id, f.fix?.show]).toEqual([id, f.reason === 'timecode' && id === 'td-no-timecode' ? { settings: 'tc' } : { panel: 'touchdesigner' }]);
+    }
   });
   it('gated: the bridge not used this session, the browser, or a STANDBY computer', () => {
     for (const id of TD_IDS) {
@@ -886,6 +892,57 @@ describe('TOUCHDESIGNER BRIDGE checks [Strukture Timeline]', () => {
     expect(finding('td-not-locked', TC_OUT, td({ clock: 'INTERNAL' })).detail).toContain('Set its Clock Source to Timecode');
     expect(finding('td-not-locked', TC_OUT, td({ clock: 'FREEWHEEL' })).detail).toContain('(FREEWHEEL)');
     expect(def('td-not-locked')).toMatchObject({ graceMs: 5000, live: true });
+  });
+  // [0.63.1] TIMECODE OUT is saved with each project and starts off: a new project left the component waiting (LOST)
+  // while SHOW CHECK read OK, because td-not-locked only speaks while StruKture sends timecode
+  it('no timecode: an ART-NET component waiting while StruKture sends no Art-Net timecode is a problem, with TURN ON ART-NET TC OUT', () => {
+    const f = finding('td-no-timecode', td({ clock: 'LOST', clockSource: 'artnet' }));
+    expect(f.sev).toBe('problem');
+    expect(f.reason).toBe('artnet');
+    expect(f.detail).toBe('The Strukture Timeline in TouchDesigner reads Art-Net timecode, but StruKture sends none — ART-NET OUT is off (each project keeps its own TIMECODE OUT, and a new project starts with it off) or no Generator runs — so its scenes do not follow the show. Switch Art-Net timecode out on, to the computer TouchDesigner runs on. If another device is the show\'s clock, nothing of it has reached TouchDesigner either.');
+    expect(f.fix).toMatchObject({ label: 'TURN ON ART-NET TC OUT', act: 'td-artnet-tc-on', show: { panel: 'touchdesigner' } });
+    expect(f.fix?.help).toContain('Generator');
+    // sending LTC or MTC does not feed an ART-NET clock: still said, and td-not-locked leaves it to this one
+    expect(finding('td-no-timecode', TC_OUT, { S: { tcOutOn: true, mtcOut: 'StruKture MTC' } }, td({ clock: 'FREEWHEEL', clockSource: 'artnet' })).reason).toBe('artnet');
+    expect(def('td-not-locked').suppressedBy).toContain('td-no-timecode');
+    // Art-Net timecode out on, a Generator running (the fresh show's ENG 1), a host it can send to: nothing to say here
+    expect(check('td-no-timecode', TC_OUT, { S: { anTcOut: true, anHost: '127.0.0.1' } }, td({ clock: 'LOST', clockSource: 'artnet' }))).toBeNull();
+    // on, but no Generator switched on, or no host to send to: none goes out
+    const noGen: Over = { tc: { engines: engines(Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => [i, { on: false }]))) }, S: { anTcOut: true, anHost: '127.0.0.1' } };
+    expect(check('td-no-timecode', noGen, td({ clock: 'LOST', clockSource: 'artnet' }))).not.toBeNull();
+    expect(check('td-no-timecode', { S: { anTcOut: true, anHost: '' } }, td({ clock: 'LOST', clockSource: 'artnet' }))).not.toBeNull();
+    expect(def('td-no-timecode')).toMatchObject({ graceMs: 5000, live: true });
+  });
+  it('no timecode: an LTC / MTC component waiting while StruKture sends no timecode at all opens Settings › TIMECODE', () => {
+    const f = finding('td-no-timecode', td({ clock: 'LOST', clockSource: 'timecode' }));
+    expect(f.reason).toBe('timecode');
+    expect(f.detail).toBe('The Strukture Timeline in TouchDesigner reads LTC or MTC through its Timecode OP, but StruKture sends no timecode — every TIMECODE OUT is off (each project keeps its own, and a new project starts with them off) — so its scenes do not follow the show. Switch LTC OUT or MTC OUT on in Settings › TIMECODE, to the audio cable or MIDI port its Timecode OP reads. If another device is the show\'s clock, nothing of it has reached TouchDesigner either.');
+    expect(f.fix).toMatchObject({ label: 'OPEN SETTINGS › TIMECODE', show: { settings: 'tc' } });
+    expect(f.fix?.act).toBeUndefined();
+    // LTC OUT on — the song files' own timecode side too (SOURCE FILE: tcOutAny reads it as no offsets sent): something goes out
+    expect(check('td-no-timecode', { S: { tcOutOn: true, tcOutSource: 'file' } }, td({ clock: 'LOST', clockSource: 'timecode' }))).toBeNull();
+    // StruKture sends timecode with the offsets: which reaches the Timecode OP it cannot tell — td-not-locked says it
+    expect(check('td-no-timecode', { S: { mtcOut: 'StruKture MTC' } }, td({ clock: 'LOST', clockSource: 'timecode' }))).toBeNull();
+    expect(finding('td-not-locked', { S: { mtcOut: 'StruKture MTC' } }, td({ clock: 'LOST', clockSource: 'timecode' })).reason).toBe('lost');
+  });
+  it('no timecode: nothing to say while locked, on its own clock, reading a CHOP or not answering — or while another device is the show\'s clock', () => {
+    expect(check('td-no-timecode', td({ clock: 'LOCKED', clockSource: 'artnet' }))).toBeNull();
+    expect(check('td-no-timecode', td({ clock: 'INTERNAL', clockSource: 'internal' }))).toBeNull();
+    expect(check('td-no-timecode', td({ clock: 'INTERNAL', clockSource: 'project' }))).toBeNull();
+    expect(check('td-no-timecode', td({ clock: 'LOST', clockSource: 'chop' }))).toBeNull();
+    expect(check('td-no-timecode', td({ connected: false, clock: null, clockSource: null }))).toBeNull();
+    // a desk's Art-Net timecode was seen feeding it this session: its stopping is the desk's
+    expect(check('td-no-timecode', td({ clock: 'LOST', clockSource: 'artnet', clockElsewhere: { artnet: true } }))).toBeNull();
+    expect(check('td-no-timecode', td({ clock: 'LOST', clockSource: 'artnet', clockElsewhere: { timecode: true } }))).not.toBeNull();
+    // StruKture chases house timecode (an input engine on with FOLLOW): the house is the clock
+    expect(check('td-no-timecode', { tc: { engines: engines({ 1: { on: true, follow: true } }) } }, td({ clock: 'LOST', clockSource: 'artnet' }))).toBeNull();
+    // DECK SYNC follows the players, and StruKture's TIMECODE OUT is still the clock TouchDesigner should read
+    expect(check('td-no-timecode', { ds: { follow: true, on: true } }, td({ clock: 'LOST', clockSource: 'artnet' }))).not.toBeNull();
+  });
+  it('not locked on an ART-NET clock names where StruKture\'s Art-Net goes, not a Timecode OP', () => {
+    const f = finding('td-not-locked', TC_OUT, { S: { anTcOut: true, anHost: '192.168.1.50', anPort: '6454' } }, td({ clock: 'LOST', clockSource: 'artnet' }));
+    expect(f.detail).toContain('Check that ART-NET OUT sends to the computer TouchDesigner runs on — it sends to 192.168.1.50:6454');
+    expect(f.detail).not.toContain('Timecode OP');
   });
   it('the INTEGRATIONS "Checked:" line names TOUCHDESIGNER BRIDGE while TouchDesigner answers', () => {
     const line = (...overs: Over[]) => AREA_SUMMARIES(showCtx(...overs)).find((l) => l.area === 'INTEGRATIONS')!.what;

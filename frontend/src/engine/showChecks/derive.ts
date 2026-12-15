@@ -48,7 +48,7 @@ export const emptyIntegrations = (): ShowIntegrations => ({
     live: false, paired: false, fake: false, heardAgoSec: Infinity, following: false, applying: false, appliedAgoMs: Infinity, idleMs: 0, idleWhy: '', refusedAgoSec: Infinity, refusedCode: '', missing: [], baked: [],
   },
   disguise: { connected: false, live: false, liveForMs: 0, oscReceiving: null, follow: 'off', bakeStale: null, bakedSongId: null },
-  touchdesigner: { used: false, connected: false, clock: null, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] },
+  touchdesigner: { used: false, connected: false, clock: null, clockSource: null, clockElsewhere: {}, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] },
   // the port: SHOTZ_BRIDGE_DEFAULT_PORT (shotzBridgeProtocol.ts, which this pure module does not import) [0.51.0]
   shotz: { on: false, running: false, errorCode: '', port: 47970, address: '', interfaceName: '', category: '', adapterDown: false },
 });

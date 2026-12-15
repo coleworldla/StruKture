@@ -441,7 +441,7 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
  */
 function readTouchDesigner(c: ShowCtx, td: typeof import('./tdStore'), bridge: typeof import('./tdBridge'), tcRanges: typeof import('./tcFollow').tcRanges): ShowCtx['integrations']['touchdesigner'] {
   const s = td.useTouchDesigner.getState();
-  const out: ShowCtx['integrations']['touchdesigner'] = { used: true, connected: s.connected, clock: null, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] };
+  const out: ShowCtx['integrations']['touchdesigner'] = { used: true, connected: s.connected, clock: null, clockSource: null, clockElsewhere: { ...s.clockElsewhere }, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] };
   // scene COMPs inside each other: the songs' own assignments, whatever TouchDesigner answers, and what it reports
   out.overlaps = td.tdSceneOverlapsNow();
   // lanes driving operators outside their song's scene COMP: StruKture's own bindings, and TouchDesigner's count
@@ -453,6 +453,7 @@ function readTouchDesigner(c: ShowCtx, td: typeof import('./tdStore'), bridge: t
   }
   if (!s.connected || !s.status) return out;
   out.clock = s.status.clock.state;
+  out.clockSource = s.status.clock.source;
   const gpu = bridge.tdGpuOf(s.status);
   if (gpu?.hot) out.gpuHot = { why: gpu.why };
   out.showRate = bridge.tdShowRateMismatch(s.status, c.S.fps);

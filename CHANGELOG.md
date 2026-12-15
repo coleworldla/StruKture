@@ -3,6 +3,22 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.63.1
+
+TouchDesigner says when it waits for timecode StruKture does not send.
+
+- **TIMECODE OUT is kept with each project, and a new project starts with it off**, so a Strukture Timeline reading
+  Art-Net sat LOST while SHOW CHECK read OK. Now:
+  - **SHOW CHECK** has `td-no-timecode`, a problem: the component is not LOCKED and StruKture sends nothing of the
+    kind it reads — no Art-Net timecode for an Art-Net Clock Source, no timecode at all for LTC or MTC.
+  - **TOUCHDESIGNER BRIDGE**'s title bar shows **NO ART-NET TC SENT** or **NO TIMECODE SENT** beside the clock.
+  - **TURN ON ART-NET TC OUT** (in both) switches Art-Net timecode out on, to TouchDesigner's IP address (a
+    broadcast address already set for the show network stays), with the show clock's Generator when none runs. With
+    ART-NET OUT already on, only the show clock starts. For LTC or MTC, **OPEN TIMECODE** opens Settings › TIMECODE.
+  - Nothing is said while another device is the show's clock: StruKture chases one, or the component was seen
+    locked to timecode StruKture was not sending.
+  - `td-not-locked` on an Art-Net clock now says where StruKture's Art-Net goes, not to check a Timecode OP.
+
 ## 0.63.0
 
 Strukture Timeline: your KEYFRAMES lanes baked into TouchDesigner, one scene per set-list song, played from show

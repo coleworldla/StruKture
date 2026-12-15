@@ -70,7 +70,7 @@ describe('readIntegrations › touchdesigner', () => {
 
   it('a project whose songs have scenes is read before the panel is opened: not connected, no request', async () => {
     const c = await readShowContext(opts);
-    expect(c.integrations.touchdesigner).toEqual({ used: true, connected: false, clock: null, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: outside(ids) });
+    expect(c.integrations.touchdesigner).toEqual({ used: true, connected: false, clock: null, clockSource: null, clockElsewhere: {}, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: outside(ids) });
     expect(host.requests).toEqual([]);
   });
 
@@ -88,7 +88,7 @@ describe('readIntegrations › touchdesigner', () => {
     host.down();
     await expect(connectTd()).rejects.toThrow(/did not answer/);
     const c = await readShowContext(opts);
-    expect(c.integrations.touchdesigner).toEqual({ used: true, connected: false, clock: null, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: outside(ids) });
+    expect(c.integrations.touchdesigner).toEqual({ used: true, connected: false, clock: null, clockSource: null, clockElsewhere: {}, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: outside(ids) });
   });
 
   it('lists stale, not baked and differing songs in set-list order', async () => {
@@ -103,7 +103,7 @@ describe('readIntegrations › touchdesigner', () => {
     const before = host.requests.length;
     const c = await readShowContext(opts);
     expect(c.integrations.touchdesigner).toEqual({
-      used: true, connected: true, clock: 'LOST',
+      used: true, connected: true, clock: 'LOST', clockSource: 'timecode', clockElsewhere: {},
       stale: [ids[0]], incomplete: [], notBaked: [ids[1]], missing: [], timesDiffer: [ids[2]], strays: [],
       // the pretend component's Show Rate is 60, the set list's timecode 30
       showRate: { td: 60, show: 30 }, overlaps: [], gpuHot: null, bindingsOutside: outside(ids.slice(0, 3)),

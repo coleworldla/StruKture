@@ -2064,6 +2064,13 @@ The component plays from its **Clock** page:
 
 To follow StruKture's own playhead, switch on its [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode) at the project's frame rate: Art-Net timecode reaches TouchDesigner over the network with no cable, MTC over a virtual MIDI port, LTC over an audio cable or a virtual audio device. TouchDesigner then follows the same clock as the lights.
 
+TIMECODE OUT is kept with each project, and a new project starts with every output off. When the component waits for timecode StruKture does not send — not LOCKED, and nothing goes out of the kind it reads — the title bar says so beside the clock:
+
+- **NO ART-NET TC SENT**, for an Art-Net Clock Source, with **TURN ON ART-NET TC OUT**: Art-Net timecode out goes on to TouchDesigner's IP address (127.0.0.1 on this computer; a broadcast address already set for the show network stays), on port 6454 when the address changes, and the show clock's Generator with it. With ART-NET OUT already on, only the show clock starts. TouchDesigner at a host name: type its IP address in Settings › TIMECODE — Art-Net timecode goes to an address.
+- **NO TIMECODE SENT**, for LTC or MTC, with **OPEN TIMECODE**: switch LTC OUT or MTC OUT on there.
+
+When another device is the show's clock, nothing is said: while StruKture chases another clock, and once the component has locked to timecode StruKture was not sending (the LOG says so) — when that device stops, it is not StruKture's to send. DISCONNECT, or another HOST, forgets it.
+
 #### Taking over by hand
 
 Moving a driven parameter by hand in TouchDesigner takes that channel over: it stops following the timeline and the display shows **← BY HAND**; the panel's title bar counts them (**↩ 2 BY HAND**). **Back to Timeline** on the component's Output page (or **← BACK TO TIMELINE** on the display) hands them back: numbers glide back over **Glide (s)**, toggles and menus snap. The next scene hands everything back too. In Export write mode a parameter cannot be taken over.
@@ -2110,6 +2117,7 @@ Once the bridge has been used in a session, or the project gives a song a scene,
 - `td-scene-overlap` — a song's scene COMP holds another song's scene COMP, so switching the outer one off can black out the scene inside it (a problem, read from the songs' scene COMPs in StruKture, so it shows with TouchDesigner away too, and from what TouchDesigner reports while it answers): give each song a COMP of its own.
 - `td-bindings-outside-scene` — lanes drive operators outside their song's scene COMP, which TouchDesigner may not cook or show while the song plays (a problem, read from StruKture's own links, so it shows with TouchDesigner away too, and from what TouchDesigner counts while it answers): move those operators inside the scene COMP and LINK the lanes to them.
 - `td-gpu-hot` — TouchDesigner's graphics card runs at its limit: load 90 % or more, VRAM 90 % or more of the card's, or 85 °C or more (as the title bar shows it in red). The show output can drop frames: let TouchDesigner unload scenes that do not play, lighten the heaviest scenes, or cool the computer.
+- `td-no-timecode` — the component waits for timecode StruKture does not send: it reads Art-Net and Art-Net timecode out is off (or no Generator runs), or it reads LTC or MTC and every TIMECODE OUT is off. A new project starts with them off. **TURN ON ART-NET TC OUT** switches Art-Net on from SHOW CHECK; for LTC or MTC it opens Settings › TIMECODE. Quiet while another device is the show's clock, as the title bar is.
 - `td-not-locked` — StruKture sends timecode, but TouchDesigner is not locked to it (FREEWHEEL, LOST, or on its own clock).
 - `td-times-differ` — TouchDesigner starts or ends a scene at another time than the set list: SEND TIMES.
 - `td-show-rate` — TouchDesigner's Show Rate is not the set list's timecode rate: set SHOW RATE in TouchDesigner, press MATCH, then BAKE ALL.

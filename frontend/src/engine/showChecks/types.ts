@@ -18,7 +18,8 @@ import type { SongChannel } from '../channel';
 import type { TransportCmd, TransportPreset } from '@/settings/transportPresets';
 import type { NetInterface } from '../oscViewerStore';
 import type { UnrealErrorCode, UnrealNetworkCategory, UnrealRefusalCode } from '../unrealProtocol';
-import type { TdClockState } from '../tdProtocol';
+import type { TdClockState, TdStatus } from '../tdProtocol';
+import type { TdClockElsewhere } from './tdTimecodeGap';
 
 /** The parts of the context, each read on its own: one that throws is listed in `ShowCtx.failed` and filled with idle defaults. */
 export type SliceKey = 'project' | 'songs' | 'library' | 'transport' | 'settings' | 'timecode' | 'audio' | 'midi' | 'routes' | 'decks' | 'integrations' | 'mcp' | 'machine';
@@ -702,7 +703,12 @@ export interface ShowIntegrations {
    * are TouchDesigner's), `overlaps` = the set-list song whose time one of them would play into (null: none).
    */
   touchdesigner: {
-    used: boolean; connected: boolean; clock: TdClockState | null; stale: string[]; incomplete: { songId: string; lanes: string[] }[]; notBaked: string[];
+    used: boolean; connected: boolean; clock: TdClockState | null;
+    /** where the component takes its time from (its Clock Source) while TouchDesigner answers, else null [0.63.1] */
+    clockSource: TdStatus['clock']['source'] | null;
+    /** the kinds of timecode another device was seen feeding it this session (the bridge's memory) [0.63.1] */
+    clockElsewhere: TdClockElsewhere;
+    stale: string[]; incomplete: { songId: string; lanes: string[] }[]; notBaked: string[];
     missing: { songId: string; what: string }[]; timesDiffer: string[]; strays: { id: string; overlaps: string | null }[];
     /** TouchDesigner's Show Rate when it is not the set list's timecode rate (both in frames per second), else null */
     showRate: { td: number; show: number } | null;

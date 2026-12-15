@@ -19,6 +19,7 @@ import { auditHoverHelp } from '@/shell/hoverHelpContent';
 import { fakeComp, fakeFloat, installTdHost, type FakeTd } from '@/test/tdHost';
 import { TD_PROTOCOL, type TdPar, type TdScenePayload } from '@/engine/tdProtocol';
 import { bakeTdSong, connectTd, disconnectTd, selectTdSong, setSceneComp, setTdSettings, tdRecord, useTouchDesigner } from '@/engine/tdStore';
+import { DEFAULT_ENGINES, outputEngineIndex, useTimecode } from '@/engine/timecode';
 import { TouchDesignerBridgeCaption, TouchDesignerBridgePanel } from './TouchDesignerBridge';
 
 let root: Root;
@@ -312,6 +313,53 @@ describe('TOUCHDESIGNER BRIDGE panel', () => {
     await act(async () => { await connectTd(); });
     expect(text()).not.toContain('set SHOW RATE');
     expect(audit()).toEqual([]);
+  });
+
+  // [0.63.1] TIMECODE OUT is saved with each project and starts off: a new project left the component LOST with no word why
+  it('waiting for timecode StruKture does not send: the title bar says which, and TURN ON ART-NET TC OUT switches it on', async () => {
+    useTimecode.setState({ engines: DEFAULT_ENGINES().map((e) => ({ ...e, on: false })) });
+    host.clock = { source: 'artnet', state: 'LOST', held: false, tc: '00:00:00:00', fps: '30', seconds: 0, dropouts: 0, latencyMs: 0 };
+    await act(async () => { await connectTd(); });
+    show();
+    const feed = () => el.querySelector<HTMLElement>('.tdb-bar .tdb-nofeed');
+    expect(feed()!.textContent).toBe('NO ART-NET TC SENT');
+    expect(feed()!.getAttribute('data-help')).toContain('each project keeps its own TIMECODE OUT');
+    await click(button('TURN ON ART-NET TC OUT'));
+    expect(useSettings.getState().set).toMatchObject({ anTcOut: true, anHost: '127.0.0.1', anPort: '6454' });
+    expect(outputEngineIndex()).toBeGreaterThanOrEqual(0);
+    expect(feed()).toBeNull();
+    expect(button('TURN ON ART-NET TC OUT')).toBeUndefined();
+    expect(tdLog()).toContain('TURN ON ART-NET TC OUT — Art-Net timecode out to 127.0.0.1:6454, ENG 1 generating');
+    // locked (another device may be the show's clock): nothing to say
+    act(() => useSettings.getState().update('anTcOut', false));
+    host.clock = { ...host.clock, state: 'LOCKED' };
+    await act(async () => { await connectTd(); });
+    expect(feed()).toBeNull();
+    // LTC / MTC through its Timecode OP, no timecode sent at all: OPEN TIMECODE opens Settings › TIMECODE
+    useTimecode.setState({ engines: DEFAULT_ENGINES().map((e) => ({ ...e, on: false })) });
+    host.clock = { ...host.clock, source: 'timecode', state: 'LOST' };
+    await act(async () => { await connectTd(); });
+    expect(feed()!.textContent).toBe('NO TIMECODE SENT');
+    act(() => useApp.getState().openSettings(false));
+    await click(button('OPEN TIMECODE'));
+    expect([useApp.getState().settingsOpen, useApp.getState().stTab]).toEqual([true, 'tc']);
+    expect(audit()).toEqual([]);
+    // a desk's Art-Net timecode seen feeding it — LOCKED while StruKture has sent none for a while — then its stopping is
+    // the desk's: nothing said, until another TouchDesigner (DISCONNECT) starts over
+    const t0 = Date.now();
+    const now = vi.spyOn(Date, 'now');
+    try {
+      host.clock = { ...host.clock, source: 'artnet', state: 'LOCKED' };
+      now.mockReturnValue(t0 + 60_000);
+      await act(async () => { await connectTd(); });
+      expect(useTouchDesigner.getState().clockElsewhere).toEqual({ artnet: true });
+      expect(tdLog()).toContain('the component locks to Art-Net timecode StruKture does not send — another device is the show\'s clock');
+      host.clock = { ...host.clock, state: 'LOST' };
+      await act(async () => { await connectTd(); });
+      expect(feed()).toBeNull();
+      act(() => disconnectTd());
+      expect(useTouchDesigner.getState().clockElsewhere).toEqual({});
+    } finally { now.mockRestore(); }
   });
 
   it('⚙ CONNECTION › MEASURE LATENCY: refused with the reason while StruKture is stopped; a measurement offers SET', async () => {

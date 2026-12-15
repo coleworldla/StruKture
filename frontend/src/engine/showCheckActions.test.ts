@@ -147,6 +147,22 @@ describe('each action calls its function only while the bad state holds', () => 
     expect(await runShowFix(fix('output-music'))).toBe(false);
   });
 
+  it('TURN ON ART-NET TIMECODE OUT [0.63.1]: Art-Net timecode out and a Generator on, to the computer TouchDesigner runs on — once', async () => {
+    const { useTouchDesigner } = await import('./tdStore');
+    const { outputEngineIndex } = await import('./timecode');
+    useTouchDesigner.setState({ host: '192.168.1.20' });
+    useTimecode.setState({ engines: DEFAULT_ENGINES().map((e) => ({ ...e, on: false })) });
+    expect(S().anTcOut).toBe(false);
+    const n = lines().length;
+    expect(await runShowFix(fix('td-artnet-tc-on', { show: { panel: 'touchdesigner' } }), 'TouchDesigner waits for timecode StruKture does not send')).toBe(true);
+    expect(S()).toMatchObject({ anTcOut: true, anHost: '192.168.1.20' });
+    expect(outputEngineIndex()).toBeGreaterThanOrEqual(0);
+    expect(fn.showInApp).toHaveBeenCalledWith({ panel: 'touchdesigner' });
+    expect(lines().slice(n).map((e) => e.msg)).toEqual(['TD-ARTNET-TC-ON — TouchDesigner waits for timecode StruKture does not send']);
+    // already sending: nothing to do
+    expect(await runShowFix(fix('td-artnet-tc-on'))).toBe(false);
+  });
+
   it('CANCEL LEARN, OPEN OSC COMMANDS', async () => {
     useApp.setState({ midiLearn: 'tempo' });
     expect(await runShowFix(fix('learn-off'))).toBe(true);
@@ -219,7 +235,7 @@ describe('after a fix', () => {
   });
   it('there is no action that releases BLACKOUT', () => {
     expect(SHOW_ACTIONS.some((a) => /black/i.test(a))).toBe(false);
-    expect(SHOW_ACTIONS).toHaveLength(24);                              // 0.48.2: time-lyrics
+    expect(SHOW_ACTIONS).toHaveLength(25);                              // 0.63.1: td-artnet-tc-on
   });
 });
 
