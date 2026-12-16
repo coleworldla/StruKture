@@ -122,8 +122,10 @@ bool normalizeWaveFile(AudioFormatManager& formats,
     }
 
     constexpr int blockSize = 4096;
+    // "vocals.wav" -> "vocals.1a2b3c4d.tmp": a long song folder puts the stems close to Windows' 260-character path
+    // limit, so the temporary file beside a stem adds as few characters as it can (9). The folder is the job's own.
     const auto temporary = file.getSiblingFile(
-        file.getFileName() + ".normalize-" + Uuid().toString().removeCharacters("-") + ".tmp");
+        file.getFileNameWithoutExtension() + "." + Uuid().toString().removeCharacters("-").substring(0, 8) + ".tmp");
     temporary.deleteFile();
 
     WavAudioFormat wav;
