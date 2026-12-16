@@ -197,6 +197,26 @@ int main()
         "job_normalized_mono", "track_test", "Demucs", "htdemucs", StringArray { "vocals" });
     ok = expect(normalizedMonoResult.ok, normalizedMonoResult.error.toRawUTF8()) && ok;
 
+    // A song folder with a long name puts Demucs' stems close to Windows' 260-character path limit (MAX_PATH): a stem
+    // whose own path fits must normalize too, so the temporary file written beside it may add only a few characters.
+    const auto deepRoot = root.getChildFile("deep");
+    const int deepPadding = 245 - deepRoot.getFullPathName().length() - 12; // + "\" + padding + "\vocals.wav" = 245
+    if (deepPadding > 0)
+    {
+        const auto deepStem = deepRoot.getChildFile(String::repeatedString("p", deepPadding)).getChildFile("vocals.wav");
+        writeTone(deepStem, 330.0, 1.0, 44100.0, 2);
+        ok = expect(deepStem.getFullPathName().length() == 245 && inspectAudio(deepStem).readable,
+                    "the long-path test could not write its 245-character stem") && ok;
+        const auto normalizeDeep = StemArtifactPostprocessor::normalizeSeparatedOutputs(
+            source48Stereo, deepStem.getParentDirectory(), StringArray { "vocals" });
+        ok = expect(normalizeDeep.ok, ("a stem at a 245-character path must normalize: " + normalizeDeep.error).toRawUTF8()) && ok;
+        ok = expect(normalizeDeep.normalizedFileCount == 1, "the 245-character stem must be rewritten at the source's rate") && ok;
+    }
+    else
+    {
+        std::cout << "long-path normalization skipped: the temp folder's path is already " << deepRoot.getFullPathName().length() << " characters\n";
+    }
+
     const auto cancelledSource = root.getChildFile("cancelled-source.wav");
     const auto cancelledStems = root.getChildFile("cancelled-stems");
     const auto cancelledStem = cancelledStems.getChildFile("vocals.wav");
@@ -210,7 +230,7 @@ int main()
         [&cancellationChecks] { return ++cancellationChecks >= 4; });
     const auto cancelledIdentity = inspectAudio(cancelledStem);
     Array<File> normalizationTemps;
-    cancelledStems.findChildFiles(normalizationTemps, File::findFiles, true, "*.normalize-*.tmp");
+    cancelledStems.findChildFiles(normalizationTemps, File::findFiles, true, "*.tmp");
     ok = expect(! cancelledNormalization.ok && cancelledNormalization.error.contains("cancelled"),
                 "cancellation must stop normalization") && ok;
     ok = expect(cancelledIdentity.readable

@@ -324,11 +324,9 @@ struct ScopedTestEnvironment
     }
 };
 
-static bool testGpuFailureIsRedoneOnTheCpu()
+// the stand-in Demucs package (see above) in <pkgs>
+static void writeFakeDemucs(const File& pkgs)
 {
-    const ScopedTestEnvironment environment { "PYTHONPATH", "STRUKTURE_FAKE_DEMUCS_LOG", "STRUKTURE_FAKE_DEMUCS_FAIL", "STRUKTURE_FAKE_DEMUCS_EMPTY" };
-    const File dir = File::getSpecialLocation(File::tempDirectory).getChildFile("strukture_gpu_stems_" + Uuid().toString().substring(0, 8));
-    const File pkgs = dir.getChildFile("pkgs");
     pkgs.getChildFile("demucs").createDirectory();
     pkgs.getChildFile("torchcodec").createDirectory();
     pkgs.getChildFile("demucs").getChildFile("__init__.py").replaceWithText("__version__ = 'fake'\n");
@@ -353,51 +351,71 @@ static bool testGpuFailureIsRedoneOnTheCpu()
         "for stem in ('vocals', 'drums', 'bass', 'other'):\n"
         "    with wave.open(os.path.join(d, stem + '.wav'), 'wb') as w: w.setparams(p); w.writeframes(frames)\n"
         "print('Separated tracks will be stored in', d)\n");
+}
 
-    const File source = dir.getChildFile("song.wav");
-    {
-        WavAudioFormat wav;
-        std::unique_ptr<FileOutputStream> os(source.createOutputStream());
-        std::unique_ptr<AudioFormatWriter> w(wav.createWriterFor(os.get(), 44100.0, 2, 16, {}, 0));
-        if (w == nullptr) return fail("gpu stems test: no WAV writer");
-        os.release();
-        AudioBuffer<float> buf(2, 44100);
-        for (int i = 0; i < buf.getNumSamples(); ++i)
-            for (int c = 0; c < 2; ++c)
-                buf.setSample(c, i, 0.25f * std::sin(MathConstants<float>::twoPi * 220.0f * (float) i / 44100.0f));
-        w->writeFromAudioSampleBuffer(buf, 0, buf.getNumSamples());
+// one second of a stereo 220 Hz tone
+static bool writeTestSong(const File& source)
+{
+    source.getParentDirectory().createDirectory();
+    WavAudioFormat wav;
+    std::unique_ptr<FileOutputStream> os(source.createOutputStream());
+    std::unique_ptr<AudioFormatWriter> w(wav.createWriterFor(os.get(), 44100.0, 2, 16, {}, 0));
+    if (w == nullptr) return false;
+    os.release();
+    AudioBuffer<float> buf(2, 44100);
+    for (int i = 0; i < buf.getNumSamples(); ++i)
+        for (int c = 0; c < 2; ++c)
+            buf.setSample(c, i, 0.25f * std::sin(MathConstants<float>::twoPi * 220.0f * (float) i / 44100.0f));
+    return w->writeFromAudioSampleBuffer(buf, 0, buf.getNumSamples());
+}
+
+#if JUCE_WINDOWS
+static const String testPython = "python";
+#else
+static const String testPython = "python3";
+#endif
+
+// a whole separation of <source> into <outputDir> by the stand-in Demucs on PYTHONPATH, waited for
+static void runFakeDemucsJob(const File& dir, const File& source, const File& outputDir, const String& device,
+                             var& result, String& state, String& message)
+{
+    NativeStemSeparator separator(dir.getChildFile("spool"));
+    var options(new DynamicObject());
+    options.getDynamicObject()->setProperty("outputDir", outputDir.getFullPathName());
+    options.getDynamicObject()->setProperty("pythonPath", testPython);
+    options.getDynamicObject()->setProperty("allowModelDownload", true);
+    options.getDynamicObject()->setProperty("device", device);
+    const auto id = separator.startSeparation(source, "gpu", options);
+    for (int i = 0; i < 1200; ++i) {
+        const auto status = separator.getStatus(id);
+        state = status.getProperty("state", "").toString();
+        message = status.getProperty("message", "").toString();
+        result = status.getProperty("result", var());
+        if (state == "complete" || state == "error" || state == "cancelled" || state == "missing") return;
+        Thread::sleep(50);
     }
+    state = "timeout";
+}
+
+static bool testGpuFailureIsRedoneOnTheCpu()
+{
+    const ScopedTestEnvironment environment { "PYTHONPATH", "STRUKTURE_FAKE_DEMUCS_LOG", "STRUKTURE_FAKE_DEMUCS_FAIL", "STRUKTURE_FAKE_DEMUCS_EMPTY" };
+    const File dir = File::getSpecialLocation(File::tempDirectory).getChildFile("strukture_gpu_stems_" + Uuid().toString().substring(0, 8));
+    const File pkgs = dir.getChildFile("pkgs");
+    writeFakeDemucs(pkgs);
+    const File source = dir.getChildFile("song.wav");
+    if (! writeTestSong(source)) return fail("gpu stems test: no WAV writer");
 
     const File log = dir.getChildFile("devices.txt");
     setTestEnvironment("PYTHONPATH", pkgs.getFullPathName());
     setTestEnvironment("STRUKTURE_FAKE_DEMUCS_LOG", log.getFullPathName());
-#if JUCE_WINDOWS
-    const String python = "python";
-#else
-    const String python = "python3";
-#endif
 
     const auto runJob = [&](const String& device, const String& failOn, var& result, String& state, String& message,
                             const String& emptyOn = {}) {
         setTestEnvironment("STRUKTURE_FAKE_DEMUCS_FAIL", failOn);
         setTestEnvironment("STRUKTURE_FAKE_DEMUCS_EMPTY", emptyOn);
         log.deleteFile();
-        NativeStemSeparator separator(dir.getChildFile("spool"));
-        var options(new DynamicObject());
-        options.getDynamicObject()->setProperty("outputDir", dir.getChildFile("stems").getFullPathName());
-        options.getDynamicObject()->setProperty("pythonPath", python);
-        options.getDynamicObject()->setProperty("allowModelDownload", true);
-        options.getDynamicObject()->setProperty("device", device);
-        const auto id = separator.startSeparation(source, "gpu", options);
-        for (int i = 0; i < 1200; ++i) {
-            const auto status = separator.getStatus(id);
-            state = status.getProperty("state", "").toString();
-            message = status.getProperty("message", "").toString();
-            result = status.getProperty("result", var());
-            if (state == "complete" || state == "error" || state == "cancelled" || state == "missing") return;
-            Thread::sleep(50);
-        }
-        state = "timeout";
+        runFakeDemucsJob(dir, source, dir.getChildFile("stems"), device, result, state, message);
     };
 
     bool ok = true;
@@ -438,6 +456,46 @@ static bool testGpuFailureIsRedoneOnTheCpu()
     return ok;
 }
 
+// A song folder named after a title with a character outside the Windows ANSI code page ("Paper Moons：" has U+FF1A,
+// a full-width colon). Demucs prints the folder it writes into, and Python writes to a pipe in that code page unless it
+// runs in UTF-8 mode, so the job died with a UnicodeEncodeError before any stem was kept.
+static bool testSongFolderOutsideTheAnsiCodePage()
+{
+    const ScopedTestEnvironment environment { "PYTHONPATH", "PYTHONUTF8", "PYTHONIOENCODING", "STRUKTURE_FAKE_DEMUCS_LOG" };
+    setTestEnvironment("PYTHONUTF8", "");
+    setTestEnvironment("PYTHONIOENCODING", "");
+    const File dir = File::getSpecialLocation(File::tempDirectory).getChildFile("strukture_unicode_stems_" + Uuid().toString().substring(0, 8));
+    const File pkgs = dir.getChildFile("pkgs");
+    writeFakeDemucs(pkgs);
+    const File songFolder = dir.getChildFile(String::fromUTF8("Night Signal [from Paper Moons\xEF\xBC\x9A The Album]"));
+    const File source = songFolder.getChildFile("song.wav");
+    if (! writeTestSong(source)) return fail("unicode stems test: no WAV writer");
+    setTestEnvironment("PYTHONPATH", pkgs.getFullPathName());
+    setTestEnvironment("STRUKTURE_FAKE_DEMUCS_LOG", dir.getChildFile("devices.txt").getFullPathName());
+
+    var result;
+    String state, message;
+    runFakeDemucsJob(dir, source, songFolder.getChildFile("Stems"), "cpu", result, state, message);
+    bool ok = true;
+    if (state == "error" && message.contains("Demucs is not available"))
+        std::cout << "testSongFolderOutsideTheAnsiCodePage skipped: no Python 3 here\n";
+    else if (state != "complete")
+        ok = fail("a song folder with U+FF1A in its name must separate: " + state + " - " + message);
+    dir.deleteRecursively();
+    return ok;
+}
+
+// audio-separator (MDXNet) prints its paths too: the interpreter runs in UTF-8 mode before it loads the module
+static bool testMdxRunsPythonInUtf8Mode(const NativeStemSeparator& separator)
+{
+    const auto args = separator.buildMdxArguments("python3", File("/tmp/strukture_test/song.wav"), File("/tmp/strukture_test/stems"),
+                                                  File("/tmp/strukture_test/models/mdx"), "UVR-MDX-NET-Inst_HQ_3.onnx");
+    const int utf8Flag = indexOfToken(args, "-X");
+    if (utf8Flag < 0 || args[utf8Flag + 1] != "utf8" || utf8Flag > indexOfToken(args, "-m"))
+        return fail("mdx args must start Python with '-X utf8' before '-m': " + args.joinIntoString(" "));
+    return true;
+}
+
 int main()
 {
     NativeStemSeparator separator;
@@ -456,6 +514,8 @@ int main()
     ok = testConcurrentStartsAreRejected() && ok;
     ok = testChannelExtraction() && ok;
     ok = testGpuFailureIsRedoneOnTheCpu() && ok;
+    ok = testSongFolderOutsideTheAnsiCodePage() && ok;
+    ok = testMdxRunsPythonInUtf8Mode(separator) && ok;
 
     if (! ok)
     {
