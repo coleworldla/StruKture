@@ -3,6 +3,20 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.63.2
+
+Stems for songs with long names, or with a character Windows' code page does not have.
+
+- **Create stems failed after separating a song whose library folder has a long name** (a video title, often): the
+  temporary file StruKture writes beside each stem to match the song's sample rate passed Windows' 260-character
+  path limit, and the job ended with *could not create temporary normalized stem*. That file now adds 9 characters
+  to the stem's name instead of 47.
+- **Create stems failed at once for a title with a character outside Windows' code page**, a full-width colon `：`
+  for one: Demucs prints the folder it writes into, and Python wrote it in cp1252 and stopped with a
+  *UnicodeEncodeError*. Demucs and MDXNet now run in Python's UTF-8 mode.
+- GET LYRICS makes the stems first, so those songs got no lyrics either. Run **Create stems** or **GET LYRICS** again
+  after updating; nothing has to be renamed.
+
 ## 0.63.1
 
 TouchDesigner says when it waits for timecode StruKture does not send.

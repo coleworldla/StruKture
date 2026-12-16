@@ -30,6 +30,14 @@ String quote(const String& value) {
     return "\"" + value.replace("\"", "\\\"") + "\"";
 }
 
+// The separator prints the folders it writes into. On Windows Python writes a pipe in the ANSI code page (cp1252), so
+// a song folder with a character outside it (a full-width colon from a video title) ended the job with a
+// UnicodeEncodeError; in UTF-8 mode it prints any path.
+void addPythonUtf8Mode(StringArray& args) {
+    args.add("-X");
+    args.add("utf8");
+}
+
 String commandToken(const String& value) {
     const auto trimmed = value.trim();
     if (trimmed.isEmpty()) return {};
@@ -580,6 +588,7 @@ StringArray NativeStemSeparator::buildArguments(const String& pythonPath,
     }
     args.add(python);
 #endif
+    addPythonUtf8Mode(args);
     args.add("-m");
     args.add("demucs");
     args.add("-n");
@@ -629,6 +638,7 @@ StringArray NativeStemSeparator::buildMdxArguments(const String& pythonPath,
 #endif
     StringArray args;
     args.add(python);
+    addPythonUtf8Mode(args);
     args.add("-m");
     args.add("audio_separator.utils.cli");
     args.add(input.getFullPathName());
