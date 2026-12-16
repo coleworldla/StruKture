@@ -31,6 +31,7 @@ lightactJobStart	refused-when-held	writes into LightAct (PUBLISH)
 lightactJobStatus	read	status
 lightactJobCancel	local	stops a local job
 lightactOpenProject	refused-when-held	starts LightAct
+tdOpenProject	local	starts TouchDesigner with the show's .toe; nothing is sent to it, and a STANDBY's own TouchDesigner opens the show too
 notchLinkStart	two-way	TEST LIVE forced off while held
 notchLinkStop	two-way	TEST LIVE off
 notchLinkStatus	read	status
