@@ -228,6 +228,8 @@ export interface ParameterGroup {
   notchBinding?: { blockSha256: string; compositionGuid: string; propertyUniqueId: string };
   /** required before a colour group may export: four channels alone do not say RGBA */
   colorSemantics?: { space: string; alpha: 'straight' | 'premultiplied' };
+  /** the header shows its first three lanes as one COLOR STRIP [0.65.0] (engine/kfColor.ts) — view state; absent = off */
+  colorStrip?: boolean;
 }
 
 /** Three empty lanes per song: no name, no address — the user labels them for their rig. */

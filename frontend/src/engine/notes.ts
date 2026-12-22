@@ -1062,7 +1062,7 @@ function songSigText(o: { lanes: boolean; others: boolean; notesOn?: SigNote[] }
   return JSON.stringify({
     // (the cue list is sorted and numbered in place whenever the CUES panel draws it: order and number are no change)
     notes: E.notes, cues: [...E.cues].sort((a, b) => a.t - b.t).map(cueSigOf), sections: E.A?.sections ?? null,
-    paramGroups: E.paramGroups.map((g) => ({ ...g, collapsed: undefined })),
+    paramGroups: E.paramGroups.map((g) => ({ ...g, collapsed: undefined, colorStrip: undefined })),
     // (a KEYFRAMES group folded or opened is view, as a parameter is) [0.49.0]
     kfGroups: E.kfGroups.length ? E.kfGroups.map((g) => ({ ...g, collapsed: undefined })) : undefined,
     tempoMap: E.A?.tempoMap ?? null, totalBeats: E.A?.totalBeats ?? null,
@@ -1315,7 +1315,9 @@ function restoreSnapshot(s: Snapshot, o: { lanes: boolean; others: boolean }): b
     E.kfTracks = s.kfTracks;
     if (E.songId) songDataFor(E.songId).kfTracks = s.kfTracks;
     // parameter groups point at those lanes: they come back in the same step (a snapshot from before groups existed has none)
-    E.paramGroups = s.paramGroups ?? [];
+    // (a COLOR STRIP switched on or off since is view, no edit: it stays as it is) [0.65.0]
+    const strips = new Map(E.paramGroups.map((g) => [g.id, g.colorStrip]));
+    E.paramGroups = (s.paramGroups ?? []).map((g) => { if (!strips.has(g.id) || strips.get(g.id) === g.colorStrip) return g; const { colorStrip: _was, ...rest } = g; return strips.get(g.id) ? { ...rest, colorStrip: true } : rest; });
     if (E.songId) songDataFor(E.songId).paramGroups = E.paramGroups;
     // and the KEYFRAMES groups the lanes sit in [0.49.0] (a group shown alone that the step takes away lets go of it)
     E.kfGroups = s.kfGroups ?? [];

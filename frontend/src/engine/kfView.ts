@@ -93,9 +93,10 @@ export function setFollowHold(fn: (() => boolean) | null): void {
  * And a KEYFRAMES range being painted (kfUi.rangePaint, a Shift-drag on the band or the music strip) [0.25.0]: it takes no
  * step, but it maps the pointer through the live view too — a page turned under it paints a range the hand never
  * crossed, and a copy, a cut, a Delete or a paste under it acts on the range it is about to replace. Ctrl+Z lets go of it.
+ * And the color picker held (kfUi.color) [0.65.0]: its color, or its take, is judged when it lets go.
  */
 export function kfGestureHeld(): boolean {
-  return !!(kfUi.drag || kfUi.marquee || kfUi.stroke || kfUi.bend || kfUi.tangent || kfUi.boxDrag || kfUi.resize || kfUi.slider || kfUi.rangePaint);
+  return !!(kfUi.drag || kfUi.marquee || kfUi.stroke || kfUi.bend || kfUi.tangent || kfUi.boxDrag || kfUi.resize || kfUi.slider || kfUi.color || kfUi.rangePaint);
 }
 
 /**
@@ -103,7 +104,8 @@ export function kfGestureHeld(): boolean {
  * the panel's own holds, the right-click dialog, and the GENERATOR on screen with RANGE = VIEW (it reads the view at APPLY).
  */
 export function followHeld(): boolean {
-  if (kfGestureHeld()) return true;
+  // (a color being recorded maps nothing through the view: the page turns under it, so the user sees what they record)
+  if (kfGestureHeld() && !kfUi.color?.recording) return true;
   let held = false;
   try { held = !!holdFn?.(); } catch { held = true; }    // a hold that cannot answer holds: never turn the page under a gesture
   if (held) return true;

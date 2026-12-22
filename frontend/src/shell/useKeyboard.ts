@@ -1,6 +1,9 @@
 import { useEffect } from 'react';
 import { setLoopIn, setLoopOut, toggleLoop, togglePlay } from '@/engine/clock';
 import { toggleSnSnap, clearMultiSel, deleteNote, deleteNotes, discardLastUndo, pushUndo, setSnSolo, totalBeats, undoTop } from '@/engine/notes';
+import { hasStrip } from '@/engine/kfColor';
+import { keyColorHere } from '@/engine/kfColorHand';
+import { ownerOfTrack } from '@/engine/parameterGroups';
 import { addKeyAtPlayhead, bumpKeyframes, deleteKeys, findTrack, refreshKeyframes } from '@/engine/keyframes';
 import { showOnlyGroup } from '@/engine/kfGroupView';
 import { activeKfRange, expandLane, keySelResolved, kfSelectionChanged, kfUi, selectedKeys, selectKey, setKfRange } from '@/engine/drawKf';
@@ -543,6 +546,10 @@ export function useKeyboard() {
           const picked = findTrack(app.kfSel);
           const tr = kfActive ? picked || E.kfTracks[0] : app.kfSelAuto ? undefined : picked;
           if (!tr || heldBack(e, 'F')) break;
+          // a color shown as its strip alone, its lanes folded away [0.65.0]: F keys the whole color at the playhead —
+          // one key on the lane nobody can see would leave a half-keyed beat on the strip
+          const own = ownerOfTrack(tr.id)?.group;
+          if (own?.collapsed && hasStrip(own)) { keyColorHere(own.id, true); if (app.kfSel !== tr.id || app.kfSelAuto) app.setKfSel(tr.id); break; }
           // while playing, the beat that was HEARD when F went down (it matters with SNAP off), not the render position ahead of it
           const r = addKeyAtPlayhead(tr, handTimedPos(e.timeStamp), app.kfSnap);
           // (keyed in KEYFRAMES, the lane is the user's pick from now on — also when the load had selected it)

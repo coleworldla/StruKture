@@ -17,6 +17,7 @@ import { useApp, type KfMenuState } from '@/store/app';
 import { E, type KfPoint, type KfTrack } from '@/engine/state';
 import { SECCOLORS } from '@/engine/analysis';
 import { beatToSeconds, secondsToBeat } from '@/engine/tempoMap';
+import { canStrip, hasStrip, setColorStrip } from '@/engine/kfColor';
 import { addKeyAtPlayhead, bakeFromAnalysis, bumpKeyframes, clearKeys, clipInfo, copyKeys, deleteKeys, deleteTrack, duplicateLane, duplicateRunAt, findTrack, hasClipKeys, insertBeat, moveTrack, pasteKeysAt, rangeUnits, refreshKeyframes, setTrackHeight, snapKeyBeat, useKeyframes } from '@/engine/keyframes';
 import { alignValues, bendsAtStart, bendStartsFor, CUT_UNIT_BEATS, restoreBends, type BendStart, distributeKeys, insertKeyOnCurve, INTERP_MODES, invertValues, keepsOrder, keyMode, keysByTrack, modeForNewKey, modeTargetsFor, normalizeValues, quantizeKeys, reverseKeys, segmentStartsFor, segmentTau, setKeyBeat, setKeyValue, setSegmentModes, setTrackModes, thinKeys, thirdOnBeat } from '@/engine/kfEdit';
 import { splineSegments } from '@/engine/kfEase';
@@ -1100,6 +1101,10 @@ function ParameterBody({ m, groupId, close }: { m: KfMenuState; groupId: string;
       <Item icon={g.collapsed ? '▾' : '▸'} name={g.collapsed ? 'Open — edit its lanes' : 'Collapse — its lanes overlaid in one row'}
         title={g.collapsed ? 'Open the parameter so each of its lanes gets its own row to edit.' : 'Fold the parameter into one row with its lanes drawn over each other. Its keys are not changed.'}
         onClick={() => { patchGroup(g.id, { collapsed: !g.collapsed }, false); pruneKfSelection(); close(); }} />
+      {/* the COLOR STRIP [0.65.0], as the switch on its header */}
+      {canStrip(g) && <Item icon="▬" name={hasStrip(g) ? 'Color strip is on — show its lanes alone' : 'Color strip — show and key it as one color'} fg={hasStrip(g) ? '#ffc94d' : undefined}
+        title={hasStrip(g) ? 'Go back to the lanes alone. View only: every key stays as it is.' : 'Show the color it plays as a strip and key it with a color picker, its first three lanes read as red, green and blue. View only: no key changes.'}
+        onClick={() => { const on = !hasStrip(g); setColorStrip(g.id, on); if (on && !g.components.some((c) => c.scalarTrackId === useApp.getState().kfSel)) useApp.getState().setKfSel(g.components[0].scalarTrackId); pruneKfSelection(); close(); }} />}
       {g.kind === 'color' && <ColourRow key={g.id} g={g} />}
       <div className="kfm-sep" />
       {/* CHASE across the components: component 1 the source, each other one a step later (KfMovesBody, a parameter source) */}
