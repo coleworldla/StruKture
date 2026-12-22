@@ -997,9 +997,9 @@ export function resetMappingAddress(id: string): void {
  * else the first enabled destination (`byName` false — ROUTING shows that under the row, since a
  * route aimed at a name with no destination of its own lands somewhere else).
  */
-export function destFor(target: string): { host: string; port: number; name: string; byName: boolean } | null {
+export function destFor(target: string, all: readonly OscDest[] = useSettings.getState().set.dests): { host: string; port: number; name: string; byName: boolean } | null {
   // a host still being typed in Settings is not a destination yet (engine/oscHost.ts)
-  const dests = useSettings.getState().set.dests.filter((d) => d.on && isSendableHost(d.host));
+  const dests = all.filter((d) => d.on && isSendableHost(d.host));
   const byName = dests.find((d) => d.name.toLowerCase().includes(target.toLowerCase()) || target.toLowerCase().includes(d.name.toLowerCase().split(' ')[0]));
   const d = byName || dests[0];
   return d ? { host: d.host, port: Number(d.port) || 9000, name: d.name, byName: !!byName } : null;

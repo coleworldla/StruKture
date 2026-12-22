@@ -4,7 +4,7 @@
  * in once, PREPARE a working copy, TEST LIVE against the music, BAKE native keyframes into a copy and RENDER it with
  * the song's audio. The rules are in engine/notchBridge.ts, the actions in engine/notchStore.ts.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useKeyframes } from '@/engine/keyframes';
 import { E } from '@/engine/state';
 import { basename } from '@/persist/fs';
@@ -14,6 +14,11 @@ import {
   pickKey, pickNotchProject, prepareNotch, progressLine, renderNotch, renderPath, revealNotchOutput, saveNotchAsset, setNotchFilter, setNotchSettings, setPickedRange, startNotchLive, stopNotchLive, togglePicked, useNotch, workPath,
   type NotchAction, type NotchReport,
 } from '@/engine/notchStore';
+import { checkNotchOsc, exportNotchOsc, isThisComputer, notchIsHere, notchOscLanesKey, previewNotchOsc, setNotchOscLanes, useNotchOsc } from '@/engine/notchOscStore';
+import { useRouting } from '@/engine/routing';
+import { useProject } from '@/engine/projectStore';
+import { useSettings } from '@/settings/settings';
+import { useApp } from '@/store/app';
 import { useTransport } from '@/engine/clock';
 import { invoke, isNative } from '@/bridge/juce';
 import './notchBridge.css';
@@ -22,6 +27,7 @@ const run = (p: Promise<unknown>) => { void p.catch((e) => useNotch.setState({ e
 const UNLINK_HELP = 'In the baked copy, also unlink modifiers that drive a baked property (they could override the keys). Off: they stay linked and BAKE reports them.';
 const AUDIO_HELP = 'Add the song’s audio to the movie (a song that carries timecode on one side gives only its music side).';
 const ALPHA_HELP = 'Render with an alpha channel, for the codecs that carry one (a movie without alpha ignores it).';
+const LANES_HELP = 'KEYFRAMES lanes without an OSC route go to Notch too: the button gives each one that has keys, in every song of the set list, a route of its own in ROUTING, where you can switch it off or take it out. The number is how many there are now. Off: only the routes in ROUTING go, and the ones it made before stay there. The show keeps this switch.';
 const fmtSec = (s: number) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, '0')}`;
 
 export function NotchBridgeCaption() {
@@ -48,6 +54,44 @@ function StatusStrip() {
       <span className="nb-strip-live" data-help-title="The live link" data-help="TEST LIVE’s state: off; waiting for Notch (the StruKture Link node has not reported in the last 3 seconds — open the _WORK copy in Notch Builder and play it once); or what the node in Notch last reported: its composition, the lanes it applies, its frame rate and how far its playhead is from StruKture’s.">{l.text}</span>
       <span className="nb-strip-song" data-help-title="The song" data-help="The active song: its lanes, its tempo map and its length are what PREPARE, TEST LIVE, BAKE and RENDER use. Switch songs in the set list.">{song ? `♪ ${song.name}` : 'no song open'}</span>
       {!avail.ok && <span className="nb-warn">{avail.reason}</span>}
+    </div>
+  );
+}
+
+/** CREATE NOTCH PROJECT: the whole show's OSC as receivers in a Notch project — apart from the steps below, which animate a project you have. */
+function OscSection() {
+  const busy = useNotch((s) => s.busy);
+  const report = useNotch((s) => s.reports.osc);
+  const { rev, dfx } = useNotchOsc();
+  const routes = useRouting((s) => s.rev);
+  const path = useProject((s) => s.path);
+  const loading = useProject((s) => s.loading);
+  const songs = useApp((s) => s.songs);
+  const dests = useSettings((s) => s.set.dests);
+  const natOsc = useSettings((s) => s.set.natOsc);
+  const own = useSettings((s) => s.set.notchOsc);
+  const lanes = useKeyframes(notchOscLanesKey);           // not every key that moves: a lane's name, and its first key
+  useEffect(() => { void checkNotchOsc(); }, [path]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const p = useMemo(() => previewNotchOsc(), [rev, dfx, routes, path, loading, songs, dests, natOsc, own, lanes]);
+  const here = isThisComputer(p.host);
+  const label = p.project ? 'UPDATE NOTCH PROJECT' : 'CREATE NOTCH PROJECT';
+  return (
+    <div className="nb-sec">
+      <div className="nb-row">
+        <span className="nb-h">OSC → NOTCH</span>
+        <button className="nb-btn pink" disabled={!!busy || !!p.problem} onClick={() => run(exportNotchOsc())} data-help-title={label}
+          data-help={p.project
+            ? `Writes the show's OSC messages to the list beside ${basename(p.project)}. The project itself is never written: open in Notch it follows within seconds, closed it catches up when you open it. New messages get a receiver, a renamed one (a lane renamed in KEYFRAMES too) keeps its connections, and one no longer sent is marked “(not sent)”. Save it in Notch.`
+            : 'Makes a Notch project with one receiver for every OSC message of the show — named, addressed and on the right port — and a moving meter for each, in a folder “Notch OSC” beside the show. Routes that go to other apps get a copy to Notch, INT ones as a FLOAT 0 or 1: Notch reads an INT as 0. KEYFRAMES lanes without a route get one, while ALSO SEND … LANES is ticked. Open it in Notch Builder, stay there until the meters are all made, and save it once.'}
+          data-help-disabled={busy ? 'The NOTCH BRIDGE is busy with another step — wait for it, or CANCEL it.' : p.problem}>{label}</button>
+        <span className="nb-dim" data-help-title="The messages" data-help="How many OSC messages the project gets, where they go — your Notch destination in Settings › OSC & NETWORK; its port is the one Notch listens on — and how many routes the button copies to Notch in ROUTING, or changes from INT, which Notch reads as 0, to FLOAT. “Left out” counts the sources whose routes to Notch you took out of ROUTING: make one there to bring it back. MIDI and DMX routes and the transport commands are not part of it.">{p.messages} message{p.messages === 1 ? '' : 's'} → {here ? 'this computer, port ' : `${p.host}:`}{p.port || '?'}{p.copies ? ` · copies ${p.copies} route${p.copies === 1 ? '' : 's'} to Notch` : ''}{p.setToFloat ? ` · sets ${p.setToFloat} INT route${p.setToFloat === 1 ? '' : 's'} to FLOAT` : ''}{p.leftOut ? ` · ${p.leftOut} left out` : ''}</span>
+        <label className="nb-opt" data-help-title="ALSO SEND … LANES" data-help={LANES_HELP}><input type="checkbox" checked={p.sendLanes} disabled={!!busy} onChange={(e) => setNotchOscLanes(e.target.checked)} data-help-title="ALSO SEND … LANES" data-help={LANES_HELP} data-help-disabled="The NOTCH BRIDGE is busy with another step — wait for it, or CANCEL it." />{p.lanes ? ` also send ${p.lanes} lane${p.lanes === 1 ? '' : 's'}` : ' also send new lanes'}</label>
+        {!here && <button className="nb-btn" onClick={notchIsHere} data-help-title="THIS COMPUTER" data-help={`StruKture sends Notch's messages to ${p.host}, another computer. Press this when Notch runs here: it sets the Notch destination's address to 127.0.0.1 (Settings › OSC & NETWORK).`}>THIS COMPUTER</button>}
+        {p.project && <span className="nb-path" title={p.project}>{basename(p.project)}</span>}
+        {p.problem && <span className="nb-warn">{p.problem}</span>}
+      </div>
+      <Report r={report?.show === path ? report : undefined} />
     </div>
   );
 }
@@ -295,6 +339,7 @@ export function NotchBridgePanel() {
   return (
     <div className="nb-body">
       <StatusStrip />
+      <OscSection />
       <ProjectSection />
       <PropertiesSection />
       <BusyBar />

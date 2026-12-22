@@ -2,12 +2,12 @@
  * A song's id changes when its audio is relinked (Set list › Relink audio…) or when a project opens and migrates a
  * stored id to the file's fingerprint. The song's own engine data moves with renameSongData (or is built under the
  * new id by the load); everything else that names the song by id follows here, in one place for both paths. Saved
- * with the project: SONG routes (Mapping.songId) and the transport apps' per-song maps (songValues / songCues /
- * songAddr). Left behind, a SONG route belonged to no song in the set — ROUTING lists only the routes active for the
- * current song, so it vanished without a trace. For this session: the song's undo / redo steps, its LYRICS hint, its
- * AS lane capture, its LIGHTACT BRIDGE session (and whether EXPORT ALL skips it), and the TEMPO editor or TRANSFER
- * WORK dialog open on it. (On a project load the undo history is already cleared and the rest is the previous
- * project's, so there it is the saved ones that move.)
+ * with the project: SONG routes (Mapping.songId), the transport apps' per-song maps (songValues / songCues / songAddr)
+ * and what CREATE NOTCH PROJECT has sent (Settings.notchOsc). Left behind, a SONG route belonged to no song in the set —
+ * ROUTING lists only the routes active for the current song, so it vanished without a trace. For this session: the
+ * song's undo / redo steps, its LYRICS hint, its AS lane capture, its LIGHTACT BRIDGE session (and whether EXPORT ALL
+ * skips it), and the TEMPO editor or TRANSFER WORK dialog open on it. (On a project load the undo history is already
+ * cleared and the rest is the previous project's, so there it is the saved ones that move.)
  */
 import { setMappings, useRouting, type Mapping } from './routing';
 import { markProjectDirty } from './projectStore';
@@ -65,6 +65,12 @@ export function remapSongIds(ids: ReadonlyMap<string, string>): number {
   });
   if (appsChanged) {
     useSettings.setState((s) => ({ set: { ...s.set, transportApps: nextApps } }));
+    markProjectDirty('project');
+  }
+
+  const { notchOsc } = useSettings.getState().set, sent = remapKeys(notchOsc.sent, changed);
+  if (sent) {
+    useSettings.setState((s) => ({ set: { ...s.set, notchOsc: { ...notchOsc, sent } } }));
     markProjectDirty('project');
   }
 

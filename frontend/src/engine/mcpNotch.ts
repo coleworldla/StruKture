@@ -1,6 +1,6 @@
 /**
  * NOTCH BRIDGE over MCP [0.34.0]: a model does what the panel's buttons do — read a Notch project, CREATE LANES for
- * its properties, PREPARE, TEST LIVE, BAKE, RENDER — through the same store (notchStore.ts), so every call shows in
+ * its properties, PREPARE, TEST LIVE, BAKE, RENDER, CREATE NOTCH PROJECT — through the same stores (notchStore.ts, notchOscStore.ts), so every call shows in
  * the panel and in the LOG, and with FOLLOW THE MODEL the NOTCH BRIDGE panel opens on it. An output that exists is
  * replaced only with replace: true — ask the user first.
  */
@@ -88,6 +88,21 @@ export const NOTCH_TOOLS: McpTool[] = [
       }
       const r = st.createNotchLanes(want);
       return { created: r.created.map((c) => ({ id: c.id, name: c.name, firstKey: [0, c.value, 'linear'] })), skipped: r.skipped, notFound, hint: r.created.length ? 'set_keyframes { track: <name or id>, keys } animates a lane; notch_status shows the links' : undefined };
+    },
+  },
+  {
+    name: 'notch_export_osc',
+    description: 'CREATE NOTCH PROJECT: a Notch project with one receiver (an OSC Modifier, named, addressed and ranged) for every OSC message of the whole show, beside the saved project in "Notch OSC". Every OSC route that is on and goes to another app gets a copy aimed at Notch in ROUTING (one that is there already, on or off, is not made again: switch a copy off to leave it out), every KEYFRAMES lane that has keys and no OSC route, in every song of the set list, gets a route of its own to Notch (lanes: how many; lanes: false leaves them out), a source whose Notch route the user removed from ROUTING stays out (leftOut), an INT route goes to Notch as a FLOAT 0 or 1 because Notch reads an int32 as 0 (setToFloat: how many INT routes to Notch are changed), and the Notch destination in Settings › OSC & NETWORK is switched on; its port becomes the project\'s Receiver Port. The user opens the .dfx in Notch Builder, where its script makes the receivers and a meter for each (Notch must stay the window in front: a few hundred take about a minute), and saves it once. Run it again after the routes change: a .dfx that is there is the user\'s and is never written — the list beside it is, and the project takes new, renamed and re-ranged messages from it (a lane renamed in KEYFRAMES too), keeps every connection, and marks "(not sent)" what the show no longer sends. preview: true says what it would do and changes nothing — do that first and tell the user how many routes it adds and changes. Transport commands (Settings › TRANSPORT › Notch) are Notch\'s own and get no receiver; MIDI and DMX routes are not OSC.',
+    inputSchema: obj({ preview: bool('true: only count the messages and the routes it would add'), lanes: bool('false leaves out the KEYFRAMES lanes without a route, true sends them; the show keeps it, as ALSO SEND … LANES in the panel (on in a new show). Omit it to go by the switch') }),
+    run: async (a) => {
+      only(a, ['preview', 'lanes']);
+      if (a.lanes !== undefined && typeof a.lanes !== 'boolean') throw new Error('lanes must be true or false');
+      const st = await import('./notchOscStore'), lanes = a.lanes as boolean | undefined;
+      if (a.preview === true) { await st.checkNotchOsc(); const p = st.previewNotchOsc(lanes); return { ...p, preview: true, wouldCreateProject: !p.problem && !p.project }; }
+      if (lanes !== undefined) st.setNotchOscLanes(lanes);
+      const r = await st.exportNotchOsc();
+      if (!r.ok) throw new Error(r.error);
+      return { ...r.osc, report: r.lines };
     },
   },
   {
