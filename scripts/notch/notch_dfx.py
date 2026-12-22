@@ -279,10 +279,14 @@ class Dfx:
             block = self.xml[a:b]
             block = re.sub(r'(<Segment [^>]*\bend=")%d(")' % old_end, r"\g<1>%d\g<2>" % end_ticks, block, count=1)
             self.xml = self.xml[:a] + block + self.xml[b:]
-        # the Time group mirrors of the segment ("Node Time" = start,end; "Duration (Timecode)" = ticks)
-        self.xml = re.sub(r'(<PRP name="Node Time" [^>]*value="0,)%d(")' % old_end, r"\g<1>%d\g<2>" % end_ticks, self.xml)
-        self.xml = re.sub(r'(<PRP name="Duration \(Timecode\)" [^>]*value=")%d(")' % old_end, r"\g<1>%d\g<2>" % end_ticks, self.xml)
+        # the Time group mirrors of the segment ("Node Time" = start,end; "Duration (Timecode)" = ticks), in this
+        # composition only: another one may be as long as this one was
         self.parse()
+        l = self.layer(layer)
+        block = self.xml[l.start:l.end]
+        block = re.sub(r'(<PRP name="Node Time" [^>]*value="0,)%d(")' % old_end, r"\g<1>%d\g<2>" % end_ticks, block)
+        block = re.sub(r'(<PRP name="Duration \(Timecode\)" [^>]*value=")%d(")' % old_end, r"\g<1>%d\g<2>" % end_ticks, block)
+        self._splice(l.start, l.end, block)
         return report
 
     # ------------------------------------------------------------------ write

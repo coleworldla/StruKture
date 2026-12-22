@@ -1,9 +1,13 @@
 """stk_media with the stem-engine's own libraries (numpy, PyAV): frame checks and the audio mux, on synthetic media.
 Skipped where numpy / PyAV are missing (a bare Python); the app runs the helper with the stem-engine interpreter."""
+import os
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(HERE))
@@ -31,6 +35,79 @@ class RenderProgressTests(unittest.TestCase):
         # a range that starts later: absolute numbers when the last one is the range's end, else counted from its start
         self.assertEqual(p("Rendered refine 1 / 1 of frame 300 / 659. Total", 300, 659), 1)
         self.assertEqual(p("Rendered refine 1 / 1 of frame 4 / 359. Total", 300, 659), 5)
+
+
+@unittest.skipUnless(os.name == "nt", "NotchRenderNodeCLI is a Windows program")
+class RenderProcessTests(unittest.TestCase):
+    """render() around a stand-in for the CLI: a Python program that says nothing for a while, as a long pre-roll does."""
+
+    def run_silent(self, tmp, seconds, **kw):
+        """render() with a CLI that starts a child, prints one line and is then silent; the child's pid goes to a file."""
+        tmp = Path(tmp)
+        (tmp / "cli.py").write_text(
+            "import subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(%d)'])\n" % seconds +
+            "open(sys.argv[1], 'w').write(str(child.pid))\n"
+            "print('Loading document', flush=True)\n"
+            "time.sleep(%d)\n" % seconds, encoding="ascii")
+        real = subprocess.Popen
+
+        def popen(argv, **options):   # the CLI's own arguments (-document ...) mean nothing to the stand-in
+            return real([sys.executable, str(tmp / "cli.py"), str(tmp / "child.pid")] if argv[0] == "cli" else argv, **options)
+
+        t0 = time.monotonic()
+        with mock.patch.object(stk_media, "other_renders", return_value=0), mock.patch.object(stk_media.subprocess, "Popen", popen):
+            r = stk_media.render("cli", tmp / "a.dfx", "Layer", tmp / "out" / "a.mp4", 30, 0, 9, 64, 36, **kw)
+        return r, time.monotonic() - t0, int((tmp / "child.pid").read_text())
+
+    def alive(self, pid):
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True, stdin=subprocess.DEVNULL).stdout
+        return f'"{pid}"'.encode() in out
+
+    def test_cancel_ends_a_silent_cli_and_what_it_started(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            asked = time.monotonic() + 1.5
+            r, took, child = self.run_silent(tmp, 25, should_stop=lambda: time.monotonic() > asked)
+            self.assertTrue(r["cancelled"], r)
+            self.assertLess(took, 10)
+            self.assertFalse(self.alive(child), "the CLI's own child still runs")
+
+    def test_the_timeout_ends_a_silent_cli(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, took, _ = self.run_silent(tmp, 25, timeout=1.5)
+            self.assertFalse(r["cancelled"])
+            self.assertLess(took, 10)
+            self.assertTrue(any("too long" in e for e in r["errors"]), r["errors"])
+
+    def test_a_render_that_ends_by_itself_is_not_cancelled(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r, _, _ = self.run_silent(tmp, 1, should_stop=lambda: False)
+            self.assertFalse(r["cancelled"])
+            self.assertEqual((r["exit"], r["errors"]), (0, []))
+
+
+@unittest.skipUnless(os.name == "nt", "tasklist is Windows'")
+class OtherRendersTests(unittest.TestCase):
+    """tasklist answers in the console's own code page and the user's language."""
+
+    def tasklist(self, raw):
+        """other_renders() with a tasklist that prints these bytes: the decoding is subprocess's own"""
+        real = subprocess.run
+
+        def run(argv, **options):
+            self.assertEqual(argv[0], "tasklist")
+            return real([sys.executable, "-c", "import sys; sys.stdout.buffer.write(bytes.fromhex(sys.argv[1]))", raw.hex()], **options)
+
+        with mock.patch.object(stk_media.subprocess, "run", run):
+            return stk_media.other_renders()
+
+    def test_a_german_no_tasks_line_counts_none(self):
+        # u-umlaut is 0x81 in code page 850, a byte Windows-1252 does not have
+        self.assertEqual(self.tasklist("INFORMATION: Es werden keine Aufgaben mit den angegebenen Kriterien ausgef\u00fchrt.\r\n".encode("cp850")), 0)
+
+    def test_running_renders_are_counted(self):
+        row = b"NotchRenderNodeCLI.exe        4242 Console                    1    512.000 K\r\n"
+        self.assertEqual(self.tasklist(b"\r\n" + row + row), 2)
 
 
 @unittest.skipIf(av is None, "needs numpy and PyAV (the stem-engine Python)")

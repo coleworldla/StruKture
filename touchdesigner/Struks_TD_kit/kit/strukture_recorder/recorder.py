@@ -42,7 +42,7 @@ import time
 _results = collections.deque()          # (done, result, error) from gateway threads
 _rec = {'active': False}                # offline export in progress
 _bake = {'active': False}               # bake pass in progress
-_rt = {'active': False, 'token': None}  # realtime capture in progress
+_rt = {'active': False, 'token': 0}     # realtime capture in progress
 PROCS = {}                              # self-check report path -> Popen (module global: never saved)
 
 
@@ -69,7 +69,7 @@ def _status(msg):
 
 
 def _busy():
-    return _rec['active'] or _bake['active'] or _rt['active']
+    return _rec['active'] or _bake['active'] or bool(_bake.get('closing')) or _rt['active']
 
 
 def _in_thread(work, done, *args):
@@ -143,7 +143,11 @@ def Stop():
     if _rt['active']:
         _rt_stop(_rt['token'])
     if _bake['active']:
-        _bake['active'] = False
+        sampling = _bake['sampling']
+        _bake.update(active=False, sampling=False, closing=True)    # no Record until StruKture is as it was
+        if sampling:
+            _bake_close(_bake['loop'])
+        # else StruKture still owes an answer: _bake_playing or _bake_store closes when it comes
         _status('bake stopped')
 
 
@@ -249,36 +253,49 @@ def _realtime_start():
     aud.par.cuepointunit = 'seconds'
     aud.par.cuepoint = a
     aud.par.play = False
-    token = '%f' % time.time()
-    _rt.update(active=True, token=token, path=path, a=a, b=b, clock=link.par.Clock.eval(),
+    token = _rt['token'] + 1
+    _rt.update(active=True, recording=False, token=token, path=path, a=a, b=b, clock=link.par.Clock.eval(),
                n=int(math.ceil((b - a) * int(host.par.Fps) - 1e-9)))
     link.par.Clock = 'strukture'                        # lanes follow StruKture's playhead while it plays
     tool = _tool()
-    _in_thread(lambda: tool('transport', {'action': 'seek', 't': a}), _rt_seeked)
+    _in_thread(lambda: tool('transport', {'action': 'seek', 't': a}), lambda r, e: _rt_seeked(r, e, token))
     return _status('realtime: seeking StruKture to IN %.2f s' % a)
 
 
-def _rt_seeked(res, err):
+def _rt_current(token):
+    """False for an answer to a capture that was stopped, or to one before this."""
+    return _rt['active'] and token == _rt['token']
+
+
+def _rt_seeked(res, err, token):
+    if not _rt_current(token):
+        return
     if err is not None:
         return _rt_fail(err)
     host = _host()
     aud = host.op('song_audio')
     aud.par.cuepulse.pulse()
     aud.par.play = True
-    tool, tok = _tool(), _rt['token']
-    _in_thread(lambda: tool('transport', {'action': 'play'}), lambda r, e: _rt_playing(r, e, tok))
+    tool = _tool()
+    _in_thread(lambda: tool('transport', {'action': 'play'}), lambda r, e: _rt_playing(r, e, token))
 
 
 def _rt_playing(res, err, token):
+    if not _rt_current(token):
+        if not (_rt['active'] or _bake['active']):      # the play may have come after Stop's pause
+            tool = _tool()
+            _in_thread(lambda: tool('transport', {'action': 'pause'}), lambda r, e: None)
+        return
     if err is not None:
         return _rt_fail(err)
+    _rt['recording'] = True
     _host().op('writer').par.record = 1
     _later(_rt_stop, token, ms=(_rt['b'] - _rt['a']) * 1000.0)
     _status('realtime: recording %.2f s -> %s' % (_rt['b'] - _rt['a'], _rt['path']))
 
 
 def _rt_stop(token):
-    if not _rt['active'] or token != _rt['token']:
+    if not _rt_current(token):
         return                                          # a stale stop from an earlier capture
     host = _host()
     host.op('writer').par.record = 0
@@ -287,6 +304,9 @@ def _rt_stop(token):
     _link().par.Clock = _rt['clock']
     tool = _tool()
     _in_thread(lambda: tool('transport', {'action': 'pause'}), lambda r, e: None)
+    if not _rt['recording']:
+        _status('realtime capture stopped before it started: no movie')
+        return
     host.par.Lastfile = _rt['path']
     _status('realtime capture done -> %s (self-check running)' % _rt['path'])
     _selfcheck(_rt['path'], _rt['n'])
@@ -317,8 +337,12 @@ def _bake_start():
         wide = core.loop_extension(loop, b + post)
         if wide:
             tool('transport', {'action': 'loop', 'a': wide['a'], 'b': wide['b']})
-        tool('transport', {'action': 'seek', 't': max(0.0, a - pre)})
-        r = tool('transport', {'action': 'play'})
+        try:
+            tool('transport', {'action': 'seek', 't': max(0.0, a - pre)})
+            r = tool('transport', {'action': 'play'})
+        except Exception:
+            _loop_back(tool, loop if wide else None)
+            raise
         return {'kinds': kinds, 'loop': loop if wide else None, 'w0': time.perf_counter(),
                 'p0': float((r or {}).get('positionSec', max(0.0, a - pre)))}
 
@@ -328,7 +352,36 @@ def _bake_start():
     return _status('bake: StruKture plays %.2f .. %.2f s' % (a - pre, b + post))
 
 
+def _loop_back(tool, loop):
+    """On a gateway thread: the loop StruKture had before the bake widened it (None: it did not)."""
+    if loop:
+        tool('transport', {'action': 'loop', 'a': float(loop['a']), 'b': float(loop['b'])})
+
+
+def _bake_close(loop):
+    """After Stop: pause StruKture and put its loop back."""
+    tool = _tool()
+
+    def work():
+        try:
+            tool('transport', {'action': 'pause'})
+        finally:
+            _loop_back(tool, loop)
+
+    def done(res, err):
+        _bake['closing'] = False
+        if err is not None:
+            _status('bake stopped; StruKture did not answer, check its transport and loop: %s' % err)
+
+    _in_thread(work, done)
+
+
 def _bake_playing(res, err):
+    if not _bake['active']:                             # stopped while StruKture was starting
+        if err is None:
+            return _bake_close(res['loop'])
+        _bake['closing'] = False                        # it never started, and work() put the loop back
+        return
     if err is not None:
         _bake['active'] = False
         return _status('bake failed to start: %s' % err)
@@ -364,8 +417,7 @@ def _bake_finish():
     def work():
         r = tool('transport', {'action': 'pause'})
         drift = round((float(r['positionSec']) - (p0 + (time.perf_counter() - w0))) * 1000.0, 1)
-        if loop:
-            tool('transport', {'action': 'loop', 'a': float(loop['a']), 'b': float(loop['b'])})
+        _loop_back(tool, loop)
         an = (tool('get_analysis', {'curves': ['energy'], 'fps': 1}) or {}) if want_beats else {}
         return {'drift': drift, 'beats': an.get('beats') or [], 'downbeats': an.get('downbeats') or []}
 
@@ -373,6 +425,9 @@ def _bake_finish():
 
 
 def _bake_store(res, err):
+    if not _bake['active']:                             # stopped after the pass: StruKture is already paused
+        _bake['closing'] = False
+        return
     host, core, link = _host(), _core(), _link()
     fps = int(host.par.Fps)
     k0, n = core.frame_range(_bake['a'], _bake['b'], _bake['pre'], _bake['post'], fps)

@@ -201,6 +201,24 @@ class DfxTests(unittest.TestCase):
         with self.assertRaises(notch_bridge.JobError):
             notch_bridge.bake(str(self.src), "Comp", song, lanes, fps=30)
 
+    def test_extend_leaves_the_other_compositions_alone(self):
+        # each node repeats its length in its Time group: only the extended composition's may change
+        times = ('<GRP name="Time" expand="0">\n<PRP name="Node Time" propertyType="1" numChannels="2" value="0,180000">\n</PRP>\n'
+                 '<PRP name="Duration (Timecode)" propertyType="2" numChannels="1" value="180000">\n</PRP>\n</GRP>\n'
+                 '\t\t<GRP name="Attributes" expand="1">\n\t\t\t<PRP name="Background Colour"')
+        comp = MINI.replace('<GRP name="Attributes" expand="1">\n\t\t\t<PRP name="Background Colour"', times)
+        layer = comp[comp.index("<Layer "):comp.index("</Layer>") + len("</Layer>\n")]
+        other = layer.replace('name="Comp" guid="L1"', 'name="Other" guid="L2"').replace('guid="E', 'guid="F')
+        with zipfile.ZipFile(self.src, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("Demolition.script", comp.replace("</Scene>", other + "</Scene>").encode("latin-1"))
+        d = Dfx(self.src)
+        self.assertIn(other, d.xml)
+        d.extend("Comp", 240000)
+        self.assertIn(other, d.xml)
+        mine = d.xml[d.layer("Comp").start:d.layer("Comp").end]
+        self.assertIn('name="Node Time" propertyType="1" numChannels="2" value="0,240000"', mine)
+        self.assertIn('name="Duration (Timecode)" propertyType="2" numChannels="1" value="240000"', mine)
+
     def test_inspect_lists_nodes_properties_and_ranges(self):
         import notch_bridge
         rep = notch_bridge.inspect(str(self.src))
