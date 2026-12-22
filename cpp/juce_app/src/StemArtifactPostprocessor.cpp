@@ -1,4 +1,5 @@
 #include "StemArtifactPostprocessor.h"
+#include "AtomicFileWrite.h"
 
 #include "NativeHelperJobService.h"
 
@@ -337,15 +338,7 @@ StemNormalizationResult StemArtifactPostprocessor::normalizeSeparatedOutputs(
 bool StemArtifactPostprocessor::writeJsonAtomic(const File& file, const var& value)
 {
     file.getParentDirectory().createDirectory();
-    const auto temporary = file.getSiblingFile(file.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
-    if (! temporary.replaceWithText(JSON::toString(value, true) + "\n"))
-        return false;
-    if (! temporary.replaceFileIn(file))
-    {
-        temporary.deleteFile();
-        return false;
-    }
-    return true;
+    return strukture::fs::replaceFileWithText(file, JSON::toString(value, true) + "\n").wasOk();
 }
 
 bool StemArtifactPostprocessor::writePeakCache(const File& audioFile,
@@ -502,7 +495,7 @@ bool StemArtifactPostprocessor::renderComplement(const Array<File>& nonVocalStem
     if (appliedGain != nullptr)
         *appliedGain = gain;
     outputFile.getParentDirectory().createDirectory();
-    const auto temporary = outputFile.getSiblingFile(outputFile.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
+    const auto temporary = strukture::fs::temporaryBeside(outputFile);
     WavAudioFormat wav;
     std::unique_ptr<FileOutputStream> stream(temporary.createOutputStream());
     if (! stream || stream->failedToOpen())

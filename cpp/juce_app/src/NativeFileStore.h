@@ -24,7 +24,7 @@ public:
     // { ok, path, text } or { ok: false, error }
     static juce::var readText(const juce::String& path);
 
-    // Atomic write (tmp sibling + rename). With keepBackup the previous
+    // Atomic write (AtomicFileWrite.h). With keepBackup the previous
     // content survives as "<file>.bak" (rolling, one copy).
     // { ok, path, bytes, backup? } or { ok: false, error }
     static juce::var writeText(const juce::String& path, const juce::String& text, bool keepBackup);

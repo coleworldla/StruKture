@@ -37,6 +37,8 @@ NdiReceiver.cpp	input	-	receive only
 NdiReceiver.h	input	-	declarations
 NativeRealtimeAudioAnalyzer.cpp	input	-	capture
 NativeRealtimeAudioAnalyzer.h	input	-	declarations
+HostResolver.cpp	exempt	-	looks names up; its socket only starts Winsock
+net/NextConnection.h	exempt	-	accepts connections, sends nothing
 net/SocketIo.cpp	exempt	-	helpers
 net/SocketIo.h	exempt	-	helpers
 backup/BackupPeer.cpp	peer	-	its own sockets, never OscRouter

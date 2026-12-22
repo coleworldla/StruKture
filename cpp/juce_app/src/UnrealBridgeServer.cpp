@@ -20,6 +20,7 @@
 
 #include "UnrealBridgeServer.h"
 #include "net/NetCategory.h"
+#include "net/FnThread.h"
 #include "net/SocketIo.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -73,14 +74,7 @@ namespace {
     bool isNumber(const var& v) { return v.isInt() || v.isInt64() || v.isDouble(); }
     String quoted(const String& host, const String& address) { return "\"" + (host.isNotEmpty() ? host : address) + "\""; }
 
-    class FnThread : public juce::Thread {
-    public:
-        FnThread(const String& name, std::function<void(FnThread&)> body) : juce::Thread(name), fn(std::move(body)) {}
-        ~FnThread() override { signalThreadShouldExit(); waitForThreadToExit(3000); }
-        void run() override { fn(*this); }
-    private:
-        std::function<void(FnThread&)> fn;
-    };
+    using net::FnThread;
 
     /** an InputStream over a file that turns empty once `stop` says so (the hash is then discarded) */
     class CancellableInputStream : public juce::InputStream {
@@ -459,8 +453,7 @@ public:
         progressMono = now;
     }
     ~Connection() override {
-        signalThreadShouldExit();
-        waitForThreadToExit(3000);
+        stopThread(-1);   // as long as it takes (net/FnThread.h)
         if (socket != nullptr) socket->close();
     }
 

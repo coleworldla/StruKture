@@ -23,6 +23,7 @@ int main() {
         check(page.find("Content-Type: text/html") != std::string::npos, "GET / is HTML");
         check(page.find("STRUKTURE") != std::string::npos && page.find("/snapshot.json") != std::string::npos, "the page polls /snapshot.json");
         check(page.find("github.com/coleworldla/StruKture") != std::string::npos && page.find("AGPL-3.0") != std::string::npos, "the page links its source");
+        check(page.find("STRUKTURE \xC2\xB7 OSC OUT") != std::string::npos && page.find("\xC3\x82") == std::string::npos, "its text reads as written [0.64.0]");
         const auto empty = text(server.respond("GET /snapshot.json HTTP/1.1\r\n\r\n"));
         check(empty.find("application/json") != std::string::npos && empty.find("\r\n\r\n{}") != std::string::npos, "no snapshot yet = {}");
         server.publish("{\"routes\":[{\"address\":\"/x\"}]}");

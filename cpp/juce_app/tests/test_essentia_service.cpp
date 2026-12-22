@@ -255,6 +255,24 @@ int main() {
     }
     expect(status["state"].toString() == "cancelled" || status["state"].toString() == "done", "a cancelled job stops (" + status["state"].toString() + ")");
     expect(!static_cast<bool>(s.songStatus("ess-999")["ok"]), "an unknown job");
+
+    // a path as long as Windows allows (259) is written like any other [0.64.0]
+    auto deep = dir;
+    while (deep.getFullPathName().length() < 180) deep = deep.getChildFile(String::repeatedString("d", 30));
+    deep = deep.getChildFile(String::repeatedString("e", 259 - 14 - 1 - deep.getFullPathName().length()));
+    const auto longOut = deep.getChildFile("essentia.json");
+    auto* longJob = new DynamicObject();
+    longJob->setProperty("path", wav.getFullPathName());
+    longJob->setProperty("out", longOut.getFullPathName());
+    const auto id3 = s.songStart(var(longJob))["jobId"].toString();
+    for (int i = 0; i < 600; ++i) {
+        status = s.songStatus(id3);
+        if (status["state"].toString() != "running") break;
+        sleepMs(20);
+    }
+    expect(longOut.getFullPathName().length() == 259 && status["state"].toString() == "done" && longOut.existsAsFile()
+               && deep.getNumberOfChildFiles(File::findFiles) == 1,
+           "a path of 259 characters is written, nothing left beside it (" + status["state"].toString() + " " + status["error"].toString().substring(0, 20) + ")");
     dir.deleteRecursively();
 
     std::printf("%s (%d failure%s)\n", failures ? "FAILED" : "PASSED", failures, failures == 1 ? "" : "s");

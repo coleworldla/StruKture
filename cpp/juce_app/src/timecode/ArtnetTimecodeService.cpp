@@ -49,7 +49,7 @@ void ArtnetTimecodeService::configure(const Settings& settings,
 
     if (shouldRestart) {
         signalThreadShouldExit();
-        stopThread(800);
+        stopThread(-1);
         {
             std::lock_guard<std::mutex> lock(mutex);
             inputSocket.reset();
@@ -69,7 +69,7 @@ void ArtnetTimecodeService::stop() {
         std::lock_guard<std::mutex> lock(mutex);
         if (inputSocket) inputSocket->shutdown();
     }
-    stopThread(800);
+    stopThread(-1);
     std::lock_guard<std::mutex> lock(mutex);
     inputSocket.reset();
     runtime.inputState = "offline";
@@ -136,7 +136,16 @@ bool ArtnetTimecodeService::writePacketLocked(const std::vector<uint8_t>& packet
         return false;
     }
 
-    const int written = outputSocket.write(currentSettings.outputHost,
+    // on the engines' clock, with their lock held: never a socket call that looks a name up
+    String why;
+    const auto address = outputHosts.addressOf(currentSettings.outputHost, &why);
+    if (address.isEmpty()) {
+        runtime.outputState = "error";
+        runtime.outputError = "Art-Net output: " + why;
+        return false;
+    }
+
+    const int written = outputSocket.write(address,
                                            std::max(1, currentSettings.outputPort),
                                            packet.data(),
                                            static_cast<int>(packet.size()));

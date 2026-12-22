@@ -1,6 +1,7 @@
 // NativeFileStore.cpp — see header.
 
 #include "NativeFileStore.h"
+#include "AtomicFileWrite.h"
 #include "NativeHelperJobService.h"
 
 using namespace juce;
@@ -66,30 +67,15 @@ var NativeFileStore::writeText(const String& path, const String& text, bool keep
     if (f.isDirectory()) return fail("path is a folder", f.getFullPathName());
     if (! f.getParentDirectory().createDirectory()) return fail("cannot create the parent folder", f.getFullPathName());
 
-    const auto temporary = f.getSiblingFile(f.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
-    if (! temporary.replaceWithText(text))
-        return fail("write failed", f.getFullPathName());
-
-    String backup;
-    if (keepBackup && f.existsAsFile()) {
-        const auto bak = f.getSiblingFile(f.getFileName() + ".bak");
-        bak.deleteFile();
-        if (f.copyFileTo(bak)) backup = bak.getFullPathName();
-    }
-    if (! temporary.replaceFileIn(f)) {
-        // fall back to a plain move when the rename-over path fails (network shares)
-        f.deleteFile();
-        if (! temporary.moveFileTo(f)) {
-            temporary.deleteFile();
-            return fail("rename failed", f.getFullPathName());
-        }
-    }
+    File backup;
+    if (const auto written = replaceFileWithText(f, text, keepBackup ? &backup : nullptr); written.failed())
+        return fail("write failed: " + written.getErrorMessage(), f.getFullPathName());
     auto o = obj({
         {"path", var(f.getFullPathName())},
         {"bytes", var(static_cast<int64>(f.getSize()))},
         {"mtimeMs", var(mtimeMs(f))}
     });
-    if (backup.isNotEmpty()) o->setProperty("backup", var(backup));
+    if (backup != File()) o->setProperty("backup", var(backup.getFullPathName()));
     return ok(o);
 }
 
@@ -101,16 +87,8 @@ var NativeFileStore::writeBinary(const String& path, const String& base64) {
     const File f(path.trim());
     if (f.isDirectory()) return fail("path is a folder", f.getFullPathName());
     if (! f.getParentDirectory().createDirectory()) return fail("cannot create the parent folder", f.getFullPathName());
-    const auto temporary = f.getSiblingFile(f.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
-    if (! temporary.replaceWithData(decoded.getData(), decoded.getDataSize()))
-        return fail("write failed", f.getFullPathName());
-    if (! temporary.replaceFileIn(f)) {
-        f.deleteFile();
-        if (! temporary.moveFileTo(f)) {
-            temporary.deleteFile();
-            return fail("rename failed", f.getFullPathName());
-        }
-    }
+    if (const auto written = replaceFileWithData(f, decoded.getData(), decoded.getDataSize()); written.failed())
+        return fail("write failed: " + written.getErrorMessage(), f.getFullPathName());
     return ok(obj({
         {"path", var(f.getFullPathName())},
         {"bytes", var(static_cast<int64>(decoded.getDataSize()))},

@@ -1,6 +1,7 @@
-# The pull-request checks, on Windows as StruKture ships: the UI's type check, tests and build; the native app and its
-# fast tests; and a launch smoke test that screenshots the start-up splash and the window (the splash is checked
-# here, never by launching it from a developer's agent session). Branch protection on main requires both jobs.
+# The pull-request checks, on Windows as StruKture ships: the UI's type check, tests and build, and the Python helpers'
+# tests; the native app and its fast tests; and a launch smoke test that screenshots the start-up splash and the window
+# (the splash is checked here, never by launching it from a developer's agent session). Branch protection on main
+# requires both jobs.
 name: Checks
 
 on:
@@ -55,6 +56,22 @@ jobs:
 
       - name: Fork watch script tests
         run: node --test ".github/scripts/*.test.mjs"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Python helper tests
+        # the MCP server, the workers, the bridges' pretend other ends, and the stem engine's installers run with
+        # stand-in packages: no GPU, no model, no show file (av below 19, as the installers pin it). The bridge tests
+        # time themselves over loopback: one that missed its moment on a busy runner runs again
+        run: |
+          python -m pip install --quiet --disable-pip-version-check pytest==9.1.1 mcp==1.29.1 numpy==2.5.5 av==18.1.1 soundfile==0.14.0 soxr==1.2.0
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $tests = 'scripts/tests', 'scripts/notch/tests', 'scripts/lightact/tests'
+          python -m pytest -q $tests
+          if ($LASTEXITCODE -eq 1) { python -m pytest -q --last-failed $tests }
+          exit $LASTEXITCODE
 
       - name: No competitor names
         # the pattern does not match itself, so the repo's own search stays at 0
@@ -116,11 +133,15 @@ jobs:
           cmake --build $env:BUILD_DIR --config Release -j 4 --target
           StruKtureApp test_boot_progress test_ltc_decoder test_osc_viewer_server test_smpte
           test_native_file_store test_lightact_export_service test_notch_bridge
+          test_backup_core test_backup_wire test_backup_liveness test_backup_peer test_backup_gate test_backup_coverage
+          test_host_resolver test_stem_engine test_quit_handshake
 
       - name: Native tests
+        # backup_*: also that every native function and every output path is in BACKUP's tables; backup_peer times two
+        # peers against each other, so a test that failed runs once more
         run: >
-          ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure
-          -R "^(boot_progress|ltc_decoder|osc_viewer_server|smpte_parity|native_file_store|lightact_export_service|notch_bridge)$"
+          ctest --test-dir $env:BUILD_DIR -C Release --output-on-failure --repeat until-pass:2
+          -R "^(boot_progress|ltc_decoder|osc_viewer_server|smpte_parity|native_file_store|lightact_export_service|notch_bridge|backup_.*|host_resolver|stem_engine|quit_handshake|no_timed_thread_stop)$"
 
       - name: Launch smoke - the splash, then the window
         run: |

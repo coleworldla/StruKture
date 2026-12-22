@@ -1,6 +1,7 @@
 // ProjectPackageService.cpp - see the header: the page plans a package, this zips and unzips it.
 
 #include "ProjectPackageService.h"
+#include "AtomicFileWrite.h"
 
 namespace strukture::package {
 
@@ -29,9 +30,11 @@ private:
 struct PackEntry { String name; File src; String text; bool isText = false; int level = 0; };
 struct UnpackEntry { String name; File dst; };
 
-File stagedBeside(const File& target, const String& jobId)
+/** everything handed to `out` is on the disk: its last bytes wait in its buffer until now */
+bool flushed(FileOutputStream& out)
 {
-    return target.getSiblingFile("." + target.getFileName() + "." + jobId + ".tmp");
+    out.flush();
+    return ! out.getStatus().failed() && out.getFile().getSize() == out.getPosition();
 }
 
 } // namespace
@@ -148,7 +151,7 @@ var ProjectPackageService::createStart(const String& destPath, const var& entrie
     job.message = "writing " + dest.getFileName();
     job.worker = std::thread([&job, entries, dest, total]
     {
-        const auto tmp = stagedBeside(dest, job.id);
+        const auto tmp = strukture::fs::temporaryBeside(dest);
         String error;
         {
             ZipFile::Builder builder;
@@ -174,12 +177,10 @@ var ProjectPackageService::createStart(const String& destPath, const var& entrie
                 const bool ok = builder.writeToStream(out, &progress);
                 writing = false;
                 watcher.join();
-                file.flush();
-                if (! ok) error = job.cancelRequested.load() ? "cancelled" : "The package could not be written - is the disk full?";
+                if (! flushed(file) || ! ok) error = job.cancelRequested.load() ? "cancelled" : "The package could not be written - is the disk full?";
             }
         }
-        if (error.isEmpty() && dest.existsAsFile() && ! dest.deleteFile()) error = "Could not replace " + dest.getFullPathName();
-        if (error.isEmpty() && ! tmp.moveFileTo(dest)) error = "Could not name the finished package " + dest.getFileName();
+        if (error.isEmpty() && ! strukture::fs::putInPlace(tmp, dest)) error = (dest.existsAsFile() ? "Could not replace " : "Could not name the finished package ") + dest.getFullPathName();
         if (error.isNotEmpty()) tmp.deleteFile();
 
         const ScopedLock lock(job.lock);
@@ -250,7 +251,7 @@ var ProjectPackageService::extractStart(const String& packagePath, const var& ma
                 const auto* entry = zip.getEntry(indices[i]);
                 if (e.dst.exists()) { skipped.add(e.dst.getFullPathName()); done += entry->uncompressedSize; continue; }   // never overwritten
                 if (! e.dst.getParentDirectory().createDirectory()) { error = "Could not make the folder " + e.dst.getParentDirectory().getFullPathName(); break; }
-                const auto tmp = stagedBeside(e.dst, job.id);
+                const auto tmp = strukture::fs::temporaryBeside(e.dst);
                 tmp.deleteFile();
                 {
                     std::unique_ptr<InputStream> in(zip.createStreamForEntry(indices[i]));
@@ -266,7 +267,7 @@ var ProjectPackageService::extractStart(const String& packagePath, const var& ma
                         written += n; done += n;
                         job.progress = total > 0 ? (double) done / (double) total : 0.0;
                     }
-                    out.flush();
+                    if (! flushed(out) && error.isEmpty()) error = "Could not write " + e.dst.getFullPathName() + " - is the disk full?";
                     if (error.isEmpty() && written != entry->uncompressedSize) error = e.name + " is damaged in this package (" + String(written) + " of " + String(entry->uncompressedSize) + " bytes).";
                 }
                 if (error.isEmpty() && ! tmp.moveFileTo(e.dst)) error = "Could not name " + e.dst.getFullPathName();

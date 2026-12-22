@@ -130,12 +130,27 @@ String makeDiagnosticUserScript() {
   emit('user-script-ready', { userAgent: navigator.userAgent || '' });
   document.addEventListener('DOMContentLoaded', () => emit('dom-content-loaded', { title: document.title || '' }));
   window.addEventListener('load', () => emit('window-load', { title: document.title || '' }));
-  window.addEventListener('error', (event) => emit('js-error', {
-    message: String(event.message || ''),
-    source: String(event.filename || ''),
-    line: Number(event.lineno || 0),
-    column: Number(event.colno || 0)
-  }));
+  // an error while a panel draws can take the whole interface off the page: looked at once React is done with it
+  let looking = false;
+  const lookForInterface = (message) => {
+    if (looking || !window.__STRUKTURE_BOOT_READY__) return;
+    looking = true;
+    setTimeout(() => {
+      looking = false;
+      const root = document.getElementById('root');
+      if (root && !root.hasChildNodes()) emit('ui-gone', { message });
+    }, 250);
+  };
+  window.addEventListener('error', (event) => {
+    const message = String(event.message || '');
+    emit('js-error', {
+      message,
+      source: String(event.filename || ''),
+      line: Number(event.lineno || 0),
+      column: Number(event.colno || 0)
+    });
+    lookForInterface(message);
+  });
   window.addEventListener('unhandledrejection', (event) => {
     const reason = event.reason;
     const message = reason && (reason.stack || reason.message || String(reason)) || 'Unknown rejection';
@@ -856,6 +871,12 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
                 setWindowTitle(args.size() > 0 ? args[0].toString() : String());
                 done(var(true));
             })
+        // the window is closing [0.64.0]: appQuitAnswer(token, "working" | "clean" | "dirty", {name, error?}) (askPageToQuit)
+        .withNativeFunction("appQuitAnswer",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                done(var(true));
+                if (onQuitAnswer && args.size() > 1) onQuitAnswer(static_cast<int>(args[0]), args[1].toString(), args.size() > 2 ? args[2] : var());
+            })
         // View › the workspace tabs (presets + the user's saved layouts) and the active one — the page reports them
         .withNativeFunction("setWorkspaces",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
@@ -1386,6 +1407,12 @@ void MainComponent::emitNativeCommand(const String& command, var extra) {
     webView->emitEventIfBrowserIsVisible("strukture_native_command", var(payload));
 }
 
+void MainComponent::askPageToQuit(int token) {
+    auto* extra = new DynamicObject();
+    extra->setProperty("token", token);
+    emitNativeCommand("app.quit", var(extra));
+}
+
 void MainComponent::setWindowTitle(const String& title) {
     pageTitle = title;
     applyWindowTitle();
@@ -1523,8 +1550,27 @@ void MainComponent::handleFrontendDiagnostic(var payload) {
             appendDiagnostic("frontend layout notice (UI kept): " + message);
             return;
         }
-        appendDiagnostic("frontend " + type + ": " + message);
         if (boot != nullptr) {   // still starting: the splash names it, and a later step clears it
+            appendDiagnostic("frontend " + type + ": " + message);
+            boot->bootFailed(message, true);
+            return;
+        }
+        if (frontendBootReady) {
+            // the page is up: one handler failed and the rest runs on, the show with it. It is in the page's LOG and noted
+            // here; hiding the whole interface for it took the show from the operator [0.64.0]
+            noteFrontendError("frontend " + type + " (UI kept): " + message);
+            return;
+        }
+        appendDiagnostic("frontend " + type + ": " + message);
+        if (webView) webView->setVisible(false);
+        updateDiagnosticOverlay(true, "Frontend runtime error", message);
+        return;
+    }
+
+    if (type == "ui-gone") {   // an error took the interface off the page: nothing is left to look at, and Reload UI brings it back
+        const auto message = obj->getProperty("message").toString();
+        appendDiagnostic("frontend ui-gone: " + message);
+        if (boot != nullptr) {
             boot->bootFailed(message, true);
             return;
         }
@@ -1588,6 +1634,15 @@ void MainComponent::appendDiagnostic(const String& line) {
     while (diagnosticEntries.size() > 80)
         diagnosticEntries.pop_front();
     refreshDiagnosticText();
+}
+
+void MainComponent::noteFrontendError(const String& line) {
+    // an error in something that runs every frame comes back every frame
+    const auto now = Time::getMillisecondCounterHiRes();
+    if (frontendErrorNotedAtMs > 0.0 && now - frontendErrorNotedAtMs < 1000.0) { ++frontendErrorsLeftOut; return; }
+    frontendErrorNotedAtMs = now;
+    appendDiagnostic(line + (frontendErrorsLeftOut > 0 ? " (" + String(frontendErrorsLeftOut) + " more since the last line)" : String()));
+    frontendErrorsLeftOut = 0;
 }
 
 void MainComponent::updateDiagnosticOverlay(bool visible, const String& title, const String& status) {

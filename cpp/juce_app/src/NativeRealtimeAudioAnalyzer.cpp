@@ -3173,7 +3173,7 @@ void NativeRealtimeAudioAnalyzer::finishDatasetCapture()
     datasetThreadedWriter.reset();
     if (datasetWriterThread != nullptr)
     {
-        datasetWriterThread->stopThread(3000);
+        datasetWriterThread->stopThread(-1);
         datasetWriterThread.reset();
     }
 

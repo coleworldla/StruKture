@@ -37,6 +37,7 @@
 
 #include "ShotzBridgeServer.h"
 #include "net/NetCategory.h"
+#include "net/FnThread.h"
 #include "net/SocketIo.h"
 
 #include <algorithm>
@@ -115,14 +116,7 @@ namespace {
         return v != 0;
     }
 
-    class FnThread : public juce::Thread {
-    public:
-        FnThread(const String& name, std::function<void(FnThread&)> body) : juce::Thread(name), fn(std::move(body)) {}
-        ~FnThread() override { signalThreadShouldExit(); waitForThreadToExit(3000); }
-        void run() override { fn(*this); }
-    private:
-        std::function<void(FnThread&)> fn;
-    };
+    using net::FnThread;
 
     /** what a SHOTZ hello says (pairing and heartbeat); fake, feed are read from the pairing hellos only */
     struct HelloInfo {
@@ -509,8 +503,7 @@ public:
         lastInbound = now;
     }
     ~Connection() override {
-        signalThreadShouldExit();
-        waitForThreadToExit(3000);
+        stopThread(-1);   // as long as it takes (net/FnThread.h)
         if (socket != nullptr) socket->close();
     }
 

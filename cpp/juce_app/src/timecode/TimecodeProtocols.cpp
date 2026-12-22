@@ -21,7 +21,7 @@ TimecodeParts timecodePartsForFrame(int64_t frame, SmpteRate rate) {
     // the middle of the frame, so the label never rounds into a neighbour
     const auto tc = secToTC((static_cast<double>(std::max<int64_t>(0, frame)) + 0.5) / trueFps(rate), rate);
     if (tc.size() >= 11) {
-        parts.hours = std::atoi(tc.substr(0, 2).c_str());
+        parts.hours = std::atoi(tc.substr(0, 2).c_str()) % 24;   // past midnight it is 00 again, as in the LTC
         parts.minutes = std::atoi(tc.substr(3, 2).c_str());
         parts.seconds = std::atoi(tc.substr(6, 2).c_str());
         parts.frames = std::atoi(tc.substr(9, 2).c_str());
@@ -64,7 +64,7 @@ SmpteRate smpteRateFromMtcCode(uint8_t code) {
 }
 
 std::array<uint8_t, 8> encodeMtcQuarterFrameData(const TimecodeParts& parts) {
-    const uint8_t hh = static_cast<uint8_t>(std::clamp(parts.hours, 0, 23));
+    const uint8_t hh = static_cast<uint8_t>(std::max(0, parts.hours) % 24);
     const uint8_t mm = static_cast<uint8_t>(std::clamp(parts.minutes, 0, 59));
     const uint8_t ss = static_cast<uint8_t>(std::clamp(parts.seconds, 0, 59));
     const uint8_t ff = static_cast<uint8_t>(std::clamp(parts.frames, 0, 99));
@@ -207,7 +207,7 @@ std::vector<uint8_t> encodeArtNetTimeCode(const TimecodeParts& parts) {
     packet.push_back(static_cast<uint8_t>(std::clamp(parts.frames, 0, 99)));
     packet.push_back(static_cast<uint8_t>(std::clamp(parts.seconds, 0, 59)));
     packet.push_back(static_cast<uint8_t>(std::clamp(parts.minutes, 0, 59)));
-    packet.push_back(static_cast<uint8_t>(std::clamp(parts.hours, 0, 23)));
+    packet.push_back(static_cast<uint8_t>(std::max(0, parts.hours) % 24));
     packet.push_back(artNetTimeCodeType(parts.rate));
     return packet;
 }

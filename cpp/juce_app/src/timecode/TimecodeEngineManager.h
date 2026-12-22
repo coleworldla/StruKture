@@ -115,6 +115,8 @@ public:
     void flushRuntimeForTest(double atMs, bool sendOutputs);
     /** a timer tick at `atMs` (outputs due at their cadence, not forced) */
     void tickForTest(double atMs);
+    /** the snapshot as it reads at `atMs` (a test on made-up time) */
+    juce::var snapshotForTest(double atMs);
     MtcTimecodeService* mtcForTest() { return mtcService.get(); }
 
 private:
@@ -192,6 +194,11 @@ private:
         bool hasReportedInputSeconds = false;
         double inputSeconds = 0.0;
         double reportedInputSeconds = 0.0;
+        /** when the source first reported the value it reports now, and when a repeat of it first counted as a stop (0: none) */
+        double reportedSinceMs = 0.0;
+        double heldSinceMs = 0.0;
+        /** the source repeats one frame (its transport stopped under HOLD): the clock stands on it, locked or not [0.64.0] */
+        bool inputStanding = false;
         double vu01 = 0.0;
         Outputs outputs;
         juce::String sourceState = "offline";
@@ -210,6 +217,8 @@ private:
     static bool boolProperty(const juce::DynamicObject& obj, const juce::Identifier& id, bool fallback);
     static juce::String stringProperty(const juce::DynamicObject& obj, const juce::Identifier& id, const juce::String& fallback);
     static juce::String sourceRuntimeState(const Engine& engine);
+    /** the clock runs: a generator that plays, an input that is locked and not standing on a held frame */
+    static bool clockRuns(const Engine& engine);
     static OutputRuntime& outputRuntimeForKey(Engine& engine, const juce::String& key);
     static const OutputRuntime& outputRuntimeForKey(const Engine& engine, const juce::String& key);
 
@@ -235,6 +244,8 @@ private:
     void applyProtocolSettingsObject(const juce::var& settings);
     void configureServicesLocked();
     void updateRuntimeLocked(double atMs, bool sendOutputs, bool forceOutputs);
+    /** heldAfterMs: a value repeated for longer than this is a stopped source, and the clock stands on `heldSeconds`
+     *  (0: never - the source says itself whether it runs) [0.64.0] */
     void updateInputSourceLocked(Engine& engine,
                                  const juce::String& state,
                                  const juce::String& error,
@@ -243,6 +254,8 @@ private:
                                  double inputSeconds,
                                  bool hasFreshFrame,
                                  bool inputAdvancing,
+                                 double heldAfterMs,
+                                 double heldSeconds,
                                  double atMs);
     void sendOutputIfDueLocked(Engine& engine,
                                const juce::String& key,

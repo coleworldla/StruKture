@@ -2,6 +2,7 @@
 // plain C exports are used (GetProcAddress by symbol), so no SDK header or import library is needed.
 
 #include "NdiReceiver.h"
+#include "net/NextConnection.h"
 
 #include <juce_events/juce_events.h>
 
@@ -74,7 +75,7 @@ struct NdiReceiver::Runtime {
             tried.add(candidate);
         }
         if (path.isEmpty()) {
-            error = "NDI runtime not found (Processing.NDI.Lib) — install NDI Tools or the NDI Runtime from ndi.video; looked in: " + tried.joinIntoString(" · ");
+            error = String::fromUTF8("NDI runtime not found (Processing.NDI.Lib) \xE2\x80\x94 install NDI Tools or the NDI Runtime from ndi.video; looked in: ") + tried.joinIntoString(String::fromUTF8(" \xC2\xB7 "));
             return false;
         }
         if (! bind(initialize, "NDIlib_initialize") || ! bind(destroy, "NDIlib_destroy") || ! bind(versionFn, "NDIlib_version")
@@ -140,7 +141,7 @@ bool NdiReceiver::loadRuntime() {
 class NdiReceiver::Server : public Thread {
 public:
     explicit Server(NdiReceiver& r) : Thread("StruKture NDI frames"), owner(r) {}
-    ~Server() override { close(); stopThread(3000); }
+    ~Server() override { close(); stopThread(-1); }
 
     bool open() {
         if (! socket.createListener(0, "127.0.0.1")) return false;   // loopback only, any free port
@@ -152,8 +153,8 @@ public:
 
     void run() override {
         while (! threadShouldExit()) {
-            std::unique_ptr<StreamingSocket> c(socket.waitForNextConnection());
-            if (c == nullptr) { if (threadShouldExit()) break; Thread::sleep(50); continue; }
+            auto c = strukture::net::nextConnection(socket);
+            if (c == nullptr) continue;
             // one short-lived thread per request: /frame.jpg?after=N may wait up to a second for the
             // next frame, and the page's status poll and the MCP tools must not queue behind it
             std::shared_ptr<StreamingSocket> conn(c.release());
@@ -192,16 +193,16 @@ namespace {
         return httpBytes(status, contentType, bytes, strlen(bytes));
     }
     const char* kViewerPage =
-        "<!doctype html><html><head><meta charset=\"utf-8\"><title>StruKture · NDI</title>"
+        "<!doctype html><html><head><meta charset=\"utf-8\"><title>StruKture \xC2\xB7 NDI</title>"
         "<style>body{margin:0;background:#000;color:#8a90a0;font:12px ui-monospace,Consolas,monospace;display:grid;place-items:center;height:100vh}"
         "img{max-width:100vw;max-height:94vh;display:block}#s{position:fixed;left:8px;bottom:6px}</style></head>"
-        "<body><img id=\"f\" alt=\"\"><div id=\"s\">waiting for a frame…</div><script>"
+        "<body><img id=\"f\" alt=\"\"><div id=\"s\">waiting for a frame\xE2\x80\xA6</div><script>"
         "const f=document.getElementById('f'),s=document.getElementById('s');let n=0;"
         "let url=null;(async()=>{for(;;){try{const r=await fetch('/frame.jpg?after='+n,{cache:'no-store'});"
         "if(r.status===200){n=Number(r.headers.get('X-Frame-Seq')||n+1);const b=await r.blob();const u=URL.createObjectURL(b);f.src=u;if(url)URL.revokeObjectURL(url);url=u;}"
         "else await new Promise(k=>setTimeout(k,100));}catch(e){await new Promise(k=>setTimeout(k,300));}}})();"
         "setInterval(async()=>{try{const j=await (await fetch('/status.json')).json();"
-        "s.textContent=(j.wanted||'no source')+' · '+(j.receiving?j.sourceWidth+'×'+j.sourceHeight+' · '+j.fps.toFixed(1)+' → '+j.fpsOut.toFixed(1)+' fps':'not receiving')+' · frame '+j.frameSeq;}catch(e){}},500);"
+        "s.textContent=(j.wanted||'no source')+' \xC2\xB7 '+(j.receiving?j.sourceWidth+'\xC3\x97'+j.sourceHeight+' \xC2\xB7 '+j.fps.toFixed(1)+' \xE2\x86\x92 '+j.fpsOut.toFixed(1)+' fps':'not receiving')+' \xC2\xB7 frame '+j.frameSeq;}catch(e){}},500);"
         "</script></body></html>";
 }
 
@@ -224,7 +225,7 @@ MemoryBlock NdiReceiver::respond(const String& requestHead) const {
     if (method != "GET" && method != "HEAD")
         return httpText("405 Method Not Allowed", "text/plain; charset=utf-8", "GET only");
     if (path == "/" || path == "/index.html")
-        return httpText("200 OK", "text/html; charset=utf-8", String(kViewerPage));
+        return httpText("200 OK", "text/html; charset=utf-8", String::fromUTF8(kViewerPage));
     if (path == "/status.json")
         return httpText("200 OK", "application/json; charset=utf-8", juce::JSON::toString(statusVar(), true));
     if (path == "/frame.jpg") {
@@ -236,7 +237,7 @@ MemoryBlock NdiReceiver::respond(const String& requestHead) const {
             return httpBytes("204 No Content", "image/jpeg", nullptr, 0, "X-Frame-Seq: " + String(seq) + "\r\n");
         return httpBytes("200 OK", "image/jpeg", j->getData(), j->getSize(), "X-Frame-Seq: " + String(seq) + "\r\n");
     }
-    return httpText("404 Not Found", "text/plain; charset=utf-8", "not here — try /, /frame.jpg or /status.json");
+    return httpText("404 Not Found", "text/plain; charset=utf-8", String::fromUTF8("not here \xE2\x80\x94 try /, /frame.jpg or /status.json"));
 }
 
 void NdiReceiver::serve(StreamingSocket& connection) {
@@ -296,7 +297,7 @@ bool NdiReceiver::start() {
 void NdiReceiver::stop() {
     if (! started) return;
     signalThreadShouldExit();
-    stopThread(4000);
+    stopThread(-1);   // every NDI call in its loop has a timeout
     dropPending();
     destroyActive();
     if (finder != nullptr) { rt->findDestroy(finder); finder = nullptr; }

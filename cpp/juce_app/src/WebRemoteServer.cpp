@@ -1,6 +1,7 @@
 // WebRemoteServer.cpp - see the header.
 
 #include "WebRemoteServer.h"
+#include "net/NextConnection.h"
 
 #include "UnrealBridgeWire.h"
 #include "net/SocketIo.h"
@@ -233,7 +234,7 @@ bool hostAllowed(const String& hostHeader, const String& localIp) {
 class WebRemoteServer::Listener : public Thread {
 public:
     Listener(WebRemoteServer& s, String addr) : Thread("StruKture WEB REMOTE"), server(s), address(std::move(addr)) {}
-    ~Listener() override { close(); stopThread(3000); }
+    ~Listener() override { close(); stopThread(-1); }
 
     bool open(int port) { return socket.createListener(port, address); }
     int boundPort() const { return socket.getBoundPort(); }
@@ -241,12 +242,8 @@ public:
 
     void run() override {
         while (! threadShouldExit()) {
-            std::shared_ptr<StreamingSocket> c(socket.waitForNextConnection());
-            if (c == nullptr) {
-                if (threadShouldExit()) break;
-                Thread::sleep(50);
-                continue;
-            }
+            std::shared_ptr<StreamingSocket> c(strukture::net::nextConnection(socket));
+            if (c == nullptr) continue;
             const auto peer = c->getHostName();
             bool take = false;
             {

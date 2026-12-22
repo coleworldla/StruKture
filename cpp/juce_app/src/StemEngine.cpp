@@ -3,6 +3,8 @@
 using namespace juce;
 
 namespace {
+/** text written as UTF-8: a plain literal is read byte by byte, and a middle dot comes out as two characters [0.64.0] */
+String T(const char* utf8) { return String::fromUTF8(utf8); }
 constexpr int kMaxLogLines = 400;
 
 DynamicObject::Ptr obj(std::initializer_list<std::pair<Identifier, var>> props) {
@@ -12,14 +14,23 @@ DynamicObject::Ptr obj(std::initializer_list<std::pair<Identifier, var>> props) 
 }
 } // namespace
 
-StemEngine::StemEngine() : Thread("StruKture stem engine") {}
+StemEngine::StemEngine(const File& engineRoot) : Thread("StruKture stem engine"), ownRoot(engineRoot) {}
 
 StemEngine::~StemEngine() {
+    signalThreadShouldExit();   // first: a cancelled install is checked, one that ends with the app is not
+   #if JUCE_WINDOWS
+    {
+        // pip exchanging a package is left to finish, or to put the old one back: it does either without StruKture
+        const ScopedLock sl(lock);
+        if (process != nullptr && exchanging) process->leaveChildren();
+    }
+   #endif
     cancel();
-    stopThread(4000);
+    stopThread(-1);   // its loop asks stopped() every 60 ms
 }
 
 File StemEngine::root() const {
+    if (ownRoot != File()) return ownRoot;
 #if JUCE_WINDOWS
     return File::getSpecialLocation(File::windowsLocalAppData).getChildFile("StruKture").getChildFile("stem-engine");
 #else
@@ -100,6 +111,7 @@ void StemEngine::probeLyrics() {
     var models { Array<var>() };
     if (helpers.getChildFile("strukture_lyrics_probe.py").existsAsFile()) {
         const int code = runCommand(lyricsProbeCommand(), last);
+        if (stopped()) return;   // what the last check found stands
         if (code == 0) {
             // the probe prints exactly one JSON object; take the last line that parses
             StringArray lines;
@@ -131,7 +143,8 @@ void StemEngine::probeEarshot() {
     if (! probeScript.existsAsFile() || ! pythonPath().existsAsFile()) { setEarshot("missing", "not installed"); return; }
     String last;
     const int code = runCommand({ pythonPath().getFullPathName(), probeScript.getFullPathName(), "--probe" }, last);
-    if (code != 0) { setEarshot("error", "probe failed · " + last); return; }
+    if (stopped()) return;
+    if (code != 0) { setEarshot("error", T("probe failed \xC2\xB7 ") + last); return; }
     StringArray lines;
     { const ScopedLock sl(lock); lines = logLines; }
     for (int i = lines.size() - 1; i >= 0; --i) {
@@ -143,7 +156,7 @@ void StemEngine::probeEarshot() {
         if (installed.isVoid() || installed.toString().isEmpty())
             setEarshot("missing", "not installed");
         else if (! static_cast<bool>(o->getProperty("models")))
-            setEarshot("missing", "earshot " + installed.toString() + " · its models are not downloaded");
+            setEarshot("missing", "earshot " + installed.toString() + T(" \xC2\xB7 its models are not downloaded"));
         else
             setEarshot("ready", "earshot " + installed.toString());
         return;
@@ -186,9 +199,19 @@ void StemEngine::appendLog(const String& text) {
         double p = 0.0;
         String st;
         if (parseProgressLine(t.trimStart(), p, st)) { progress01 = p; stage = st; continue; }
-        logLines.add(t);
+        notePip(t.trimStart());
+        if (! t.startsWith("::swap ")) logLines.add(t);
     }
     while (logLines.size() > kMaxLogLines) logLines.remove(0);
+}
+
+void StemEngine::notePip(const String& line) {
+    if (process == nullptr) return;
+    if (line == "::swap begin") swapping = true;
+    else if (line.startsWith("Installing collected packages:")) exchanging = true;
+    else if (line == "::swap end") swapping = exchanging = false;
+    else if (! swapping && (line.startsWith("Successfully installed") || line.startsWith("ERROR:"))) exchanging = false;
+    if (! exchanging && stopped()) process->kill();   // the cancel that waited for it
 }
 
 bool StemEngine::parseStemsProbeLine(const String& line, String& device, String& gpu, String& cudaBuild, String& note) {
@@ -225,8 +248,11 @@ bool StemEngine::startCheck(const File& helpersDir) {
         pendingKind = "check";
         pendingCommand = checkCommand();
         logLines.clear();
+        cancelRequested = false;
+        stateBefore = state;
+        messageBefore = message;
     }
-    setState("checking", "verifying the stem engine…");
+    setState("checking", T("verifying the stem engine\xE2\x80\xA6"));
     startThread();
     return true;
 }
@@ -248,18 +274,19 @@ bool StemEngine::startInstall(const File& helpersDir) {
         pendingKind = "install";
         pendingCommand = cmd;
         logLines.clear();
+        cancelRequested = false;
         progress01 = 0.0;
         stage = String();
     }
     root().getParentDirectory().createDirectory();
-    setState("installing", "installing Python packages (about 300 MB, or about 3 GB with PyTorch for an NVIDIA GPU)…");
+    setState("installing", T("installing Python packages (about 300 MB, or about 3 GB with PyTorch for an NVIDIA GPU)\xE2\x80\xA6"));
     startThread();
     return true;
 }
 
 bool StemEngine::startEarshotInstall(const File& helpersDir) {
     if (isThreadRunning()) return false;
-    if (! pythonPath().existsAsFile()) { setEarshot("error", "install the stem engine first (Settings › MODELS)"); return true; }
+    if (! pythonPath().existsAsFile()) { setEarshot("error", T("install the stem engine first (Settings \xE2\x80\xBA MODELS)")); return true; }
 #if JUCE_WINDOWS
     const auto script = helpersDir.getChildFile("install_earshot.ps1");
     if (! script.existsAsFile()) { setEarshot("error", "installer script missing: " + script.getFullPathName()); return true; }
@@ -275,62 +302,71 @@ bool StemEngine::startEarshotInstall(const File& helpersDir) {
         pendingKind = "earshot";
         pendingCommand = cmd;
         logLines.clear();
+        cancelRequested = false;
         progress01 = 0.0;
         stage = String();
     }
-    setEarshot("installing", "installing earshot (about 300 MB of packages and 1.1 GB of models)…");
+    setEarshot("installing", T("installing earshot (about 300 MB of packages and 1.1 GB of models)\xE2\x80\xA6"));
     startThread();
     return true;
 }
 
 bool StemEngine::cancel() {
-    std::unique_ptr<ChildProcess> p;
-    {
-        const ScopedLock sl(lock);
-        p = std::move(process);
-    }
-    if (p != nullptr && p->isRunning()) { p->kill(); signalThreadShouldExit(); return true; }
-    return false;
+    const ScopedLock sl(lock);
+    if (! isThreadRunning()) return false;
+    cancelRequested = true;
+    if (process == nullptr) return true;
+    if (! exchanging) process->kill();
+    else stage = "cancelling: pip finishes the package it is exchanging";
+    return true;
 }
 
 int StemEngine::runCommand(const StringArray& command, String& lastLine) {
-    auto p = std::make_unique<ChildProcess>();
-    if (! p->start(command, ChildProcess::wantStdOut | ChildProcess::wantStdErr)) {
-        lastLine = "could not start: " + command.joinIntoString(" ");
-        appendLog(lastLine);
-        return -1;
-    }
+    if (stopped()) return -2;
+    // outside the lock: a virus scanner can hold the start of a new program for seconds, and the page asks for status() meanwhile
+    auto starting = std::make_unique<strukture::HelperProcess>();
+    const bool runs = starting->start(command);
+    strukture::HelperProcess* program = nullptr;
     {
         const ScopedLock sl(lock);
-        process = std::move(p);
+        if (runs && stopped()) { starting->kill(); return -2; }   // cancelled as it started
+        if (! runs) {
+            lastLine = "could not start: " + command.joinIntoString(" ");
+            appendLog(lastLine);
+            return -1;
+        }
+        process = std::move(starting);
+        exchanging = swapping = false;
+        program = process.get();
     }
     char buf[4096];
-    String carry;
+    MemoryOutputStream carry;   // a line's bytes until its end: a character may come in two reads
     for (;;) {
-        ChildProcess* cp = nullptr;
-        { const ScopedLock sl(lock); cp = process.get(); }
-        if (cp == nullptr) return -2;
-        const int n = cp->readProcessOutput(buf, sizeof(buf));
+        const bool running = program->isRunning();   // asked before the read, so its last words are read too
+        const int n = program->readProcessOutput(buf, sizeof(buf));
         if (n > 0) {
-            carry += String::fromUTF8(buf, n);
-            const int nl = carry.lastIndexOfChar('\n');
-            if (nl >= 0) {
-                appendLog(carry.substring(0, nl + 1));
-                carry = carry.substring(nl + 1);
+            int from = 0;
+            for (int i = 0; i < n; ++i) {
+                if (buf[i] != '\n') continue;
+                carry.write(buf + from, static_cast<size_t>(i - from));
+                appendLog(carry.toUTF8());
+                carry.reset();
+                from = i + 1;
             }
-        } else if (! cp->isRunning()) {
+            carry.write(buf + from, static_cast<size_t>(n - from));
+        } else if (! running) {
             break;
         } else {
-            if (threadShouldExit()) { cp->kill(); return -2; }
-            wait(120);
+            wait(60);
         }
     }
-    if (carry.trim().isNotEmpty()) appendLog(carry);
+    appendLog(carry.toUTF8());
     int code = 0;
     {
         const ScopedLock sl(lock);
-        code = process != nullptr ? static_cast<int>(process->getExitCode()) : -2;
+        code = stopped() ? -2 : static_cast<int>(program->getExitCode());
         process.reset();
+        exchanging = swapping = false;
         for (int i = logLines.size() - 1; i >= 0; --i) { if (logLines[i].isNotEmpty()) { lastLine = logLines[i]; break; } }
     }
     return code;
@@ -350,24 +386,42 @@ void StemEngine::run() {
         const int code = runCommand(cmd, last);
         // cancelled: what is installed now is not known (pip may have stopped part way) — "unknown" keeps a working earshot
         // listening, and the next check probes it again
-        if (threadShouldExit()) { setEarshot("unknown", "install cancelled · RE-CHECK ENGINE to see what is installed"); return; }
+        if (stopped()) { setEarshot("unknown", T("install cancelled \xC2\xB7 RE-CHECK ENGINE to see what is installed")); return; }
         const String failed = last;
         probeEarshot();
-        if (code != 0) setEarshot("error", "install failed · " + failed);
+        if (code != 0) setEarshot("error", T("install failed \xC2\xB7 ") + failed);
         { const ScopedLock sl(lock); progress01 = 1.0; stage = code == 0 ? "ready" : "failed"; }
         return;
     }
     if (kind == "install") {
         appendLog("== StruKture stem engine install ==");
         const int code = runCommand(cmd, last);
-        if (threadShouldExit()) { setState("missing", "install cancelled"); return; }
-        if (code != 0) { setState("error", "install failed · " + last); return; }
-        if (! pythonPath().existsAsFile()) { setState("error", "install finished but no Python environment was created"); return; }
-        setState("checking", "verifying the stem engine…");
+        if (threadShouldExit()) return;
+        const bool cancelled = cancelRequested.exchange(false);
+        if (! cancelled && code != 0) { setState("error", T("install failed \xC2\xB7 ") + last); return; }
+        if (! pythonPath().existsAsFile()) {
+            if (cancelled) setState("missing", "install cancelled");
+            else setState("error", "install finished but no Python environment was created");
+            return;
+        }
+        if (cancelled) {
+            // what was there before may still work: ask it, as after an install
+            appendLog("install cancelled");
+            kind = "check";
+            const ScopedLock sl(lock);
+            stateBefore = "idle";
+            messageBefore = "install cancelled";
+        }
+        setState("checking", T("verifying the stem engine\xE2\x80\xA6"));
         cmd = checkCommand();
     }
     const int code = runCommand(cmd, last);
-    if (threadShouldExit()) { setState("missing", "check cancelled"); return; }
+    if (stopped()) {
+        const ScopedLock sl(lock);
+        state = stateBefore;
+        message = state == "ready" ? messageBefore : T("check cancelled \xC2\xB7 RE-CHECK ENGINE to see what is installed");
+        return;
+    }
     if (code == 0 && last.startsWith("demucs ")) {
         {
             const ScopedLock sl(lock);
@@ -384,6 +438,6 @@ void StemEngine::run() {
         { const ScopedLock sl(lock); progress01 = 1.0; stage = "ready"; }
         setState("ready", last);
     } else {
-        setState(kind == "install" ? "error" : "missing", code == 0 ? "unexpected engine output" : ("python import failed · " + last));
+        setState(kind == "install" ? "error" : "missing", code == 0 ? "unexpected engine output" : (T("python import failed \xC2\xB7 ") + last));
     }
 }

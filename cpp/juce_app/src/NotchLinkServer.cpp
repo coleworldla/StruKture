@@ -1,4 +1,5 @@
 #include "NotchLinkServer.h"
+#include "net/NextConnection.h"
 
 #include <chrono>
 #include <cmath>
@@ -56,7 +57,7 @@ namespace {
 class NotchLinkServer::Listener : public Thread {
 public:
     explicit Listener(NotchLinkServer& o) : Thread("StruKture Notch link"), owner(o) {}
-    ~Listener() override { close(); stopThread(3000); }
+    ~Listener() override { close(); stopThread(-1); }
 
     bool open(int port) {
         if (! socket.createListener(port, "127.0.0.1")) return false;    // loopback only
@@ -68,8 +69,8 @@ public:
 
     void run() override {
         while (! threadShouldExit()) {
-            std::unique_ptr<StreamingSocket> c(socket.waitForNextConnection());
-            if (c == nullptr) { if (threadShouldExit()) break; Thread::sleep(20); continue; }
+            auto c = strukture::net::nextConnection(socket);
+            if (c == nullptr) continue;
             // one short-lived thread per request: Notch's synchronous transport read (while paused) must never queue
             // behind a slow lanes answer
             std::shared_ptr<StreamingSocket> conn(c.release());

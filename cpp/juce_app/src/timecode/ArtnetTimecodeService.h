@@ -1,5 +1,6 @@
 #pragma once
 
+#include "HostResolver.h"
 #include "timecode/TimecodeProtocols.h"
 
 #include <juce_core/juce_core.h>
@@ -71,6 +72,7 @@ private:
     Settings currentSettings;
     std::unique_ptr<juce::DatagramSocket> inputSocket;
     juce::DatagramSocket outputSocket { true };
+    HostResolver outputHosts;
     bool inputRequired = false;
     bool outputRequired = false;
     Status runtime;

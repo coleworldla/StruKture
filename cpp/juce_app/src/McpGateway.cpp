@@ -58,8 +58,7 @@ public:
           fd(s != nullptr ? s->getRawSocketHandle() : -1), gateway(g), socket(std::move(s)) {}
 
     ~Client() override {
-        signalThreadShouldExit();
-        waitForThreadToExit(3000);
+        stopThread(-1);   // as long as it takes (net/FnThread.h)
         if (socket != nullptr) socket->close();
     }
 
@@ -177,7 +176,7 @@ public:
 class McpGateway::Listener : public Thread {
 public:
     Listener(McpGateway& g, int port) : Thread("StruKture MCP listener"), gateway(g), wantPort(port) {}
-    ~Listener() override { close(); stopThread(3000); }
+    ~Listener() override { close(); stopThread(-1); }
 
     bool open() {
         if (! socket.createListener(wantPort, "127.0.0.1")) return false;

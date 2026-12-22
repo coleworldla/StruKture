@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #include "EssentiaService.h"
 
+#include "AtomicFileWrite.h"
 #include "AudioFormatSupport.h"
 
 #include <algorithm>
@@ -478,12 +479,11 @@ var EssentiaService::songStart(const var& options)
         }
         const auto json = songJson(r, s, in.getFullPathName(), tag, channel);
         out.getParentDirectory().createDirectory();
-        const File tmp = out.getSiblingFile(out.getFileName() + ".part");
-        const bool written = tmp.replaceWithText(json, false, false, "\n") && tmp.moveFileTo(out);
+        const auto written = strukture::fs::replaceFileWithText(out, json, nullptr, "\n");
         std::lock_guard<std::mutex> l(j->m);
-        if (! written)
+        if (written.failed())
         {
-            j->error = "could not write " + out.getFullPathName();
+            j->error = "could not write " + out.getFullPathName() + ": " + written.getErrorMessage();
             j->state = 2;
             return;
         }

@@ -16,7 +16,7 @@ FileSaver::FileSaver(PathLookup pathLookup, Fetch fetcher)
 FileSaver::~FileSaver() {
     signalThreadShouldExit();
     wake.signal();
-    stopThread(4000);
+    stopThread(-1);   // a fetch asks for its stop with every packet, and a player that is gone times out
 }
 
 String FileSaver::safeName(const String& name) {

@@ -121,6 +121,7 @@ pickSaveFile	local	dialog
 setCurrentProject	local	this computer's state
 getCurrentProject	read	this computer's state
 setWindowTitle	local	the window (BACKUP adds its STANDBY prefix natively)
+appQuitAnswer	local	the window is closing: this page's answer
 setWorkspaces	local	the menu
 appInfo	read	the version
 machineLoad	read	this computer's CPU
