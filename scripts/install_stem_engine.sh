@@ -20,11 +20,21 @@ fi
 echo "python: $PY"
 echo "::progress 2 Python found"
 VPY="$ROOT/bin/python3"
-if [ ! -x "$VPY" ]; then
-  echo "::progress 4 creating the Python environment"
-  echo "creating virtual environment..."
-  mkdir -p "$(dirname "$ROOT")"
-  "$PY" -m venv "$ROOT" || { echo "ERROR: could not create the virtual environment"; exit 3; }
+# an install cut short leaves a python without pip: that environment is repaired in place, never cleared - the
+# downloaded models live in this folder too
+environment_works() { [ -x "$VPY" ] && "$VPY" -m pip --version >/dev/null 2>&1; }
+if ! environment_works; then
+  if [ -x "$VPY" ]; then
+    echo "::progress 4 repairing the Python environment"
+    echo "the Python environment is incomplete - repairing it, the downloaded models stay..."
+    "$VPY" -m ensurepip --upgrade --default-pip >/dev/null 2>&1
+  else
+    echo "::progress 4 creating the Python environment"
+    echo "creating virtual environment..."
+    mkdir -p "$(dirname "$ROOT")"
+  fi
+  environment_works || "$PY" -m venv "$ROOT"
+  environment_works || { echo "ERROR: could not create the virtual environment"; exit 3; }
 fi
 echo "::progress 7 upgrading pip"
 echo "upgrading pip..."
@@ -50,6 +60,9 @@ if "$VPY" -m pip install faster-whisper 'av<19' huggingface_hub 'mcp<2' --disabl
   MODELS="$ROOT/models"
   mkdir -p "$MODELS"
   HELPERS="$(cd "$(dirname "$0")" && pwd)"
+  # the programs below take their paths as arguments: written into the program, an apostrophe in a folder's name
+  # would end the Python string. The worker verifies a model by its tree hash, against the sidecar HASH writes.
+  HASH="import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path(sys.argv[2])); Path(sys.argv[2] + '.sha256').write_text(h + '\n'); print('model hash', h[:12])"
   # small for every machine (CPU); base kept as the light fallback; large-v3 needs a CUDA GPU, which macOS builds lack
   for spec in "Systran/faster-whisper-base faster-whisper-base 150MB" "Systran/faster-whisper-small faster-whisper-small 480MB" "Systran/faster-distil-whisper-large-v3 faster-whisper-distil-large-v3 1.5GB"; do
     set -- $spec
@@ -58,8 +71,8 @@ if "$VPY" -m pip install faster-whisper 'av<19' huggingface_hub 'mcp<2' --disabl
     case "$NAME" in faster-whisper-base) PCT=64;; faster-whisper-small) PCT=68;; faster-whisper-distil-large-v3) PCT=74;; faster-whisper-large-v3) PCT=80;; *) PCT=88;; esac
     echo "::progress $PCT downloading the $NAME model ($SIZE)"
     echo "downloading the $NAME model (about $SIZE)..."
-    if "$VPY" -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='$REPO', local_dir='$MODEL'); print('lyrics model ready')"; then
-      "$VPY" -c "import sys; sys.path.insert(0, '$HELPERS'); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path('$MODEL')); Path('$MODEL.sha256').write_text(h + '\n'); print('lyrics model hash', h[:12])" || echo "WARNING: could not hash the $NAME model"
+    if "$VPY" -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2]); print('lyrics model ready')" "$REPO" "$MODEL"; then
+      "$VPY" -c "$HASH" "$HELPERS" "$MODEL" || echo "WARNING: could not hash the $NAME model"
     else
       echo "WARNING: $NAME download failed; re-run INSTALL STEM ENGINE with network access"
     fi
@@ -69,10 +82,8 @@ if "$VPY" -m pip install faster-whisper 'av<19' huggingface_hub 'mcp<2' --disabl
   if [ -f "$ALIGNER/model.pth" ] && [ -f "$ALIGNER.sha256" ]; then echo "aligner model already installed"; else
     echo "::progress 94 downloading the aligner model (360 MB)"
     echo "downloading the aligner model (about 360 MB)..."
-    if "$VPY" -c "import torch, shutil; from pathlib import Path; from torchaudio.pipelines import WAV2VEC2_ASR_BASE_960H as B; B.get_model(); hub = Path(torch.hub.get_dir()) / 'checkpoints'; src = next(hub.glob('wav2vec2_fairseq_base_ls960_asr_ls960*.pth')); d = Path('$ALIGNER'); d.mkdir(parents=True, exist_ok=True); shutil.copy2(src, d / 'model.pth'); (d / 'labels.txt').write_text('
-'.join(B.get_labels()), encoding='utf-8'); print('aligner ready')"; then
-      "$VPY" -c "import sys; sys.path.insert(0, '$HELPERS'); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path('$ALIGNER')); Path('$ALIGNER.sha256').write_text(h + '
-'); print('aligner hash', h[:12])" || echo "WARNING: could not hash the aligner model"
+    if "$VPY" -c "import sys, torch, shutil; from pathlib import Path; from torchaudio.pipelines import WAV2VEC2_ASR_BASE_960H as B; B.get_model(); hub = Path(torch.hub.get_dir()) / 'checkpoints'; src = next(hub.glob('wav2vec2_fairseq_base_ls960_asr_ls960*.pth')); d = Path(sys.argv[1]); d.mkdir(parents=True, exist_ok=True); shutil.copy2(src, d / 'model.pth'); (d / 'labels.txt').write_text('\n'.join(B.get_labels()), encoding='utf-8'); print('aligner ready')" "$ALIGNER"; then
+      "$VPY" -c "$HASH" "$HELPERS" "$ALIGNER" || echo "WARNING: could not hash the aligner model"
     else
       echo "WARNING: aligner download failed; pasted lyrics keep the transcript-matched timing"
     fi

@@ -4,9 +4,15 @@ Run: ``python -m pytest scripts/tests/test_release_scripts.py -q``
 """
 from __future__ import annotations
 
+import os
+import re
+import subprocess
 from pathlib import Path
 
+import pytest
+
 SCRIPTS = Path(__file__).resolve().parents[1]
+ISS = SCRIPTS.parent / "installer" / "windows" / "StruKture.iss"
 
 
 def logical_lines(text: str) -> list[str]:
@@ -68,8 +74,6 @@ def test_powershell_code_is_ascii():
 
 def test_release_appends_live_show_notice():
     """Every release's notes end with the live-show notice, read from its one copy, docs/LIVE_SHOW_NOTICE.md [0.62.0]."""
-    import re
-
     lines = logical_lines((SCRIPTS / "release.ps1").read_text(encoding="utf-8"))
     reads = [l for l in lines if "LIVE_SHOW_NOTICE.md" in code_part(l)]
     assert any(r"docs\LIVE_SHOW_NOTICE.md" in l for l in reads), reads
@@ -80,3 +84,49 @@ def test_release_appends_live_show_notice():
     assert append and last_body < append[0] < dry_run, (last_body, append, dry_run)
     notice = (SCRIPTS.parent / "docs" / "LIVE_SHOW_NOTICE.md").read_text(encoding="utf-8")
     assert notice.startswith("**Use at your own risk.** StruKture is free software")
+
+
+def test_package_windows_stops_when_a_program_fails():
+    """A PowerShell script runs on after a program that failed: every one is followed by a look at its exit code."""
+    lines = [l.strip() for l in logical_lines((SCRIPTS / "package-windows.ps1").read_text(encoding="utf-8")) if code_part(l).strip()]
+    runs = [i for i, l in enumerate(lines) if l.startswith("& $")]
+    assert len(runs) == 7, [lines[i] for i in runs]
+    for i in runs:
+        assert re.match(r"if \(\$LASTEXITCODE -ne 0\) \{ throw ", lines[i + 1]), lines[i]
+
+
+def section(name: str) -> list[str]:
+    """The entries of one section of StruKture.iss, comments left out."""
+    text = ISS.read_text(encoding="utf-8")
+    body = re.search(rf"^\[{name}\]\n(.*?)(?=^\[|\Z)", text, re.M | re.S)
+    assert body, name
+    return [l for l in body[1].splitlines() if l.strip() and not l.startswith(";")]
+
+
+def test_an_upgrade_clears_the_old_ui_and_nothing_a_user_could_own():
+    """Vite names each asset by its hash, so without this every version's bundle stays in the folder."""
+    names = [re.search(r'Name: "([^"]*)"', l)[1] for l in section("InstallDelete")]
+    assert names == [r"{app}\{#OldAppExe}", r"{app}\{#OldAppExe}.WebView2", r"{app}\Helpers\unreal\StruKtureLink", r"{app}\UI\assets"]
+
+
+def test_an_upgrade_adds_no_second_firewall_rule():
+    adds = [l for l in section("Run") if "advfirewall firewall add rule" in l]
+    assert len(adds) == 1 and adds[0].endswith("Check: IsAdminInstallMode and FirewallRuleMissing"), adds
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Inno Setup is a Windows program")
+def test_the_installer_script_compiles(tmp_path):
+    """Inno's own compiler over StruKture.iss with stand-in files and no output (/O-): a check, no installer is made."""
+    places = [Path(os.environ.get(v, "")) / sub for v, sub in (("ProgramFiles(x86)", "Inno Setup 6"), ("LOCALAPPDATA", "Programs/Inno Setup 6"))]
+    places.append(Path.home() / "AppData/Local/Programs/Inno Setup 6")   # a test run with an empty LOCALAPPDATA
+    iscc = next((p / "ISCC.exe" for p in places if (p / "ISCC.exe").is_file()), None)
+    if iscc is None:
+        pytest.skip("Inno Setup 6 is not installed")
+    release = tmp_path / "Release"
+    for name in ("StruKture.exe", "Helpers/a.py", "UI/index.html", "UI/assets/index-1.js"):
+        (release / name).parent.mkdir(parents=True, exist_ok=True)
+        (release / name).write_bytes(b"stand-in")
+    done = subprocess.run([str(iscc), "/O-", "/Qp", "/DAppVersion=0.0.0", f"/DSourceDir={release}", f"/DOutputDir={tmp_path / 'out'}", str(ISS)],
+                          stdin=subprocess.DEVNULL, capture_output=True, timeout=120, creationflags=subprocess.CREATE_NO_WINDOW)
+    assert done.returncode == 0, (done.stdout + done.stderr).decode("utf-8", "replace")
+    assert not list(tmp_path.rglob("*Setup*.exe"))

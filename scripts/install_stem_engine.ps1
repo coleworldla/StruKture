@@ -28,8 +28,11 @@ function Test-PythonVersion([string]$exe) {
     } catch { return $false }
 }
 
-function Find-Python {
-    foreach ($ver in @('3.12', '3.11', '3.10')) {
+# $First: the version an existing environment was made with - its packages load in no other
+function Find-Python([string]$First) {
+    $versions = @('3.12', '3.11', '3.10')
+    if ($versions -contains $First) { $versions = @($First) + @($versions | Where-Object { $_ -ne $First }) }
+    foreach ($ver in $versions) {
         try {
             $p = & py "-$ver" -c "import sys; print(sys.executable)" 2>$null
             if ($LASTEXITCODE -eq 0 -and $p -and (Test-Path $p.Trim())) { return $p.Trim() }
@@ -39,7 +42,7 @@ function Find-Python {
         $cmd = Get-Command $name -ErrorAction SilentlyContinue
         if ($cmd -and (Test-PythonVersion $cmd.Source)) { return $cmd.Source }
     }
-    foreach ($ver in @('312', '311', '310')) {
+    foreach ($ver in $versions.Replace('.', '')) {
         foreach ($base in @("$env:LOCALAPPDATA\Programs\Python\Python$ver", "$env:ProgramFiles\Python$ver")) {
             $exe = Join-Path $base 'python.exe'
             if ((Test-Path $exe) -and (Test-PythonVersion $exe)) { return $exe }
@@ -51,16 +54,17 @@ function Find-Python {
 # The PyTorch build the stems run on: the newest CUDA build this NVIDIA card and its driver can use, else the CPU
 # build. The driver's CUDA version caps the build; the card's compute capability picks the builds with kernels for
 # it (RTX 50 needs CUDA 12.8 or newer, CUDA 13 dropped cards older than Turing). The GPU test after the model
-# download has the last word.
+# download has the last word. Reason: the sentence Settings shows beside CPU (Save-StemsNote); '' when there is no
+# NVIDIA card or the CPU was asked for - nothing to explain.
 function Select-TorchBuild {
     $cpu = @{ Tag = 'cpu'; Cuda = ''; Gpu = ''; Reason = '' }
-    if ($Device -eq 'cpu') { $cpu.Reason = 'CPU chosen with -Device cpu'; return $cpu }
+    if ($Device -eq 'cpu') { return $cpu }
     $smi = (Get-Command nvidia-smi.exe -ErrorAction SilentlyContinue).Source
     # older drivers keep it outside PATH
     if (-not $smi) { $smi = Join-Path $env:ProgramFiles 'NVIDIA Corporation\NVSMI\nvidia-smi.exe'; if (-not (Test-Path $smi)) { $smi = $null } }
-    if (-not $smi) { $cpu.Reason = 'no NVIDIA GPU'; return $cpu }
+    if (-not $smi) { return $cpu }
     $query = @(& $smi --query-gpu=name,compute_cap --format=csv,noheader 2>$null)
-    if ($LASTEXITCODE -ne 0 -or $query.Count -eq 0 -or -not $query[0]) { $cpu.Reason = 'nvidia-smi did not answer'; return $cpu }
+    if ($LASTEXITCODE -ne 0 -or $query.Count -eq 0 -or -not $query[0]) { $cpu.Reason = 'the NVIDIA driver did not answer - update or reinstall it, then REINSTALL STEM ENGINE'; return $cpu }
     # with two cards, CUDA's first device (the one the stems use) is the fastest: build for the newest card
     $cap = 0
     foreach ($line in $query) {
@@ -70,8 +74,9 @@ function Select-TorchBuild {
         try { $c = [int][math]::Round([double]::Parse($parts[1].Trim(), [Globalization.CultureInfo]::InvariantCulture) * 10) } catch {}
         if (-not $cpu.Gpu -or $c -gt $cap) { $cap = [math]::Max($cap, $c); $cpu.Gpu = $parts[0].Trim() }
     }
-    $version = [regex]::Match(((& $smi 2>$null) -join "`n"), 'CUDA Version:\s*(\d+)\.(\d+)')
-    if (-not $version.Success -or $cap -eq 0) { $cpu.Reason = "$($cpu.Gpu) did not report its CUDA version"; return $cpu }
+    # "CUDA Version: 12.8"; from the 6xx drivers "CUDA UMD Version: 13.5"
+    $version = [regex]::Match(((& $smi 2>$null) -join "`n"), 'CUDA (?:UMD )?Version:\s*(\d+)\.(\d+)')
+    if (-not $version.Success -or $cap -eq 0) { $cpu.Reason = "$($cpu.Gpu) did not report its CUDA version - update the NVIDIA driver, then REINSTALL STEM ENGINE"; return $cpu }
     $driver = [int]$version.Groups[1].Value * 10 + [int]$version.Groups[2].Value
     # tag, the CUDA it needs from the driver (x10) and as PyTorch names it, lowest and highest compute capability (x10)
     $builds = @(
@@ -84,10 +89,9 @@ function Select-TorchBuild {
             return @{ Tag = $b[0]; Cuda = $b[2]; Gpu = $cpu.Gpu; Reason = '' }
         }
     }
-    $compute = ([double]$cap / 10).ToString('0.0', [Globalization.CultureInfo]::InvariantCulture)
     $driverCuda = "$($version.Groups[1].Value).$($version.Groups[2].Value)"
-    if ($cap -lt 50) { $cpu.Reason = "$($cpu.Gpu) (compute $compute) is older than PyTorch's CUDA builds support" }
-    else { $cpu.Reason = "$($cpu.Gpu) (compute $compute) needs a newer NVIDIA driver than this one (CUDA $driverCuda) - update it, then REINSTALL STEM ENGINE" }
+    if ($cap -lt 50) { $cpu.Reason = "$($cpu.Gpu) is too old for PyTorch's GPU builds" }
+    else { $cpu.Reason = "$($cpu.Gpu) needs a newer NVIDIA driver than this one (CUDA $driverCuda) - update it, then REINSTALL STEM ENGINE" }
     return $cpu
 }
 
@@ -108,6 +112,7 @@ function Install-Torch($build) {
     $swap = @()
     if ($have -and $have -ne $want) {
         Write-Host "replacing the installed PyTorch ($have) with the $($build.Tag) build..."
+        Write-Host '::swap begin'   # the app's CANCEL waits from the first package pip takes away until both are in place
         $swap = @('--force-reinstall', '--no-deps')
     }
     $index = "https://download.pytorch.org/whl/$($build.Tag)"
@@ -126,13 +131,40 @@ function Install-Torch($build) {
         }
     }
     # a swap skipped torch's own requirements: add any the new build needs that are missing
-    if ($swap.Count -gt 0) { & $vpy -m pip install torch --index-url $index --disable-pip-version-check | Out-Host }
+    if ($swap.Count -gt 0) {
+        & $vpy -m pip install torch --index-url $index --disable-pip-version-check | Out-Host
+        Write-Host '::swap end'
+    }
     return ((Get-InstalledTorch) -eq $want)
+}
+
+# Why the stems run on the CPU of a computer with an NVIDIA card, kept for strukture_stems_probe.py (the app's engine
+# check: Settings > MODELS > Stem engine); no file when there is nothing to explain.
+function Save-StemsNote([string]$text) {
+    $file = Join-Path $Root 'stems_note.txt'
+    if ($text) { Set-Content -LiteralPath $file -Value $text -Encoding UTF8 }
+    elseif (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+}
+
+# python.exe alone does not make an environment: an install cut short leaves one without pip, and once the Python it
+# was made from is uninstalled it cannot start.
+function Test-Environment {
+    if (-not (Test-Path $vpy)) { return $false }
+    try { & $vpy -m pip --version 2>$null | Out-Null } catch { return $false }
+    return ($LASTEXITCODE -eq 0)
+}
+
+# The version ('3.12') of the Python an existing environment was made with, '' without one.
+function Get-EnvironmentVersion {
+    $cfg = Join-Path $Root 'pyvenv.cfg'
+    if (-not (Test-Path $cfg)) { return '' }
+    return [regex]::Match([string](Get-Content $cfg -Raw), '(?m)^version\s*=\s*(\d+\.\d+)').Groups[1].Value
 }
 
 Write-Host "== StruKture stem engine =="
 Write-Host "target: $Root"
-$py = Find-Python
+$madeWith = Get-EnvironmentVersion
+$py = Find-Python $madeWith
 if (-not $py) {
     Write-Host "ERROR: Python 3.10-3.12 was not found. Install it from https://www.python.org/downloads/windows/ (tick 'Add python.exe to PATH'), then run INSTALL STEM ENGINE again."
     exit 2
@@ -141,20 +173,37 @@ Write-Host "python: $py"
 Write-Host "::progress 2 Python found"
 
 $vpy = Join-Path $Root 'Scripts\python.exe'
-if (-not (Test-Path $vpy)) {
-    Write-Host "::progress 4 creating the Python environment"
-    Write-Host "creating virtual environment..."
-    & $py -m venv $Root
-    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $vpy)) { Write-Host "ERROR: could not create the virtual environment"; exit 3 }
+if (-not (Test-Environment)) {
+    # always in place, never cleared: the downloaded models live in this folder too
+    if (Test-Path $vpy) {
+        Write-Host "::progress 4 repairing the Python environment"
+        Write-Host "the Python environment is incomplete - repairing it, the downloaded models stay..."
+        try { & $vpy -m ensurepip --upgrade --default-pip 2>$null | Out-Null } catch {}
+    } else {
+        Write-Host "::progress 4 creating the Python environment"
+        Write-Host "creating virtual environment..."
+    }
+    if (-not (Test-Environment)) {
+        # packages compiled for another Python version do not load in this one, and pip would call them installed
+        $makeWith = [string](& $py -c "import sys; print('%d.%d' % sys.version_info[:2])")
+        $packages = Join-Path $Root 'Lib\site-packages'
+        if ($madeWith -and $makeWith -and $madeWith -ne $makeWith -and (Test-Path $packages)) {
+            Write-Host "its packages were for Python $madeWith, this is Python $makeWith - installing them again"
+            Remove-Item -LiteralPath $packages -Recurse -Force
+        }
+        & $py -m venv $Root
+    }
+    if (-not (Test-Environment)) { Write-Host "ERROR: could not create the virtual environment"; exit 3 }
 }
 
 Write-Host "::progress 7 upgrading pip"
 Write-Host "upgrading pip..."
 & $vpy -m pip install --upgrade pip --disable-pip-version-check
-$cpuBuild = @{ Tag = 'cpu'; Cuda = ''; Gpu = ''; Reason = '' }
 $build = Select-TorchBuild
+$gpu = $build.Gpu
 if ($build.Tag -eq 'cpu') {
-    Write-Host "stems: CPU ($($build.Reason))"
+    $why = if ($build.Reason) { $build.Reason } elseif ($Device -eq 'cpu') { 'chosen with -Device cpu' } else { 'no NVIDIA GPU' }
+    Write-Host "stems: CPU ($why)"
     Write-Host "::progress 10 installing PyTorch (about 200 MB)"
     Write-Host "installing PyTorch (CPU)..."
 } else {
@@ -165,7 +214,7 @@ if ($build.Tag -eq 'cpu') {
 if (-not (Install-Torch $build)) {
     if ($build.Tag -eq 'cpu') { Write-Host "ERROR: PyTorch install failed"; exit 4 }
     Write-Host "WARNING: the CUDA PyTorch did not install; installing the CPU one - stems run on the CPU"
-    $build = $cpuBuild
+    $build = @{ Tag = 'cpu'; Cuda = ''; Gpu = $gpu; Reason = "the PyTorch for $gpu did not install - REINSTALL STEM ENGINE tries again" }
     if (-not (Install-Torch $build)) { Write-Host "ERROR: PyTorch install failed"; exit 4 }
 }
 Write-Host "::progress 34 installing Demucs"
@@ -180,7 +229,7 @@ $verify = "import demucs, torch, torchaudio; from torchcodec.decoders import Aud
 & $vpy -c $verify
 if ($LASTEXITCODE -ne 0 -and $build.Tag -ne 'cpu') {
     Write-Host "WARNING: the engine does not import with the CUDA PyTorch; installing the CPU one - stems run on the CPU"
-    $build = $cpuBuild
+    $build = @{ Tag = 'cpu'; Cuda = ''; Gpu = $gpu; Reason = "the PyTorch for $gpu does not start on this computer - update the NVIDIA driver, then REINSTALL STEM ENGINE" }
     if (-not (Install-Torch $build)) { Write-Host "ERROR: PyTorch install failed"; exit 4 }
     & $vpy -c $verify
 }
@@ -198,12 +247,13 @@ if ($build.Tag -ne 'cpu') {
     & $vpy (Join-Path $PSScriptRoot 'strukture_stems_probe.py') --gpu-test
     if ($LASTEXITCODE -ne 0) {
         Write-Host "WARNING: the GPU could not separate stems; installing the CPU PyTorch - stems run on the CPU"
-        $build = $cpuBuild
+        $build = @{ Tag = 'cpu'; Cuda = ''; Gpu = $gpu; Reason = "$gpu failed a test separation - REINSTALL STEM ENGINE tries again" }
         if (-not (Install-Torch $build)) { Write-Host "ERROR: PyTorch install failed"; exit 4 }
         & $vpy -c $verify
         if ($LASTEXITCODE -ne 0) { Write-Host "ERROR: the engine does not import cleanly"; exit 6 }
     }
 }
+Save-StemsNote $build.Reason
 
 # ---- lyrics engine (LYRICS panel): faster-whisper + local models the transcript worker can verify ----
 Write-Host "::progress 52 installing the lyrics engine (faster-whisper)"
@@ -222,6 +272,9 @@ if ($LASTEXITCODE -ne 0) {
         & $vpy -m pip install nvidia-cublas-cu12 nvidia-cudnn-cu12 --disable-pip-version-check
         if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: CUDA libraries did not install; the lyrics engine will run on the CPU" }
     }
+    # the programs below take their paths as arguments: written into the program, an apostrophe in the user's name
+    # would end the Python string. The worker verifies a model by its tree hash, against the sidecar $hash writes.
+    $hash = "import sys; sys.path.insert(0, sys.argv[1]); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path(sys.argv[2])); Path(sys.argv[2] + '.sha256').write_text(h + '\n'); print('model hash', h[:12])"
     $models = Join-Path $Root 'models'
     New-Item -ItemType Directory -Force $models | Out-Null
     # small for every machine (CPU, ~480 MB); large-v3 when a GPU can run it (~3 GB); base kept as the light fallback
@@ -237,10 +290,9 @@ if ($LASTEXITCODE -ne 0) {
         if (-not $pct) { $pct = 88 }
         Write-Host "::progress $pct downloading the $name model ($size)"
         Write-Host "downloading the $name model (about $size)..."
-        & $vpy -c "from huggingface_hub import snapshot_download; snapshot_download(repo_id='$repo', local_dir=r'$model'); print('lyrics model ready')"
+        & $vpy -c "import sys; from huggingface_hub import snapshot_download; snapshot_download(repo_id=sys.argv[1], local_dir=sys.argv[2]); print('lyrics model ready')" $repo $model
         if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: $name download failed; re-run INSTALL STEM ENGINE with network access"; continue }
-        # the worker verifies the model by its tree hash - write the sidecar it will be checked against
-        & $vpy -c "import sys; sys.path.insert(0, r'$PSScriptRoot'); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path(r'$model')); Path(r'$model.sha256').write_text(h + '\n'); print('lyrics model hash', h[:12])"
+        & $vpy -c $hash $PSScriptRoot $model
         if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: could not hash the $name model" }
     }
     # the acoustic aligner (wav2vec2 CTC, 360 MB): times pasted lyrics against the vocal stem word by word
@@ -249,12 +301,11 @@ if ($LASTEXITCODE -ne 0) {
     else {
         Write-Host "::progress 94 downloading the aligner model (360 MB)"
         Write-Host "downloading the aligner model (about 360 MB)..."
-        & $vpy -c "import torch, shutil; from pathlib import Path; from torchaudio.pipelines import WAV2VEC2_ASR_BASE_960H as B; B.get_model(); hub = Path(torch.hub.get_dir()) / 'checkpoints'; src = next(hub.glob('wav2vec2_fairseq_base_ls960_asr_ls960*.pth')); d = Path(r'$aligner'); d.mkdir(parents=True, exist_ok=True); shutil.copy2(src, d / 'model.pth'); (d / 'labels.txt').write_text('
-'.join(B.get_labels()), encoding='utf-8'); print('aligner ready')"
+        & $vpy -c "import sys, torch, shutil; from pathlib import Path; from torchaudio.pipelines import WAV2VEC2_ASR_BASE_960H as B; B.get_model(); hub = Path(torch.hub.get_dir()) / 'checkpoints'; src = next(hub.glob('wav2vec2_fairseq_base_ls960_asr_ls960*.pth')); d = Path(sys.argv[1]); d.mkdir(parents=True, exist_ok=True); shutil.copy2(src, d / 'model.pth'); (d / 'labels.txt').write_text('\n'.join(B.get_labels()), encoding='utf-8'); print('aligner ready')" $aligner
         if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: aligner download failed; pasted lyrics keep the transcript-matched timing" }
         else {
-            & $vpy -c "import sys; sys.path.insert(0, r'$PSScriptRoot'); from pathlib import Path; from strukture_helper_worker import tree_sha256; h = tree_sha256(Path(r'$aligner')); Path(r'$aligner.sha256').write_text(h + '
-'); print('aligner hash', h[:12])"
+            & $vpy -c $hash $PSScriptRoot $aligner
+            if ($LASTEXITCODE -ne 0) { Write-Host "WARNING: could not hash the aligner model" }
         }
     }
 }

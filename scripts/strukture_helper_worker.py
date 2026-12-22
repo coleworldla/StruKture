@@ -264,7 +264,10 @@ def lower_process_priority() -> None:
         if os.name == "nt":
             import ctypes  # noqa: PLC0415
 
-            kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+            # typed: an untyped call cuts the process pseudo-handle to 32 bits and the change silently does nothing
+            kernel32 = ctypes.WinDLL("kernel32")  # type: ignore[attr-defined]
+            kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+            kernel32.SetPriorityClass.argtypes = [ctypes.c_void_p, ctypes.c_uint32]
             kernel32.SetPriorityClass(kernel32.GetCurrentProcess(), 0x00004000)  # BELOW_NORMAL_PRIORITY_CLASS
         else:
             os.nice(5)

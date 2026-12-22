@@ -2,6 +2,8 @@
 
 `strukture_stems_probe.py` (the engine check) imports what a separation needs, then prints two lines:
 {"stems": true, "device": "cuda" | "mps" | "cpu", "gpu": "<name>", "cuda": "<build>", "note": "<why not the GPU>"}
+(the note is the installer's, from stems_note.txt in the environment, when it chose the CPU PyTorch for a computer
+with an NVIDIA card),
 and last `demucs <version> torch <version>`, the line the app keeps as the engine version.
 
 `strukture_stems_probe.py --gpu-test` (the installer, after a CUDA PyTorch went in) separates eight seconds of noise
@@ -12,6 +14,7 @@ from __future__ import annotations
 
 import json
 import sys
+from pathlib import Path
 from typing import Any
 
 
@@ -36,6 +39,16 @@ def pick_device(torch: Any) -> tuple[str, str, str]:
     return "cpu", "", note
 
 
+def installed_note(root: Path | None = None) -> str:
+    """The installer's sentence on why this environment got the CPU PyTorch (Save-StemsNote), "" when it left none:
+    a CPU build cannot tell an old driver from a computer without an NVIDIA card."""
+    try:
+        text = (root or Path(sys.prefix)).joinpath("stems_note.txt").read_text(encoding="utf-8-sig", errors="replace")
+    except OSError:
+        return ""
+    return " ".join(text.split())[:200]
+
+
 def check() -> int:
     import numpy  # noqa: F401
     import demucs
@@ -44,6 +57,8 @@ def check() -> int:
     from torchcodec.decoders import AudioDecoder  # noqa: F401
 
     device, gpu, note = pick_device(torch)
+    if device == "cpu" and not note:
+        note = installed_note()
     cuda_build = getattr(getattr(torch, "version", None), "cuda", None) or ""
     print(json.dumps({"stems": True, "device": device, "gpu": gpu, "cuda": cuda_build, "note": note}))
     print("demucs", demucs.__version__, "torch", torch.__version__)
