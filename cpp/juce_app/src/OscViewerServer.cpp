@@ -9,6 +9,7 @@
 #endif
 
 #include "OscViewerServer.h"
+#include "net/WriteAll.h"
 #include "net/NextConnection.h"
 
 #include <algorithm>
@@ -243,7 +244,7 @@ void OscViewerServer::serve(StreamingSocket& connection) {
     }
     if (head.isEmpty()) return;
     const auto response = respond(head);
-    connection.write(response.getData(), static_cast<int>(response.getSize()));
+    strukture::net::writeAll(connection, response, 5000);
     const ScopedLock sl(lock);
     ++hits;
 }

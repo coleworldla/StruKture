@@ -1,6 +1,7 @@
 // WebRemoteServer.cpp - see the header.
 
 #include "WebRemoteServer.h"
+#include "net/WriteAll.h"
 #include "net/NextConnection.h"
 
 #include "UnrealBridgeWire.h"
@@ -114,23 +115,7 @@ String sixDigits() {
     return String(static_cast<int>(n % 1000000u)).paddedLeft('0', 6);
 }
 
-/** Every byte, however the socket takes them (JUCE's non-blocking read leaves it non-blocking: one send may take part). */
-bool writeAll(StreamingSocket& c, const juce::MemoryBlock& bytes, int deadlineMs) {
-    const auto* p = static_cast<const char*>(bytes.getData());
-    size_t left = bytes.getSize();
-    const auto until = juce::Time::getMillisecondCounter() + static_cast<juce::uint32>(deadlineMs);
-    while (left > 0) {
-        if (juce::Time::getMillisecondCounter() >= until) return false;
-        const int ready = c.waitUntilReady(false, 100);
-        if (ready < 0) return false;
-        if (ready == 0) continue;
-        const int n = c.write(p, static_cast<int>(juce::jmin(left, static_cast<size_t>(64 * 1024))));
-        if (n < 0) return false;
-        p += n;
-        left -= static_cast<size_t>(n);
-    }
-    return true;
-}
+using net::writeAll;
 
 /** Read what a refused connection sent (briefly), so closing it is a close and not a reset. */
 void drain(StreamingSocket& c) {

@@ -1,4 +1,5 @@
 #include "NotchLinkServer.h"
+#include "net/WriteAll.h"
 #include "net/NextConnection.h"
 
 #include <chrono>
@@ -293,7 +294,7 @@ void NotchLinkServer::serve(StreamingSocket& connection) {
     }
     if (head.isEmpty()) return;
     const auto reply = respond(head);
-    connection.write(reply.getData(), static_cast<int>(reply.getSize()));
+    net::writeAll(connection, reply, 5000);
 }
 
 } // namespace strukture::notch

@@ -40,6 +40,7 @@ NativeRealtimeAudioAnalyzer.h	input	-	declarations
 HostResolver.cpp	exempt	-	looks names up; its socket only starts Winsock
 net/NextConnection.h	exempt	-	accepts connections, sends nothing
 net/SocketIo.cpp	exempt	-	helpers
+net/WriteAll.h	exempt	-	helpers
 net/SocketIo.h	exempt	-	helpers
 backup/BackupPeer.cpp	peer	-	its own sockets, never OscRouter
 backup/BackupFiles.cpp	peer	-	its own session

@@ -88,7 +88,8 @@ void testTwoPeers() {
     a.lead({ 133.0, 0.0, 0.0, true, true, 8.0 });
     b.configure({ true, false, false, 4.0 });
     int peers = 0;
-    for (int i = 0; i < 60 && peers == 0; ++i) {
+    // each finds the other on its own: the one a moment after the other
+    for (int i = 0; i < 60 && (peers == 0 || a.state().peers == 0); ++i) {
         sleepMs(100);
         peers = b.state().peers;
     }
