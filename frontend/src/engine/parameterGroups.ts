@@ -109,7 +109,9 @@ export function sanitizeGroups(groups: ParameterGroup[] | undefined, tracks: rea
     let id = typeof g.id === 'string' && g.id ? g.id : newParamId('pg');
     if (ids.has(id)) id = newParamId('pg');
     ids.add(id);
-    out.push({ ...g, id, kind, label: String(g.label ?? ''), components, linkKeyEdits: !!g.linkKeyEdits });
+    const clean: ParameterGroup = { ...g, id, kind, label: String(g.label ?? ''), components, linkKeyEdits: !!g.linkKeyEdits };
+    if (clean.colorStrip !== true) delete clean.colorStrip;
+    out.push(clean);
   }
   return out;
 }
@@ -224,6 +226,11 @@ export interface NewParameter {
   components: NewComponent[];
   linkKeyEdits?: boolean;
   notchBinding?: ParameterGroup['notchBinding'];
+  colorSemantics?: ParameterGroup['colorSemantics'];
+  /** shown as a COLOR STRIP [0.65.0] */
+  colorStrip?: boolean;
+  /** the KEYFRAMES group its lanes go in (the caller checks its LOCK) */
+  folder?: string;
 }
 
 /** Lane name of a component: the parameter's label alone for a float, "label X" for a vector. */
@@ -256,11 +263,14 @@ export function createParameters(list: NewParameter[], options: { undo?: boolean
     const base = tracks.length;
     const components: ParameterComponent[] = p.components.map((c, i) => {
       const tr: KfTrack = { id: newParamId('kt'), name: laneNames[i], addr: '', color: single ? SECCOLORS[(base + i) % SECCOLORS.length] : COMPONENT_COLORS[i % COMPONENT_COLORS.length], smooth: true, keys: [] };
+      if (p.folder && E.kfGroups.some((f) => f.id === p.folder)) tr.group = p.folder;
       tracks.push(tr);
       names.add(tr.name.toLowerCase());
       return { id: newParamId('pc'), label: c.label.trim(), scalarTrackId: tr.id, units: c.units ?? '', authoredRange: c.authoredRange ? [c.authoredRange[0], c.authoredRange[1]] : [0, 1], constantValue: clamp01(c.constantValue), notchBinding: c.notchBinding ? { ...c.notchBinding } : undefined };
     });
     const g: ParameterGroup = { id: newParamId('pg'), label, kind: p.kind, components, linkKeyEdits: !!p.linkKeyEdits, notchBinding: p.notchBinding ? { ...p.notchBinding } : undefined };
+    if (p.colorSemantics) g.colorSemantics = { ...p.colorSemantics };
+    if (p.colorStrip && canStrip(g)) g.colorStrip = true;
     groups.push(g);
     created.push(g);
   }
@@ -302,13 +312,18 @@ export function bindLaneToNotch(trackId: string, binding: NotchComponentBinding,
 
 // ---------- editing ----------
 
-export function patchGroup(groupId: string, patch: Partial<Pick<ParameterGroup, 'label' | 'linkKeyEdits' | 'collapsed' | 'colorSemantics'>>, undoable = true): void {
+export function patchGroup(groupId: string, patch: Partial<Pick<ParameterGroup, 'label' | 'linkKeyEdits' | 'collapsed' | 'colorSemantics' | 'colorStrip'>>, undoable = true): void {
   const g = findGroup(groupId);
   if (!g) return;
-  // a LOCKED KEYFRAMES group's parameter keeps its label, LINK and colour [0.49.0] — folding it is view, and allowed
-  if (Object.keys(patch).some((k) => k !== 'collapsed') && refuseLocked(g.components.map((c) => c.scalarTrackId), `change ${g.label || 'the parameter'}`)) return;
+  // a LOCKED KEYFRAMES group's parameter keeps its label, LINK and colour [0.49.0] — folding it, and its strip, are view, and allowed
+  if (Object.keys(patch).some((k) => k !== 'collapsed' && k !== 'colorStrip') && refuseLocked(g.components.map((c) => c.scalarTrackId), `change ${g.label || 'the parameter'}`)) return;
   if (undoable) pushUndo();
-  setParamGroups(E.paramGroups.map((x) => (x.id === groupId ? { ...x, ...patch } : x)));
+  setParamGroups(E.paramGroups.map((x) => {
+    if (x.id !== groupId) return x;
+    const next = { ...x, ...patch };
+    if (!next.colorStrip) delete next.colorStrip;                     // (off is absent: such a project saves as it always did)
+    return next;
+  }));
 }
 
 export function patchComponent(groupId: string, componentId: string, patch: Partial<Pick<ParameterComponent, 'label' | 'constantValue' | 'units' | 'authoredRange'>>): void {
@@ -319,6 +334,25 @@ export function patchComponent(groupId: string, componentId: string, patch: Part
   const next = { ...patch };
   if (next.constantValue != null) next.constantValue = clamp01(next.constantValue);
   setParamGroups(E.paramGroups.map((x) => (x.id === groupId ? { ...x, components: x.components.map((c) => (c.id === componentId ? { ...c, ...next } : c)) } : x)));
+}
+
+// ---------- the color strip [0.65.0] (engine/kfColor.ts) ----------
+
+/** A parameter whose first three lanes can be shown as one color: a color, a vec3 or a vec4. */
+export function canStrip(g: ParameterGroup): boolean {
+  return PARAMETER_ARITY[g.kind] >= 3;
+}
+export function hasStrip(g: ParameterGroup): boolean {
+  return !!g.colorStrip && canStrip(g);
+}
+/** Its R, G and B lanes: the first three components, in their order. */
+export function colorLanes(g: ParameterGroup): KfTrack[] {
+  return g.components.slice(0, 3).map((c) => E.kfTracks.find((t) => t.id === c.scalarTrackId)).filter((t): t is KfTrack => !!t);
+}
+/** The fourth component's lane, alpha; null for a vec3. */
+export function alphaLane(g: ParameterGroup): KfTrack | null {
+  const c = g.components[3];
+  return (c && E.kfTracks.find((t) => t.id === c.scalarTrackId)) ?? null;
 }
 
 /** The group's value now: one number per component, keys or constant, without moods (what the editor shows). */
@@ -574,10 +608,16 @@ function laneFlags(trackId: string, tracks: readonly KfTrack[], folders: readonl
 
 export const KF_GROUP_ROW_PX = 22;
 
-/** A header strip, KF_GROUP_ROW_PX tall: an open parameter's header, and a KEYFRAMES group's header open or collapsed. */
+/** A parameter's header with its COLOR STRIP on [0.65.0], open or collapsed: room for the header's line and the strip. */
+export const KF_STRIP_ROW_PX = 44;
+
+/** A row of a height of its own: an open parameter's header, one with its strip on, a KEYFRAMES group's header. */
 export function isSlimRow(r: KfRow): boolean {
-  return r.kind === 'folder' || (r.kind === 'group' && !r.collapsed);
+  return r.kind === 'folder' || (r.kind === 'group' && (!r.collapsed || hasStrip(r.group)));
 }
+/** That height, KF_GROUP_ROW_PX but for a strip. */
+const slimPx = (r: KfRow) => (r.kind === 'group' && hasStrip(r.group) ? KF_STRIP_ROW_PX : KF_GROUP_ROW_PX);
+const slimTotal = (rows: readonly KfRow[]) => rows.reduce((s, r) => s + (isSlimRow(r) ? slimPx(r) : 0), 0);
 export const KF_MIN_ROW_PX = 46;
 /** a lane made smaller than normal never goes under this (its name still fits on one line, a key still has room to move) */
 export const KF_MIN_LANE_PX = 30;
@@ -601,9 +641,8 @@ export function kfWeightForHeight(rows: readonly KfRow[], trackId: string, targe
   const self = rows.find((r) => r.kind === 'track' && r.track.id === trackId);
   const current = self && self.kind === 'track' ? kfLaneWeight(self.track) : 1;
   if (rows.length === 1 && self) return current;                      // one lane laid out alone fills the panel whatever it weighs (layoutKfRows' `alone`)
-  const slim = rows.filter(isSlimRow).length;
   const others = rows.reduce((s, r) => s + (r === self || isSlimRow(r) ? 0 : r.kind === 'track' ? kfLaneWeight(r.track) : 1), 0);
-  const avail = availH - slim * KF_GROUP_ROW_PX;
+  const avail = availH - slimTotal(rows);
   const clamp = (w: number) => Math.max(KF_LANE_MIN_WEIGHT, Math.min(KF_LANE_MAX_WEIGHT, w));
   // past the fit: a normal row is KF_MIN_ROW_PX, so the weight is simply the height over it
   const scrolled = targetH / KF_MIN_ROW_PX;
@@ -628,16 +667,15 @@ export interface KfRowLayout {
  * KF_MIN_LANE_PX — past that the list scrolls (E.kfScrollY).
  */
 export function layoutKfRows(rows: readonly KfRow[], availH: number): KfRowLayout {
-  const slim = rows.filter(isSlimRow).length;
   const weight = (r: KfRow) => (r.kind === 'track' ? kfLaneWeight(r.track) : 1);
   const full = rows.reduce((s, r) => s + (isSlimRow(r) ? 0 : weight(r)), 0);
-  const fit = full > 0 ? (availH - slim * KF_GROUP_ROW_PX) / full : 0;
+  const fit = full > 0 ? (availH - slimTotal(rows)) / full : 0;
   const rowH = Math.max(KF_MIN_ROW_PX, fit);
   // one lane on its own (EXPAND, or a song with one lane) fills the panel: its weight has nothing to share
   const alone = rows.length === 1 && rows[0].kind === 'track';
   let y = 0;
   const out = rows.map((r) => {
-    const h = isSlimRow(r) ? KF_GROUP_ROW_PX : alone ? Math.max(KF_MIN_ROW_PX, availH) : Math.max(KF_MIN_LANE_PX, rowH * weight(r));
+    const h = isSlimRow(r) ? slimPx(r) : alone ? Math.max(KF_MIN_ROW_PX, availH) : Math.max(KF_MIN_LANE_PX, rowH * weight(r));
     const placed = { ...r, y, h };
     y += h;
     return placed;

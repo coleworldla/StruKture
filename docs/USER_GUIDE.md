@@ -578,6 +578,7 @@ Essentia is free software under the GNU Affero General Public License 3.0. StruK
 - **Parameters** [0.19.0]: a lane can be a float on its own, or lanes can be grouped into a **vec2 / vec3 / vec4** — still separate curves, under one header. Tick lanes with the **+** on their rows *in the order you want the components*, then **GROUP AS VEC2 / VEC3 / VEC4**; nothing is guessed from two lanes being "X and Y", and the component labels are yours to type. Grouping changes nothing about a lane: its keys, name, OSC address, route and MOODS shaping stay. The header shows the value now for every component; **▸ / ▾** collapses the lanes into one overlaid, read-only row; **KEY** puts one key on every component at the playhead, each at its own value there and on its curve — a LINEAR or STEPPED segment plays exactly as it did [0.23.1] — and leaves every other key alone; **LINK** makes a key moved in time take its siblings at that beat along (their values stay) — dragging one key or a selection, the box, the arrows, REVERSE, SPREAD, QUANTIZE and the inspector's BEAT all follow one rule [0.23.1]: a component's cut comes along whole unless the component you move has its own key standing there, and no move — a drag, the arrows, BEAT, SPREAD — ever puts a third key on one beat; **✕** ungroups (the lanes stay).
 
   A component of a vector cannot be deleted alone — ungroup it, or **DEL PARAMETER**. A parameter lane with no key plays an explicit **constant** (its row shows the number and the curve is dashed); a plain lane with no key is 0, as before. When the rows no longer fit at a readable height they **scroll** — the wheel scrolls the rows and ctrl-wheel zooms, as in SIGNAL NOTES — and the list on the left always sits beside its curves.
+- **Color strip** [0.65.0]: show a color as one strip of the color it plays and key it with a picker, stopped or live while the song plays. Click **color** on the parameter's header, or press **+ COLOR**. See [KEYFRAMES COLOR STRIP](#keyframes-color-strip--key-a-color-as-one-0650).
 - **Groups** [0.49.0]: fold lanes into named, coloured groups — LIGHTING, VIDEO, one per app — nested as deep as you like, each with **SEL**, **⤢** SHOW ONLY, **L** LOCK and **M** MUTE on its header. See [KEYFRAMES GROUPS](#keyframes-groups--organise-lanes-by-department-or-app-0490).
 - **NOTCH PARAMETERS…** [0.19.0]: choose the Notch block (`.dfxdll`) the show plays, pick its composition, tick the exposed parameters you want and **CREATE LANES** — each becomes a lane with the parameter's exact name. StruKture *reads* the block (it is never loaded or run) to learn what it exposes: names, channel counts, ranges and the value stored in the project, which is offered as the lane's constant for you to confirm. It does **not** invent an animation — the lanes are empty until you key, generate or bake them. A video input or an export with no usable range is listed with the reason it cannot be a curve. Each lane remembers exactly which property of which block revision it stands for (a green **N** on its row), so a block re-exported under the same file name is noticed instead of trusted. A four-channel parameter is a vec4 unless you say it is a colour.
 - **Copy and repeat fixes** [0.26.0]: REPEAT TO FILL holds a copied lane's final value across a gap before the next copy, instead of briefly returning to the old value. The LOG measures any redrawn copy against its source rather than adding error estimates together.
@@ -587,6 +588,42 @@ Essentia is free software under the GNU Affero General Public License 3.0. StruK
 
   A lane of the same name already in the new song keeps its id — and with it its routes and its LightAct binding — and takes the new keys. **take its tempo map** brings the BPM ranges the keys were drawn against, with beat 1 moved by the cut in whole bars, so every key sits on the bar it was keyed on; **take its cues** brings the cues, leaving behind any that fall outside. One ⌘Z puts the song back.
 - **PREVIEW EXPORT and EXPORT COST** [0.25.0]: right-click a lane (or a parameter) › **Preview export…** bakes it exactly as EXPORT would, in the background: the native keys per LightAct control, how close they play, steps and merged jumps, keys past the layer's end, and any refusal with its time and a JUMP to it — then this song's and the whole show's total against the 2,000,000 keys one EXPORT ALL can take (a lane driving two controls counts twice). Until LIGHTACT BRIDGE has read the project this session the numbers are an ESTIMATE, and say so. Lanes a saved LightAct preset binds show an **EXPORT COST** chip after their name — outlined `≈ 484k` while estimated (amber from 200,000, red past LightAct's 400,000 per lane), solid once previewed; click it to preview. VIEW ▾ **EXPORT COST** hides the chips. A lane bound to a CHOICE shows its named blocks on its row. Nothing bakes while the song plays or timecode is locked — it catches up on stop — and the chips keep their number while a MOODS fader moves. Loops, repeats and fast GENERATOR waves multiply native keys: check the chip before EXPORT ALL. The export itself is unchanged.
+### KEYFRAMES COLOR STRIP — key a color as one [0.65.0]
+
+A color is three lanes: red, green and blue. You can go on keying each of them by hand, exactly as before. The **color strip** is a second way: it shows the color those lanes play, along the song, and lets you pick colors instead of numbers. It writes the same keys on the same lanes, so everything that reads them — ROUTING, the bridges, the exports, MCP — gets the color either way, and you can switch between the two whenever you like.
+
+**Turn it on**
+
+- **A new color**: press **+ COLOR** in the footer. It makes red, green, blue and alpha lanes with the strip on.
+- **A color you have**: click **color** on its header (it has a small rainbow along its foot), or right-click the header › **Color strip**. A **vec3** or **vec4** has it too: its first three lanes are read as red, green and blue. **STRIP** on the taller header turns it off again. It changes only the view: no key moves.
+
+**Keys on the strip.** A **color key** is the red, green and blue key on one beat, drawn as a swatch of its color.
+
+- Click a swatch to select it, drag it to move it in time, double-click the strip to add one at the color playing there, **Delete** to remove it. Shift-drag, Ctrl-C and Ctrl-V, the arrow keys and the right-click dialog work as they do on lanes.
+- A **hollow marker** is a beat where only one or two of the three lanes have a key. Select it and press **KEY** in the picker to key the rest.
+- A short line after a swatch means it **holds** until the next one instead of blending.
+- When there are too many keys to draw apart, the swatches go; zoom in and they come back.
+- Collapse the parameter (**▾**) and only the strip is left. **F** then keys the whole color at the playhead.
+
+**The picker** opens over the lanes while a parameter with its strip on is selected. The square is saturation and brightness, the tall bar is the hue, and the second bar is alpha, when there is an alpha lane. Under **HEX** and **R G B A** you can type a color. What a drag does depends on the song, and the line under **REC** says which:
+
+| The song | REC | A drag in the picker |
+|---|---|---|
+| Stopped | either | Changes the selected color key; with none selected, sets one at the playhead |
+| Playing, or following timecode, or a FILLER running | off | Writes nothing |
+| Playing, or following timecode, or a FILLER running | on | **Records**: the color is keyed at the playhead for as long as you hold |
+
+**KEY** sets a color key at the playhead at the color already playing there, **BLEND / HOLD** switches how the selected one goes on to the next, **DELETE** removes it. A typed color is set even while the song plays. Press **Enter** to set it: if you click another key or move the stopped playhead first, what you typed is dropped rather than put in the wrong place. With several color keys selected, a typed **R**, **G** or **B** changes only that channel of each. Alpha keeps keys of its own: they are written only when you move its bar or type **A**.
+
+**Record a color live**
+
+1. Turn **● REC** on. It is always off when StruKture starts.
+2. Play the song.
+3. Hold the mouse button down in the picker and move it. The color is written at the playhead and takes the place of the keys it passes. **It goes out through live routes at once**, as any key does.
+4. Let go. The take is tidied into fewer keys that play the same to within about 4 %, and the color blends on to the next key there was. If a loop was on, each time round records over the last, from the loop's IN to its OUT, and the color outside the loop stays as it was.
+
+One drag, one typed color or one take is one undo step. **Ctrl+Z** while you still hold the button takes it all back. A strip in a **LOCKED** group cannot be changed. The strip shows the keys, not what MOODS do to them.
+
 ### KEYFRAMES GROUPS — organise lanes by department or app [0.49.0]
 
 A big show has a lot of lanes. **Groups** fold them into folders you name — LIGHTING and VIDEO, or one per app (LightAct, Notch, Resolume, TouchDesigner, Unreal) — and a group can hold sub-groups, as deep as you like: LIGHTING › MOVERS › WASH. Groups only organise KEYFRAMES. A lane keeps its id, name, OSC address, keys, routes and every export (LightAct, Notch, Resolume, Unreal, TouchDesigner) whatever group it is in. MUTE is the one exception, below.
@@ -2324,7 +2361,7 @@ Each one hears the active song unless the model names another: **song**, a **ste
 | I · O · L | Loop in · loop out · loop on/off (I and O while playing: where you heard it) |
 | M | Cue at the playhead (while playing: where you heard it, the output latency earlier) |
 | 1 … 9 · 0 (CUE LANES in front) | Drop a cue on that lane — VIDEO, LIGHTING, AUDIO, PYRO, LASER, STAGE, GENERAL, CAMERA, then your own types — where you heard the song [0.59.0] |
-| F | One key at the playhead on the selected keyframe lane, on its curve (from another panel: only a lane you picked in KEYFRAMES) |
+| F | One key at the playhead on the selected keyframe lane, on its curve (from another panel: only a lane you picked in KEYFRAMES); on a collapsed color strip, the whole color [0.65.0] |
 | G | Signal Notes magnet on/off (KEYFRAMES in front: SNAP and its SNAP TO targets) |
 | [ · ] | Previous / next lyric word |
 | { · } | Previous / next lyric line |

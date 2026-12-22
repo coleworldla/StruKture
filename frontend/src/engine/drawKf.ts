@@ -13,7 +13,7 @@ import type { Analysis } from './analysis';
 import { frameNow, fullFrameSince, markDirty, redrawNow, redrawSoon } from './tick';
 import { refreshKeyframes, setKfSolo, trackBaseAt, useKeyframes } from './keyframes';
 import { moodOutput, moodTouches } from './moods';
-import { kfRows, layoutKfRows, type KfRow } from './parameterGroups';
+import { hasStrip, kfRows, layoutKfRows, type KfRow } from './parameterGroups';
 import { groupAndBelow, groupChain, groupPath, groupTree, laneLocked, lanesInGroup, lockedKeys } from './kfGroups';
 import { totalBeats } from './notes';
 import { useTransport } from './clock';
@@ -31,6 +31,9 @@ import { drawKfMusicLines, drawKfMusicStrip, kfMusicStripH, type KfMusicSource, 
 import { kfGridOf } from './kfGrid';
 // (pure, outside the cycle: the section spans on the bar lines — read at draw and hit time only)
 import { sectionSpanAt, sectionSpans, type SectionSpan } from './kfGen/anchors';
+// the COLOR STRIP [0.65.0]: a parameter's header as the color it plays
+import { colorLanes, keysOfColors, type ColorKey } from './kfColor';
+import { drawStripBand, drawSwatch, drawSwatchGhost, swatchAt, swatchBand, swatchesIn, swatchPicked, SWATCH_R, type StripView } from './drawKfStrip';
 
 /** A row of the projection (parameterGroups.kfRows) placed in canvas px: `top` already has the scroll applied. */
 export type KfPlacedRow = KfRow & { y: number; h: number; top: number };
@@ -104,6 +107,17 @@ export function kfRevealTrack(trackId: string): void {
   if (!g || !row) return;
   if (row.top < g.TY) E.kfScrollY = Math.max(0, row.y);
   else if (row.top + row.h > g.h) E.kfScrollY = Math.min(g.scrollMax, row.y + row.h - (g.h - g.TY));
+}
+
+/** Bring a parameter's own row into view where the list shows it [0.65.0] (nothing is unfolded). True when that scrolled. */
+export function kfRevealParameter(groupId: string): boolean {
+  const g = kfGeom();
+  const row = g?.rows.find((r) => r.kind === 'group' && r.group.id === groupId);
+  if (!g || !row) return false;
+  const was = E.kfScrollY;
+  if (row.top < g.TY) E.kfScrollY = Math.max(0, row.y);
+  else if (row.top + row.h > g.h) E.kfScrollY = Math.min(g.scrollMax, row.y + row.h - (g.h - g.TY));
+  return E.kfScrollY !== was;
 }
 
 /** Open every folded group from the top level down to `groupId` (`self`: that one too) — a reveal's view change, saved, no step. */
@@ -237,7 +251,12 @@ export function pruneKfSelection(): void {
   // live AND drawn: a lane hidden by EXPAND, or folded into a collapsed parameter, has no key the user can see selected
   const live = new Set<KfPoint>();
   // (and not LOCKED: a group's lock lets go of the keys selected on its lanes [0.49.0])
-  for (const row of kfRows()) if (row.kind === 'track' && !row.locked) for (const k of row.track.keys) live.add(k);
+  for (const row of kfRows()) {
+    if (row.locked) continue;
+    if (row.kind === 'track') for (const k of row.track.keys) live.add(k);
+    // (a COLOR STRIP shows its three lanes' keys, folded or not [0.65.0])
+    else if (row.kind === 'group' && row.collapsed && hasStrip(row.group)) for (const tr of colorLanes(row.group)) for (const k of tr.keys) live.add(k);
+  }
   for (const k of [...kfUi.multi]) if (!live.has(k)) kfUi.multi.delete(k);
   const one = keySelResolved();
   if (kfUi.keySel && (!one || !live.has(one.key))) kfUi.keySel = null;
@@ -465,6 +484,12 @@ export const kfUi = {
    */
   slider: null as object | null,
   /**
+   * the pointer held on the color picker [0.65.0] and writing (engine/kfColorHand.ts sets and clears it): held like the
+   * others — and `recording` while the song plays under it, when FOLLOW goes on turning the page (nothing it writes
+   * depends on the view)
+   */
+  color: null as { recording: boolean } | null,
+  /**
    * What a CURVE LAB drag would write if it were dropped here (panels/kfCurveDrop.ts sets it while
    * hovering, clears it on leave / drop): each edited lane's keys as they would be — drawn as a ghost.
    */
@@ -517,6 +542,10 @@ export interface KfHover {
   trId?: string;
   key?: KfPoint;
   si?: number;
+  /** on a COLOR STRIP: its parameter, and the color key by its beat and side */
+  groupId?: string;
+  beat?: number;
+  rank?: number;
   handle?: KfBoxHandle;
   ghost?: { beat: number; value: number };
   view?: KfHoverView;
@@ -714,6 +743,7 @@ function drawLanes(canvas: HTMLCanvasElement | null, kfSel: string | null): void
       // a parameter header: a strip when its lanes are open, the lanes overlaid (read-only) when it is collapsed
       x.fillStyle = '#ffffff0a'; x.fillRect(0, y0, w, rowH);
       x.strokeStyle = '#ffffff18'; x.beginPath(); x.moveTo(0, y0 + 0.5); x.lineTo(w, y0 + 0.5); x.stroke();
+      if (hasStrip(row.group)) { drawStripRow(x, row, g); return; }
       if (row.collapsed) for (const tr of row.tracks) { curve(tr, y0, rowH, false); x.strokeStyle = tr.color; x.lineWidth = 1.2; x.globalAlpha = 0.8; x.stroke(); x.globalAlpha = 1; }
       x.fillStyle = '#8a90a0'; x.font = '700 8px "Red Hat Mono",monospace';
       x.fillText(`${row.group.label || 'parameter'} · ${row.group.kind}${row.collapsed ? ' · collapsed — open it in the list to edit its lanes' : ''}`, 8, y0 + (row.collapsed ? 12 : rowH / 2 + 3));
@@ -1054,6 +1084,40 @@ function drawFolderRow(x: CanvasRenderingContext2D, row: KfPlacedRow & { kind: '
   if (row.locked || row.muted) drawLaneFlags(x, w, y0, row.locked, row.muted);
 }
 
+// ---------- the COLOR STRIP [0.65.0] ----------
+
+type StripRow = KfPlacedRow & { kind: 'group' };
+const stripView = (g: KfGeom): StripView => ({ w: g.w, from: E.kfOff, to: E.kfOff + totalBeats() / E.kfZoom, b2x: (b) => kfB2x(b, g), x2b: (px) => kfX2b(px, g) });
+
+/** A parameter's header with its strip on: the color it plays across the whole row, a swatch on each color key. */
+function drawStripRow(x: CanvasRenderingContext2D, row: StripRow, g: KfGeom): void {
+  const y0 = row.top, v = stripView(g);
+  drawStripBand(x, row.group, y0 + 1, row.h - 2, v);
+  const picked = (k: KfPoint) => kfUi.multi.has(k) || kfUi.keySel?.key === k;
+  for (const s of swatchesIn(row.group, v) ?? []) drawSwatch(x, row.group, s, y0 + 1, row.h - 2, swatchPicked(s, picked), false);
+  // (muted: dimmed, as its lanes are — its routes send nothing)
+  if (row.muted) { x.fillStyle = '#0b0c0f8c'; x.fillRect(0, y0, g.w, row.h); }
+  if (row.locked || row.muted) drawLaneFlags(x, g.w, y0, !!row.locked, !!row.muted);
+}
+
+/** What the hover shows on a strip: the swatch under the pointer a size larger, or the color key a double-click adds. */
+function drawHoverOnStrip(x: CanvasRenderingContext2D, g: KfGeom, row: StripRow, hover: KfHover): void {
+  const v = stripView(g);
+  if (hover.ghost) { drawSwatchGhost(x, row.group, hover.ghost.beat, row.top + 1, row.h - 2, v); return; }
+  const picked = (k: KfPoint) => kfUi.multi.has(k) || kfUi.keySel?.key === k;
+  const s = swatchesIn(row.group, v)?.find((q) => q.key.beat === hover.beat && q.key.rank === hover.rank);
+  if (s) drawSwatch(x, row.group, s, row.top + 1, row.h - 2, swatchPicked(s, picked), true);
+}
+
+/** The strip under a point and the color key there; null off every strip, and on one in a LOCKED group. */
+function stripPickIn(g: KfGeom, px: number, py: number): (KfPick & { kind: 'strip' }) | null {
+  if (py < g.TY || px < 0 || px > g.w) return null;
+  const row = g.rows.find((r) => py >= r.top && py < r.top + r.h);
+  if (!row || row.kind !== 'group' || row.locked || !hasStrip(row.group)) return null;
+  const swatches = swatchesIn(row.group, stripView(g));
+  return { kind: 'strip', g, row, key: (swatches && swatchAt(swatches, px)?.key) ?? null, dense: !swatches };
+}
+
 /** LOCKED / MUTED at the right of a lane, a parameter's or a group's strip [0.49.0]. */
 function drawLaneFlags(x: CanvasRenderingContext2D, w: number, y0: number, locked: boolean, muted: boolean): void {
   const text = [locked ? 'LOCKED' : '', muted ? 'MUTED' : ''].filter(Boolean).join(' · ');
@@ -1164,6 +1228,13 @@ export function drawKfHover(): void {
     x.save();
     x.beginPath(); x.rect(0, g.TY, w, h - g.TY - (kfBarThumb(g) ? KF_BAR_H : 0)); x.clip();
     drawHoverOnLane(x, g, row, hover);
+    x.restore();
+  }
+  const strip = hover?.kind === 'strip' ? g.rows.find((r): r is StripRow => r.kind === 'group' && r.group.id === hover.groupId) : undefined;
+  if (hover && strip && strip.top + strip.h >= g.TY && strip.top <= h) {
+    x.save();
+    x.beginPath(); x.rect(0, g.TY, w, h - g.TY); x.clip();
+    drawHoverOnStrip(x, g, strip, hover);
     x.restore();
   }
   const ro = kfUi.readout;
@@ -1413,6 +1484,8 @@ export type KfPick =
   | { kind: 'bend'; tr: KfTrack; i: number; y0: number; rowH: number }
   | { kind: 'segment'; hit: KfHit; si: number }
   | { kind: 'lane'; hit: KfHit }
+  /** a parameter's COLOR STRIP [0.65.0]: the color key there, or its empty space (`dense`: too many to tell apart) */
+  | { kind: 'strip'; g: KfGeom; row: KfPlacedRow & { kind: 'group' }; key: ColorKey | null; dense: boolean }
   | { kind: 'ruler' }
   | { kind: 'none' };
 
@@ -1447,6 +1520,8 @@ function pickIn(g: KfGeom, px: number, py: number, canvas: HTMLCanvasElement | n
   if (drawMode && hit) return { kind: 'draw', hit };
   const bh = kfBoxHandleAt(px, py, canvas);
   if (bh) return { kind: 'box', ...bh };
+  const strip = hit ? null : stripPickIn(g, px, py);
+  if (strip) return strip;
   const tangent = kfTangentHandleAt(px, py, canvas);
   if (tangent) return { kind: 'tangent', ...tangent };
   if (hit && hit.bi >= 0) {
@@ -1646,6 +1721,12 @@ export function keysInRect(x0: number, y0: number, x1: number, y1: number, g: Kf
   const ry0 = Math.min(y0, y1); const ry1 = Math.max(y0, y1);
   const out: KfPoint[] = [];
   for (const row of g.rows) {
+    if (row.kind === 'group' && !row.locked && hasStrip(row.group)) {
+      // a COLOR STRIP: the color keys whose swatch it touches, whole
+      const [sy0, sy1] = swatchBand(row.top + 1, row.h - 2);
+      if (ry1 >= sy0 && ry0 <= sy1) out.push(...keysOfColors((swatchesIn(row.group, stripView(g)) ?? []).filter((s) => s.x + SWATCH_R >= rx0 && s.x - SWATCH_R <= rx1).map((s) => s.key)));
+      continue;
+    }
     if (row.kind !== 'track' || row.locked) continue;       // the lanes of a collapsed parameter are read-only until it is opened, a LOCKED group's always
     for (const k of row.track.keys) {
       const kx = kfB2x(k[0], g);

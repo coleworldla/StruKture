@@ -9,7 +9,7 @@ import { SECCOLORS, FPS } from './analysis';
 import { rawCurve } from './curves';
 import { discardLastUndo, pushUndo, rollbackLastUndo, totalBeats, undoTop } from './notes';
 import { useMoods } from './moods';
-import { evaluateScalar, sampleKeys, segmentModeString } from './parameterEvaluation';
+import { applyMoods, evaluateScalar, moodKeyOf, sampleKeys, segmentModeString } from './parameterEvaluation';
 import { constantForTrack, dropGroupsOfTrack, kfRows, laneDeletion, linkedLaneIds, ownerOfTrack, KF_LANE_MAX_WEIGHT, KF_LANE_MIN_WEIGHT } from './parameterGroups';
 import { capStacks, duplicateTrack as copyOfTrack, modeForNewKey, splitSegmentOneKey } from './kfEdit';
 import { bumpGroupsRev, groupOfLane, laneLocked, moveInTree, refuseLocked } from './kfGroups';
@@ -46,10 +46,24 @@ export function findTrack(id: string | null): KfTrack | undefined {
   return id ? E.kfTracks.find((t) => t.id === id) : undefined;
 }
 
+/**
+ * The lanes a color is being recorded into [0.65.0] (kfColorHand), and the value under the hand: what they play until it
+ * lets go. Read from the keys instead, a send between two samples of the hand would find the old ones the playhead has
+ * just come to, and flash the color that is being replaced.
+ */
+const underHand = new Map<KfTrack, number>();
+export function playUnderHand(lanes: readonly KfTrack[], values: readonly number[]): void {
+  underHand.clear();
+  lanes.forEach((tr, i) => underHand.set(tr, Math.round(values[i] * 1000) / 1000));
+}
+export function playKeysAgain(): void { underHand.clear(); }
+
 /** Track output at song time t: sampled keys reshaped by the active MOODS (meters, routing). */
 export function trackValueAt(tr: KfTrack, t: number): number {
   const A = E.A;
   if (!A) return 0;
+  const held = underHand.size ? underHand.get(tr) : undefined;
+  if (held !== undefined) return applyMoods(moodKeyOf(tr), held, useMoods.getState().moods);
   // the same call the export bakes from: keys on the tempo map (or the component's explicit constant), then the moods
   return evaluateScalar(tr, A, useMoods.getState().moods, t, constantForTrack(tr.id));
 }
