@@ -18,6 +18,7 @@ import json
 import os
 import re
 import subprocess
+import threading
 import time
 from fractions import Fraction
 from pathlib import Path
@@ -50,8 +51,9 @@ def other_renders() -> int:
     file" and an immediate exit), so a render waits for the others first."""
     if os.name != "nt":
         return 0
+    # a console tool: it answers in the console's code page and the user's language, not in the ANSI one
     out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + CLI_NAME, "/NH"], capture_output=True, text=True,
-                         creationflags=_NO_WINDOW, stdin=subprocess.DEVNULL).stdout
+                         encoding="oem", errors="replace", creationflags=_NO_WINDOW, stdin=subprocess.DEVNULL).stdout
     return sum(1 for line in out.splitlines() if line.lower().startswith(CLI_NAME.lower()[:-4]))
 
 
@@ -71,6 +73,15 @@ def frame_progress(line: str, start_frame: int, end_frame: int) -> int | None:
         return n - start_frame + 1 if last == end_frame else n + 1
     m = _EXPORTED_LINE.search(line)
     return int(m.group(1)) if m else None
+
+
+def _end_tree(proc: subprocess.Popen) -> None:
+    """End the CLI and what it started: one left behind would keep the next render waiting (other_renders)."""
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                       stderr=subprocess.DEVNULL, creationflags=_NO_WINDOW)
+    if proc.poll() is None:
+        proc.kill()
 
 
 def render(cli: str, dfx: Path, layer: str, out: Path, fps: float, start_frame: int, end_frame: int, width: int,
@@ -99,10 +110,25 @@ def render(cli: str, dfx: Path, layer: str, out: Path, fps: float, start_frame: 
         if should_stop and should_stop():
             return {"exit": -1, "cancelled": True, "argv": argv}
         time.sleep(3)
+    if should_stop and should_stop():
+        return {"exit": -1, "cancelled": True, "argv": argv}
     t0 = time.time()
     proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                             creationflags=_NO_WINDOW, text=True, encoding="utf-8", errors="replace", bufsize=1)
-    lines, done, cancelled = [], 0, False
+    lines, done, ended = [], 0, threading.Event()
+    stopped: list[str] = []                                        # "cancelled" or "timeout", set by the watcher
+
+    # the CLI can be silent for a long time (loading, the pre-roll from 0), so a cancel cannot wait for its next line
+    def watch() -> None:
+        while not ended.wait(0.25):
+            why = "cancelled" if should_stop and should_stop() else "timeout" if time.time() - t0 > timeout else ""
+            if why:
+                stopped.append(why)
+                _end_tree(proc)
+                return
+
+    watcher = threading.Thread(target=watch, daemon=True)
+    watcher.start()
     with open(stdout_log, "w", encoding="utf-8", errors="replace") as fh:
         for line in proc.stdout:                                   # type: ignore[union-attr]
             fh.write(line)
@@ -113,24 +139,21 @@ def render(cli: str, dfx: Path, layer: str, out: Path, fps: float, start_frame: 
                     done = k
                     if on_progress:
                         on_progress(done, total)
-            if should_stop and should_stop():
-                cancelled = True
-                proc.kill()
-                break
-            if time.time() - t0 > timeout:
-                proc.kill()
-                break
     proc.wait()
+    ended.set()
+    watcher.join()
     text = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
     both = text + "\n" + "\n".join(lines)
     res = {"exit": proc.returncode, "seconds": round(time.time() - t0, 1), "waitedForOthers": round(t0 - waited, 1),
-           "argv": argv, "out": str(out), "log": str(log), "frames": total, "cancelled": cancelled}
+           "argv": argv, "out": str(out), "log": str(log), "frames": total, "cancelled": "cancelled" in stopped}
     if "Couldn't map view of shared memory" in both:
         res["collision"] = "another NotchRenderNodeCLI was running; render again when it has finished"
     res["exported"] = next((line.split(" : ", 1)[-1].strip() for line in both.splitlines() if "Exported " in line), None)
     res["errors"] = [line.strip() for line in text.splitlines()
                      if ("error" in line.lower() or "failed" in line.lower()) and "unable to load video file" not in line
                      and "savedDocument.script" not in line][:20]
+    if "timeout" in stopped:
+        res["errors"].insert(0, f"the render took too long and was stopped after {timeout / 3600:g} h")
     if codec in SEQUENCES:
         res["images"] = [str(p) for p in sorted(out.parent.glob(out.stem + "*" + out.suffix))]
     return res
