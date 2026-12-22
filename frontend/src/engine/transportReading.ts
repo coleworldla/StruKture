@@ -12,7 +12,7 @@
  */
 import { hasAudio, heardPosAt, now, rate, useTransport } from './clock';
 import { E, onActiveSong } from './state';
-import { useApp } from '@/store/app';
+import { useApp, type Song } from '@/store/app';
 
 export interface TransportReading {
   playing: boolean;
@@ -79,6 +79,18 @@ export function songSwitchingIn(): string | null {
  */
 export function songSwitchNotTaken(): string | null {
   return notTaken;
+}
+
+/**
+ * The song whose TC offset the timecode outputs carry [0.59.9] and whose targets TRANSPORT OUT drives [0.64.0]: the one
+ * the clock's position is — the song being switched in from its playhead reset on, else the engine's; the set-list row only
+ * before the engine holds any. Never a row picked while its audio still decodes: until its reset the clock still runs the
+ * song before it, and its TC offset on that position put a frame of neither song on the wire (DECK SYNC's switch to a deck
+ * whose song was not decoded: the new song's hour at the old deck's position, ~250 ms).
+ */
+export function clockSong(a = useApp.getState()): Song | undefined {
+  const id = songSwitchingIn() ?? E.songId;
+  return (id ? a.songs.find((s) => s.id === id) : undefined) ?? a.songs[a.activeSong];
 }
 
 export function transportReading(perfMs = performance.now()): TransportReading {

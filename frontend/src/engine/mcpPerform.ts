@@ -11,7 +11,7 @@ class PerformError extends Error {}
 export const PERFORM_TOOLS: McpTool[] = [
   {
     name: 'perform',
-    description: 'PERFORM\'s show buttons. action blackout with on: true holds every output at zero (BLACKOUT), on: false releases it; action panic stops the transport, zeroes every route and silences MIDI (PANIC). Both write a LOG line as the buttons do; a STANDBY computer refuses them.',
+    description: 'PERFORM\'s show buttons. action blackout with on: true holds every output at zero (BLACKOUT), on: false releases it; action panic stops the transport, zeroes every route and silences MIDI (PANIC); with a DJ deck, a live input or a plugin still streaming it switches BLACKOUT on too (blackout: true in the answer), released with action blackout, on: false. Both write a LOG line as the buttons do; a STANDBY computer refuses them.',
     inputSchema: {
       type: 'object',
       properties: { action: { type: 'string', enum: ['blackout', 'panic'] }, on: { type: 'boolean', description: 'blackout only: true holds the outputs at zero, false releases them' } },

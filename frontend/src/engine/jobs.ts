@@ -4,14 +4,15 @@
  * STEMS panel shows), Extract MIDI (Standard MIDI File from the analysis) and
  * the per-song asset folder (Reveal folder).
  */
-import { songDataFor } from './state';
+import { allSongData, songDataFor } from './state';
 import { buildMidiFile } from './midiFile';
 import { useMidi } from './midi';
 import { attachRealStems, setStemJob, stemDefs } from './stems';
 import { songChannel } from './channel';
 import { stemJobOptions, stemsDeviceText, useStemEngine } from './stemEngine';
 import { reattachNative } from './songs';
-import { songDirFor, songEntry, writeSongRecord } from './libraryStore';
+import { jobSong, keepInLibrary, rowOfJob, songDirFor, songEntry, writeSongRecord } from './libraryStore';
+import { stemsMeta } from './library';
 import { markProjectDirty } from './projectStore';
 import { fs, join, safeFileName } from '@/persist/fs';
 import { usePrefs } from '@/persist/prefs';
@@ -58,12 +59,24 @@ export function encodeWav(buf: AudioBuffer): ArrayBuffer {
   return out;
 }
 
+/**
+ * Create stems for song `i`. A separation takes minutes: what it made goes to the song wherever it is by then — moved in
+ * the set list, under another id, in another show that holds it — else into its library record [0.64.0].
+ */
 export async function createStems(i: number): Promise<void> {
   const app = useApp.getState();
   const song = app.songs[i];
   if (!song) return;
   const data = songDataFor(song.id);
   if (!data.analysis) { log('warn', 'stems', `"${song.name}" · analyze first (load the song)`); return; }
+  const mine = jobSong(song);
+  /** the row's chip once the job is over: of the song that has the result, or (it got other audio) of the one it was started for */
+  const chip = (state: 'DONE' | '—') => {
+    const j = rowOfJob(mine);
+    if (j >= 0) { useApp.getState().setJob(j, 'stems', state); return; }
+    const k = useApp.getState().songs.findIndex((s) => allSongData().get(s.id) === data);
+    if (k >= 0) useApp.getState().setJob(k, 'stems', '—');
+  };
   app.setJob(i, 'stems', 'RUNNING…');
   const engineOpts = stemJobOptions(useStemEngine.getState(), usePrefs.getState().stemsOn);
   if (isNative() && isAbs(song.source) && engineOpts) {
@@ -85,31 +98,35 @@ export async function createStems(i: number): Promise<void> {
         await new Promise((r) => setTimeout(r, 500));
         const st = await invoke<StemStatus>('getStemSeparationStatus', [job.jobId]);
         const msg = `${st.state || '?'} · ${Math.round((st.progress01 || 0) * 100)}% · ${st.message || ''}`;
-        if (msg !== lastMsg) { lastMsg = msg; log('info', 'stems', `"${song.name}" · ${msg}`); useApp.getState().setJob(songIndex(song.id), 'stems', 'RUNNING…'); }
+        if (msg !== lastMsg) { lastMsg = msg; log('info', 'stems', `"${song.name}" · ${msg}`); useApp.getState().setJob(rowOfJob(mine), 'stems', 'RUNNING…'); }
         // the STEMS panel's CREATE STEMS button reads the same progress [0.59.0]
         setStemJob({ songId: song.id, pct: Math.round((st.progress01 || 0) * 100), message: st.message || st.state || '' });
         if (st.state === 'complete') {
           const files: Record<string, { path: string; url?: string }> = {};
           for (const f of st.result?.stems || []) if (f.stem && f.path) files[f.stem] = { path: f.path, url: f.audioUrl };
-          data.stemsDir = st.stemsDir || st.result?.stemsDir || '';
-          const meta = { jobId: job.jobId, dir: data.stemsDir, trackDir: st.trackDir, backend: st.result?.backend || 'Demucs', model: st.result?.model || 'htdemucs', channel: channel !== 'stereo' ? channel : undefined, files };
+          const stemsDir = st.stemsDir || st.result?.stemsDir || '';
+          const meta = { jobId: job.jobId, dir: stemsDir, trackDir: st.trackDir, backend: st.result?.backend || 'Demucs', model: st.result?.model || 'htdemucs', channel: channel !== 'stereo' ? channel : undefined, files };
           if (st.result?.gpuFailure) log('warn', 'stems', `"${song.name}" · Demucs failed on the GPU, so the stems were separated on the CPU · ${st.result.gpuFailure}`);
-          log('info', 'stems', `"${song.name}" · ${Object.keys(files).length} stems written → ${data.stemsDir} · loading audio…`);
-          const loaded = await attachRealStems(song.id, meta, (_stem, file) => loadStemBytes(file));
-          const j = songIndex(song.id);
-          if (j >= 0) useApp.getState().setJob(j, 'stems', 'DONE');
+          log('info', 'stems', `"${song.name}" · ${Object.keys(files).length} stems written → ${stemsDir}${rowOfJob(mine) >= 0 ? ' · loading audio…' : ''}`);
+          const at = useApp.getState().songs[rowOfJob(mine)];
+          if (at) {
+            songDataFor(at.id).stemsDir = stemsDir;
+            // (in the show, and marked so, before their audio is decoded: a show closed meanwhile has them)
+            const loading = attachRealStems(at.id, meta, (_stem, file) => loadStemBytes(file));
+            markProjectDirty('song');
+            if (at.fingerprint) void writeSongRecord(at.id);
+            const loaded = await loading;
+            log('info', 'stems', `"${song.name}" · ${loaded} separated stems ready · S in the STEMS panel plays the real audio`);
+          } else await keepInLibrary(mine, `the ${Object.keys(files).length} separated stems`, { stems: stemsMeta({ ...meta, buffers: {}, curves: {} }) });
+          chip('DONE');
           setStemJob(null);
-          log('info', 'stems', `"${song.name}" · ${loaded} separated stems ready · S in the STEMS panel plays the real audio`);
-          markProjectDirty('song');
-          if (song.fingerprint) void writeSongRecord(song.id);
           return;
         }
         if (st.state === 'error' || st.state === 'cancelled' || st.state === 'missing') throw new Error(st.message || st.error || st.state);
       }
       throw new Error('stem job timed out');
     } catch (e) {
-      const j = songIndex(song.id);
-      if (j >= 0) useApp.getState().setJob(j, 'stems', '—');
+      chip('—');
       setStemJob(null);
       log('error', 'stems', `"${song.name}" · ${(e as Error).message}`);
       return;
@@ -118,8 +135,7 @@ export async function createStems(i: number): Promise<void> {
   // browser / no engine / unsaved file: the STEMS panel's analysis-derived stems (no separation model — fail-closed)
   const defs = stemDefs(data.analysis);
   await new Promise((r) => setTimeout(r, 200));
-  const j = songIndex(song.id);
-  if (j >= 0) useApp.getState().setJob(j, 'stems', 'DONE');
+  chip('DONE');
   const why = !isNative() ? 'stem separation runs in the desktop app'
     : !engineOpts ? `stem engine ${useStemEngine.getState().state} · Settings › MODELS › INSTALL STEM ENGINE`
       : 'the song needs a file path (add it from disk) for native separation';

@@ -1,8 +1,10 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Drawer } from './Drawer';
-import { allSongData, songDataFor, type RealStems } from '@/engine/state';
+import { Drawer, relinkFor } from './Drawer';
+import { allSongData, E, setActiveSong, songDataFor, type RealStems } from '@/engine/state';
+import * as songs from '@/engine/songs';
+import type { Analysis } from '@/engine/analysis';
 import { useApp } from '@/store/app';
 import { clearHistory } from '@/engine/notes';
 import { flushSongRecords } from '@/engine/libraryStore';
@@ -163,5 +165,46 @@ describe('the REAPER round trip in SET LIST [0.40.0]', () => {
     });
     expect(reaperLog().some((e) => e.level === 'warn' && e.msg === 'one REAPER file at a time — imported show markers.csv, left 1 other')).toBe(true);
     expect(useApp.getState().songs.map((s) => s.id)).toEqual(['restored', 'active']);
+  });
+});
+
+describe('the set list\'s jobs and the song they were asked for [0.64.0]', () => {
+  it('Generate cues on a song that did not load leaves the loaded song\'s cues alone', async () => {
+    songDataFor('active').analysis = { dur: 30, sr: 48000, bpm: 120, beatDur: 0.5, totalBeats: 60, beats: [0], downbeats: [0], sections: [{ name: 'Intro', start: 0, end: 30, e: 0.5 }], events: {}, allEvents: [] } as unknown as Analysis;
+    setActiveSong('active');
+    useApp.setState({ ready: true });
+    try {
+      act(() => root.render(<Drawer />));
+      const row = [...host.querySelectorAll('.act')].find((el) => el.querySelector('.nm2')?.textContent === 'Generate cues') as HTMLElement;   // the menu of "Restored", which has no audio
+      await act(async () => { row.click(); await new Promise((r) => setTimeout(r, 20)); });
+      expect(E.songId).toBe('active');
+      expect(E.cues).toEqual([]);
+      expect(useApp.getState().songs.map((s) => s.jobs.cues)).toEqual(['—', '—']);
+      expect(logEntries().at(-1)!.msg).toBe('"Restored" · no cues generated — it is not the loaded song');
+    } finally { setActiveSong(null); }
+  });
+
+  it('Relink audio… (browser) goes to its song, wherever the set list has it by then', async () => {
+    let decoded: () => void = () => undefined;
+    const buffer = { numberOfChannels: 1, length: 10, sampleRate: 48000, duration: 44, getChannelData: () => new Float32Array(10) } as unknown as AudioBuffer;
+    const decode = vi.spyOn(songs, 'decodeSong').mockImplementation(async () => { await new Promise<void>((r) => { decoded = r; }); return buffer; });
+    const hash = vi.spyOn(songs, 'fingerprintBytes').mockResolvedValue({ sha256: 'e'.repeat(64), size: 4, durationSec: 44 });
+    const activate = vi.spyOn(songs, 'activateSong').mockResolvedValue(undefined);
+    const make = document.createElement.bind(document);
+    let input: HTMLInputElement | null = null;
+    const create = vi.spyOn(document, 'createElement').mockImplementation(((tag: string) => { const el = make(tag); if (tag === 'input') input = el as HTMLInputElement; return el; }) as typeof document.createElement);
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:low-tide' }));
+    try {
+      await relinkFor(1);
+      Object.defineProperty(input!, 'files', { value: [{ name: 'low-tide.wav', arrayBuffer: async () => new ArrayBuffer(4) }] });
+      const done = (input!.onchange as unknown as () => Promise<void>)();
+      await vi.waitFor(() => expect(decode).toHaveBeenCalled());
+      useApp.getState().reorderSong(1, 0);
+      decoded();
+      await done;
+      expect(useApp.getState().songs.map((s) => [s.id, s.source, s.dur])).toEqual([['restored', 'blob:low-tide', 44], ['active', '', 30]]);
+      expect(activate).toHaveBeenCalledWith(0, { again: true });
+      expect(allSongData().get('active')?.buffer ?? null).toBeNull();
+    } finally { for (const m of [decode, hash, activate, create]) m.mockRestore(); }
   });
 });

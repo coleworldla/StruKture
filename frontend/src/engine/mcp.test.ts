@@ -10,6 +10,7 @@ import { logEntries } from '@/log/log';
 import type { Analysis } from './analysis';
 import { applyTempoMap } from './tempoMap';
 import { noteSongSwitch } from './transportReading';
+import { undoDepth } from './notes';
 
 function fakeAnalysis(): Analysis {
   const n = 600;
@@ -316,6 +317,52 @@ describe('MCP tools', () => {
     expect((await call('get_notes')).value.length).toBe(1);
     expect((await call('delete_note', { id: n.value.id })).isError).toBe(false);
     expect(E.notes.length).toBe(0);
+  });
+
+  it('refuses a note no lane shows, one without a length or a start, and changes nothing [0.64.0]', async () => {
+    const last = E.lanes.length - 1;
+    const wrong: [Record<string, unknown>, RegExp][] = [
+      [{ startBeat: 4 }, /^lane must be a number \(a whole number from 0 to/], [{ lane: last + 1, startBeat: 4 }, new RegExp(`^lane must be a whole number from 0 to ${last}`)], [{ lane: -1, startBeat: 4 }, /^lane/], [{ lane: 0.5, startBeat: 4 }, /^lane/],
+      [{ lane: 0 }, /^startBeat or startSec is needed/], [{ lane: 0, startBeat: 'four' }, /^startBeat must be a number/], [{ lane: 0, startSec: null }, /^startBeat or startSec is needed/], [{ lane: 'drums', startBeat: 4 }, /^lane must be a number/],
+      [{ lane: 0, startBeat: 4, durBeats: 0 }, /^durBeats must be above 0/], [{ lane: 0, startBeat: 4, durBeats: -2 }, /^durBeats/], [{ lane: 0, startBeat: 4, velocity: 'loud' }, /^velocity must be a number/],
+    ];
+    const steps = undoDepth();
+    for (const [args, says] of wrong) {
+      const r = await call('add_note', args);
+      expect(r.isError, JSON.stringify(args)).toBe(true);
+      expect(r.value).toMatch(says);
+    }
+    expect(E.notes).toEqual([]);
+    expect(undoDepth()).toBe(steps);
+    expect((await call('add_note', { lane: last, startBeat: 4 })).value).toMatchObject({ lane: last, startBeat: 4, durBeats: 2 });
+    // a client that fills what it leaves out with null, or sends numbers as text
+    expect((await call('add_note', { lane: String(last), startBeat: '6', startSec: null, durBeats: null, velocity: null, label: null })).value).toMatchObject({ lane: last, startBeat: 6, durBeats: 2 });
+    // a cue without a time
+    const c = await call('add_cue', { name: 'Drop hit' });
+    expect(c.isError).toBe(true);
+    expect(c.value).toMatch(/^t must be a number/);
+    expect(E.cues).toEqual([]);
+  });
+
+  it('seek without a time and loop without both points are refused, the playhead and the loop left as they were [0.64.0]', async () => {
+    const wasDur = useTransport.getState().dur;
+    useTransport.setState({ dur: 20, loopOn: false, loopA: null, loopB: null });
+    seekTo(5);
+    for (const [args, says] of [
+      [{ action: 'seek' }, /^t must be a number/], [{ action: 'seek', t: 'the drop' }, /^t must be a number/],
+      [{ action: 'loop', b: 8 }, /^a must be a number/], [{ action: 'loop', a: 4 }, /^b must be a number/],
+      // under what a loop can be, or past the song's end (20 s)
+      [{ action: 'loop', a: 4, b: 4.01 }, /at least 0\.05 s/], [{ action: 'loop', a: 30, b: 40 }, /at least 0\.05 s/],
+    ] as [Record<string, unknown>, RegExp][]) {
+      const r = await call('transport', args);
+      expect(r.isError, JSON.stringify(args)).toBe(true);
+      expect(r.value).toMatch(says);
+    }
+    expect((await call('get_transport')).value.positionSec).toBe(5);
+    expect(useTransport.getState()).toMatchObject({ loopOn: false, loopA: null, loopB: null });
+    expect((await call('transport', { action: 'loop', a: 4, b: 8 })).isError).toBe(false);
+    expect(useTransport.getState()).toMatchObject({ loopOn: true, loopA: 4, loopB: 8 });
+    useTransport.setState({ dur: wasDur, loopOn: false, loopA: null, loopB: null });
   });
 
   it('writes keyframes onto an existing or new track', async () => {

@@ -256,7 +256,7 @@ export function moveContext(src: MoveSource): MoveContext | Refusal {
  * error target — the tightest of its layers — on the song's timing, through the moods now), its level, and the most
  * keys any planned lane will hold. Null when no planned lane is bound: an unbound lane shows no estimate.
  */
-export function planCost(plan: MovePlan): { lane: string; native: number; level: 'ok' | 'near' | 'over'; sourceKeys: number } | null {
+export function planCost(plan: Pick<MovePlan, 'writes'>): { lane: string; native: number; level: 'ok' | 'near' | 'over'; sourceKeys: number } | null {
   const A = E.A, songId = E.songId;
   if (!A || !songId || !plan.writes.length) return null;
   const moods = useMoods.getState().moods;

@@ -8,7 +8,7 @@ import { E, allSongData, cueSigOf, onActiveSong, setNotes, songDataFor, type KfG
 import type { Analysis, Section } from './analysis';
 import type { AbletonOrigin } from './abletonOrigin';
 import { keepExportLinks } from './cueOrigin';
-import { applyTempoMap, type TempoRange } from './tempoMap';
+import { applyTempoMap, clearTempoMap, fitTempoMap, type TempoRange } from './tempoMap';
 import { markDirty } from './tick';
 import { markProjectDirty, useProject } from './projectStore';
 import { bumpKeyframes } from './keyframes';
@@ -375,6 +375,10 @@ interface Snapshot {
   transaction?: ScopedTransaction;
   scopedRedoAside?: ScopedRedoAside[];
   songId: string | null; notes: SigNote[]; lanes: SnLane[]; cues: Cue[]; sections: Section[] | null; kfTracks: KfTrack[] | null; paramGroups?: ParameterGroup[]; kfGroups?: KfGroup[]; tempoMap?: TempoRange[]; beats?: number[]; downbeats?: number[]; totalBeats?: number; others?: Record<string, SigNote[]>;
+  /** the sections were edited by hand when the step was taken (SongData.sectionsEdited): an undo gives that back with them [0.64.0] */
+  sectionsEdited?: boolean;
+  /** the audio `beats`, `downbeats`, `totalBeats` and `sections` were read from (audioSig): they are given back onto that audio only [0.64.0] */
+  audio?: string;
   /**
    * The song's TC offset, in a step that opted in (pushUndo({ tcOffset: true }): an Ableton Live Set import that sets
    * it) [0.53.0] — its undo puts the offset back and its redo the import's. No other step carries it: the TC OFFSET field
@@ -608,7 +612,7 @@ function keyLanesChanged(s: Pick<Snapshot, 'kfTracks' | 'tempoMap'>): Set<string
   const restored = s.kfTracks;
   if (!restored) return changed;
   const replaced = E.kfTracks;
-  const clocks = keyClocks(s.tempoMap);
+  const clocks = keyClocks(E.A ? fitTempoMap(s.tempoMap, E.A.dur) : null);
   const now = new Map<string, KfTrack>();
   for (const t of replaced) now.set(t.id, t);
   const seen = new Set<string>();
@@ -989,6 +993,18 @@ export function sameKfSig(sig: KfSig, kfTracks: unknown): boolean {
 }
 
 /**
+ * Which audio an analysis was made from, by what it found there: its length, its own beat grid (not a tempo map's) and
+ * its peaks. A song's steps outlive its audio — Relink audio… and the L · ST · R channel analyse it again and keep its
+ * history — while the same audio analysed again, or read back from the song folder, gives the same text [0.64.0].
+ */
+function audioSig(A: Analysis): string {
+  const g = A.baseGrid ?? A, beats = g.beats ?? [];
+  let peaks = 0;
+  if (A.wpk) for (let i = 0; i < A.wpk.length; i++) peaks += A.wpk[i];
+  return [A.dur, A.beatDur, g.totalBeats, beats.length, beats[0], beats[beats.length - 1], peaks].join('|');
+}
+
+/**
  * What a step holds, copied now: the active song's notes, cues, sections, keys, parameters and tempo, the SIGNAL NOTES
  * lanes — and with `allSongs` every other song's notes (a lane operation remaps them all). Null when it cannot be copied.
  *
@@ -1002,6 +1018,8 @@ function captureSnapshot(allSongs: boolean, kfTracks?: KfTrack[]): Snapshot | nu
     if (others) for (const [id, d] of allSongData()) if (id !== E.songId) others[id] = d.notes;
     const snap = jsonCopy({ songId: E.songId, notes: E.notes, lanes: E.lanes, cues: E.cues, sections: E.A ? E.A.sections : null, kfTracks: kfTracks ? null : E.kfTracks, paramGroups: E.paramGroups, kfGroups: E.kfGroups, tempoMap: E.A?.tempoMap, beats: E.A?.beats, downbeats: E.A?.downbeats, totalBeats: E.A?.totalBeats, others }) as unknown as Snapshot;
     if (kfTracks) snap.kfTracks = kfTracks;
+    if (E.A) snap.audio = audioSig(E.A);
+    snap.sectionsEdited = !!(E.songId && allSongData().get(E.songId)?.sectionsEdited);
     snap.seq = ++seqNo;
     snap.laneIds = E.lanes.map(laneIdentity);
     return snap;
@@ -1244,9 +1262,9 @@ export function renameSongHistory(ids: ReadonlyMap<string, string>): void {
   for (const [k, list] of next) redoStacks.set(k, list);
 }
 
-let restoreSections: ((secs: Section[]) => void) | null = null;
-/** sections.ts installs this so undo can restore the structure without a circular import. */
-export function setSectionsRestorer(fn: (secs: Section[]) => void): void { restoreSections = fn; }
+let restoreSections: ((secs: Section[], edited: boolean) => void) | null = null;
+/** sections.ts installs this so undo can restore the structure (and whether it was edited by hand) without a circular import. */
+export function setSectionsRestorer(fn: (secs: Section[], edited: boolean) => void): void { restoreSections = fn; }
 
 /** A song's name for the log (the set list's), else its id. */
 function songName(id: string | null): string {
@@ -1257,17 +1275,26 @@ function songName(id: string | null): string {
  * Put a step's state back — undo's and redo's one restore: the tempo first (via applyTempoMap, or the fixed grid it
  * replaced), the notes, the SIGNAL NOTES lanes only with `lanes`, every other song's notes only with `others`, the
  * cues, the sections, the keyframe lanes with their parameters.
+ *
+ * A step taken on other audio (audioSig: the song was relinked or put on another channel since) keeps the beats and the
+ * sections of the audio loaded now, and its tempo map is fitted to it: a map with a change past the new end threw with the
+ * step already gone, and stayed in the song's data, where the next activation threw on it too [0.64.0]. Returns whether
+ * the step was one of those.
  */
-function restoreSnapshot(s: Snapshot, o: { lanes: boolean; others: boolean }): void {
+function restoreSnapshot(s: Snapshot, o: { lanes: boolean; others: boolean }): boolean {
+  const otherAudio = !!E.A && s.audio !== undefined && s.audio !== audioSig(E.A);
   if (E.A && E.songId) {
     const gridBefore = JSON.stringify(E.A.tempoMap ?? null);
-    songDataFor(E.songId).tempoMap = s.tempoMap;
-    if (s.tempoMap) applyTempoMap(E.A, s.tempoMap);
+    const map = fitTempoMap(s.tempoMap, E.A.dur);
+    songDataFor(E.songId).tempoMap = map;
+    if (map) applyTempoMap(E.A, map);
     else {
-      delete E.A.tempoMap;
-      if (s.beats) E.A.beats = s.beats;
-      if (s.downbeats) E.A.downbeats = s.downbeats;
-      if (s.totalBeats != null) E.A.totalBeats = s.totalBeats;
+      clearTempoMap(E.A);
+      if (!otherAudio && !s.tempoMap) {
+        if (s.beats) E.A.beats = s.beats;
+        if (s.downbeats) E.A.downbeats = s.downbeats;
+        if (s.totalBeats != null) E.A.totalBeats = s.totalBeats;
+      }
     }
     // an undone grid change (APPLY GRID, a nudge) re-renders what reads the grid, as setSongTempoMap's refreshTempo does [0.31.0]
     if (JSON.stringify(E.A.tempoMap ?? null) !== gridBefore) useApp.getState().bumpAnalysis();
@@ -1282,7 +1309,7 @@ function restoreSnapshot(s: Snapshot, o: { lanes: boolean; others: boolean }): v
   if (E.snSolo != null && !E.lanes[E.snSolo]) E.snSolo = null;
   // (a REAPER export since numbered cues with no step of its own: the numbers stay, or its file comes back as new cues)
   if (E.songId) { const d = songDataFor(E.songId); d.cues = keepExportLinks(s.cues, E.cues); E.cues = d.cues; }
-  if (s.sections && E.A && restoreSections) restoreSections(s.sections);
+  if (s.sections && E.A && restoreSections && !otherAudio) restoreSections(s.sections, !!s.sectionsEdited);
   if (s.kfTracks) {
     // keyframe tracks (bakes, generator, clears, deleted tracks) — runtime call, so the notes ↔ keyframes import cycle is harmless
     E.kfTracks = s.kfTracks;
@@ -1299,7 +1326,10 @@ function restoreSnapshot(s: Snapshot, o: { lanes: boolean; others: boolean }): v
   if (s.tc) putTc(s.tc);
   if (s.ab) { const d = allSongData().get(s.ab.songId); if (d) d.ableton = s.ab.origin ? { ...s.ab.origin } : undefined; }
   bumpNotes();
+  return otherAudio;
 }
+/** what the LOG adds to an undo or a redo whose step was taken on other audio (restoreSnapshot) */
+const OTHER_AUDIO = ' · the song\'s audio was changed since: its beats and sections stay';
 
 /** where a song sits in its Live Set, as a step carries it [0.56.0] */
 function abNow(songId: string | null): Snapshot['ab'] {
@@ -1413,7 +1443,7 @@ export function undo(): boolean {
   // (the lanes whose keys the undo changes — the selected lane comes back only on one of them)
   const keyLanes = keyLanesChanged(s);
   undoStack.splice(j, 1);
-  restoreSnapshot(s, { lanes: restoreLanes, others: allSongs });
+  const otherAudio = restoreSnapshot(s, { lanes: restoreLanes, others: allSongs });
   let entry: RedoEntry | undefined;
   if (current) {
     const own = redoStacks.get(E.songId) ?? [];
@@ -1427,7 +1457,7 @@ export function undo(): boolean {
   // the pick this undo replaced and the one it left: its redo, onto the pick left, gives the replaced one back
   if (entry && sel && set) entry.pick = { back: { kfSel: sel.kfSel, kfSelAuto: sel.kfSelAuto }, set };
   for (const st of undoStack) dropHolds(st);
-  log('info', 'edit', `undo · ${label} · ${undoStack.length} left${atBars(s.sel)}`);
+  log('info', 'edit', `undo · ${label} · ${undoStack.length} left${atBars(s.sel)}${otherAudio ? OTHER_AUDIO : ''}`);
   return true;
 }
 
@@ -1474,13 +1504,13 @@ export function redo(): boolean {
   undoStack.push(snap);
   evictOverBudget();
   const keyLanes = keyLanesChanged(r.redo);
-  restoreSnapshot(r.redo, { lanes: r.restoreLanes, others: r.allSongs });
+  const otherAudio = restoreSnapshot(r.redo, { lanes: r.restoreLanes, others: r.allSongs });
   // the redone step's edit is over: the lanes it leaves are these (the changedLanes rule reads it as a lane change
   // exactly when the redo gave lanes back)
   snap.after = JSON.stringify(E.lanes);
   restoreSel(r.sel, keyLanes, r.pick);
   for (const st of undoStack) dropHolds(st);
-  log('info', 'edit', `redo · ${r.label ?? 'an edit'} · ${redoStacks.get(E.songId)?.length ?? 0} more to redo${atBars(r.sel)}`);
+  log('info', 'edit', `redo · ${r.label ?? 'an edit'} · ${redoStacks.get(E.songId)?.length ?? 0} more to redo${atBars(r.sel)}${otherAudio ? OTHER_AUDIO : ''}`);
   return true;
 }
 
@@ -1496,6 +1526,15 @@ export function undoDepth(): number {
  */
 export function undoTop(): object | null {
   return undoStack[undoStack.length - 1] ?? null;
+}
+
+/**
+ * Whether a gesture's own step (undoTop() right after its push) is still in the history. A Ctrl+Z under the held pointer
+ * takes it, and the gesture is over with it: a drag that went on wrote where no step could take it back [0.64.0]. A step
+ * pushed on top of it (a MIDI pad note, an MCP edit) leaves it there, and the gesture goes on.
+ */
+export function undoHolds(step: object): boolean {
+  return undoStack.includes(step as Snapshot);
 }
 
 /** How many redo steps a song has (the active song's by default). */

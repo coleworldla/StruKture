@@ -32,6 +32,11 @@ let phases: Record<string, string> = {};
 /** dashboard-linked parameters: the dial number Arena reports for each */
 let dials: Record<string, number> = {};
 let parameterUpdates: Record<string, unknown> = {};
+/** the generation the composition above belongs to: a short snapshot (LIVE OFF, a new program) can bring a newer one without it */
+let compositionGeneration = -1;
+export const resolumeCompositionGeneration = (): number => compositionGeneration;
+/** the bulk read of the phase sources: a newer one ends it */
+let phaseReads = 0;
 let requestedLive = false;
 let liveRequest = 0;
 /** the program LIVE ON sent, as resolumeProgramSignature: the runtime sends an edit made while LIVE was arming */
@@ -59,39 +64,65 @@ export function acceptResolumeSnapshot(snapshot: ResolumeNativeSnapshot): void {
     if (resolumeObject(meta) && typeof meta.dial === 'number') dials[id] = meta.dial; else delete dials[id];
   }
   if (snapshot.parameters) parameterUpdates = snapshot.parameters;
-  if (snapshot.composition !== undefined) composition = snapshot.composition;
+  if (snapshot.composition !== undefined) { composition = snapshot.composition; compositionGeneration = snapshot.generation; }
   const hasCatalog = snapshot.composition !== undefined || snapshot.parameters !== undefined || snapshot.phaseSources !== undefined;
   const catalog = hasCatalog ? readResolumeCatalog(composition, phases, parameterUpdates, dials) : before.catalog;
-  const live = requestedLive && !!snapshot.armed;
+  // the native side lets go of a lost Arena a moment later: armed alone would leave LIVE lit, as nothing is polled once disconnected
+  const live = requestedLive && !!snapshot.armed && snapshot.connected;
   // in the log too: a LIVE that Arena or the native side turned off, and why, was only ever on screen
   if (before.live && !live) log('warn', 'resolume', `LIVE OFF${snapshot.error ? ` — ${snapshot.error}` : ''}`);
   else if (snapshot.error && snapshot.error !== before.status?.error && snapshot.error !== before.error) log('warn', 'resolume', snapshot.error);
   useResolumeTimeline.setState({ status: snapshot, catalog: catalog ?? before.catalog, live, error: snapshot.error || before.error, rev: before.rev + 1 });
 }
 
-/** Phase inspection is read-only. Unknown phase sources are never treated as Static. */
-export async function inspectResolumeParameterPhase(parameterId: string): Promise<boolean> {
+/** Ask Arena where one parameter's value comes from and keep the answer ('unknown' without one). Null: no longer `current`, nothing kept. */
+async function askPhaseSource(parameterId: string, current: () => boolean): Promise<string | null> {
   const s = useResolumeTimeline.getState();
-  const request = connectionRequest;
+  let source = '', dial: number | undefined;
   try {
     const r = await invoke<{ ok?: boolean; status?: number; body?: string; error?: string }>('httpRequest', [{ method: 'GET', url: `http://${s.host}:${s.port}/api/v1/parameter/by-id/${encodeURIComponent(parameterId)}/phase-source`, timeoutMs: 5000 }]);
-    if (request !== connectionRequest) return false;
     const value: unknown = r.status === 200 ? JSON.parse(r.body ?? '') : null;
-    const source = resolumeObject(value) && typeof value.phase_source === 'string' ? value.phase_source : '';
-    phases[parameterId] = source || 'unknown';
-    if (resolumeObject(value) && typeof value.dial === 'number') dials[parameterId] = value.dial; else delete dials[parameterId];
-    const catalog = readResolumeCatalog(composition, phases, parameterUpdates, dials);
-    useResolumeTimeline.setState(st => ({ catalog: catalog ?? st.catalog, rev: st.rev + 1 }));
-    return source === 'static';
-  } catch { if (request === connectionRequest) phases[parameterId] = 'unknown'; return false; }
+    if (resolumeObject(value)) {
+      if (typeof value.phase_source === 'string') source = value.phase_source;
+      if (typeof value.dial === 'number') dial = value.dial;
+    }
+  } catch { /* no answer: unknown */ }
+  if (!current()) return null;
+  phases[parameterId] = source || 'unknown';
+  if (dial === undefined) delete dials[parameterId]; else dials[parameterId] = dial;
+  return source;
 }
-async function inspectCatalogPhases(): Promise<void> {
-  const catalog = useResolumeTimeline.getState().catalog;
-  if (!catalog) return;
-  const ids = phaseCandidateIds(catalog);
+function rebuildCatalog(): void {
+  const catalog = readResolumeCatalog(composition, phases, parameterUpdates, dials);
+  useResolumeTimeline.setState(st => ({ catalog: catalog ?? st.catalog, rev: st.rev + 1 }));
+}
+/** Phase inspection is read-only. Unknown phase sources are never treated as Static. */
+export async function inspectResolumeParameterPhase(parameterId: string): Promise<boolean> {
   const request = connectionRequest;
+  const source = await askPhaseSource(parameterId, () => request === connectionRequest);
+  if (source === null) return false;
+  rebuildCatalog();
+  return source === 'static';
+}
+/**
+ * Every phase source the catalog does not know yet, six at a time; the catalog is rebuilt once, with all of them (a
+ * composition has thousands of parameters). False: another connection, composition or read took over.
+ */
+async function inspectCatalogPhases(): Promise<boolean> {
+  const { catalog, status } = useResolumeTimeline.getState();
+  if (!catalog) return false;
+  const ids = phaseCandidateIds(catalog);
+  const request = connectionRequest, read = ++phaseReads, generation = status?.generation;
+  const current = () => request === connectionRequest && read === phaseReads && generation === useResolumeTimeline.getState().status?.generation;
   let next = 0;
-  await Promise.all(Array.from({ length: Math.min(6, ids.length) }, async () => { while (next < ids.length && request === connectionRequest) { const id = ids[next++]; await inspectResolumeParameterPhase(id); } }));
+  await Promise.all(Array.from({ length: Math.min(6, ids.length) }, async () => { while (next < ids.length && current()) await askPhaseSource(ids[next++], current); }));
+  if (!current()) return false;
+  if (ids.length) rebuildCatalog();
+  return true;
+}
+/** The composition changed in Arena (a clip, an effect, another deck): its phase sources are asked for again, and the song's lanes find their parameters [0.64.0]. */
+export async function readChangedComposition(): Promise<void> {
+  if (await inspectCatalogPhases()) relinkResolumeBindings();
 }
 export async function connectResolumeTimeline(host?: string, port?: number): Promise<void> {
   if (!isNative() || !hasNativeFunction('resolumeTimelineConnect')) { fail('Resolume Timeline connects from the StruKture desktop app.'); return; }
@@ -102,7 +133,7 @@ export async function connectResolumeTimeline(host?: string, port?: number): Pro
   const request = ++connectionRequest;
   ++liveRequest;
   requestedLive = false;
-  composition = undefined; phases = {}; parameterUpdates = {};
+  composition = undefined; compositionGeneration = -1; phases = {}; dials = {}; parameterUpdates = {};
   useResolumeTimeline.setState({ host: target, port: p, busy: true, error: '', live: false, catalog: null, status: null });
   try {
     let snapshot = await invoke<ResolumeNativeSnapshot>('resolumeTimelineConnect', [target, p]);
@@ -113,17 +144,22 @@ export async function connectResolumeTimeline(host?: string, port?: number): Pro
     if (request !== connectionRequest) return;
     acceptResolumeSnapshot(snapshot);
     if (!snapshot.composition) fail(snapshot.error || 'Arena has not sent a composition. Enable Preferences › Webserver and check its port.');
-    else { await inspectCatalogPhases(); if (request === connectionRequest) relinkResolumeBindings(); }
+    else await readChangedComposition();
   } catch (e) { if (request === connectionRequest) fail((e as Error).message); }
   finally { if (request === connectionRequest) useResolumeTimeline.setState({ busy: false }); }
 }
 export async function refreshResolumeTimeline(): Promise<void> {
   const s = useResolumeTimeline.getState();
   if (!s.status?.connected) { await connectResolumeTimeline(); return; }
+  const request = connectionRequest;
   useResolumeTimeline.setState({ busy: true, error: '' });
-  try { acceptResolumeSnapshot(await invoke<ResolumeNativeSnapshot>('resolumeTimelineSnapshot', [])); await inspectCatalogPhases(); relinkResolumeBindings(); }
-  catch (e) { fail((e as Error).message); }
-  finally { useResolumeTimeline.setState({ busy: false }); }
+  try {
+    const snapshot = await invoke<ResolumeNativeSnapshot>('resolumeTimelineSnapshot', []);
+    if (request !== connectionRequest) return;
+    acceptResolumeSnapshot(snapshot);
+    await readChangedComposition();
+  } catch (e) { if (request === connectionRequest) fail((e as Error).message); }
+  finally { if (request === connectionRequest) useResolumeTimeline.setState({ busy: false }); }
 }
 export async function disconnectResolumeTimeline(): Promise<void> {
   ++connectionRequest;
@@ -549,6 +585,8 @@ export function relinkResolumeBindings(): number {
     const wanted = b.source ?? { owner: b.owner, propertyPath: b.propertyPath };
     const p = parameterForBinding(catalog, wanted.owner, wanted.propertyPath) ?? sameEffectParameter(catalog, wanted, b, timeline);
     if (!p) continue;
+    // not answered yet, or no answer: whether it follows a dial is not known, so the lane stays where it is
+    if (!p.static && !p.dashboardDialId && ['', 'unknown', 'dashboard'].includes(phases[p.id] ?? '')) continue;
     const dial = !p.static && p.dashboardDialId ? catalog.parameters.find(x => x.id === p.dashboardDialId) : undefined;
     const keyed = dial?.supported && dial.valueType === p.valueType ? dial : p;
     const scopeId = parameterScope(keyed, catalog, timeline.placements.some(x => x.id === b.scopeId) ? b.scopeId : undefined);

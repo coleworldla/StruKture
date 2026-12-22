@@ -8,7 +8,7 @@
 import { E, type KfPoint, type KfTrack } from '@/engine/state';
 import { planSegmentShape, shapeLabel } from '@/engine/curveDrop';
 import { curveProgress, nativeMode, type CurvePayload } from '@/engine/curveTypes';
-import { applyDropPlan } from '@/panels/kfCurveDrop';
+import { applyDropPlan } from '@/engine/curveDropWrite';
 import { curvePath } from './CurveDragGhost';
 import './curveDrag.css';
 

@@ -19,7 +19,7 @@ export const TIMECODE_TOOLS: McpTool[] = [
     description: 'TIMECODE OUT — StruKture as the show clock for LightAct, consoles and media servers: LTC (audio; generated from the show clock for a song without a timecode side), MTC (MIDI) and Art-Net timecode, each the song position plus its TC offset at the project frame rate. With no arguments: the settings, what is sending now (timecode, state, messages sent, errors) and the audio outputs / MIDI ports to pick from. Any argument changes that setting as its Settings › TIMECODE row does: fps (the project frame rate), hold (true = keep sending the stopped frame while the transport stands, false = silent), leadMs (0–250), generator (true switches on a Generator engine — MTC and Art-Net go out from the first one switched on; false switches them off), ltcOn, ltcSource (auto | file | generate), ltcDevice (an audio output id or name, "default"; on a Mac "StruKture TC Out", StruKture\'s own virtual cable), ltcChannel ("both" or "1"…"8"), ltcLevelDb (−30…0), ltcSide (auto | left | right: the file\'s timecode side), mtcOutput ("StruKture MTC" = StruKture\'s own port, on Windows the loopMIDI port of that name; a MIDI port name; "None" = off), artnetOn, artnetHost, artnetPort. The result\'s health is each output\'s IN SYNC and 100 % SPEED; to poll them use get_timecode_health, a read. fpsRational is that frame rate as a fraction ([30000, 1001] for 29.97, [24000, 1001] for 23.976 — what the outputs run at; the panel\'s readout rounds it) and df says drop-frame. With no arguments it is a read: it changes nothing and moves nothing on screen.',
     inputSchema: obj({
       fps: str('project frame rate', FPS_OPTIONS), hold: bool('HOLD (true) or SILENT (false) while the transport stands'), leadMs: num('lead over the music as heard, 0–250 ms'),
-      generator: bool('a Generator engine on (true) / every Generator off (false)'),
+      generator: bool('a Generator engine on (true; a free engine becomes one, an input keeps its own) / every Generator off (false)'),
       ltcOn: bool('LTC out'), ltcSource: str('LTC source', ['auto', 'file', 'generate']), ltcDevice: str('audio output id or name'), ltcChannel: str('"both" or an output channel "1"…"8"'),
       ltcLevelDb: num('generated LTC level, dBFS peak (−30…0)'), ltcSide: str('the file\'s timecode side', ['auto', 'left', 'right']),
       mtcOutput: str('"StruKture MTC", a MIDI output port name, or "None" = off'), artnetOn: bool('Art-Net timecode out'), artnetHost: str('IPv4 address to send to'), artnetPort: num('UDP port, 6454'),
@@ -31,14 +31,16 @@ export const TIMECODE_TOOLS: McpTool[] = [
       const { timecodeOutputState, useTransport } = await import('./clock');
       const { useAudioOutput, refreshOutputDevices, normalizeSink } = await import('./audioOutput');
       const { useDevices, refreshDevices } = await import('@/settings/devices');
-      const S = useSettings.getState();
-      const up = <K extends keyof typeof S.set>(key: K, v: (typeof S.set)[K], label: string) => { if (S.set[key] !== v) useSettings.getState().update(key, v, label); };
-      if (a.fps !== undefined) { if (!(FPS_OPTIONS as readonly string[]).includes(String(a.fps))) throw new Error(`fps must be one of ${FPS_OPTIONS.join(', ')}`); up('fps', String(a.fps) as typeof S.set.fps, 'Frame rate'); }
+      const nl = await import('./nativeLtc');
+      // every argument is checked before the first one is applied: a refused call leaves the show clock as it was [0.64.0]
+      type Set = ReturnType<typeof useSettings.getState>['set'];
+      const apply: (() => void)[] = [];
+      const up = <K extends keyof Set>(key: K, v: Set[K], label: string) => { apply.push(() => { if (useSettings.getState().set[key] !== v) useSettings.getState().update(key, v, label); }); };
+      if (a.fps !== undefined) { if (!(FPS_OPTIONS as readonly string[]).includes(String(a.fps))) throw new Error(`fps must be one of ${FPS_OPTIONS.join(', ')}`); up('fps', String(a.fps) as Set['fps'], 'Frame rate'); }
       if (a.hold !== undefined) up('tcHold', !!a.hold, 'When the transport stops: HOLD');
       if (a.leadMs !== undefined) { const v = Number(a.leadMs); if (!(v >= 0 && v <= 250)) throw new Error('leadMs runs 0–250'); up('tcOutLeadMs', Math.round(v), 'Timecode lead'); }
       if (a.ltcOn !== undefined) up('tcOutOn', !!a.ltcOn, 'LTC out');
       if (a.ltcSource !== undefined) { if (!['auto', 'file', 'generate'].includes(String(a.ltcSource))) throw new Error('ltcSource is auto, file or generate'); up('tcOutSource', String(a.ltcSource) as 'auto', 'LTC source'); }
-      const nl = await import('./nativeLtc');
       if (a.ltcDevice !== undefined && nl.nativeLtcMode()) {
         // a Mac: StruKture's audio engine plays the LTC, into an output named here ("default" = the default output)
         const outs = nl.useNativeLtc.getState().devices.length ? nl.useNativeLtc.getState().devices : await nl.refreshNativeLtcDevices();
@@ -66,14 +68,13 @@ export const TIMECODE_TOOLS: McpTool[] = [
       if (a.artnetOn !== undefined) up('anTcOut', !!a.artnetOn, 'Art-Net timecode out');
       if (a.artnetHost !== undefined) { const v = String(a.artnetHost).trim(); if (!/^(\d{1,3}\.){3}\d{1,3}$/.test(v)) throw new Error('artnetHost is an IPv4 address'); up('anHost', v, 'Art-Net timecode host'); }
       if (a.artnetPort !== undefined) { const v = Math.round(Number(a.artnetPort)); if (!(v >= 1 && v <= 65535)) throw new Error('artnetPort runs 1–65535'); up('anPort', String(v), 'Art-Net timecode port'); }
+      // a Generator never takes an input's engine away: with every slot in use there is none to give it
+      const engines = tc.useTimecode.getState().engines.slice(0, tc.TC_ENGINE_COUNT);
+      if (a.generator && engines.every((en) => en.on) && tc.outputEngineIndex(engines) < 0) throw new Error('generator: every engine is in use, none is a Generator · remove an input in the TIMECODE panel first');
+      for (const f of apply) f();
       if (a.generator !== undefined) {
-        const engines = tc.useTimecode.getState().engines;
-        if (a.generator) {
-          if (tc.outputEngineIndex(engines) < 0) {
-            const i = engines.findIndex((en) => en.src === 'Generator');
-            tc.updateEngine(i >= 0 ? i : 0, { on: true, src: 'Generator' });
-          }
-        } else engines.forEach((en, i) => { if (en.on && en.src === 'Generator') tc.updateEngine(i, { on: false }); });
+        if (a.generator) tc.ensureShowClock();
+        else tc.useTimecode.getState().engines.forEach((en, i) => { if (en.on && en.src === 'Generator') tc.updateEngine(i, { on: false }); });
         await tc.syncNative();
       }
       const set = useSettings.getState().set;

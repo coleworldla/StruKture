@@ -21,6 +21,7 @@ import { defaultChoice, importAbleton, originIn, sectionSourcesFor } from './abl
 import { setSignature } from './abletonOrigin';
 import { findAndImportSongs, findCandidates, importLiveSet } from './abletonSetImport';
 import { projectSongOf, applySongWork } from './projectApply';
+import { noteWorkspaceReset } from './projectStore';
 import { applyRecordToSong, recordFromSong } from './library';
 import type { FindResult } from './abletonFindRun';
 import { fixtureBytes, fixtureSet } from './__fixtures__/liveSet';
@@ -223,6 +224,19 @@ describe('FIND & IMPORT', () => {
     const last = lines().at(-1)!;
     expect(last.msg).toMatch(/^Show\.als · FIND & IMPORT — 1 of 2 songs found in the set and imported · not: "Beta" \(a WEAK match at bar 8\.3\.1 — not imported: check it by ear with its IMPORT…, or type the bar\)$/);
     expect(last.level).toBe('warn');
+  });
+
+  it('stops when another show opens while it listens: nothing goes into that show\'s song of the same id [0.64.0]', async () => {
+    const set = await fixtureSet();
+    const asked: string[] = [];
+    const r = await findAndImportSongs(set, PATH, { songs: [A_ID, C_ID], parts: ['cues', 'tempo'], tcStart: '01:00:00:00' }, { by: 'ui' }, {
+      activate: async (i) => { setActiveSong(useApp.getState().songs[i].id); useApp.setState({ activeSong: i }); return true; },
+      find: async (id) => { asked.push(id); noteWorkspaceReset(); return found(6); },
+    });
+    expect(asked).toEqual([A_ID]);
+    expect(r).toMatchObject({ imported: 0, failed: 0 });
+    expect(songDataFor(A_ID).ableton).toBeUndefined();
+    expect(lines().at(-1)!.msg).toMatch(/ · stopped — the show it was for was closed$/);
   });
 
   it('IMPORT N SONGS leaves a song ticked for FIND & IMPORT as it is — at its locator it would start a bar or two off', async () => {

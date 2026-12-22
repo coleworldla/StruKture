@@ -9,7 +9,7 @@ import { undo, undoDepth } from '@/engine/notes';
 import { sampleKeys } from '@/engine/parameterEvaluation';
 import { curveProgress, type CurvePayload } from '@/engine/curveTypes';
 import { planSegmentShape, shapeLabel } from '@/engine/curveDrop';
-import { applyDropPlan } from '@/panels/kfCurveDrop';
+import { applyDropPlan } from '@/engine/curveDropWrite';
 
 let root: Root | undefined;
 let host: HTMLDivElement | undefined;

@@ -136,6 +136,8 @@ export interface FollowMem {
   engagedAtMs: number;
   /** io.nowMs when the source first reported stopped while we were playing (-1 = not stopped) */
   stopSeenMs: number;
+  /** locked polls in a row the clock moved on, -1 = not locked at the last one [0.64.0] */
+  moved: number;
   /** the operator paused the transport while locked: hold the chase until play is pressed or the lock returns */
   held: boolean;
   /** FOLLOW itself started playback (a later pause with the lock still up is the operator's) */
@@ -148,7 +150,7 @@ export interface FollowMem {
   /** FILLER [0.58.0]: the start by hand the hold was armed for (io.filler.start) — armed once per start */
   fillerStart: number;
 }
-export const newFollowMem = (): FollowMem => ({ lastT: NaN, lastChangeMs: 0, engaged: false, noSongWarned: false, activating: -1, lead: 0, seekAtMs: -1e9, driftPolls: 0, held: false, started: false, engagedAtMs: -1e9, stopSeenMs: -1, fillerHold: null, fillerStart: 0 });
+export const newFollowMem = (): FollowMem => ({ lastT: NaN, lastChangeMs: 0, moved: -1, engaged: false, noSongWarned: false, activating: -1, lead: 0, seekAtMs: -1e9, driftPolls: 0, held: false, started: false, engagedAtMs: -1e9, stopSeenMs: -1, fillerHold: null, fillerStart: 0 });
 
 /**
  * One poll for one engine slot. Timecode strings are interpreted at the ENGINE's
@@ -186,6 +188,7 @@ export function followTick(slot: number, en: TcEngine, st: NativeEngineState | n
       if (io.nowMs - m.stopSeenMs < FOLLOW_STOP_GRACE_MS) return;
     }
     m.stopSeenMs = -1;
+    m.moved = -1;
     m.held = false;
     m.started = false;
     if (m.engaged) {
@@ -205,6 +208,7 @@ export function followTick(slot: number, en: TcEngine, st: NativeEngineState | n
   }
   m.stopSeenMs = -1;
   const t = st.currentSec;
+  m.moved = m.moved < 0 ? 0 : t !== m.lastT ? m.moved + 1 : m.moved;
   if (t !== m.lastT) { m.lastT = t; m.lastChangeMs = io.nowMs; }
   const frozen = io.nowMs - m.lastChangeMs > FOLLOW_FREEZE_MS;
   const hit = songAtShowTime(io.songs, t, rate);
@@ -262,6 +266,12 @@ export function followTick(slot: number, en: TcEngine, st: NativeEngineState | n
     m.started = true;
     m.seekAtMs = -1e9;
     io.log(`${tag} · play pressed — chasing the timecode again`);
+  } else if (!m.engaged && m.moved > 0) {
+    // it played before the timecode rolled (PLAY by hand on a held master) and is chased from here on [0.64.0]: a stop of
+    // the source, or a pause by hand, is FOLLOW's to act on, as when FOLLOW started it
+    m.engaged = true;
+    m.started = true;
+    m.engagedAtMs = io.nowMs;
   }
   // Fine alignment: the error that remains after a seek is the seek→audio latency of this
   // rig. Learn it into the lead so the next seek lands on the frame, and only re-seek when

@@ -33,6 +33,7 @@ import { useSettings } from '@/settings/settings';
 import { useApp } from '@/store/app';
 import { uiZoom } from '@/shell/uiScale';
 import { skinVar } from '@/theme/skin';
+import { setMeter, setStyle, setText } from './domWrite';
 
 type RefKey = 'tempo_bpm' | 'top_bpm' | 'time' | 'smpte' | 'secname' | 'tc_gen' | 'oscmon' | 'secprog' | 'nextin' | 'phrnum' | 'lastev' | 'pf_time' | 'pf_smpte' | 'rt_osc'
   | `ph_${string}` | `b${number}` | `pf_b${number}` | `rt_${string}` | `rtm_${string}` | `rtv_${string}`
@@ -172,24 +173,25 @@ export function fullFrameSince(asked: number): boolean {
   return fullFrameNo > asked;
 }
 
-function setPlayhead(key: string, frac: number | null) {
-  const el = refs.get(key);
-  if (!el || !el.parentElement) return;
-  if (frac == null) { el.style.display = 'none'; return; }
-  el.style.display = 'block';
-  el.style.left = '0';
-  el.style.willChange = 'transform';
-  el.style.transform = `translateX(${frac * el.parentElement.clientWidth}px)`;
+/** the playheads that stand at a fraction of their strip's width */
+const PH_KEYS = ['ph_mini', 'ph_tl', 'ph_prev', 'ph_midi', 'ph_stems', 'ph_cuelanes', 'ph_wf'] as const;
+/** Every strip's width is read before the first playhead moves: a read after a write makes the browser lay the page out again, once per strip. */
+function setPlayheads(at: (key: (typeof PH_KEYS)[number]) => number | null) {
+  const px = PH_KEYS.map((key) => {
+    const strip = refs.get(key)?.parentElement;
+    const frac = strip ? at(key) : null;
+    return strip && frac != null ? frac * strip.clientWidth : null;
+  });
+  PH_KEYS.forEach((key, i) => movePlayhead(refs.get(key), px[i]));
 }
 
-function setPlayheadPx(key: string, px: number | null) {
-  const el = refs.get(key);
+function movePlayhead(el: HTMLElement | undefined, px: number | null) {
   if (!el) return;
-  if (px == null) { el.style.display = 'none'; return; }
-  el.style.display = 'block';
-  el.style.left = '0';
-  el.style.willChange = 'transform';
-  el.style.transform = `translateX(${px / uiZoom()}px)`;
+  if (px == null) { setStyle(el, 'display', 'none'); return; }
+  setStyle(el, 'display', 'block');
+  setStyle(el, 'left', '0');
+  setStyle(el, 'willChange', 'transform');
+  setStyle(el, 'transform', `translateX(${px}px)`);
 }
 
 /** What a frame whose only news is the sounding notes draws: SIGNAL NOTES, and the drawers that read the playhead time or
@@ -270,16 +272,11 @@ function tick() {
   }
 
   const frac = t / dur;
-  setPlayhead('ph_mini', frac);
   const tlFrac = E.tlVD > 0 ? (tlTime - E.tlVS) / E.tlVD : tlTime / dur;
-  setPlayhead('ph_tl', tlFrac >= 0 && tlFrac <= 1 ? tlFrac : null);
-  setPlayhead('ph_prev', frac);
-  setPlayheadPx('ph_kf', kfPlayheadX(t));
-  setPlayhead('ph_midi', frac);
-  setPlayhead('ph_stems', frac);
-  setPlayhead('ph_cuelanes', frac);
-  setPlayhead('ph_wf', wfPlayheadFrac());
-  setPlayheadPx('ph_notes', notesPlayheadX(t));
+  const kfX = kfPlayheadX(t), notesX = notesPlayheadX(t);
+  setPlayheads((key) => (key === 'ph_tl' ? (tlFrac >= 0 && tlFrac <= 1 ? tlFrac : null) : key === 'ph_wf' ? wfPlayheadFrac() : frac));
+  movePlayhead(refs.get('ph_kf'), kfX == null ? null : kfX / uiZoom());
+  movePlayhead(refs.get('ph_notes'), notesX == null ? null : notesX / uiZoom());
 
   // routing meters + OSC / MIDI streaming + MON strip run with or without a song
   // (capture and LIVE ANALYSIS feed the rt: / an: sources on an empty set list)
@@ -294,8 +291,8 @@ function tick() {
       if (!el && !io && !g) continue;
       const L = routeLive(m, tlTime, gfi);
       const out = L.value ?? 0;
-      if (el) el.style.width = `${out * 100}%`;
-      if (io) io.textContent = `IN ${(L.input ?? 0).toFixed(3)} → OUT ${out.toFixed(3)}`;
+      if (el) setMeter(el, out);
+      if (io) setText(io, `IN ${(L.input ?? 0).toFixed(3)} → OUT ${out.toFixed(3)}`);
       if (g) {
         // only what changed: the state and its words, never a colour (the CSS reads data-state)
         const state = L.gate?.open ? 'open' : 'closed';
@@ -310,11 +307,11 @@ function tick() {
   // BACKUP [0.43.0]: the page's 20 Hz push to the native peer (rate-limited inside)
   backupHooks.pushFrame?.(performance.now());
   const mon = refs.get('oscmon');
-  if (mon) mon.textContent = routingStreaming(playing) ? (oscMonitor.join('   ') || '…') : E.A ? 'idle — press play or start live capture to stream' : 'idle — start live capture (REALTIME · LIVE ANALYSIS) or load a song';
+  if (mon) setText(mon, routingStreaming(playing) ? (oscMonitor.join('   ') || '…') : E.A ? 'idle — press play or start live capture to stream' : 'idle — start live capture (REALTIME · LIVE ANALYSIS) or load a song');
 
   // keyframe track meters, cue progress
   if (E.A) {
-    for (const tr of E.kfTracks) { const el = refs.get(`kftv_${tr.id}`); if (el) el.style.width = `${trackValueAt(tr, t) * 100}%`; }
+    for (const tr of E.kfTracks) { const el = refs.get(`kftv_${tr.id}`); if (el) setMeter(el, trackValueAt(tr, t)); }
     if (E.cues.length) {
       const sorted = [...E.cues].sort((a, b) => a.t - b.t);
       sorted.forEach((c, i) => {
@@ -322,25 +319,25 @@ function tick() {
         const se = refs.get(`cues_${c.id}`);
         if (!pe && !se) return;
         const { p, st, fg } = cueProgress(c, sorted, i, t, dur);
-        if (pe) { pe.style.width = `${p * 100}%`; pe.style.opacity = st.startsWith('DONE') ? '.45' : '1'; }
-        if (se) { se.textContent = st; se.style.color = skinVar(fg, 'text'); }
+        if (pe) { setMeter(pe, p); setStyle(pe, 'opacity', st.startsWith('DONE') ? '.45' : '1'); }
+        if (se) { setText(se, st); setStyle(se, 'color', skinVar(fg, 'text')); }
       });
     }
   }
 
   const time = refs.get('time');
-  if (time) time.textContent = fmt(t);
+  if (time) setText(time, fmt(t));
   const pfTime = refs.get('pf_time');
-  if (pfTime) pfTime.textContent = fmt(t);
+  if (pfTime) setText(pfTime, fmt(t));
   const sm = refs.get('smpte');
   const tcGen = refs.get('tc_gen');
   const pfSm = refs.get('pf_smpte');
   if (sm || tcGen || pfSm) {
     const song = app.songs[app.activeSong];
     const s = smpte(t, useSettings.getState().set.fps, song?.tcOffset);
-    if (sm) sm.textContent = s;
-    if (tcGen) tcGen.textContent = s;
-    if (pfSm) pfSm.textContent = s;
+    if (sm) setText(sm, s);
+    if (tcGen) setText(tcGen, s);
+    if (pfSm) setText(pfSm, s);
   }
   frameHooks.forEach((fn) => { try { fn(); } catch (err) { console.error(err); } });
   // the TIMECODE tiles' digits [0.59.0]: each reader's text, written when it changed
@@ -355,11 +352,11 @@ function tick() {
   for (const [k] of RT_LANES) {
     const v = live ? rv[k] : 0;
     const m = refs.get(`rtm_${k}`);
-    if (m) m.style.width = `${v * 100}%`;
+    if (m) setMeter(m, v);
     const vt = refs.get(`rtv_${k}`);
-    if (vt) vt.textContent = v.toFixed(2);
+    if (vt) setText(vt, v.toFixed(2));
   }
-  const dot = (key: string, on: boolean, color: string) => { const el = refs.get(key); if (el) el.style.background = skinVar(on ? color : '#262a35'); };
+  const dot = (key: string, on: boolean, color: string) => { const el = refs.get(key); if (el) setStyle(el, 'background', skinVar(on ? color : '#262a35')); };
   dot('rt_onset', live && rv.onset >= 0.45, '#6ee7b7');
   dot('rt_drums', live && rv.drumsLikelihood >= 0.55, '#6ee7b7');
   // beat / bar / phrase pulses need the song's grid; dark without one
@@ -369,21 +366,21 @@ function tick() {
   dot('rt_brp', live && !!A && phase(beatsInLive, 4) < 0.2, '#ffc94d');
   dot('rt_php', live && !!A && phase(beatsInLive, 32) < 0.4, '#b48cff');
   const ro = refs.get('rt_osc');
-  if (ro) ro.textContent = rtLastPacket ? `${rtLastPacket} · ${RT_LANES.length} lanes` : useSettings.getState().set.natOsc ? `OSC streaming · ${RT_LANES.length} lanes` : `OSC via ROUTING · ${routedRtLanes()} lane route${routedRtLanes() === 1 ? '' : 's'}`;
+  if (ro) setText(ro, rtLastPacket ? `${rtLastPacket} · ${RT_LANES.length} lanes` : useSettings.getState().set.natOsc ? `OSC streaming · ${RT_LANES.length} lanes` : `OSC via ROUTING · ${routedRtLanes()} lane route${routedRtLanes() === 1 ? '' : 's'}`);
   // external analyzer plugins (REALTIME block): meters and values every frame, the status line at 4 Hz, only while the block is mounted
   const nowMs = performance.now();
   const extStatus = nowMs - extStatusAt > 250;
   for (const p of analyzerPlugins()) {
     const stEl = refs.get(`extst_${p.id}`);
     if (!stEl || !p.enabled()) continue;
-    if (extStatus) { const st = p.status(); stEl.textContent = st.text; stEl.style.color = skinVar(st.fg, 'text'); }
+    if (extStatus) { const st = p.status(); setText(stEl, st.text); setStyle(stEl, 'color', skinVar(st.fg, 'text')); }
     for (const lane of p.lanes()) {
       const k = fullKey(p.id, lane.key);
       const v = analyzerVal(k, nowMs);
       const m = refs.get(`extm_${k}`);
-      if (m) m.style.width = `${v * 100}%`;
+      if (m) setMeter(m, v);
       const vt = refs.get(`extv_${k}`);
-      if (vt) vt.textContent = v.toFixed(2);
+      if (vt) setText(vt, v.toFixed(2));
     }
   }
   if (extStatus) extStatusAt = nowMs;
@@ -391,12 +388,12 @@ function tick() {
     const speed = useTransport.getState().rateV / 100;
     const bpm = bpmAt(A, t);
     const tempo = refs.get('tempo_bpm');
-    if (tempo) tempo.textContent = `×${speed.toFixed(2)} ${(bpm * speed).toFixed(2)}`;
+    if (tempo) setText(tempo, `×${speed.toFixed(2)} ${(bpm * speed).toFixed(2)}`);
     const topBpm = refs.get('top_bpm');
-    if (topBpm) topBpm.textContent = bpm.toFixed(2);
+    if (topBpm) setText(topBpm, bpm.toFixed(2));
     const si = secAt(A.sections, t);
     const sec = A.sections[si];
-    if (secname && sec) secname.textContent = sec.name;
+    if (secname && sec) setText(secname, sec.name);
     if (si !== app.secIdx) app.setSecIdx(si);
     const bi = Math.floor(gridBarBeatAt(A, t));
     const beatPh = phase(gridBarBeatAt(A, t), 1);
@@ -404,34 +401,34 @@ function tick() {
       const on = ((bi % 4) + 4) % 4 === i;
       const bg = on ? (beatPh < 0.3 ? '#ff4d8f' : '#e8eaf0') : '#262a35';
       const el = refs.get(`b${i}`);
-      if (el) el.style.background = skinVar(bg);
+      if (el) setStyle(el, 'background', skinVar(bg));
       const pf = refs.get(`pf_b${i}`);
-      if (pf) pf.style.background = skinVar(bg);
+      if (pf) setStyle(pf, 'background', skinVar(bg));
     }
     // PERFORM: phrase number, section progress, bars to next section, last event
     const beatsIn = Math.max(0, gridBarBeatAt(A, t));
     const phr = refs.get('phrnum');
-    if (phr) phr.textContent = String(Math.floor(beatsIn / 32) + 1);
+    if (phr) setText(phr, String(Math.floor(beatsIn / 32) + 1));
     const sp = refs.get('secprog');
-    if (sp && sec) sp.style.width = `${((t - sec.start) / (sec.end - sec.start)) * 100}%`;
+    if (sp && sec) setMeter(sp, (t - sec.start) / (sec.end - sec.start));
     const ni = refs.get('nextin');
-    if (ni && sec) ni.textContent = nextInBars(A, si, t);
+    if (ni && sec) setText(ni, nextInBars(A, si, t));
     const le = refs.get('lastev');
-    if (le) { const txt = lastEventText(A, t); if (txt) le.textContent = txt; }
+    if (le) { const txt = lastEventText(A, t); if (txt) setText(le, txt); }
     // note info cards: live dot / bar / value
     for (const cd of app.snCards) {
       const nn = E.notes.find((n) => n.id === cd.id);
       if (!nn) continue;
       const { act, v } = noteLiveValue(nn);
       const de = refs.get(`sncd_${cd.id}`);
-      if (de) de.style.background = skinVar(act ? (E.lanes[nn.lane]?.color ?? '#ff4d8f') : '#262a35');
+      if (de) setStyle(de, 'background', skinVar(act ? (E.lanes[nn.lane]?.color ?? '#ff4d8f') : '#262a35'));
       const ve = refs.get(`sncv_${cd.id}`);
-      if (ve) ve.style.width = `${v * 100}%`;
+      if (ve) setMeter(ve, v);
       const te = refs.get(`snct_${cd.id}`);
-      if (te) te.textContent = v.toFixed(2);
+      if (te) setText(te, v.toFixed(2));
     }
   } else if (secname) {
-    secname.textContent = '—';
+    setText(secname, '—');
   }
 }
 

@@ -10,7 +10,7 @@ import { CUE_OUT_ADDRESS, cueOutAddress, cueOutPackets, setCueOutSender, startCu
 import { cueCallerTick, resetCueCallerForTest } from './cueCaller';
 import { E, type Cue } from './state';
 import type { Analysis } from './analysis';
-import { discardLastUndo, undoDepth } from './notes';
+import { discardLastUndo, pushUndo, undo, undoDepth } from './notes';
 import { defaultSettings, useSettings } from '@/settings/settings';
 import type { OutPacket } from './transportOut';
 
@@ -96,6 +96,54 @@ describe('moving a cue and giving it a length', () => {
     moveCueTo('a', 95);
     expect(E.cues.find((c) => c.id === 'a')).toMatchObject({ t: 95, dur: 5 });
     endCueEdit();
+  });
+});
+
+describe('a held cue drag [0.64.0]', () => {
+  const a = () => E.cues.find((c) => c.id === 'a')!;
+
+  it('a block dragged past the end and back in the same drag has its own length again', () => {
+    E.cues[0].dur = 20;
+    beginCueEdit('a');
+    moveCueTo('a', 95);
+    expect(a()).toMatchObject({ t: 95, dur: 5 });
+    moveCueTo('a', 60);
+    expect(a()).toMatchObject({ t: 60, dur: 20 });
+    moveCueTo('a', 100);
+    expect(a().dur).toBeUndefined();
+    moveCueTo('a', 30);
+    endCueEdit();
+    expect(a()).toMatchObject({ t: 30, dur: 20 });
+    expect(undoDepth()).toBe(1);
+  });
+
+  it('Ctrl+Z under the held pointer ends the drag: the cue stays where the undo put it', () => {
+    beginCueEdit('a');
+    moveCueTo('a', 40);
+    expect(undo()).toBe(true);
+    expect(a().t).toBe(10);
+    moveCueTo('a', 45);
+    setCueLength('a', 8);
+    expect(a()).toMatchObject({ t: 10 });
+    expect(a().dur).toBeUndefined();
+    endCueEdit();
+    expect(a().t).toBe(10);
+    expect(undoDepth()).toBe(0);
+    beginCueEdit('a');                                          // the next drag is one of its own
+    moveCueTo('a', 45);
+    endCueEdit();
+    expect(a().t).toBe(45);
+    expect(undoDepth()).toBe(1);
+  });
+
+  it('another step taken under the hand (a MIDI pad note) leaves the drag going', () => {
+    beginCueEdit('a');
+    moveCueTo('a', 40);
+    pushUndo({ label: 'pad note' });
+    moveCueTo('a', 45);
+    endCueEdit();
+    expect(a().t).toBe(45);
+    expect(undoDepth()).toBe(2);
   });
 });
 

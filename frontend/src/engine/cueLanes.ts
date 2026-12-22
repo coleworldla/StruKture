@@ -6,7 +6,7 @@
 import { E, type Cue } from './state';
 import { addCue, bumpCues, cueRefusedForFiller, deptName, setCues } from './cues';
 import { allDepts, cueTypeId, customCueTypes, CUE_TYPE_MAX, CUE_TYPE_NAME_MAX, CUE_TYPE_COLOURS, setCustomCueTypes, type CueType } from './cueTypes';
-import { pushUndo } from './notes';
+import { pushUndo, undoHolds, undoTop } from './notes';
 import { useSettings } from '@/settings/settings';
 import { log } from '@/log/log';
 import { fmt } from '@/time/smpte';
@@ -34,25 +34,30 @@ export function dropCueOnLane(dept: string, t: number): Cue | null {
   return addCue(t, { dept });
 }
 
-/** the cue being dragged: one undo step for the whole drag, taken when it first moves */
-let editing: { id: string; was: { t: number; dur?: number } } | null = null;
+/** the cue being dragged: one undo step for the whole drag, taken when it first moves (`step`: by identity, null when none was taken) */
+let editing: { id: string; was: { t: number; dur?: number }; step: object | null } | null = null;
+/** a Ctrl+Z under the held pointer took the drag's step: the cue stays where the undo put it until the next drag [0.64.0] */
+const undone = () => !!editing?.step && !undoHolds(editing.step);
 
 /** A drag of a cue begins (it has moved): one undo step, whatever follows until endCueEdit. */
 export function beginCueEdit(id: string): boolean {
   const c = E.cues.find((x) => x.id === id);
   if (!c || cueRefusedForFiller()) return false;
+  const below = undoTop();
   pushUndo();
-  editing = { id, was: { t: c.t, dur: c.dur } };
+  const step = undoTop();
+  editing = { id, was: { t: c.t, dur: c.dur }, step: step !== below ? step : null };
   return true;
 }
 
-/** While dragging: the cue's time, kept inside the song (and its length inside what is left of it). */
+/** While dragging: the cue's time, kept inside the song — and its length, the one it had when the drag began, inside what is left of it. */
 export function moveCueTo(id: string, t: number): void {
   const c = E.cues.find((x) => x.id === id);
   const dur = E.A?.dur ?? 0;
-  if (!c || !dur) return;
+  if (!c || !dur || undone()) return;
   c.t = Math.max(0, Math.min(dur, t));
-  if (c.dur != null && c.t + c.dur > dur) c.dur = Math.max(0, dur - c.t) >= CUE_MIN_LEN ? dur - c.t : undefined;
+  const len = editing?.id === id ? editing.was.dur : c.dur, left = dur - c.t;
+  if (len != null) c.dur = len <= left ? len : left >= CUE_MIN_LEN ? left : undefined;
   bumpCues();
 }
 
@@ -60,7 +65,7 @@ export function moveCueTo(id: string, t: number): void {
 export function setCueLength(id: string, len: number): void {
   const c = E.cues.find((x) => x.id === id);
   const dur = E.A?.dur ?? 0;
-  if (!c || !dur) return;
+  if (!c || !dur || undone()) return;
   const v = Math.max(0, Math.min(dur - c.t, len));
   c.dur = v >= CUE_MIN_LEN ? v : undefined;
   bumpCues();
@@ -68,9 +73,9 @@ export function setCueLength(id: string, len: number): void {
 
 /** The drag ended: the cues in order again, and one LOG line saying what moved. */
 export function endCueEdit(): void {
-  const e = editing;
+  const e = editing, gone = undone();
   editing = null;
-  if (!e) return;
+  if (!e || gone) return;
   const c = E.cues.find((x) => x.id === e.id);
   if (!c) return;
   setCues([...E.cues]);

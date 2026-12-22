@@ -161,6 +161,16 @@ describe('the SHOTZ panel', () => {
     expect(useShotzPanel.getState().song?.detail?.cuts.map((c) => c.id)).toEqual(['q1']);
   });
 
+  it('shotz_cuts never answers with another song\'s cuts: while the panel sends, SHOTZ is not read for the song asked for [0.64.0]', async () => {
+    useApp.setState((s) => ({ songs: [...s.songs, { id: 'song_other', name: 'LATE HOURS', dur: 100, fingerprint: { sha256: 'bb', size: 1, durationSec: 100 } } as Song] }));
+    await refreshShotz();
+    useShotzPanel.setState({ busy: 'send' });
+    await expect(tool('shotz_cuts').run({ song: 'song_other' })).rejects.toThrow(/busy with another song.*ask again/);
+    expect((await tool('shotz_cuts').run({ song: SONG_ID }) as { cuts: unknown[] }).cuts).toHaveLength(2);
+    useShotzPanel.setState({ busy: null });
+    expect(await tool('shotz_cuts').run({ song: 'song_other' })).toMatchObject({ song: 'LATE HOURS', shotzSong: '2 LATE HOURS bpm131' });
+  });
+
   it('a song SHOTZ does not have, and a link that is off, say why', async () => {
     useApp.setState({ songs: [{ id: 'song_new', name: 'NEW', dur: 100, fingerprint: { sha256: 'cc', size: 1, durationSec: 100 } } as Song], activeSong: 0 });
     await refreshShotz();

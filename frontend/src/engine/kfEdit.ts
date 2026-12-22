@@ -479,7 +479,8 @@ export function quantizeKeys(tracks: readonly KfTrack[], keys: Iterable<KfPoint>
       }
       kept.push(u);
     }
-    tr.keys.splice(0, tr.keys.length, ...kept.flat());
+    tr.keys.length = 0;                                                         // (never a spread: a 200k-key lane overflows the stack)
+    for (const u of kept) for (const k of u) tr.keys.push(k);
   }
   return { moved, merged };
 }

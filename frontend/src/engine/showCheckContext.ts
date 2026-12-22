@@ -406,7 +406,7 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     const d = useDisguise.getState();
     if (d.rev > 0) {
       out.disguise = {
-        connected: d.connected, live: d.live, liveForMs: d.live && d.liveAt ? Math.max(0, Date.now() - d.liveAt) : 0,
+        connected: d.connected, live: d.live || d.liveWaiting !== '', liveForMs: d.live && d.liveAt ? Math.max(0, Date.now() - d.liveAt) : 0,
         oscReceiving: d.live && d.osc ? !!d.osc.receiving : null, follow: d.follow, bakeStale: bakeIsStale(d), bakedSongId: E.songId,
       };
     }

@@ -11,6 +11,7 @@ import importlib.util
 import json
 import os
 import queue
+import re
 import shutil
 import socket
 import socketserver
@@ -205,6 +206,207 @@ def test_an_earshot_listen_order_is_heard_by_the_proxy_and_logged(gateway, monke
     logs = [c["params"]["arguments"] for c in gateway["calls"] if c["method"] == "tools/call" and c["params"].get("name") == "log"]
     assert len(logs) == 1 and logs[0]["message"].startswith('EARSHOT could not hear "Fathom" (describe, job ') and "no audio file at" in logs[0]["message"]
     assert logs[0]["quiet"] is True   # a listen ending later never raises the LOG on the show screen
+
+
+class App:
+    """StruKture as a client sees it come and go: a gateway on one port, opened and closed with every connection."""
+
+    def __init__(self) -> None:
+        with socket.socket() as probe:
+            probe.bind(("127.0.0.1", 0))
+            self.port = probe.getsockname()[1]
+        self.env = {"STRUKTURE_MCP_PORT": str(self.port), "STRUKTURE_MCP_TOKEN": "test-token"}
+        self.requests: list[dict] = []
+        self.tcp = None
+
+    def open(self) -> None:
+        app, self.sockets = self, []
+
+        class Handler(socketserver.StreamRequestHandler):
+            def setup(self):
+                super().setup()
+                app.sockets.append(self.connection)
+
+            def handle(self):
+                try:
+                    for line in self.rfile:
+                        req = json.loads(line)
+                        app.requests.append(req)
+                        result = {"tools": SHOW_TOOLS} if req["method"] == "tools/list" else {"ok": True} if req["method"] == "ping" else {"content": [{"type": "text", "text": "{}"}]}
+                        self.wfile.write((json.dumps({"id": req["id"], "result": result}) + "\n").encode())
+                except OSError:
+                    pass
+
+        self.tcp = socketserver.ThreadingTCPServer(("127.0.0.1", self.port), Handler)
+        self.tcp.daemon_threads = True
+        threading.Thread(target=self.tcp.serve_forever, kwargs={"poll_interval": 0.05}, daemon=True).start()
+
+    def close(self) -> None:
+        if self.tcp is None:
+            return
+        self.tcp.shutdown()
+        self.tcp.server_close()
+        for s in self.sockets:
+            try:
+                s.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
+            s.close()
+        self.tcp = None
+
+
+@pytest.fixture
+def app():
+    a = App()
+    try:
+        yield a
+    finally:
+        a.close()
+
+
+class Told:
+    """The tools/list_changed notifications a client receives."""
+
+    def __init__(self) -> None:
+        self.count = 0
+
+    async def __call__(self, message) -> None:
+        if getattr(getattr(message, "root", None), "method", "") == "notifications/tools/list_changed":
+            self.count += 1
+
+    async def reaches(self, count: int, seconds: float = 20.0) -> bool:
+        deadline = time.monotonic() + seconds
+        while self.count < count and time.monotonic() < deadline:
+            await asyncio.sleep(0.05)
+        return self.count >= count
+
+
+async def tool_names(client) -> set[str]:
+    return {t.name for t in (await client.list_tools()).tools}
+
+
+@needs_mcp
+def test_a_client_is_told_when_the_app_starts_and_when_it_stops(app):
+    """A client that connected before StruKture was open had app_status alone until it reconnected."""
+    told = Told()
+
+    async def check():
+        async with stdio_client(StdioServerParameters(command=SERVER_PYTHON, args=[str(SCRIPT)], env=app.env)) as (read, write):
+            async with ClientSession(read, write, message_handler=told) as client:
+                init = await client.initialize()
+                assert init.capabilities.tools.listChanged is True
+                assert await tool_names(client) == {"app_status"}
+                app.open()
+                assert await told.reaches(1), "the app answers and the client was not told"
+                assert await tool_names(client) == {"get_project", "get_song"}
+                # with the app's tools in the client's hands it only watches: no request, so no line in the app's LOG
+                asked = len(app.requests)
+                await asyncio.sleep(7)
+                assert (told.count, len(app.requests)) == (1, asked)
+                app.close()
+                assert await told.reaches(2), "the app closed and the client was not told"
+                assert await tool_names(client) == {"app_status"}
+                app.open()
+                assert await told.reaches(3)
+
+    asyncio.run(check())
+
+
+class RawClient:
+    """The server's stdio as a client that lists only when it wants to (the Python SDK's session lists after a call)."""
+
+    def __init__(self, env: dict[str, str]) -> None:
+        self.proc = subprocess.Popen([SERVER_PYTHON, str(SCRIPT)], env={**os.environ, **env}, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                     stderr=subprocess.PIPE, text=True, encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.lines: queue.Queue = queue.Queue()
+        threading.Thread(target=self._read, daemon=True).start()
+        self.request(1, "initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "t", "version": "1"}})
+        self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+
+    def _read(self) -> None:
+        for line in self.proc.stdout:
+            self.lines.put(json.loads(line))   # anything but a JSON message on stdout fails here
+        self.lines.put(None)
+
+    def send(self, message: dict) -> None:
+        self.proc.stdin.write(json.dumps(message) + "\n")
+        self.proc.stdin.flush()
+
+    def request(self, ident: int, method: str, params: dict | None = None) -> dict:
+        self.send({"jsonrpc": "2.0", "id": ident, "method": method, **({"params": params} if params else {})})
+        message = self.lines.get(timeout=30)
+        assert message["id"] == ident, message
+        return message["result"]
+
+
+@pytest.fixture
+def raw(app):
+    client = RawClient(app.env)
+    try:
+        yield client
+    finally:
+        client.proc.kill()
+        client.proc.communicate()
+
+
+@needs_mcp
+def test_a_call_before_the_client_lists_again_does_not_hide_the_change(app, raw):
+    """The SDK lists the tools for itself to check a call's arguments: the client never sees that list."""
+    assert [t["name"] for t in raw.request(2, "tools/list")["tools"]] == ["app_status"]
+    app.open()
+    raw.request(3, "tools/call", {"name": "get_project", "arguments": {}})
+    assert [r["method"] for r in app.requests][:2] == ["tools/list", "tools/call"]
+    assert raw.lines.get(timeout=20)["method"] == "notifications/tools/list_changed"
+
+
+@needs_mcp
+def test_app_status_tells_the_client_at_once(app):
+    told = Told()
+
+    async def check():
+        async with stdio_client(StdioServerParameters(command=SERVER_PYTHON, args=[str(SCRIPT)], env=app.env)) as (read, write):
+            async with ClientSession(read, write, message_handler=told) as client:
+                await client.initialize()
+                assert await tool_names(client) == {"app_status"}
+                app.open()
+                assert json.loads((await client.call_tool("app_status", {})).content[0].text)["reachable"]
+                assert await told.reaches(1, 1.0)
+                await asyncio.sleep(4)
+                assert told.count == 1   # said once, until the client lists again
+
+    asyncio.run(check())
+
+
+@needs_mcp
+def test_the_server_ends_with_its_client_while_it_watches_for_the_app(app, raw):
+    """No thread that keeps the process when the client leaves."""
+    assert [t["name"] for t in raw.request(2, "tools/list")["tools"]] == ["app_status"]
+    time.sleep(3.5)   # in the middle of a look at the closed port
+    raw.proc.stdin.close()
+    raw.proc.wait(timeout=5)
+    assert raw.lines.get(timeout=5) is None
+    assert "Traceback" not in raw.proc.stderr.read()
+
+
+@needs_mcp
+def test_the_tools_that_work_on_a_whole_song_or_set_are_waited_for(monkeypatch):
+    """The app's own gateway waits 300 s for a call: a bake or TIME TO VOICE answered after 60 s read as "did not answer"."""
+    mod = load_proxy()
+    waits = {}
+
+    def call(method, params=None, timeout=60.0, client=None, **_):
+        waits[params["name"]] = timeout
+        return {"content": [{"type": "text", "text": "{}"}]}
+
+    monkeypatch.setattr(mod.gateway, "call", call)
+    for name in ("get_project", "time_lyrics", "lightact_export", "import_live_set", "touchdesigner_bake"):
+        asyncio.run(mod.call_tool(name, {}))
+    native_s = int(re.search(r"pendingTimeoutMs = (\d+)", (REPO / "cpp/juce_app/src/McpGateway.h").read_text(encoding="utf-8"))[1]) / 1000
+    assert waits.pop("get_project") == 60
+    assert all(native_s < wait <= native_s + 10 for wait in waits.values()), waits   # the app's own answer comes first
+    # every name is a tool the app has
+    source = "".join(p.read_text(encoding="utf-8") for p in (REPO / "frontend/src/engine").glob("mcp*.ts") if ".test." not in p.name)
+    assert [n for n in sorted(mod.LONG_TOOLS) if f"name: '{n}'" not in source] == []
 
 
 class CodexClient:

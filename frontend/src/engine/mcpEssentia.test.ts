@@ -3,7 +3,7 @@
  * as ROUTING reads them, essentia_settings changes the project's settings and refuses what it does not know, LISTEN
  * and ANALYZE SONG refuse where there is no Essentia, and FOLLOW THE MODEL opens the ESSENTIA panel.
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { handleMcpRequest, resetFollowReads } from './mcp';
 import { setActiveSong } from './state';
 import { useApp } from '@/store/app';
@@ -104,8 +104,7 @@ describe('essentia_settings, LISTEN and ANALYZE SONG', () => {
     usePrefs.setState({ mcpFollow: true });
     expect(isOpen('essentia')).toBe(false);
     await call('essentia_status');
-    await new Promise((r) => setTimeout(r, 30));
-    expect(isOpen('essentia')).toBe(true);
+    await vi.waitFor(() => expect(isOpen('essentia')).toBe(true));
     expect(isOpen('log')).toBe(false);
     // closed by the operator: polling the reads — essentia_settings without arguments is one — leaves it closed
     useApp.getState().closePanel('essentia');
@@ -114,7 +113,6 @@ describe('essentia_settings, LISTEN and ANALYZE SONG', () => {
     expect(isOpen('essentia')).toBe(false);
     // a change opens it again
     await call('essentia_settings', { smoothMs: 100 });
-    await new Promise((r) => setTimeout(r, 30));
-    expect(isOpen('essentia')).toBe(true);
+    await vi.waitFor(() => expect(isOpen('essentia')).toBe(true));
   });
 });

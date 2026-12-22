@@ -212,7 +212,7 @@ export const TIMECODE_CHECKS: CheckDef[] = [
     },
   },
   {
-    // syncNative tests only !!S.anHost (timecode.ts:219): an incomplete host reaches the host as an address it cannot send to
+    // syncNative holds Art-Net timecode back until the host is complete (timecode.ts): with an incomplete one nothing goes out
     id: 'tc-artnet-out', area: 'TIMECODE', title: 'Art-Net timecode is not going out', severity: 'problem',
     reads: ['settings', 'timecode'], graceMs: (f) => (f.reason === 'host' ? 0 : 5000),
     gate: (c) => c.native && !!c.S.anTcOut && !backupStandsDown(c),

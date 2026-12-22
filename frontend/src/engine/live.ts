@@ -12,7 +12,7 @@ import { AN_DB, AN_FMIN, AN_FMAX } from './bands';
 import { RT_ZERO, rtSourceOpts, setExternalVals, setRtSource, startRealtimeCapture, stopRealtimeCapture, useRealtime, type RtVals } from './realtime';
 import { markDirty } from './tick';
 import { isNative } from '@/bridge/juce';
-import { log } from '@/log/log';
+import { clearLogOnce, log, logOnce } from '@/log/log';
 
 export const LIVE_BANDS = 64;
 /** history ring per band: ~10 s at 30 fps */
@@ -35,6 +35,18 @@ const bump = () => useLive.setState((s) => ({ rev: s.rev + 1 }));
 /** Current 64-band frame (0..1). */
 export const liveSpec = new Float32Array(LIVE_BANDS);
 let specAt = 0;
+
+/** a capture that says nothing for this long is gone (rtNativeLive's rule) */
+const INPUT_LOST_MS = 1000;
+const LOST_KEY = 'live input';
+/** the last snapshot of a running capture and when it came [0.64.0]; `lost`: none for a second */
+let heard: { snap: unknown; at: number } = { snap: null, at: 0 };
+let lost = false;
+function setLost(on: boolean): void {
+  if (lost === on) return;
+  lost = on;
+  bump();
+}
 
 /** Per-band level history (dB-normalised 0..1) and hit bookkeeping, keyed by band id. */
 const hist = new Map<string, Float32Array>();
@@ -224,6 +236,9 @@ function resetHistory() {
   histPos = 0;
   frames = 0;
   prevSpec.fill(0);
+  heard = { snap: null, at: performance.now() };
+  lost = false;
+  clearLogOnce(LOST_KEY);
 }
 
 /**
@@ -233,9 +248,15 @@ function resetHistory() {
 export function livePushFrame(nowMs = performance.now()): void {
   if (!useLive.getState().running) return;
   if (isNative()) {
-    const snap = useRealtime.getState().snapshot as { spectrum?: number[] } | null;
-    const sp = snap?.spectrum;
-    if (sp && sp.length >= LIVE_BANDS) { for (let b = 0; b < LIVE_BANDS; b++) liveSpec[b] = Math.max(0, Math.min(1, Number(sp[b]) || 0)); specAt = nowMs; }
+    const snap = useRealtime.getState().snapshot as { active?: boolean; spectrum?: number[] } | null;
+    if (snap?.active && snap !== heard.snap) heard = { snap, at: nowMs };
+    const quietMs = nowMs - heard.at;
+    // the capture stopped, or its snapshots did: its last sound is not what plays now — 0, until it is back
+    const sp = snap?.active && quietMs < INPUT_LOST_MS ? snap.spectrum : undefined;
+    if (sp && sp.length >= LIVE_BANDS) { for (let b = 0; b < LIVE_BANDS; b++) liveSpec[b] = Math.max(0, Math.min(1, Number(sp[b]) || 0)); specAt = nowMs; } else liveSpec.fill(0);
+    if (quietMs >= INPUT_LOST_MS) logOnce('warn', 'live', LOST_KEY, 'no input — the capture stopped or its device is gone: the live bands read 0 until it is back');
+    else clearLogOnce(LOST_KEY);
+    setLost(quietMs >= INPUT_LOST_MS);
   } else if (analyser && dbBins && ac) {
     analyser.getFloatFrequencyData(dbBins);
     foldDbBins(dbBins, ac.sampleRate, analyser.fftSize, liveSpec);
@@ -271,6 +292,7 @@ export function liveSpecAge(nowMs = performance.now()): number {
 /** Status line for the header. */
 export function liveStatus(): { text: string; fg: string } {
   const s = useLive.getState();
+  if (s.running && lost) return { text: 'NO INPUT · the bands read 0', fg: '#ffc94d' };
   if (s.running) return { text: s.status || 'LIVE', fg: '#6ee7b7' };
   return { text: s.status && s.status !== 'idle' ? s.status : 'IDLE · press ● START', fg: s.status && s.status !== 'idle' ? '#ffc94d' : '#575d6d' };
 }

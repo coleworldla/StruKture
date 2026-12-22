@@ -42,7 +42,7 @@ export function selectGroupKeys(groupId: string, by?: string): number {
   if (E.songId) songDataFor(E.songId).kfGroups = E.kfGroups;
   const ids = new Set(lanes.filter((id) => !laneLocked(id)));
   const keys: KfPoint[] = [];
-  for (const tr of E.kfTracks) if (ids.has(tr.id)) keys.push(...tr.keys);
+  for (const tr of E.kfTracks) if (ids.has(tr.id)) for (const k of tr.keys) keys.push(k);   // (never a spread: a 200k-key lane overflows the stack)
   selectKeys(keys);
   pruneKfSelection();
   refreshKeyframes();

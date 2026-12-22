@@ -170,14 +170,14 @@ export function deriveBackup(v: Pick<BackupView, 'native' | 'enabled' | 'status'
 
 /**
  * What leaves this computer on its own cables (§4.2 backup-local-outputs): the music (a song with audio), LTC out on a
- * sound card, MIDI over USB (a MIDI route, or MTC out on a MIDI port). Software cannot silence them on a computer that
+ * sound card, MIDI over USB (a MIDI route, CUE OUT's notes, or MTC out on a MIDI port). Software cannot silence them on a computer that
  * lost only its network.
  */
 export function backupLocalOutputs(c: Pick<ShowCtx, 'native' | 'songs' | 'S' | 'routes' | 'tc'>): string[] {
   return [
     c.songs.present.length > 0 && 'music',
     !!c.S.tcOutOn && 'ltc-card',
-    (c.routes.userOn.some((r) => r.kind === 'MIDI') || (c.native && c.tc.mtcOn)) && 'midi-usb',
+    (c.routes.userOn.some((r) => r.kind === 'MIDI') || c.S.cueMidiOn || (c.native && c.tc.mtcOn)) && 'midi-usb',
   ].filter((x): x is string => typeof x === 'string');
 }
 

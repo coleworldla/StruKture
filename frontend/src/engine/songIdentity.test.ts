@@ -60,7 +60,7 @@ const { alternateId, fileId, idFits, settledIdFor, settleSongIds, songIdFor } = 
 const { addAndAnalyze, addFromLibrary, relinkSong, removeSong } = await import('./songs');
 const { queueImports, useImport } = await import('./importQueue');
 const { encodeAnalysis, stemsMeta } = await import('./library');
-const { RELINKED_RECORD_FILE, heldBackFor, libraryIndex, recordFor, resetLibraryGateForTest, songDirFor, songEntry, unreadableRecords, useLibrary, writeAnalysisCache, writeAudioCache, writeSongRecord } = await import('./libraryStore');
+const { RELINKED_RECORD_FILE, heldBackFor, libraryIndex, recordFor, resetLibraryGateForTest, restoreFromLibrary, songDirFor, songEntry, unreadableRecords, useLibrary, writeAnalysisCache, writeAudioCache, writeSongRecord } = await import('./libraryStore');
 const { readLibrary } = await import('./showCheckContext');
 const { SONGS_CHECKS } = await import('./showChecks/songs');
 const { armLaneCapture, captureFilePath, encodeCapture, ensureLaneCaptureLoaded, saveLaneCapture, useLaneCapture } = await import('./laneCapture');
@@ -71,6 +71,7 @@ const { registerAnalyzer, resetAnalyzers } = await import('./analyzers');
 const { injectOscIn } = await import('./oscIn');
 const { useTransport } = await import('./clock');
 const { createProject, openProjectPath, saveProject, useProject } = await import('./project');
+const { noteWorkspaceReset } = await import('./projectStore');
 const { ensureEssSong, resetEssentiaForTest } = await import('./essentia');
 const { E, allSongData, setActiveSong, songDataFor } = await import('./state');
 const { useApp } = await import('@/store/app');
@@ -1443,6 +1444,42 @@ describe('10. what the review of the fixes found', () => {
     // merged once: the next write is an ordinary one
     expect((await writeSongRecord(id))?.dir).toBe(dir);
     expect(await fs().readText(join(dir, 'song.json.bak'))).toBe(before);
+  });
+
+  it('[a record read late] into the active song: the panels show the merged work and go on editing it [0.64.0]', async () => {
+    const pathX = 'D:/x/night.wav';
+    const shaX = await audio(pathX, 'the night drive bytes');
+    const id = fileId(shaX);
+    const dir = await libraryFolder('Night Drive', record(id, shaX, { notes: [], cues: [{ id: 'c1', t: 4, name: 'DROP', dept: 'LX', notes: '' }], tempoMap: [{ start: 0, bpm: 97 }], audio: { path: pathX, name: 'night.wav' } }));
+    const locked = locks('readText', join(dir, 'song.json'));
+    await libraryIndex(true);
+    expect(await addAndAnalyze('night', fakeBuffer(60), pathX, { sha256: shaX, size: 22, durationSec: 60 })).toBe(0);
+    await settle();
+    expect(E.songId).toBe(id);
+    expect(E.cues).toEqual([]);
+    locked.clear();
+    useLibrary.setState({ scannedAt: 0 });
+    await writeSongRecord(id);
+    const d = songDataFor(id);
+    expect(E.cues.map((c) => c.name)).toEqual(['DROP']);
+    expect(E.A!.tempoMap).toEqual([{ start: 0, bpm: 97 }]);
+    expect([E.cues === d.cues, E.notes === d.notes, E.kfTracks === d.kfTracks, E.paramGroups === d.paramGroups, E.kfGroups === d.kfGroups]).toEqual([true, true, true, true, true]);
+  });
+
+  it('[another show opened while the library is scanned] the closed show\'s restore leaves the next show\'s song alone [0.64.0]', async () => {
+    const pathX = 'D:/x/night.wav';
+    const shaX = await audio(pathX, 'the night drive bytes');
+    const id = fileId(shaX);
+    await libraryFolder('Night Drive', record(id, shaX, { notes: [note('In the library')], audio: { path: pathX, name: 'night.wav' } }));
+    songInSet(id, shaX, { name: 'night', source: pathX, label: 'Closed show', missing: false });
+    useLibrary.setState({ entries: [], scannedAt: 0 });
+    const restoring = restoreFromLibrary(id);
+    noteWorkspaceReset();                                    // project.ts resetWorkspace, and the next show's own song in place
+    allSongData().clear();
+    useApp.setState({ songs: [] });
+    songInSet(id, shaX, { name: 'night', source: pathX, label: 'Next show work', missing: false });
+    expect(await restoring).toBeNull();
+    expect(songDataFor(id).notes.map((n) => n.label)).toEqual(['Next show work']);
   });
 
   it('[a record read late] the note leaves with the show that added the song: the next show\'s song of that audio is never merged with the record mid-show', async () => {

@@ -3,7 +3,7 @@ import { songMidiToNotes, notesLanesToKeyframes } from '@/engine/midiNotes';
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { E } from '@/engine/state';
 import { b2x, drawSigNotes, notesInRect, setNotesCanvas, SN_MIN_ROW, snClamp, snGeom, snHit, snLaneAtY, snRow, snSetZoom, snTempoGeom, x2b } from '@/engine/drawNotes';
-import { addLane, addNote, bumpNotes, clearMultiSel, deleteNote, deleteNotes, discardLastUndo, findNote, gridLabel, pushUndo, refreshNotesView, renameLane, scrollNotesRows, setLaneHeight, setSnGrid, setSnSolo, SN_GRID_DIVS, snBounds, snGridDiv, snLegal, snMinDur, snSnap, snSnapOn, stepSnRowPx, toggleMultiSel, toggleSnSnap, totalBeats, undoTop, useNotes, markUnsavedSince } from '@/engine/notes';
+import { addLane, addNote, bumpNotes, clearMultiSel, deleteNote, deleteNotes, discardLastUndo, findNote, gridLabel, pushUndo, refreshNotesView, renameLane, scrollNotesRows, setLaneHeight, setSnGrid, setSnSolo, SN_GRID_DIVS, snBounds, snGridDiv, snLegal, snMinDur, snSnap, snSnapOn, stepSnRowPx, toggleMultiSel, toggleSnSnap, totalBeats, undoHolds, undoTop, useNotes, markUnsavedSince } from '@/engine/notes';
 import { moveLane, moveLaneTo } from '@/engine/lanes';
 import { setKfPrefs, usePrefs } from '@/persist/prefs';
 import { SN_CURVES } from '@/engine/curves';
@@ -329,6 +329,8 @@ export function SignalNotesPanel() {
     }
     const d = drag.current;
     if (!d) return;
+    // a Ctrl+Z under the held pointer took the drag's step and put the note back: the drag is over, as in KEYFRAMES [0.64.0]
+    if (d.pushed && d.top && !undoHolds(d.top)) { drag.current = null; return; }
     // a 3 px dead zone, as KEYFRAMES has: a click, or a hand that trembles with the magnet off, is not a move
     if (!d.moved) { if (Math.hypot(px - d.sx, py - d.sy) < 3) return; d.moved = true; }
     const g = snGeom(e.currentTarget);
@@ -448,6 +450,7 @@ export function SignalNotesPanel() {
     const rr = rowResize.current;
     const l = rr && E.lanes[rr.lane];
     if (!rr || !l) return;
+    if (rr.pushed && rr.top && !undoHolds(rr.top)) { rowResize.current = null; return; }   // (undone under the grip: over, as a note drag)
     const w = Math.max(SN_MIN_ROW, rr.h0 + (e.clientY - rr.y0)) / rr.base;
     if (Math.abs(w - (l.h ?? 1)) < 0.005) return;                    // under setLaneHeight's 0.01 step: no change
     if (!rr.pushed) { pushUndo(); rr.pushed = true; rr.top = undoTop(); }

@@ -152,7 +152,7 @@ const ccRoutes = (c: ShowCtx) => c.routes.userOn.filter((r) => r.kind === 'MIDI'
 
 const OPEN_MIDI_NOTES: ShowFix = {
   label: 'OPEN SETTINGS › MIDI',
-  help: 'Open Settings › MIDI, where Output device picks the port the MIDI NOTE routes play on — notes go only to the port chosen there, never to the first one.',
+  help: 'Open Settings › MIDI, where Output device picks the port the MIDI NOTE routes and CUE OUT\'s notes play on — notes go only to the port chosen there, never to the first one.',
   show: { settings: 'midi' },
 };
 
@@ -364,30 +364,33 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
   },
   {
     // MIDI NOTE routes [0.42.0]: notes go to Settings › MIDI › Output device by its exact name (noteOut.ts notePort) —
-    // never to the first port, so None or a port not connected plays nothing. out-midi's branches before that (X6)
+    // never to the first port, so None or a port not connected plays nothing. out-midi's branches before that (X6). CUE OUT's
+    // notes go the same way (cueOut.ts) [0.64.0]
     id: 'out-midi-notes', area: 'OUTPUTS', title: 'MIDI NOTE routes have no MIDI output — they play nothing', severity: 'problem', reads: ['routes', 'midi', 'settings'],
-    gate: (c) => c.routes.userOn.some((r) => r.midiNote !== null),
+    gate: (c) => c.S.cueMidiOn || c.routes.userOn.some((r) => r.midiNote !== null),
     run: (c) => {
       const { midi, S } = c;
       if (!midi.started) return skip('MIDI ports are listed once MIDI starts', START_MIDI);
       const n = c.routes.userOn.filter((r) => r.midiNote !== null).length;
-      const routes = `${counted(n, 'MIDI NOTE route', 'is', 'are')} on`;
+      const routes = !S.cueMidiOn ? `${counted(n, 'MIDI NOTE route', 'is', 'are')} on`
+        : `${n ? `${plural(n, 'MIDI NOTE route')} and ` : ''}CUE OUT's MIDI notes are on`;
+      const alone = n ? {} : { title: 'CUE OUT\'s MIDI notes have no MIDI output — they play nothing' };
       if (MIDI_DEAD.has(midi.status)) {
-        return { reason: 'access', detail: `${routes}, but ${midi.status === 'MIDI access denied' ? 'MIDI access was denied' : 'this browser has no Web MIDI'}, so no note goes out.`, fix: OPEN_MIDI_NOTES };
+        return { ...alone, reason: 'access', detail: `${routes}, but ${midi.status === 'MIDI access denied' ? 'MIDI access was denied' : 'this browser has no Web MIDI'}, so no note goes out.`, fix: OPEN_MIDI_NOTES };
       }
       if (!midi.outputs.length) {
         if (midi.status === MIDI_PENDING) return skip('MIDI is still opening its ports — CHECK NOW in a moment');
-        return { reason: 'none', detail: `${routes}, but no MIDI output exists, so no note goes out — connect the interface or make a virtual MIDI port.`, fix: OPEN_MIDI_NOTES };
+        return { ...alone, reason: 'none', detail: `${routes}, but no MIDI output exists, so no note goes out — connect the interface or make a virtual MIDI port.`, fix: OPEN_MIDI_NOTES };
       }
       if (!S.midiOut || S.midiOut === 'None') {
         return {
-          reason: 'unset',
-          detail: `${routes}, but Settings › MIDI › Output device is None — notes never go to a port you did not choose, so ${n === 1 ? 'it plays' : 'they play'} nothing. Pick the port the instrument or desk listens on.`,
+          ...alone, reason: 'unset',
+          detail: `${routes}, but Settings › MIDI › Output device is None — notes never go to a port you did not choose, so ${n === 1 && !S.cueMidiOn ? 'it plays' : 'they play'} nothing. Pick the port the instrument or desk listens on.`,
           fix: OPEN_MIDI_NOTES,
         };
       }
       if (!midi.outputs.includes(S.midiOut)) {
-        return { reason: 'missing', detail: `${routes}, but ${S.midiOut} is not connected — no note goes out until it is.`, fix: OPEN_MIDI_NOTES };
+        return { ...alone, reason: 'missing', detail: `${routes}, but ${S.midiOut} is not connected — no note goes out until it is.`, fix: OPEN_MIDI_NOTES };
       }
       return null;
     },

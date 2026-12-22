@@ -7,6 +7,7 @@ import { usePrefs } from '@/persist/prefs';
 import { useSettings } from '@/settings/settings';
 import { clearLog, log, logEntries } from '@/log/log';
 import { hasPanel } from '@/dock/tree';
+import { useTimecode, type TcEngine } from './timecode';
 
 /** 0.40.0 TIMECODE OUT dots over MCP: get_timecode_health reads what the dots show; timecode_out carries them too. */
 const call = async (name: string, args: Record<string, unknown> = {}) => {
@@ -131,5 +132,56 @@ describe('timecode_out', () => {
     try {
       for (const [fps, fpsRational, df] of table) expect((await call('timecode_out', { fps })).value).toMatchObject({ fps, fpsRational, df });
     } finally { await call('timecode_out', { fps: was }); }
+  });
+
+  /** the TIMECODE panel's slots: a Generator switched off in ENG 3, inputs around it */
+  const slots = (...srcs: [string, boolean][]) => useTimecode.setState((st) => ({ engines: st.engines.map((e, i): TcEngine => ({ ...e, src: srcs[i]?.[0] ?? 'Off', on: srcs[i]?.[1] ?? false })) }));
+  const shown = () => useTimecode.getState().engines.filter((e) => e.on).map((e) => e.src);
+
+  it('generator: true switches the show clock on without taking an input away [0.64.0]', async () => {
+    const was = useTimecode.getState().engines;
+    try {
+      // ENG 1 listens to the desk, no Generator anywhere: a free slot becomes one
+      slots(['LTC (audio in)', true]);
+      expect((await call('timecode_out', { generator: true })).value).toMatchObject({ generatorEngine: 'ENG 2' });
+      expect(shown()).toEqual(['LTC (audio in)', 'Generator']);
+      // a Generator that is switched off comes back on where it is
+      slots(['LTC (audio in)', true], ['MTC (MIDI device)', true], ['Generator', false]);
+      expect((await call('timecode_out', { generator: true })).value).toMatchObject({ generatorEngine: 'ENG 3' });
+      expect(shown()).toEqual(['LTC (audio in)', 'MTC (MIDI device)', 'Generator']);
+    } finally { useTimecode.setState({ engines: was }); }
+  });
+
+  it('every slot in use: says so and changes nothing [0.64.0]', async () => {
+    const was = useTimecode.getState().engines, hold = useSettings.getState().set.tcHold !== false;
+    try {
+      slots(...was.map((): [string, boolean] => ['Art-Net', true]));
+      const r = await call('timecode_out', { hold: !hold, generator: true });
+      expect(r.isError).toBe(true);
+      expect(r.value).toMatch(/every engine is in use/);
+      expect(useSettings.getState().set.tcHold !== false).toBe(hold);
+      expect(new Set(shown())).toEqual(new Set(['Art-Net']));
+    } finally { useTimecode.setState({ engines: was }); }
+  });
+
+  it('one wrong argument changes nothing: the others are not applied before it is refused [0.64.0]', async () => {
+    const was = useTimecode.getState().engines;
+    const before = { ...useSettings.getState().set };
+    slots(['Generator', true]);
+    try {
+      const good = { hold: before.tcHold === false, leadMs: before.tcOutLeadMs === 40 ? 41 : 40, ltcOn: !before.tcOutOn, artnetOn: !before.anTcOut, generator: false };
+      const wrong: [Record<string, unknown>, RegExp][] = [
+        [{ fps: '26' }, /fps must be one of/], [{ leadMs: 400 }, /leadMs runs 0–250/], [{ ltcSource: 'tape' }, /ltcSource is/], [{ ltcDevice: 'No Such Output' }, /no audio output/],
+        [{ ltcChannel: '9' }, /ltcChannel is/], [{ ltcLevelDb: 3 }, /ltcLevelDb runs/], [{ ltcSide: 'middle' }, /ltcSide is/], [{ mtcOutput: 'No Such Port' }, /no MIDI output/],
+        [{ artnetHost: 'the desk' }, /artnetHost is an IPv4 address/], [{ artnetPort: 70000 }, /artnetPort runs/], [{ artnetPort: 'x' }, /artnetPort runs/],
+      ];
+      for (const [bad, says] of wrong) {
+        const r = await call('timecode_out', { ...good, ...bad });
+        expect(r.isError, JSON.stringify(bad)).toBe(true);
+        expect(r.value).toMatch(says);
+        expect({ ...useSettings.getState().set }, JSON.stringify(bad)).toEqual(before);
+        expect(shown(), JSON.stringify(bad)).toEqual(['Generator']);
+      }
+    } finally { useTimecode.setState({ engines: was }); }
   });
 });

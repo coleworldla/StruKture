@@ -230,7 +230,7 @@ export function resetSections(): void {
   markProjectDirty('song');
 }
 
-/** Replace the active song's sections wholesale (undo, project load). */
+/** Replace the active song's sections wholesale (undo and redo, with whether they were edited by hand then). */
 export function setSections(secs: Section[], edited = true): void {
   const A = E.A;
   if (!A) return;
@@ -249,4 +249,4 @@ export function parseTime(s: string): number {
   return (m[1] ? Number(m[1]) * 60 : 0) + Number(m[2]);
 }
 
-setSectionsRestorer((secs) => setSections(secs));
+setSectionsRestorer(setSections);

@@ -75,12 +75,22 @@ export function onPanic(fn: () => void): () => void {
 }
 /** Routing installs the "send zeros + all notes off" step. */
 export function setPanicHook(fn: () => void): void { panicHook = fn; }
+// eslint-disable-next-line no-var
+var streamingHook: (() => string) | undefined;
+/** Routing says what makes it stream with the transport stopped ("a DJ deck still streams"), '' for nothing. */
+export function setStreamingHook(fn: () => string): void { streamingHook = fn; }
 
-/** PANIC: stop the transport, zero every route and silence MIDI. */
+/**
+ * PANIC: stop the transport, zero every route and silence MIDI. A deck, a live input or a plugin that still feeds ROUTING
+ * would write its values over the zeros in the next frame: BLACKOUT goes on and holds them [0.64.0].
+ */
 export function panic(): void {
   if (standbyRefused()) return;
   if (useTransport.getState().playing) pause();
   for (const fn of panicListeners ?? []) { try { fn(); } catch { /* every output gets its turn */ } }
   try { panicHook?.(); } catch { /* keep going */ }
-  log('warn', 'perform', `PANIC · transport stopped · ${E.kfTracks.length} tracks + routes zeroed`);
+  let why = '';
+  try { why = isBlackout() ? '' : streamingHook?.() ?? ''; } catch { /* the zeros went out */ }
+  if (why) usePerform.setState({ blackout: true });
+  log('warn', 'perform', `PANIC · transport stopped · ${E.kfTracks.length} tracks + routes zeroed${why ? ` · BLACKOUT is on because ${why} — release it to send again` : ''}`);
 }

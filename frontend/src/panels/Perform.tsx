@@ -124,7 +124,7 @@ export function PerformPanel() {
           <div className={`pf-btn blackout${blackout ? ' on' : ''}`} title="hold every OSC / MIDI output at zero" onClick={standby ? undefined : toggleBlackout}
             {...(standby ? { 'aria-disabled': true, 'data-help-disabled': standbyBlackoutHelp(liveHost) } : {})}>{blackout ? '■ BLACKOUT' : 'BLACKOUT'}</div>
           <div className="pf-btn panic" data-help-title="PANIC"
-            data-help="Stop the transport, zero every route, release every OVERRIDE and send MIDI all-notes-off. A running FILLER stops too — its stop cue goes out and its MOODS faders go back — and DECK SYNC FOLLOW then holds: it starts and brings back nothing until the deck plays another track, or you start a song or a filler."
+            data-help="Stop the transport, zero every route, release every OVERRIDE and send MIDI all-notes-off. When a DJ deck, the live input or a plugin still streams, BLACKOUT goes on too and holds the zeros: release it to send again. A running FILLER stops too — its stop cue goes out and its MOODS faders go back — and DECK SYNC FOLLOW then holds: it starts and brings back nothing until the deck plays another track, or you start a song or a filler."
             onClick={standby ? undefined : panic}
             {...(standby ? { 'aria-disabled': true, 'data-help-disabled': standbyPanicHelp(liveHost) } : {})}>PANIC</div>
         </div>

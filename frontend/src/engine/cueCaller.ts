@@ -9,7 +9,7 @@
  */
 import { create } from 'zustand';
 import { E, onActiveSong } from './state';
-import { now, playRun, useTransport } from './clock';
+import { now, playRun, runsOn, useTransport } from './clock';
 import { secondsToBeat } from './tempoMap';
 import { deptName, cueTint } from './cues';
 import { fmt } from '@/time/smpte';
@@ -19,7 +19,7 @@ import type { Cue } from './state';
 export { CUE_LEAD_BARS, CUE_LEAD_BARS_DEFAULT, cueLeadBars } from './cueCallerConfig';
 /** how long GO stays on the panel after it was called (wall ms: a pause right after it does not hold it up) */
 export const GO_HOLD_MS = 2500;
-/** a run that starts this far before the last tick's position went back (a loop wrap, a seek back): its cues are called again */
+/** a run that starts this far before the last position played went back (a loop wrap, a seek back): its cues are called again */
 const BACK_SEC = 0.05;
 const BEATS_PER_BAR = 4;
 /** what the beat count needs of a song: its beat length and tempo map */
@@ -148,60 +148,65 @@ function cueNumber(id: string): number {
 let goHook: ((c: Cue, n: number) => void) | null = null;
 export function setCueGoHook(fn: ((c: Cue, n: number) => void) | null): void { goHook = fn; }
 
-let last: { pos: number; playing: boolean; run: number } | null = null;
+/** a tick has run since the app or the song started */
+let ticked = false;
+/** the last position played and called up to, and its run — a paused tick (a scrub, a cue clicked) never moves it [0.64.0] */
+let played: { pos: number; run: number } | null = null;
 let lastSong: string | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 /**
  * One tick: the GOs since the last one, each a LOG line. Within a run the playhead ran from the last tick's position,
- * however far (a hidden window ticks once a second); a new run (a play, a seek, a loop wrap) ran from where it began.
- * A cue already called is not called again until a run starts back before it (a loop, a seek back) — a nudge of a few
- * frames back (timecode or DECK SYNC chasing) calls nothing twice. Exported for the tests.
+ * however far (a hidden window ticks once a second); a new run (a play, a seek, a loop wrap) ran from where it began, and
+ * one that goes on from the run before it (a follower's correction, TEMPO) from the last position too. The run before
+ * ends in full first [0.64.0]: up to the song's end, or up to a loop's OUT — a cue ON the OUT is what comes after the
+ * loop, and is not called. A cue already called is not called again until a run starts back before it (a loop, a seek
+ * back) — a nudge back (timecode or DECK SYNC chasing) calls nothing twice. Exported for the tests.
  */
 export function cueCallerTick(pos = now(), playing = useTransport.getState().playing, run = playRun(), nowMs = Date.now()): void {
   forSong();
-  if (lastSong !== E.songId) { lastSong = E.songId; last = null; }
-  const prev = last;
-  last = { pos, playing, run: run.id };
-  if (!playing) return;
-  const st = useCueCaller.getState();
-  const called = new Map(st.called);
-  let from: number;
-  let inclusive: boolean;
+  if (lastSong !== E.songId) { lastSong = E.songId; ticked = false; played = null; }
+  const first = !ticked, prev = played;
+  ticked = true;
+  const end = prev && run.ended?.id === prev.run && (run.ended.why === 'end' || run.ended.why === 'loop') ? run.ended : null;
+  if (!playing && !end) return;
+  played = playing ? { pos, run: run.id } : { pos: end!.at, run: prev!.run };
   // the first tick of the caller or of a song: only a run that has just begun is ours (a cue at 0:00 as the song starts),
   // never everything since some earlier play
-  if (!prev && pos - run.start > 0.5) return;
-  if (!prev || prev.run !== run.id || !prev.playing) {
-    from = run.start;
-    inclusive = true;
-    // went back (a loop wrap, a seek back): the cues from there on are called again
-    if (prev && run.start < prev.pos - BACK_SEC) for (const c of E.cues) if (c.t >= run.start - 1e-6) called.delete(c.id);
-  } else {
-    from = prev.pos;
-    inclusive = false;
+  if (playing && first && pos - run.start > 0.5) return;
+  const st = useCueCaller.getState();
+  const called = new Map(st.called);
+  let news = false;
+  const call = (from: number, to: number, fromInclusive = false) => {
+    for (const id of crossed(E.cues, from, to, fromInclusive)) {
+      const c = called.has(id) || st.skipped.has(id) ? undefined : E.cues.find((x) => x.id === id);
+      if (!c) continue;
+      called.set(id, nowMs);
+      news = true;
+      const n = cueNumber(id);
+      log('info', 'cues', `CUE CALLER — GO ${deptName(c.dept)} ${n}${c.name ? ` · ${c.name}` : ''} @ ${fmt(c.t)}`);
+      try { goHook?.(c, n); } catch (err) { console.error(err); }
+    }
+  };
+  if (prev && end) call(prev.pos, end.why === 'loop' ? end.at - 1e-6 : end.at);
+  if (playing && prev && (prev.run === run.id || runsOn(run, prev.run))) call(prev.pos, pos);
+  else if (playing) {
+    // went back (a loop wrap, a seek back — while paused too): the cues from there on are called again
+    if (prev && run.start < prev.pos - BACK_SEC) for (const c of E.cues) if (c.t >= run.start - 1e-6 && called.delete(c.id)) news = true;
+    call(run.start, pos, true);
   }
-  const ids = crossed(E.cues, from, pos, inclusive).filter((id) => !called.has(id) && !st.skipped.has(id));
-  if (!ids.length && called.size === st.called.size) return;
-  for (const id of ids) {
-    const c = E.cues.find((x) => x.id === id);
-    if (!c) continue;
-    called.set(id, nowMs);
-    const n = cueNumber(id);
-    log('info', 'cues', `CUE CALLER — GO ${deptName(c.dept)} ${n}${c.name ? ` · ${c.name}` : ''} @ ${fmt(c.t)}`);
-    try { goHook?.(c, n); } catch (err) { console.error(err); }
-  }
-  useCueCaller.setState((s2) => ({ called, rev: s2.rev + 1 }));
+  if (news) useCueCaller.setState((s2) => ({ called, rev: s2.rev + 1 }));
 }
 
 /** App start: 20 ticks a second. A cue is called within 50 ms of the playhead reaching it. */
 export function startCueCaller(): () => void {
   if (!timer) timer = setInterval(() => cueCallerTick(), 50);
-  const off = onActiveSong(() => { last = null; });
+  const off = onActiveSong(() => { ticked = false; played = null; });
   return () => { if (timer) clearInterval(timer); timer = null; off(); };
 }
 
 export function resetCueCallerForTest(): void {
-  last = null; lastSong = null;
+  ticked = false; played = null; lastSong = null;
   if (timer) clearInterval(timer);
   timer = null;
   useCueCaller.setState({ skipped: new Set(), called: new Map(), songId: null, rev: 0 });

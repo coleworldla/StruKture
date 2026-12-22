@@ -197,6 +197,11 @@ export function isResizeObserverLoop(message: unknown): boolean {
   return /^ResizeObserver loop\b/.test(String(message ?? ''));
 }
 
+/** An error of the page: the same one again (a part of the frame loop that fails, sixty times a second) counts on its own line [0.64.0]. */
+function hooked(level: LogLevel, src: string, msg: string, detail?: unknown): void {
+  logPoll(level, src, `hook ${src}\n${msg}`, msg, detail);
+}
+
 /** Route window errors, unhandled rejections and console.error/warn into the log. */
 export function installLogHooks(): void {
   if (hooksInstalled) return;
@@ -205,11 +210,11 @@ export function installLogHooks(): void {
     // the browser's "ResizeObserver loop …" notice is no error: nothing threw, and the sizes it held back arrive on the next
     // frame. It does mean some panel's drawing changes its own size, so it stays in the LOG as a warning [0.59.1]
     if (isResizeObserverLoop(e.message)) { logRepeat('warn', 'layout', 'ro-loop', 'a panel resized itself while it was being drawn (ResizeObserver loop) — nothing is lost', e.message); return; }
-    log('error', 'runtime', e.message || 'Uncaught error', (e.error && e.error.stack) || (e.filename ? `${e.filename}:${e.lineno}` : ''));
+    hooked('error', 'runtime', e.message || 'Uncaught error', (e.error && e.error.stack) || (e.filename ? `${e.filename}:${e.lineno}` : ''));
   });
   window.addEventListener('unhandledrejection', (e) => {
     const r = e.reason as { message?: string; stack?: string } | undefined;
-    log('error', 'promise', (r && r.message) || String(r), r && r.stack);
+    hooked('error', 'promise', (r && r.message) || String(r), r && r.stack);
   });
   const origError = console.error.bind(console);
   const origWarn = console.warn.bind(console);
@@ -217,12 +222,12 @@ export function installLogHooks(): void {
     origError(...a);
     if (inLog) return;
     inLog = true;
-    try { log('error', 'console', a.map((x) => (x && (x as Error).message) || String(x)).join(' '), (a[0] as Error | undefined)?.stack); } finally { inLog = false; }
+    try { hooked('error', 'console', a.map((x) => (x && (x as Error).message) || String(x)).join(' '), (a[0] as Error | undefined)?.stack); } finally { inLog = false; }
   };
   console.warn = (...a: unknown[]) => {
     origWarn(...a);
     if (inLog) return;
     inLog = true;
-    try { log('warn', 'console', a.map(String).join(' ')); } finally { inLog = false; }
+    try { hooked('warn', 'console', a.map(String).join(' ')); } finally { inLog = false; }
   };
 }

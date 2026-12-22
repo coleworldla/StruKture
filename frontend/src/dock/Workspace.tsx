@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react';
 import { PanelFrame } from './PanelFrame';
 import { isVisible, layoutInfo, PANEL_KEYS, PRESETS, type Divider, type PanelKey, type Rect, type Zone } from './tree';
 import { PANELS } from '@/panels/registry';
@@ -16,6 +16,15 @@ import { SectionEditor, SectionMenu } from '@/shell/SectionOverlays';
 import { midiName, useMidi } from '@/engine/midi';
 import { uiZoom } from '@/shell/uiScale';
 import { StandbyGuard } from '@/shell/StandbyGuard';
+import { Guard } from '@/shell/Guard';
+
+/** the workspace's menus, cards and drag pictures, each under its own Guard */
+const OVERLAYS = {
+  'The section editor': SectionEditor, 'The section menu': SectionMenu, 'The note cards': NoteCards, 'The cue cards': CueCards,
+  'The note menu': NoteMenu, 'The lane menu': LaneMenu, 'The curve menu': InterpMenu, 'The KEYFRAMES menu': KfMenu,
+  'The source list': SourcePicker, 'The route menu': RouteFromValueMenu, 'The layout menu': PresetMenu,
+  'The dragged curve': CurveDragGhost, 'The dragged move': MoveDragOverlay,
+};
 
 interface DivDrag { div: Divider; a0: number; b0: number; startPx: number; startPy: number }
 interface FloatResize { key: PanelKey; sx: number; sy: number; w0: number; h0: number }
@@ -157,15 +166,17 @@ export function Workspace() {
         const show = (!!rect || !!fl) && (!dock.maxPanel || maxed || !!fl) && isVisible(dock, key);
         if (!show) return null;
         const def = PANELS[key];
+        // the header's parts: one that fails leaves its place empty
+        const part = (el: ReactNode) => el != null && <Guard name={`${def.title}'s header`} quiet>{el}</Guard>;
         const hintZone = dropHint && dropHint.p === key ? (dropHint.zone as Zone) : null;
         return (
           <PanelFrame key={key} panelKey={key} title={def.title}
-            caption={key === 'log' ? <LogCaption /> : def.caption?.()}
-            extras={key === 'log' ? <LogHeaderExtras /> : def.extras?.()}
+            caption={part(key === 'log' ? <LogCaption /> : def.caption?.()) || null}
+            extras={part(key === 'log' ? <LogHeaderExtras /> : def.extras?.())}
             rect={rect} float={fl} maxed={maxed} hintZone={hintZone}
             onDragStartPanel={onDragStartPanel} onGripDown={onGripDown}>
             {/* BACKUP [0.43.0]: on a STANDBY a read-only body (the LIVE computer edits the show); off one, nothing changes */}
-            <StandbyGuard panelKey={key}>{def.body()}</StandbyGuard>
+            <Guard name={def.title}><StandbyGuard panelKey={key}>{def.body()}</StandbyGuard></Guard>
           </PanelFrame>
         );
       })}
@@ -207,19 +218,7 @@ export function Workspace() {
         </div>
       )}
 
-      <SectionEditor />
-      <SectionMenu />
-      <NoteCards />
-      <CueCards />
-      <NoteMenu />
-      <LaneMenu />
-      <InterpMenu />
-      <KfMenu />
-      <SourcePicker />
-      <RouteFromValueMenu />
-      <PresetMenu />
-      <CurveDragGhost />
-      <MoveDragOverlay />
+      {Object.entries(OVERLAYS).map(([name, Overlay]) => <Guard key={name} name={name} quiet><Overlay /></Guard>)}
     </div>
   );
 }

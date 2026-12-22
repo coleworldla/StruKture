@@ -17,7 +17,7 @@ import { addCue, bumpCues, cueFrom, deleteCue } from './cues';
 import { allDepts } from './cueTypes';
 import { addNote, bumpNotes, discardLastUndo, pushUndo, runUndoTransaction, totalBeats } from './notes';
 import { addTrack, bumpKeyframes, deleteTrack } from './keyframes';
-import { now, pause, play, rate, seekTo, setLoopRange, setRateV, transportGuardWhy, useTransport, type TransportGuardAction } from './clock';
+import { duration, now, pause, play, rate, seekTo, setLoopRange, setRateV, transportGuardWhy, useTransport, type TransportGuardAction } from './clock';
 import { setMoodWeight, useMoods } from './moods';
 import { allWords, songLyrics, timeLyricsToVoice, useLyrics, voiceTimingAvailability, writeLyricsCsv, type LyricsCsvMode } from './lyrics';
 import { addMapping, autoAddressFor, compiledGateOf, destFor, duplicatePlan, duplicateRoute, MAX_ROUTE_COPIES, removeMapping, routeActive, routeArgType, routeKindChoice, routeScope, routeSourceMissing, routeSourceMuted, routeSources, routesReading, setMappings, useRouting, warnRoutesLosingSource, type Mapping, type RouteSource } from './routing';
@@ -87,6 +87,7 @@ import { DISGUISE_TOOLS } from './mcpDisguise';
 import { TOUCHDESIGNER_TOOLS } from './mcpTouchDesigner';
 import { LIGHTACT_TOOLS } from './mcpLightAct';
 import { KF_MOVE_TOOLS } from './mcpKfMoves';
+import { CURVE_LAB_TOOLS } from './mcpCurveLab';
 import { LANES_TOOLS } from './mcpLanes';
 import { KF_GROUP_TOOLS } from './mcpKfGroups';
 import { groupByRef } from './kfGroupEdits';
@@ -100,6 +101,13 @@ export { useMcp, mcpConfigSnippets } from './mcpStore';
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 
 class ToolError extends Error {}
+
+/** A number the tool needs: a missing or mistyped one is refused by name, never read as 0 ("12.5" is taken: some clients send numbers as text) [0.64.0]. */
+function needNumber(a: Record<string, unknown>, key: string, unit: string): number {
+  const v = typeof a[key] === 'string' && (a[key] as string).trim() ? Number(a[key]) : a[key];
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new ToolError(`${key} must be a number${unit ? ` (${unit})` : ''}`);
+  return v;
+}
 
 /** `songId` may be an id, a name (case-insensitive contains) or empty for the active song (songRef.ts; a ToolError here). */
 function resolveSong(ref: unknown): { i: number; song: Song } {
@@ -252,6 +260,8 @@ export const TOOLS: McpTool[] = [
   ...LIGHTACT_TOOLS,
   // KEYFRAMES' range tools (REPEAT / LOOP / STUTTER / CHASE / FREEZE), NOTES → KEYFRAMES, MIDI → NOTES [0.59.5]
   ...KF_MOVE_TOOLS,
+  // CURVE LAB [0.64.0]: what it offers, and a behaviour or a shape on named lanes as a drop writes it
+  ...CURVE_LAB_TOOLS,
   ...ESSENTIA_TOOLS,
   ...DECK_TOOLS,
   // DECK SYNC's get_decks / adopt_cues [0.40.0] — never inside DECK_TOOLS (its FOLLOW opens DECK HISTORY)
@@ -439,7 +449,7 @@ export const TOOLS: McpTool[] = [
   {
     name: 'add_cue', description: 'Add a cue to the active song at a time in seconds. Refused while a FILLER is the active entry: a filler takes no cues (CUE CALLER calls the songs\').',
     inputSchema: obj({ t: num('song time in seconds'), name: str('cue name'), dept: str('department: general, lighting, video, audio, laser, pyro, stage, camera (the live cameras — video is the screens\' content), or a cue type of the show\'s own (get_project › departments)'), notes: str('free text') }, ['t', 'name']),
-    run: (a) => { if (activeFillerEntry()) throw new ToolError(FILLER_CUE_REFUSED); requireActive(a.song); const c = addCue(Number(a.t), { name: String(a.name || ''), dept: String(a.dept || 'general'), notes: String(a.notes || '') }); bumpCues(); markDirty(); return { id: c.id, t: c.t, name: c.name, dept: c.dept }; },
+    run: (a) => { if (activeFillerEntry()) throw new ToolError(FILLER_CUE_REFUSED); requireActive(a.song); const t = needNumber(a, 't', 'song time in seconds'); const c = addCue(t, { name: String(a.name || ''), dept: String(a.dept || 'general'), notes: String(a.notes || '') }); bumpCues(); markDirty(); return { id: c.id, t: c.t, name: c.name, dept: c.dept }; },
   },
   {
     name: 'delete_cue', description: 'Delete a cue of the active song by id.',
@@ -452,13 +462,20 @@ export const TOOLS: McpTool[] = [
     run: (a) => { const { song } = resolveSong(a.song); return songDataFor(song.id).notes.map((n) => ({ id: n.id, lane: n.lane, startBeat: n.start, durBeats: n.dur, label: n.label, velocity: n.velocity, curve: n.curve })); },
   },
   {
-    name: 'add_note', description: 'Add a signal note to the active song. Times are in tempo-map beats unless startSec is given; startSec is converted using the song tempo map.',
-    inputSchema: obj({ lane: num('lane index (get_project lanes)'), startBeat: num('start in beats'), startSec: num('start in seconds (alternative to startBeat)'), durBeats: num('duration in beats, default 2'), label: str('label'), velocity: num('0–1, default 0.78'), curve: str('pluck, swell, hold, gate, …') }, ['lane']),
+    name: 'add_note', description: 'Add a signal note to the active song. The start is needed: startBeat (tempo-map beats), or startSec, converted using the song tempo map.',
+    inputSchema: obj({ lane: num('lane index (get_project lanes)'), startBeat: num('start in beats'), startSec: num('start in seconds (alternative to startBeat)'), durBeats: num('duration in beats, above 0, default 2'), label: str('label'), velocity: num('0–1, default 0.78'), curve: str('pluck, swell, hold, gate, …') }, ['lane']),
     run: (a) => {
       requireActive(undefined); const A = E.A!;
-      const start = a.startSec != null ? secondsToBeat(A, Number(a.startSec)) : Number(a.startBeat ?? 0);
-      const n = addNote(Number(a.lane), start, a.durBeats != null ? Number(a.durBeats) : 2);
-      if (a.label != null) n.label = String(a.label); if (a.velocity != null) n.velocity = Math.max(0, Math.min(1, Number(a.velocity))); if (a.curve != null) n.curve = String(a.curve) as typeof n.curve;
+      // checked before the note is added: one on a lane that does not exist, or without a length, is stored and never shown
+      const lane = needNumber(a, 'lane', `a whole number from 0 to ${E.lanes.length - 1}, get_project lanes`);
+      if (!Number.isInteger(lane) || lane < 0 || lane >= E.lanes.length) throw new ToolError(`lane must be a whole number from 0 to ${E.lanes.length - 1} (get_project lanes)`);
+      if (a.startSec == null && a.startBeat == null) throw new ToolError('startBeat or startSec is needed: where the note starts');
+      const start = a.startSec != null ? secondsToBeat(A, needNumber(a, 'startSec', 'seconds')) : needNumber(a, 'startBeat', 'beats');
+      const dur = a.durBeats != null ? needNumber(a, 'durBeats', 'beats') : 2;
+      if (dur <= 0) throw new ToolError('durBeats must be above 0');
+      if (a.velocity != null) needNumber(a, 'velocity', '0–1');
+      const n = addNote(lane, start, dur);
+      if (a.label != null) n.label = String(a.label); if (a.velocity != null) n.velocity = Math.max(0, Math.min(1, needNumber(a, 'velocity', '0–1'))); if (a.curve != null) n.curve = String(a.curve) as typeof n.curve;
       bumpNotes(); markDirty(); return { id: n.id, lane: n.lane, startBeat: n.start, durBeats: n.dur, label: n.label };
     },
   },
@@ -638,7 +655,7 @@ export const TOOLS: McpTool[] = [
   },
   {
     name: 'transport', description: 'Control playback: play, pause, stop (pause + back to 0), seek (seconds), loop (a, b seconds). While a FILLER is the active entry (running, or stopped by PANIC) play, stop, seek and loop are refused with the reason: a filler runs on the live beat — it has no song to play, no playhead to move and no loop points (its loop is its LOOP bars); activate_song goes back to a song (while the filler runs, start_filler {back: true} does too).',
-    inputSchema: obj({ action: { type: 'string', enum: ['play', 'pause', 'stop', 'seek', 'loop'] }, t: num('seek time in seconds'), a: num('loop start'), b: num('loop end') }, ['action']),
+    inputSchema: obj({ action: { type: 'string', enum: ['play', 'pause', 'stop', 'seek', 'loop'] }, t: num('seek: the time in seconds (needed)'), a: num('loop: its start in seconds (needed)'), b: num('loop: its end in seconds (needed)') }, ['action']),
     run: (a) => {
       // FILLER [0.58.0]: what the transport would refuse is an error here, never a success that did nothing
       const guarded: TransportGuardAction | null = a.action === 'play' ? 'PLAY' : a.action === 'stop' || a.action === 'seek' ? 'SEEK' : a.action === 'loop' ? 'LOOP' : null;
@@ -649,8 +666,13 @@ export const TOOLS: McpTool[] = [
         case 'play': if (!useTransport.getState().playing) play(); break;
         case 'pause': pause(); break;
         case 'stop': pause(); seekTo(0); break;
-        case 'seek': seekTo(Math.max(0, Number(a.t ?? 0))); break;
-        case 'loop': setLoopRange(Number(a.a ?? 0), Number(a.b ?? 0)); break;
+        case 'seek': seekTo(Math.max(0, needNumber(a, 't', 'seconds'))); break;
+        case 'loop': {
+          const from = needNumber(a, 'a', 'loop start in seconds'), to = needNumber(a, 'b', 'loop end in seconds'), dur = duration();
+          if (Math.min(dur, Math.max(from, to)) - Math.max(0, Math.min(from, to)) < 0.05) throw new ToolError(`a loop takes at least 0.05 s of the song (0 – ${r3(dur)} s)`);
+          setLoopRange(from, to);
+          break;
+        }
         default: throw new ToolError(`unknown action ${a.action}`);
       }
       const t = useTransport.getState(); return { playing: t.playing, positionSec: r3(now()) };
@@ -1015,7 +1037,7 @@ export const TOOLS: McpTool[] = [
   },
 ];
 
-useMcp.setState({ toolNames: TOOLS.filter((t) => !t.dev).map((t) => t.name), devToolNames: TOOLS.filter((t) => t.dev).map((t) => t.name) });
+useMcp.setState({ toolNames: () => toolList(false).map((t) => t.name), devToolNames: TOOLS.filter((t) => t.dev).map((t) => t.name) });
 
 /** developer tools: the Settings toggle or STRUKTURE_MCP_DEV=1 in the app's environment */
 export function devToolsOn(): boolean { return usePrefs.getState().mcpDev || useMcp.getState().envDev; }
@@ -1209,6 +1231,9 @@ const FOLLOW: Record<string, (a: Record<string, unknown>, r: Record<string, unkn
   keyframe_move: () => ({ panel: 'keyframes' as const }),
   notes_to_lanes: () => ({ panel: 'keyframes' as const }),
   midi_to_notes: () => ({ panel: 'notes' as const }),
+  // CURVE LAB [0.64.0]: the lanes a write shaped (a preview writes nothing); the list, CURVE LAB itself
+  apply_curve: (a) => (a.preview === true ? null : { panel: 'keyframes' as const }),
+  get_curve_lab: () => ({ panel: 'curves' as const }),
   // the SHOTZ panel [0.61.0]: the cameras, the cut list and the proposal the model reads and makes
   ...Object.fromEntries(SHOTZ_TOOLS.map((t) => [t.name, () => ({ panel: 'shotz' as const })])),
   // ESSENTIA: the panel shows LISTEN, the song's analysis and the settings the model reads (first read) and changes

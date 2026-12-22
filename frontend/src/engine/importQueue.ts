@@ -4,11 +4,12 @@
  * fingerprint, decode, library restore, analysis, library cache, then the
  * decoded audio is released again (lazy audio: only the active song stays in
  * memory). The first song into an empty set becomes the active one; the
- * workspace is not switched for the others.
+ * workspace is not switched for the others. The queue belongs to the show it
+ * was filled for: it stops when that show closes (dropImports) [0.64.0].
  */
 import { create } from 'zustand';
 import { useApp } from '@/store/app';
-import { songDataFor } from './state';
+import { E, songDataFor } from './state';
 import { analyzeBuffer, type Analysis } from './analysis';
 import { songIdFor } from './songIdentity';
 import { isNative } from '@/bridge/juce';
@@ -71,6 +72,10 @@ export function defaultDeps(): ImportDeps {
 const queue: ImportItem[] = [];
 let worker: Promise<void> | null = null;
 let cancelled = false;
+/** The run at work: a run of a show that closed is no longer it, and touches nothing when its wait ends. */
+let current = 0;
+/** the file at work is in the set list already */
+let added = false;
 
 /**
  * Add items to the import queue and start the worker when idle. Resolves when
@@ -84,7 +89,11 @@ export function queueImports(items: ImportItem[], deps: ImportDeps = defaultDeps
   if (st.running) bump({ total: st.total + fresh.length });
   else bump({ running: true, total: fresh.length, done: 0, failed: [], skipped: 0, current: fresh[0].name });
   log('info', 'set list', `importing ${fresh.length} song${fresh.length === 1 ? '' : 's'}${st.running ? ' more' : ''} in the background`);
-  if (!worker) { cancelled = false; worker = run(deps).finally(() => { worker = null; }); }
+  if (!worker) {
+    cancelled = false;
+    const own: Promise<void> = run(deps, ++current).finally(() => { if (worker === own) worker = null; });
+    worker = own;
+  }
   return worker;
 }
 
@@ -95,19 +104,34 @@ export function cancelImports(): void {
   log('warn', 'set list', 'import cancelled — songs already added stay in the set');
 }
 
+/** The show closes (project.ts resetWorkspace): what its import had left to add is not added to the next one. */
+export function dropImports(): void {
+  const st = useImport.getState();
+  if (!st.running) return;
+  current++;
+  worker = null;
+  queue.length = 0;
+  const left = st.total - st.done - (added ? 1 : 0);
+  log('warn', 'set list', `import stopped — the show it was for was closed · ${left} file${left === 1 ? '' : 's'} not added`);
+  bump({ running: false, current: '' });
+}
+
 export function importing(): boolean { return useImport.getState().running; }
 
-async function run(deps: ImportDeps): Promise<void> {
+async function run(deps: ImportDeps, own: number): Promise<void> {
   let pathlessWarned = false;
+  const closed = () => own !== current;
   while (queue.length && !cancelled) {
     const item = queue.shift()!;
+    added = false;
     bump({ current: item.name });
     try {
       const loaded = await deps.load(item);
-      if (cancelled) break;
+      if (cancelled || closed()) break;
       if (!loaded) throw new Error('could not read the audio');
       const { buffer, fp, source } = loaded;
       if (fp) await libraryIndex().catch(() => undefined);
+      if (closed()) break;
       // no wait from here to addSong: an add of the same file elsewhere meanwhile (the drawer, DECK HISTORY, MCP) is seen
       // the id names the bytes (songIdentity.ts): the file's id; the same audio twice is skipped
       if (fp && useApp.getState().songs.some((s) => s.fingerprint?.sha256 === fp.sha256)) {
@@ -129,46 +153,55 @@ async function run(deps: ImportDeps): Promise<void> {
       }
       const first = !app.songs.length;
       const i = useApp.getState().addSong({ name: item.name, dur: buffer.duration, bpm: null, nEv: null, source, id, fingerprint: fp ? { ...fp, durationSec: fp.durationSec ?? buffer.duration } : undefined }, { activate: false });
+      added = true;
       const song = useApp.getState().songs[i];
       const d = songDataFor(song.id);
+      // its row after each wait: the set list may have been reordered, the song removed (-1)
+      const row = () => useApp.getState().songs.findIndex((s) => s.id === song.id);
       setDecoded(d, buffer);
       if (id) {
         const entry = await restoreFromLibrary(id).catch(() => null);
+        if (closed()) break;
         if (entry) {
           const patch: Record<string, unknown> = {};
           if (entry.record.title && entry.record.title !== item.name) patch.name = entry.record.title;
           if (entry.record.tcOffset && entry.record.tcOffset !== '00:00:00:00') patch.tcOffset = entry.record.tcOffset;
           if (songChannel(entry.record) !== 'stereo') patch.channel = songChannel(entry.record);
           if (entry.record.dj) patch.dj = djLinkOf(entry.record.dj);
-          if (Object.keys(patch).length) useApp.getState().updateSong(i, patch);
+          if (Object.keys(patch).length) useApp.getState().updateSong(row(), patch);
           log('info', 'library', `"${entry.record.title || item.name}" restored from the song library · ${recordSummary(entry.record)}`);
         } else if (fp) noteAddedUnread(item.name, { id, sha: fp.sha256 });
       }
-      autoDetectLtc(i, d);
-      applySongChannel(useApp.getState().songs[i], d);
+      const at = row();
+      if (at < 0) continue;
+      autoDetectLtc(at, d);
+      applySongChannel(useApp.getState().songs[at], d);
       let analysed = false;
       if (!d.analysis) {
-        useApp.getState().setJob(i, 'analyze', 'RUNNING…');
+        useApp.getState().setJob(at, 'analyze', 'RUNNING…');
         const t0 = performance.now();
-        d.analysis = await deps.analyze(d.buffer!);
+        const A = await deps.analyze(d.buffer!);
+        if (closed()) break;
+        d.analysis = A;
         analysed = true;
         log('info', 'analysis', `"${item.name}" · analysed in ${((performance.now() - t0) / 1000).toFixed(1)}s · ${Math.round(60 / d.analysis.beatDur)} BPM · ${d.analysis.sections.length} sections`);
       }
       const A = d.analysis;
-      const j = useApp.getState().songs.findIndex((s) => s.id === song.id);
-      if (j >= 0) {
-        useApp.getState().updateSong(j, { bpm: A.bpm, dur: A.dur, nEv: A.allEvents.length, missing: false });
-        useApp.getState().setJob(j, 'analyze', 'DONE');
-      }
+      const j = row();
+      if (j < 0) continue;
+      useApp.getState().updateSong(j, { bpm: A.bpm, dur: A.dur, nEv: A.allEvents.length, missing: false });
+      useApp.getState().setJob(j, 'analyze', 'DONE');
       if (fp) {
         if (analysed) await writeAnalysisCache(song.id).catch(() => false);
         await writeSongRecord(song.id).catch(() => null);
       }
+      if (closed()) break;
       markProjectDirty('project');
-      if (first && j >= 0) {
+      // (a song picked while the first one was analysed stays the active one)
+      if (first && row() >= 0 && (!E.songId || E.songId === song.id)) {
         // the first song into an empty set becomes the active one; the set list stays open so the progress is visible
         const drawer = useApp.getState().drawer;
-        await deps.activate(j);
+        await deps.activate(row());
         if (drawer) useApp.setState({ drawer: true });
       }
       else if (source && useApp.getState().songs[useApp.getState().activeSong]?.id !== song.id) {
@@ -176,15 +209,17 @@ async function run(deps: ImportDeps): Promise<void> {
         d.buffer = null; d.stereo = undefined; d.channelApplied = undefined;
       }
     } catch (e) {
+      if (closed()) break;
       const error = (e as Error).message || String(e);
       log('error', 'set list', `"${item.name}" · import failed · ${error}`);
       bump({ failed: [...useImport.getState().failed, { name: item.name, error }] });
     } finally {
-      bump({ done: useImport.getState().done + 1 });
+      if (!closed()) bump({ done: useImport.getState().done + 1 });
     }
   }
+  if (closed()) return;   // (dropImports said it, and the numbers are the next show's)
   const st = useImport.getState();
-  const added = st.done - st.failed.length - st.skipped;
-  log(st.failed.length ? 'warn' : 'info', 'set list', `import finished · ${added} added${st.skipped ? ` · ${st.skipped} already in the set` : ''}${st.failed.length ? ` · ${st.failed.length} failed` : ''}${cancelled ? ' · cancelled' : ''}`);
+  const n = st.done - st.failed.length - st.skipped;
+  log(st.failed.length ? 'warn' : 'info', 'set list', `import finished · ${n} added${st.skipped ? ` · ${st.skipped} already in the set` : ''}${st.failed.length ? ` · ${st.failed.length} failed` : ''}${cancelled ? ' · cancelled' : ''}`);
   bump({ running: false, current: '' });
 }

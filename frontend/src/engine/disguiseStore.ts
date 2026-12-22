@@ -20,7 +20,7 @@ import { create } from 'zustand';
 import { log, logRepeat } from '@/log/log';
 import { LS, readJSON, writeJSON } from '@/persist/local';
 import { fs, join } from '@/persist/fs';
-import { useApp } from '@/store/app';
+import { isFillerEntry, useApp } from '@/store/app';
 import { useSettings } from '@/settings/settings';
 import { E, onActiveSong, songDataFor, type KfTrack } from './state';
 import { SECCOLORS } from './analysis';
@@ -99,6 +99,8 @@ export interface DisguiseState extends DisguiseSettings {
   progress: { pct: number; text: string } | null;
   live: boolean;
   liveSongId: string | null;
+  /** LIVE is wanted, but the song in view cannot run it: why ('' = it does not wait) — it goes on with the next song that can [0.64.0] */
+  liveWaiting: string;
   /** Date.now() when LIVE went on (0 while off) */
   liveAt: number;
   osc: DisguiseOscStatus | null;
@@ -114,8 +116,11 @@ export interface DisguiseState extends DisguiseSettings {
 
 export const useDisguise = create<DisguiseState>(() => ({
   ...readSettings(), connected: false, status: null, hello: null, track: null, transport: null, error: '', busy: null, progress: null,
-  live: false, liveSongId: null, liveAt: 0, osc: null, lastBake: null, pluginPath: '', pluginActionAt: 0, picking: null, filter: '', rev: 0,
+  live: false, liveSongId: null, liveWaiting: '', liveAt: 0, osc: null, lastBake: null, pluginPath: '', pluginActionAt: 0, picking: null, filter: '', rev: 0,
 }));
+/** [0.64.0] which connection an answer belongs to: counted up by DISCONNECT and another host or port. An answer, or a
+ *  failure, asked for under an older one says nothing about this one and is dropped. */
+let link = 0;
 const set = (patch: Partial<DisguiseState>) => useDisguise.setState((s) => ({ ...patch, rev: s.rev + 1 }));
 
 export function setDisguiseSettings(patch: Partial<DisguiseSettings>): void {
@@ -125,7 +130,12 @@ export function setDisguiseSettings(patch: Partial<DisguiseSettings>): void {
     follow: patch.follow ?? s.follow, followCopy: patch.followCopy ?? s.followCopy, autoConnect: patch.autoConnect ?? s.autoConnect,
     autoPlugin: patch.autoPlugin ?? s.autoPlugin,
   };
-  if (next.host !== s.host || next.port !== s.port) { forgetModule(); set({ connected: false, hello: null, track: null }); }
+  if (next.host !== s.host || next.port !== s.port) {
+    link++;
+    forgetModule();
+    set({ connected: false, hello: null, track: null });
+    if (pollTimer) { stopPoll(); startPoll(); }
+  }
   set(next);
   writeJSON(LS.disguise, next);
 }
@@ -178,7 +188,10 @@ const trackTime = (r: DisguiseSongRecord | undefined, t: D3Track): DisguiseTrack
 // ---------- CONNECT, and the poll ----------
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
-let polling = false;
+/** the connection a poll is on its way for (null: none) — another connection's poll does not wait for it */
+let polling: number | null = null;
+/** which run of the poll goes on (a poll that comes back after its run was stopped does not start the next) */
+let pollRun = 0;
 let lastPollOk = 0;
 /** the plugin read Designer this many seconds ago (null: never) — the poll runs fast while it is open */
 let pluginAgo: number | null = null;
@@ -194,21 +207,28 @@ export async function connectDisguise(quiet = false): Promise<boolean> {
   const mine = !busy0;
   const release = () => (mine && useDisguise.getState().busy === 'connect' ? { busy: null } : {});
   set({ ...(mine ? { busy: 'connect' as const } : {}), error: '' });
+  const at = link;
+  // DISCONNECT, or another host or port, while this CONNECT waited: nothing of it stays [0.64.0]
+  const calledOff = () => { if (at === link) return false; set(release()); return true; };
   try {
     const status = await d3ProjectStatus(ep(), 2500);
+    if (calledOff()) return false;
     const hello = await d3Op<D3Hello>(ep(), 'hello');
+    if (calledOff()) return false;
     set({ connected: true, status, hello, ...release() });
     setDisguiseSettings({ autoConnect: true });
     log('info', 'disguise', `CONNECT — Designer ${versionLabel(status)} · project ${hello.project} · ${hello.tracks.length} track${hello.tracks.length === 1 ? '' : 's'}`);
     installSongWatch();
     startPoll();
     await readSongTrack(true);
+    moveLiveToView();
     // StruKture Link in Designer's plugins, kept at this StruKture's version (a failure here does not undo the CONNECT)
     try { await syncDisguisePlugin(); } catch (e) {
       logRepeat('warn', 'disguise', 'disguise-plugin-sync', `PLUGIN — StruKture Link could not be put into Designer's plugins (${errText(e)}): INSTALL STRUKTURE LINK tries again`);
     }
     return true;
   } catch (e) {
+    if (calledOff()) return false;
     set({ connected: false, ...release(), error: errText(e) });
     if (!quiet) log('warn', 'disguise', `CONNECT — ${errText(e)}`);
     return false;
@@ -216,8 +236,9 @@ export async function connectDisguise(quiet = false): Promise<boolean> {
 }
 
 export function disconnectDisguise(): void {
+  link++;
   stopPoll();
-  set({ connected: false, transport: null });
+  set({ connected: false, transport: null, liveWaiting: '' });
   setDisguiseSettings({ autoConnect: false });
   log('info', 'disguise', 'DISCONNECT — StruKture no longer talks to Designer');
 }
@@ -225,10 +246,13 @@ export function disconnectDisguise(): void {
 /** Re-read Designer's tracks (and the song's track's layers and fields). */
 export async function refreshDisguise(): Promise<void> {
   if (!useDisguise.getState().connected) { await connectDisguise(); return; }
+  const mine = link;
   try {
-    set({ hello: await d3Op<D3Hello>(ep(), 'hello') });
+    const hello = await d3Op<D3Hello>(ep(), 'hello');
+    if (mine !== link) return;
+    set({ hello });
     await readSongTrack();
-  } catch (e) { set({ error: errText(e) }); log('warn', 'disguise', `REFRESH — ${errText(e)}`); }
+  } catch (e) { if (mine !== link) return; set({ error: errText(e) }); log('warn', 'disguise', `REFRESH — ${errText(e)}`); }
 }
 
 /** Read the song's Designer track with its layers and fields (null when the song has none). */
@@ -236,14 +260,17 @@ export async function readSongTrack(quiet = false): Promise<D3Track | null> {
   const where = songTrackPath();
   if (!where || !useDisguise.getState().connected) { set({ track: null }); return null; }
   const songId = E.songId;
+  const mine = link;
   try {
     const t = trackFromReply(await d3Op<Record<string, unknown>>(ep(), 'track', { path: where.path, options: true }, 8000));
+    if (mine !== link) return null;
     // the song changed while Designer answered: this track is another song's
     if (E.songId !== songId || songTrackPath()?.path !== where.path) return useDisguise.getState().track;
     set({ track: t, error: '' });
     if (!quiet) log('info', 'disguise', `TRACK — ${t.name}: ${t.layerList.length} layer${t.layerList.length === 1 ? '' : 's'}, ${t.bpm} BPM${t.steadyBpm ? '' : ' (its tempo changes — BAKE needs one BPM)'}`);
     return t;
   } catch (e) {
+    if (mine !== link) return null;
     if (E.songId === songId) set({ track: null, error: errText(e) });
     log('warn', 'disguise', `TRACK — ${errText(e)}`);
     return null;
@@ -252,12 +279,14 @@ export async function readSongTrack(quiet = false): Promise<D3Track | null> {
 
 function startPoll(): void {
   if (pollTimer) return;
+  const run = ++pollRun;
   const next = () => {
-    pollTimer = setTimeout(() => { void pollOnce().finally(() => { if (pollTimer) next(); }); }, pluginAgo !== null && pluginAgo < 10 ? POLL_FAST_MS : POLL_MS);
+    pollTimer = setTimeout(() => { void pollOnce().finally(() => { if (run === pollRun) next(); }); }, pluginAgo !== null && pluginAgo < 10 ? POLL_FAST_MS : POLL_MS);
   };
   next();
 }
 function stopPoll(): void {
+  pollRun++;
   if (pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
 }
@@ -265,22 +294,29 @@ function stopPoll(): void {
 /** While connected: push what the plugin shows, pick up what it asked for, read Designer's transport (a STANDBY computer only reads). */
 export async function pollDisguiseNow(): Promise<void> { await pollOnce(); }
 async function pollOnce(): Promise<void> {
-  if (polling) return;
-  polling = true;
+  const mine = link;
+  if (polling === mine) return;
+  polling = mine;
   try {
     const live = useDisguise.getState().live;
     const standby = isStandbyNow();
     const sent = Date.now();
     const r = await d3Op<{ queue: Record<string, unknown>[]; transport: DisguiseTransport; osc?: DisguiseOscStatus; pluginAgo?: number | null }>(ep(), 'poll',
       standby ? { standby: true } : { state: pluginState(), ...(live ? { oscPort: useDisguise.getState().oscPort } : {}) }, 2000);
+    if (mine !== link) return;
     lastPollOk = Date.now();
     pollRttMs = smoothRtt(pollRttMs, lastPollOk - sent);
     pluginAgo = typeof r.pluginAgo === 'number' ? r.pluginAgo : null;
-    if (!useDisguise.getState().connected) set({ connected: true, error: '' });
+    if (!useDisguise.getState().connected) {
+      set({ connected: true, error: '' });
+      // a song opened while Designer was away
+      if (!useDisguise.getState().track) void readSongTrack(true).then(moveLiveToView);
+    }
     set({ transport: r.transport, ...(r.osc ? { osc: r.osc } : {}) });
     if (!standby) for (const a of r.queue ?? []) void runPluginAction(a);
     followDrift(r.transport);
   } catch (e) {
+    if (mine !== link) return;
     const s = useDisguise.getState();
     if (s.connected && Date.now() - lastPollOk > 3000) {
       set({ connected: false, error: errText(e) });
@@ -289,9 +325,9 @@ async function pollOnce(): Promise<void> {
     }
     // a Designer that comes back (restarted) is found again, quietly
     if (!s.connected && Date.now() - lastPollOk > 2000) {
-      try { await d3ProjectStatus(ep(), 800); await connectDisguise(true); } catch { /* still away */ }
+      try { await d3ProjectStatus(ep(), 800); if (mine === link) await connectDisguise(true); } catch { /* still away */ }
     }
-  } finally { polling = false; }
+  } finally { if (polling === mine) polling = null; }
 }
 
 /** At start, for anyone whose last CONNECT worked: connect again, quietly. */
@@ -309,6 +345,7 @@ export async function setSongTrack(path: string | null): Promise<void> {
   editRecord(song.id, (r) => { if (t) r.track = { path: t.path, name: t.name }; else delete r.track; });
   log('info', 'disguise', t ? `TRACK — ${song.name} plays on ${t.name}` : `TRACK — ${song.name}: matched by name again`);
   await readSongTrack(true);
+  if (useDisguise.getState().liveWaiting) void moveLive();
 }
 
 export function setStartBeat(beat: number): void {
@@ -642,14 +679,17 @@ export async function startDisguiseLive(): Promise<string[]> {
   const song = disguiseSong();
   if (!song) throw new Error('open a song first');
   const track = s.track ?? await readSongTrack(true);
+  if (E.songId !== song.id) throw new Error(`${song.name} is not the song in view any more`);
   if (!track) throw new Error(`no Designer track for ${song.name} — pick one under TRACK`);
   const rows = resolveBindings(disguiseRecord(), E.kfTracks, track).rows.filter((x) => !x.problem && x.binding.kind === 'value');
   if (!rows.length) throw new Error('LIVE drives VALUE bindings — LINK a lane to a number field first (a CHOICE is baked)');
   if (s.busy) throw new Error(`the DISGUISE BRIDGE is busy (${s.busy.toUpperCase()})`);
   if (s.live && s.liveSongId && s.liveSongId !== song.id) await stopDisguiseLive(true);
   set({ busy: 'live', error: '' });
+  const mine = link;
   try {
     const osc = await d3Op<DisguiseOscStatus>(ep(), 'osc', { port: s.oscPort, create: true });
+    if (mine !== link) throw new Error('DISCONNECT, or another host or port, while LIVE was starting');
     set({ osc });
     const addrs = liveAddresses(rows.map((x) => x.lane));
     const items = rows.map((x) => ({ path: track.path, layer: x.layer!.name, field: x.field!.name, expr: liveExpression(x.binding, addrs.get(x.lane.id)!) }));
@@ -677,7 +717,7 @@ export async function startDisguiseLive(): Promise<string[]> {
       const lane = byCurve.get(m.curve);
       return lane ? { ...m, on: true, target: LIVE_DEST, addr: addrs.get(lane.id)!, src: `${LIVE_SRC}${lane.name || lane.id}` } : m;
     }));
-    set({ live: true, liveSongId: song.id, liveAt: useDisguise.getState().liveAt || Date.now(), busy: null });
+    set({ live: true, liveSongId: song.id, liveWaiting: '', liveAt: useDisguise.getState().liveAt || Date.now(), busy: null });
     const lines = items.map((it, i) => `${rows[i].lane.name} → ${it.layer} › ${rows[i].field!.label} = ${it.expr}${(r.missing ?? []).includes(i) ? ' — not on the track any more, skipped' : ''}`);
     log('info', 'disguise', `LIVE on — ${items.length} field${items.length === 1 ? '' : 's'} of ${track.name} follow OSC on ${s.host}:${s.oscPort} (${osc.name ?? 'OSC device'}${osc.created ? ', made by StruKture' : ''})`);
     for (const l of lines) log('info', 'disguise', `  ${l}`);
@@ -689,13 +729,13 @@ export async function startDisguiseLive(): Promise<string[]> {
   }
 }
 
-/** LIVE off: the expressions LIVE replaced go back, its routes stop. */
+/** LIVE off: the expressions LIVE replaced go back, its routes stop, and it waits for no song. */
 export async function stopDisguiseLive(quiet = false): Promise<void> {
   const s = useDisguise.getState();
   const songId = s.liveSongId ?? E.songId;
   const rec = songId ? disguiseRecord(songId) : undefined;
   // a STANDBY computer leaves Designer to the LIVE one: its fields keep following the LIVE computer's OSC
-  if (isStandbyNow()) { set({ live: false, liveSongId: null, liveAt: 0 }); return; }
+  if (isStandbyNow()) { set({ live: false, liveSongId: null, liveWaiting: '', liveAt: 0 }); return; }
   if (songId) setMappings(useRouting.getState().mappings.map((m) => (m.songId === songId && m.src.startsWith(LIVE_SRC) ? { ...m, on: false } : m)));
   if (rec?.live && s.connected) {
     const items = Object.entries(rec.live.prev).map(([k, expr]) => { const cut = k.lastIndexOf('|'); return { path: rec.live!.path, layer: k.slice(0, cut), field: k.slice(cut + 1), expr }; });
@@ -709,7 +749,45 @@ export async function stopDisguiseLive(quiet = false): Promise<void> {
     }
   }
   if (s.live && !quiet) log('info', 'disguise', 'LIVE off — the fields play their own keys again');
-  set({ live: false, liveSongId: null, liveAt: 0 });
+  else if (s.liveWaiting && !quiet) log('info', 'disguise', 'LIVE off — it waits for no song any more');
+  set({ live: false, liveSongId: null, liveWaiting: '', liveAt: 0 });
+}
+
+let moving = false;
+let moveAgain = false;
+/**
+ * LIVE goes with the song in view: a song that cannot run it (a FILLER, no Designer track, no number field linked) puts
+ * the fields back and LIVE waits — the next song that can starts it again [0.64.0]. One move at a time: a song opened
+ * while Designer takes the last one gets its own after it.
+ */
+async function moveLive(): Promise<void> {
+  moveAgain = true;
+  if (moving) return;
+  moving = true;
+  // said once for as long as it waits, and not for a song only passed on the way to another
+  let said = !!useDisguise.getState().liveWaiting;
+  try {
+    while (moveAgain) {
+      moveAgain = false;
+      const s = useDisguise.getState();
+      if ((!s.live && !s.liveWaiting) || !s.connected) return;
+      if (!E.songId || isStandbyNow()) { await stopDisguiseLive(); return; }
+      const mine = link;
+      try { await startDisguiseLive(); said = false; } catch (e) {
+        await stopDisguiseLive(true);
+        if (mine !== link) return;
+        const song = useApp.getState().songs.find((x) => x.id === E.songId);
+        const why = song && isFillerEntry(song) ? `${song.name} is a FILLER` : song && !E.A ? `${song.name} has no analysis yet` : errText(e);
+        set({ liveWaiting: why, error: '' });
+        if (!said && !moveAgain) { said = true; log('info', 'disguise', `LIVE waits — ${why}: the fields play their own keys again, and LIVE goes on with the next song that can run it`); }
+      }
+    }
+  } finally { moving = false; }
+}
+/** After a connection came (back): LIVE that is on another song, or waits, goes to the song in view. */
+function moveLiveToView(): void {
+  const s = useDisguise.getState();
+  if (s.liveWaiting || (s.live && s.liveSongId !== E.songId)) void moveLive();
 }
 
 // ---------- FOLLOW ----------
@@ -744,9 +822,11 @@ export async function followNow(reason: string): Promise<void> {
   const t = followTrackName();
   if (!t) return;
   const playing = useTransport.getState().playing;
+  const mine = link;
   try {
     if (followedSongId !== E.songId || !onTrack(s.transport, t)) {
       await d3GotoTrack(ep(), t.uid ? { uid: t.uid } : { name: t.name }, playing ? 'Play' : 'Stop');
+      if (mine !== link) return;
       followedSongId = E.songId;
       pendingSeek = t.path;
     }
@@ -789,12 +869,15 @@ function installSongWatch(): void {
   watching = true;
   onActiveSong(() => {
     set({ track: null });
-    const s = useDisguise.getState();
-    if (s.connected) void readSongTrack(true).then(() => {
-      if (useDisguise.getState().live) void startDisguiseLive().catch(() => stopDisguiseLive(true));
+    if (!useDisguise.getState().connected) return;
+    // (once the switch is through: the song's own analysis and lanes are in place only then)
+    void Promise.resolve().then(() => readSongTrack(true)).then(() => {
+      void moveLive();
       void followNow('song changed');
     });
   });
+  // a song opened while a BAKE or the plugin was being written: LIVE waited for that alone, and goes on with it now
+  useDisguise.subscribe((s, prev) => { if (!s.busy && (prev.busy === 'bake' || prev.busy === 'plugin') && s.connected && s.liveWaiting) void moveLive(); });
   useTransport.subscribe((st, prev) => { if (st.playing !== prev.playing || st.posRev !== prev.posRev) void followNow(st.playing !== prev.playing ? (st.playing ? 'play' : 'stop') : 'seek'); });
 }
 
@@ -940,7 +1023,7 @@ export function disguiseStatus(): Record<string, unknown> {
     bindings: r.rows.map((x) => ({ lane: x.lane.name, laneId: x.lane.id, layer: x.binding.layer, field: x.binding.field, kind: x.binding.kind, lo: x.binding.lo, hi: x.binding.hi, choices: x.binding.choices?.map((c) => c.label), from: x.from, problem: x.problem ?? null })),
     unmatchedLanes: r.unmatched,
     bake: rec?.bake ? { ...rec.bake, stale: bakeIsStale(s) } : null,
-    live: { on: s.live, songId: s.liveSongId, oscPort: s.oscPort, osc: s.osc },
+    live: { on: s.live, waiting: s.liveWaiting || null, songId: s.liveSongId, oscPort: s.oscPort, osc: s.osc },
     follow: s.follow, followCopy: s.followCopy, transport: s.transport,
     plugin: { installed: s.pluginPath || null },
     busy: s.busy, progress: s.progress, lastBake: s.lastBake,

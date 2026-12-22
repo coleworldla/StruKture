@@ -92,14 +92,14 @@ export const PLAYBACK_CHECKS: CheckDef[] = [
     },
   },
   {
-    // BLACKOUT is always a press, so the example routes count here; it is never saved
+    // BLACKOUT is always a press (its own, or PANIC's while something streams), so the example routes count here; it is never saved
     id: 'pb-blackout', area: 'PLAYBACK', title: 'BLACKOUT is on — every route sends 0', severity: 'warning', reads: ['transport', 'routes', 'settings'],
     gate: (c) => c.routes.all.some((r) => r.on) || !!c.S.natOsc,
     run: (c) => {
       if (!c.transport.blackout) return null;
       const arena = c.integrations.arena.connected || c.integrations.arena.arranged.length > 0;
       return {
-        detail: `Every OSC, MIDI and DMX route${c.S.natOsc ? ' and the realtime lanes are' : ' is'} held at zero${arena ? ', and RESOLUME TIMELINE tells Arena the show is stopped' : ''}. BLACKOUT is never saved — it was pressed in this session. Release it in PERFORM when the rig should follow the show again.`,
+        detail: `Every OSC, MIDI and DMX route${c.S.natOsc ? ' and the realtime lanes are' : ' is'} held at zero${arena ? ', and RESOLUME TIMELINE tells Arena the show is stopped' : ''}. BLACKOUT is never saved — it was pressed in this session, or PANIC switched it on because something still streamed (the LOG says which). Release it in PERFORM when the rig should follow the show again.`,
         fix: { label: 'OPEN PERFORM', show: { panel: 'perform' }, help: 'Open PERFORM, where ■ BLACKOUT releases the routes. SHOW CHECK never releases BLACKOUT for you — it is released where it was pressed.' },
       };
     },

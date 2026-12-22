@@ -114,6 +114,23 @@ describe('SET LIST to TouchDesigner', () => {
     expect(posts()).toHaveLength(3);
   });
 
+  // [0.64.0]
+  it('a send TouchDesigner did not answer while it still counts as connected goes out again with the next poll', async () => {
+    installTdWatch();
+    await connectTd();
+    setTdHttp(async (req) => (req.url.endsWith('/setlist') ? { ok: false, status: 0, body: '', error: 'timed out' } : host.http(req)));
+    useApp.getState().setSongTcOffset(2, '01:00:16:00');
+    await sleep(TD_SETLIST_SOON_MS + 100);
+    expect(host.received!.find((s) => s.id === ids[1])?.startTc).toBe('01:00:15:00');
+    expect(useTouchDesigner.getState().connected).toBe(true);
+    setTdHttp(host.http);
+    await vi.waitFor(() => expect(host.received!.find((s) => s.id === ids[1])?.startTc).toBe('01:00:16:00'), { timeout: 2000 });
+    // and once taken it is not sent again
+    const n = posts().length;
+    await sleep(1200);
+    expect(posts()).toHaveLength(n);
+  });
+
   it('a component too old for the set list is said once — GET COMPONENT — and asked again only on the next connect', async () => {
     installTdWatch();
     host.noSetlist = true;

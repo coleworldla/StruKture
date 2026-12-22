@@ -10,10 +10,11 @@
  * played are right by construction — but its sends are held (oscSend) and it writes none of these LOG lines. At a
  * handover the new LIVE computer gets a cue floor: the cues the old one already fired are not fired again.
  */
-import { useTransport, now } from './clock';
+import { useTransport, now, playRun, RUN_NUDGE_SEC, runsOn } from './clock';
 import { outputsHeld } from './backupGate';
 import { bpmAt } from './tempoMap';
-import { E } from './state';
+import { E, onActiveSong } from './state';
+import { clockSong } from './transportReading';
 import { useSettings } from '@/settings/settings';
 import { lightactCueAddr, resolveSongAddress, songAddressToken, SONG_TOKEN, TRANSPORT_PRESETS, type CueTrigger, type TransportApp, type TransportCmd, type TransportPreset } from '@/settings/transportPresets';
 import { fillerTempo, useFillers } from './fillers';
@@ -80,10 +81,9 @@ export function songLayer(app: Pick<TransportApp, 'songValues'>, songId: string 
   return /^\d+$/.test(v) ? parseInt(v, 10) : null;
 }
 
-/** The active set-list song (PER-SONG addresses resolve against it). */
-export function activeSongId(): string | null {
-  const app = useApp.getState();
-  return app.songs[app.activeSong]?.id ?? null;
+/** The song the clock is on (PER-SONG addresses resolve against it) — not a set-list row whose audio still decodes [0.64.0]. */
+export function clockSongId(): string | null {
+  return clockSong()?.id ?? null;
 }
 
 /**
@@ -97,7 +97,7 @@ export function transportAddress(a: TransportApp, cmd: TransportCmd, songId: str
 }
 
 /** Packets one command produces for every enabled app (empty or unresolved address = skipped). */
-export function transportPackets(cmd: TransportCmd, value?: number | string, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = activeSongId()): OutPacket[] {
+export function transportPackets(cmd: TransportCmd, value?: number | string, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = clockSongId()): OutPacket[] {
   const out: OutPacket[] = [];
   // {song} falls back to the song's name token (a set-list song with no value typed still drives a timeline named after it)
   const nameToken = songId ? songAddressToken(useApp.getState().songs.find((s) => s.id === songId)?.name || '') : '';
@@ -244,8 +244,7 @@ function sendFillerCue(cmd: 'play' | 'stop', fillerId: string): void {
 
 /** Song identity (name + tempo + the layer it selects) to the apps: on play, on song change, on demand. */
 export function sendSongInfo(): void {
-  const app = useApp.getState();
-  const song = app.songs[app.activeSong];
+  const song = clockSong();
   sendCurrentTempo(now(), true);
   if (song) sendTransport('song', song.name, true);
   // (a FILLER's layer goes with its cue, right before its play [0.58.0])
@@ -260,7 +259,7 @@ let lastFillerTempo = 0;
  * Cue triggers whose time the playhead crossed between `prevT` and `t` (prevT < at ≤ t), for every
  * enabled app that is not chasing timecode (a cue during chase puts LightAct into Ignoring TC).
  */
-export function cueTriggerPackets(prevT: number, t: number, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = activeSongId()): { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } {
+export function cueTriggerPackets(prevT: number, t: number, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = clockSongId()): { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } {
   const out: { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } = { packets: [], fired: [] };
   if (!songId || !(t > prevT)) return out;
   for (const a of apps) {
@@ -276,7 +275,9 @@ export function cueTriggerPackets(prevT: number, t: number, apps: TransportApp[]
   return out;
 }
 
+/** fired up to here (s), in this run (clock.ts playRun) of this song */
 let cueT = 0;
+let cueRun = -1;
 let cueArmed = false;
 let cueSong: string | null = null;
 /** Re-arm the cue triggers from the next tick's position (after a seek: a cue jumped over does not fire). */
@@ -304,16 +305,56 @@ export function transportCueState(): { songId: string | null; cueT: number; play
 }
 
 function sendCurrentTempo(t: number, force = false): void {
-  const song = useApp.getState().songs[useApp.getState().activeSong];
+  const song = clockSong();
   // a FILLER [0.58.0]: the live tempo its clock follows (a deck's at its pitch, Link's …), to a tenth of a BPM
   const live = fillerTempo();
   if (live == null && song?.filler) return;
-  const bpm = live ?? (E.A ? bpmAt(E.A, t) : song?.bpm);
-  if (bpm == null) return;
+  // (the engine's grid is the song before's until it takes the one switched in: the set list's BPM meanwhile)
+  const bpm = live ?? (E.A && (!song || !E.songId || E.songId === song.id) ? bpmAt(E.A, t) : song?.bpm);
+  if (!bpm) return;
   const value = live != null ? Math.round(live * 10) / 10 : Math.round(bpm * useTransport.getState().rateV) / 100;
   const packets = transportPackets('bpm', value);
   const key = JSON.stringify(packets);
   if (force || key !== lastTempo) { lastTempo = key; send(packets); }
+}
+
+/**
+ * The cue triggers between two ticks (`t` = the playhead at the frame's start, before the end of the song or a loop's wrap):
+ * armed by the first tick after a play, a seek or a song change, from where that run began (a cue exactly there — the top
+ * of the song, a loop's IN — still fires), then fired as the playhead crosses them. The run before ends in full first
+ * [0.64.0]: up to the song's end or up to a loop's OUT (a cue ON the OUT is what comes after the loop); and one that goes
+ * on — a follower's small correction, TEMPO, PLAY after a pause — fires what lies between, and nothing twice.
+ */
+function cueTick(t: number, playing: boolean): void {
+  const song = clockSongId(), run = playRun();
+  const end = song === cueSong && run.ended?.id === cueRun && (run.ended.why === 'end' || run.ended.why === 'loop') ? run.ended : null;
+  if (end) {
+    fireCues(end.why === 'loop' ? end.at - 1e-6 : end.at, song);
+    cueT = Math.max(cueT, end.at);
+    // still armed: the run ended in this very frame, and `t` is its position — the next one is the next tick's
+    if (cueArmed && playing) return;
+  }
+  if (!playing) { cueArmed = false; return; }
+  if (cueFloor && (cueFloor.songId !== song || t > cueFloor.sec + CUE_FLOOR_HOLD_SEC || t < cueFloor.sec - CUE_FLOOR_BACK_SEC)) cueFloor = null;
+  if (!cueArmed || song !== cueSong || t < cueT - RUN_NUDGE_SEC) {
+    if (song !== cueSong || !runsOn(run, cueRun)) cueT = (run.id !== cueRun && t >= run.start && t - run.start <= CUE_ARM_SEC ? run.start : t) - 0.0005;
+    cueSong = song; cueRun = run.id; cueArmed = true;
+  }
+  fireCues(t, song);
+}
+
+/** a run that began this long before the tick that arms it was not started by the play or the seek it follows */
+const CUE_ARM_SEC = 1;
+
+function fireCues(to: number, song: string | null): void {
+  if (!(to > cueT)) return;
+  // the handover's floor: what the old LIVE computer fired is not fired again
+  const from = cueFloor ? Math.max(cueT, cueFloor.sec) : cueT;
+  const { packets, fired } = cueTriggerPackets(from, to, undefined, song);
+  cueT = to;
+  if (!packets.length) return;
+  send(packets);
+  if (!outputsHeld('osc')) for (const f of fired) log('info', 'transport', `→ ${f.app.name} · cue ${f.trig.cue.trim()}${f.trig.name ? ` (${f.trig.name})` : ''} @ ${fmt(f.trig.at)}`);
 }
 
 /** Called by the tick loop: streams the position to apps that asked for it (at the OSC send interval). */
@@ -325,22 +366,8 @@ export function transportOutTick(t: number, playing: boolean): void {
     if (nowMs - lastFillerTempo >= (useSettings.getState().set.oscMs || 66)) { lastFillerTempo = nowMs; sendCurrentTempo(t); }
     return;
   }
-  if (!playing) { cueArmed = false; return; }
-  // cue triggers: armed just before the first tick after play / a seek / a song change (so a cue exactly
-  // at that position — the top of the song — still fires), then fired as the playhead crosses them
-  const song = activeSongId();
-  if (cueFloor && (cueFloor.songId !== song || t > cueFloor.sec + CUE_FLOOR_HOLD_SEC || t < cueFloor.sec - CUE_FLOOR_BACK_SEC)) cueFloor = null;
-  if (!cueArmed || song !== cueSong || t < cueT) { cueT = t - 0.0005; cueSong = song; cueArmed = true; }
-  else if (t > cueT) {
-    // the handover's floor: what the old LIVE computer fired is not fired again
-    const from = cueFloor ? Math.max(cueT, cueFloor.sec) : cueT;
-    const { packets, fired } = cueTriggerPackets(from, t, undefined, song);
-    cueT = t;
-    if (packets.length) {
-      send(packets);
-      if (!outputsHeld('osc')) for (const f of fired) log('info', 'transport', `→ ${f.app.name} · cue ${f.trig.cue.trim()}${f.trig.name ? ` (${f.trig.name})` : ''} @ ${fmt(f.trig.at)}`);
-    }
-  }
+  cueTick(t, playing);
+  if (!playing) return;
   sendCurrentTempo(t);
   const nowMs = performance.now();
   const interval = useSettings.getState().set.oscMs || 66;
@@ -352,8 +379,8 @@ export function transportOutTick(t: number, playing: boolean): void {
 
 /**
  * The song whose PER-SONG targets last received `play` with no pause / stop since. A song
- * change (FOLLOW, a click) pauses the transport and makes the new song active in the same
- * task, so a pause resolved against the active song would land on the NEW song's LightAct
+ * change (FOLLOW, a click) pauses the transport and puts the clock on the new song in the same
+ * task, so a pause resolved against the clock's song would land on the NEW song's LightAct
  * timeline and the old timeline would run on. The switch stops the previous song's own
  * targets instead, and pause / stop only ever go to the song that is running. (Module-level
  * so the LIVE computer's live state can say it, BACKUP [0.43.0]; startTransportOut resets it.)
@@ -374,9 +401,9 @@ export function startTransportOut(): () => void {
   let pending = false;
   let toggled = false;
   playedSong = null;
-  const sendPlay = () => { sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = activeSongId(); };
+  const sendPlay = () => { sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); };
   const sendHalt = (cmd: 'pause' | 'stop') => {
-    const song = activeSongId();
+    const song = clockSongId();
     // FILLER [0.58.0]: an app an address is typed for in the filler that takes over is handed to it — the song's halt
     // (QLab's /stop, Resolume's tempo pause) would undo the filler's own cue there
     const run = useFillers.getState().running;
@@ -386,6 +413,7 @@ export function startTransportOut(): () => void {
     playedSong = null;
   };
   const flush = () => {
+    songChanged();
     pending = false;
     const s = useTransport.getState();
     const seeked = s.posRev !== basePos || (toggled && s.playing === basePlaying);
@@ -396,7 +424,7 @@ export function startTransportOut(): () => void {
         const t = now();
         sendHalt(t <= 0.01 || t >= s.dur - 0.05 ? 'stop' : 'pause');
       }
-    } else if (s.playing && playedSong !== activeSongId()) {
+    } else if (s.playing && playedSong !== clockSongId()) {
       // the song changed while the show kept running: the new song's targets start (the previous
       // song's were stopped by the song subscription below)
       sendPlay();
@@ -404,7 +432,8 @@ export function startTransportOut(): () => void {
       sendCurrentTempo(now());
       sendTransport('seek', now(), true);
     }
-    if (seeked) resetCueTriggers();
+    // (TEMPO moved: the apps are told to re-locate, but it is the same run — nothing was jumped over)
+    if (seeked && playRun().id !== cueRun) resetCueTriggers();
     if (!seeked && s.playing === basePlaying) sendCurrentTempo(now());
     basePlaying = s.playing;
     basePos = s.posRev;
@@ -415,9 +444,10 @@ export function startTransportOut(): () => void {
     if (s.playing !== prev.playing) toggled = true;
     if (!pending) { pending = true; queueMicrotask(flush); }
   });
-  let lastSong = useApp.getState().songs[useApp.getState().activeSong]?.id;
-  const unsubA = useApp.subscribe((s) => {
-    const id = s.songs[s.activeSong]?.id;
+  let lastSong = clockSongId();
+  // songs.ts writes the store in the task that puts the clock on another song; where it does not, the next flush sees it
+  const songChanged = () => {
+    const id = clockSongId();
     if (id === lastSong) return;
     const prev = lastSong;
     lastSong = id;
@@ -434,7 +464,10 @@ export function startTransportOut(): () => void {
     }
     if (id) sendSongInfo();
     if (!pending) { pending = true; queueMicrotask(flush); } // a switch while playing starts the new song's targets
-  });
+  };
+  const unsubA = useApp.subscribe(songChanged);
+  // the engine takes a song: its own tempo grid now, and the song itself when it was not the clock's yet
+  const unsubE = onActiveSong(() => { if (!pending) { pending = true; queueMicrotask(flush); } });
   // FILLER [0.58.0]: a filler's cue goes out when it really starts (fillers.ts begins it on the engine's switch, whatever
   // row the set list highlights), and its stop when it ends. The start waits one microtask: what the song before it
   // sends on its way out — the PER-SONG stop above (Notch: pause + reset), the pause or stop the transport's halt
@@ -448,5 +481,5 @@ export function startTransportOut(): () => void {
     const id = s.running;
     if (id) queueMicrotask(() => { if (useFillers.getState().running === id && fillerPlayed !== id) { sendFillerCue('play', id); fillerPlayed = id; } });
   });
-  return () => { unsubT(); unsubA(); unsubF(); };
+  return () => { unsubT(); unsubA(); unsubE(); unsubF(); };
 }

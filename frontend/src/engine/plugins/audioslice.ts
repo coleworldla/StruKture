@@ -278,6 +278,8 @@ export interface AudioSliceStatus {
   ourOutput: { id: number; port: number; lanes: number; expected: number; packets: number } | null;
   busy: boolean;
   lastAction: string;
+  /** why the listen port could not be opened ('' = it is open, or the plugin is off) */
+  rxError: string;
   /** last OSC message from AudioSlice on the page clock */
   lastOscAt: number;
   rev: number;
@@ -285,7 +287,7 @@ export interface AudioSliceStatus {
 
 export const useAudioSlice = create<AudioSliceStatus>(() => ({
   reachable: null, checkedAt: 0, error: '', hearing: false, level: 0, bpm: 0, beatInBar: 0, beatsPerBar: 4, clock: '', keepingUp: true, isMusic: false,
-  ourOutput: null, busy: false, lastAction: '', lastOscAt: -1e9, rev: 0,
+  ourOutput: null, busy: false, lastAction: '', rxError: '', lastOscAt: -1e9, rev: 0,
 }));
 
 const patchStatus = (p: Partial<AudioSliceStatus>) => useAudioSlice.setState((s) => ({ ...s, ...p, rev: s.rev + 1 }));
@@ -445,6 +447,7 @@ export function audioSliceStatusLine(nowMs = performance.now()): { text: string;
     if (st.reachable && !st.keepingUp) bits.push('AudioSlice is falling behind');
     return { text: bits.join(' · '), fg: '#6ee7b7' };
   }
+  if (st.rxError) return { text: `${st.rxError}: pick another port`, fg: '#f36f7c' };
   if (st.reachable) {
     if (!st.ourOutput) return { text: 'CONNECTED · not configured — Settings › PLUGINS › CONFIGURE AUDIOSLICE', fg: '#ffc94d' };
     const bits = [`CONNECTED · ${st.ourOutput.lanes}/${st.ourOutput.expected} lanes set up · waiting for OSC on ${cfg.listenPort}`];
@@ -486,6 +489,7 @@ function onMessages(msgs: OscInMsg[]): void {
 
 // ---------- lifecycle ----------
 
+const AS_RX_LABEL = 'audioslice';
 let synced: { on: boolean; port: number } | null = null;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let feedUnsub: (() => void) | null = null;
@@ -501,15 +505,18 @@ export async function syncAudioSlice(): Promise<void> {
   const port = Number(cfg.listenPort);
   if (!feedUnsub) feedUnsub = onOscIn(onMessages);
   if (!synced || synced.on !== cfg.on || synced.port !== port) {
-    if (synced?.on && (!cfg.on || synced.port !== port)) await closeOscReceiver(synced.port);
+    if (synced?.on && (!cfg.on || synced.port !== port)) await closeOscReceiver(synced.port, AS_RX_LABEL);
+    let rxError = '';
     if (cfg.on) {
-      const r = await openOscReceiver(port, 'audioslice');
+      const r = await openOscReceiver(port, AS_RX_LABEL);
+      if (!r.ok) rxError = r.error || `could not open UDP ${port}`;
       if (r.ok) log('info', 'audioslice', `listening for AudioSlice on UDP ${port} · ${audioSliceLanes(cfg).length} lanes`);
       else log('error', 'audioslice', `could not listen on UDP ${port} · ${r.error} — pick another port in Settings › PLUGINS`);
     } else if (synced?.on) {
       log('info', 'audioslice', 'AudioSlice lanes off');
     }
     synced = { on: cfg.on, port };
+    patchStatus({ rxError });
     setPolling(cfg.on);
   }
   bumpAnalyzers();

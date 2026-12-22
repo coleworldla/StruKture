@@ -8,6 +8,10 @@
  * The address is a setting; `{dept}` is the cue's type (lighting, pyro, a show's own x-co2 …) and `{n}` its number in
  * the song. Off until switched on. A STANDBY computer sends nothing (oscSend holds it, as every OSC).
  *
+ * MIDI [0.64.0], a switch of its own: the same GO plays one short note, one note a cue TYPE (cueMidi.ts), out of Settings
+ * › MIDI › Output device — so a lighting desk fires the next cue of that type's sequence. The port is notePort's, held on
+ * a STANDBY as a MIDI NOTE route's is; BLACKOUT holds neither, as neither carries a level: a cue is called or it is not.
+ *
  * cueCaller.ts stays free of this module: it calls a hook, set here when the app starts.
  */
 import { useSettings, type Settings } from '@/settings/settings';
@@ -15,6 +19,10 @@ import { isNative } from '@/bridge/juce';
 import { sendOscBatch } from './oscSend';
 import { noteOutgoing } from './oscOutgoing';
 import { setCueGoHook } from './cueCaller';
+import { cueMidiCh, cueNoteOf } from './cueMidi';
+import { deptNameOf } from './cueTypes';
+import { noteOff, noteOn, notePort, openNoteOutput } from './noteOut';
+import { clearLogOnce, logOnce } from '@/log/log';
 import type { Cue } from './state';
 import type { OutPacket } from './transportOut';
 
@@ -45,8 +53,34 @@ let sender: Sender | null = null;
 /** Tests inject a sender; the app uses the native OSC batch. */
 export function setCueOutSender(fn: Sender | null): void { sender = fn; }
 
+/** How long a cue's note sounds: a desk fires on the note-on, the note-off only has to follow [0.64.0]. */
+export const CUE_NOTE_MS = 100;
+let notesPlayed = 0;
+
+/**
+ * The cue's note on, and off CUE_NOTE_MS later by a timer of its own — not the song's clock, so a stop or a song switch
+ * in between leaves nothing sounding. Each note has its own owner: the same type called again inside that time is a second
+ * press the first one's timer does not cut, and a PANIC in between leaves the timer nothing to end.
+ */
+function sendCueNote(c: Pick<Cue, 'dept'>): void {
+  const S = useSettings.getState().set;
+  if (!S.cueMidiOn) return;
+  const note = cueNoteOf(c.dept, S);
+  const key = `cue-note ${c.dept}`;
+  if (note === null) {
+    logOnce('warn', 'midi', key, `CUE OUT plays no MIDI note for ${deptNameOf(c.dept)}: its note is past 127, or the show has no such cue type — Settings › OSC & NETWORK › CUE OUT lists which type plays which note`);
+    return;
+  }
+  clearLogOnce(key);
+  const port = notePort('CUE OUT\'s MIDI notes');
+  if (!port) return;
+  const ch = cueMidiCh(S.cueMidiCh) - 1, owner = `cue:${++notesPlayed}`;
+  if (noteOn(owner, port, ch, note, 127)) setTimeout(() => { noteOff(owner, port, ch, note); }, CUE_NOTE_MS);
+}
+
 /** A cue was called GO: send it. */
 export function sendCueOut(c: Cue, n: number): void {
+  sendCueNote(c);
   const packets = cueOutPackets(c, n, useSettings.getState().set);
   if (!packets.length) return;
   noteOutgoing(packets, 'transport');                      // OSC COMMANDS › OUTGOING shows it
@@ -54,8 +88,14 @@ export function sendCueOut(c: Cue, n: number): void {
   if (isNative()) sendOscBatch(packets);
 }
 
-/** App start: CUE CALLER's GO calls sendCueOut. Returns the stop. */
+/**
+ * App start: CUE CALLER's GO calls sendCueOut. While its MIDI notes are on, Web MIDI is opened ahead of the first one: the
+ * cue that would have started it is never the one lost. Returns the stop.
+ */
 export function startCueOut(): () => void {
   setCueGoHook(sendCueOut);
-  return () => setCueGoHook(null);
+  const open = () => { if (useSettings.getState().set.cueMidiOn) openNoteOutput(); };
+  open();
+  const off = useSettings.subscribe(open);
+  return () => { off(); setCueGoHook(null); };
 }

@@ -26,6 +26,21 @@ describe('the sequences', () => {
   it('a cue with no name is still a cue', () => {
     expect(ma3Sequences(songs, '30')[0].cues).toEqual(['Cue · Second song · 01:04:20:00']);
   });
+  it('a long cue name is cut before the song and the timecode, which the operator reads the cue by [0.64.0]', () => {
+    const long = 'Every wash up on the downbeat while the followspots pick the singer up stage left and the haze builds';
+    const [seq] = ma3Sequences([{ name: 'Glass Harbor', tcOffset: '01:00:00:00', cues: [cue(30, long, 'lighting')] }], '30');
+    expect(seq.cues[0].length).toBeGreaterThan(90);
+    expect(seq.cues[0].length).toBeLessThanOrEqual(96);
+    expect(seq.cues[0].endsWith('… · Glass Harbor · 01:00:30:00')).toBe(true);
+    expect(seq.cues[0].startsWith('Every wash up on the downbeat')).toBe(true);
+    // a song name as long: both are cut, the timecode never
+    const [both] = ma3Sequences([{ name: 'Night Signal '.repeat(12), tcOffset: '01:00:00:00', cues: [cue(30, long, 'lighting')] }], '30');
+    expect(both.cues[0].length).toBeLessThanOrEqual(96);
+    expect(both.cues[0]).toMatch(/^Every wash .*… · Night Signal .*… · 01:00:30:00$/);
+    // exactly as long as the desk takes: nothing is cut
+    const fits = 'x'.repeat(96 - ' · Glass Harbor · 01:00:30:00'.length);
+    expect(ma3Sequences([{ name: 'Glass Harbor', tcOffset: '01:00:00:00', cues: [cue(30, fits, 'lighting')] }], '30')[0].cues[0]).toBe(`${fits} · Glass Harbor · 01:00:30:00`);
+  });
   it('a show with no cues gives no sequence', () => {
     expect(ma3Sequences([{ name: 'A', tcOffset: '', cues: [] }], '30')).toEqual([]);
   });

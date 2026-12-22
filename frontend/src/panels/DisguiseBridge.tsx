@@ -24,11 +24,11 @@ const run = (p: Promise<unknown>) => { void p.catch((e) => useDisguise.setState(
 
 export function DisguiseBridgeCaption() {
   const connected = useDisguise((s) => s.connected);
-  const live = useDisguise((s) => s.live);
+  const live = useDisguise((s) => (s.live ? ' · LIVE' : s.liveWaiting ? ' · LIVE waits' : ''));
   const busy = useDisguise((s) => s.busy);
   const p = useDisguise((s) => s.progress);
-  if (busy === 'bake') return <span className="pcap small">BAKE {p?.pct ?? 0} %{live ? ' · LIVE' : ''}</span>;
-  return <span className="pcap small">{connected ? `Designer connected${live ? ' · LIVE' : ''}` : 'lanes → disguise Designer · live · follow · bake'}</span>;
+  if (busy === 'bake') return <span className="pcap small">BAKE {p?.pct ?? 0} %{live}</span>;
+  return <span className="pcap small">{connected ? `Designer connected${live}` : 'lanes → disguise Designer · live · follow · bake'}</span>;
 }
 
 function StatusStrip() {
@@ -247,10 +247,10 @@ function LiveFollowSection() {
     <div className="dg-sec">
       <div className="dg-row">
         <span className="dg-h">LIVE</span>
-        <button className={`dg-btn${s.live ? ' on' : ''}`} disabled={s.busy === 'live'} onClick={() => run(s.live ? stopDisguiseLive() : startDisguiseLive())} data-help-title="LIVE" data-help="Each linked number field follows its lane while StruKture plays: the field gets the expression “lo + span * osc:strukture.<lane>” (Designer’s name for the OSC address /strukture/<lane>), and a route per lane sends the lane to Designer's OSC device (set up on the port beside this, added and started when missing). Designer plays a layer only between its start and end, so stretch the layer over the whole song. OFF puts the old expressions back. A CHOICE is baked, not live.">{s.live ? 'LIVE ON' : 'LIVE OFF'}</button>
+        <button className={`dg-btn${s.live || s.liveWaiting ? ' on' : ''}`} disabled={s.busy === 'live'} onClick={() => run(s.live || s.liveWaiting ? stopDisguiseLive() : startDisguiseLive())} data-help-title="LIVE" data-help="Each linked number field follows its lane while StruKture plays: the field gets the expression “lo + span * osc:strukture.<lane>” (Designer’s name for the OSC address /strukture/<lane>), and a route per lane sends the lane to Designer's OSC device (set up on the port beside this, added and started when missing). Designer plays a layer only between its start and end, so stretch the layer over the whole song. OFF puts the old expressions back. A CHOICE is baked, not live. LIVE goes with the song in view: on one that cannot run it (a FILLER, no Designer track, no number field linked) the old expressions go back and it reads LIVE WAITS until a song that can — press it to switch LIVE off.">{s.live ? 'LIVE ON' : s.liveWaiting ? 'LIVE WAITS' : 'LIVE OFF'}</button>
         <label className="dg-opt" data-help-title="OSC PORT" data-help="The port Designer's OSC device receives on. LIVE sends there, through the ROUTING destination “Disguise Bridge”.">OSC PORT
           <input className="dg-num" value={osc ?? String(s.oscPort)} onChange={(e) => setOsc(e.target.value)} onBlur={() => { const n = Math.round(Number(osc)); if (osc !== null && n > 0 && n < 65536) setDisguiseSettings({ oscPort: n }); setOsc(null); }} data-help-title="OSC PORT" data-help="Designer's OSC device receive port (7401 in a new project)." /></label>
-        {s.osc && <span className={s.osc.receiving ? 'dg-ok-text' : 'dg-dim'}>{s.osc.name ?? 'OSC device'} · {s.osc.receiving ? 'receiving' : 'not receiving yet'}</span>}
+        {s.liveWaiting ? <span className="dg-dim">waits for a song that can run it — {s.liveWaiting}</span> : s.osc && <span className={s.osc.receiving ? 'dg-ok-text' : 'dg-dim'}>{s.osc.name ?? 'OSC device'} · {s.osc.receiving ? 'receiving' : 'not receiving yet'}</span>}
       </div>
       <div className="dg-row">
         <span className="dg-h">FOLLOW</span>

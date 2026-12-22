@@ -125,6 +125,11 @@ describe('CUE LANES', () => {
     expect(chip.getAttribute('aria-pressed')).toBe('false');
     click(chip);
     expect(useSettings.getState().set.cueOutOn).toBe(true);
+    // its MIDI notes [0.64.0] are a switch of their own, and its hover says which way that one is
+    expect(useSettings.getState().set.cueMidiOn).toBe(false);
+    expect(chip.getAttribute('data-help')).toContain('Cue MIDI notes (off now)');
+    act(() => useSettings.getState().update('cueMidiOn', true));
+    expect(chip.getAttribute('data-help')).toContain('Cue MIDI notes (on now)');
   });
 
   it('the lane keys belong to this panel only while it is the one in front', () => {

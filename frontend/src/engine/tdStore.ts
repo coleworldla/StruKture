@@ -208,6 +208,14 @@ useTouchDesigner.subscribe((s, prev) => {
   }
 });
 
+/** [0.64.0] which connection an answer belongs to: counted up by DISCONNECT and another host or port. An answer, or a
+ *  failure, asked for under an older one says nothing about this one and is dropped. */
+let link = 0;
+/** A CONNECT that DISCONNECT, or another HOST or PORT, ended while it waited: nothing of it stays. */
+class TdCalledOffError extends Error {
+  constructor() { super('CONNECT was called off — DISCONNECT was pressed, or the HOST or PORT changed, while it waited'); this.name = 'TdCalledOffError'; }
+}
+
 /** `192.0.2.5:47940` typed as the HOST: the host and its port (an IPv6 address has more than one colon) */
 function splitHostPort(host: string): { host: string; port?: number } {
   const m = /^([^:[\]]+):(\d{1,5})$/.exec(host.trim());
@@ -221,7 +229,12 @@ export function setTdSettings(patch: Partial<TdSettings>): void {
   const next: TdSettings = {
     host: typed.host || DEFAULTS.host, port: typed.port ?? patch.port ?? s.port, pin: (patch.pin ?? s.pin).trim(), autoConnect: patch.autoConnect ?? s.autoConnect,
   };
-  if (next.host !== s.host || next.port !== s.port) { forgetClockElsewhere(); set({ connected: false, status: null, inspects: {} }); }
+  if (next.host !== s.host || next.port !== s.port) {
+    link++;
+    forgetClockElsewhere();
+    set({ connected: false, status: null, inspects: {} });
+    if (pollTimer) { stopPoll(); startPoll(); }
+  }
   set(next);
   writeJSON(LS.touchdesigner, next);
 }
@@ -980,26 +993,33 @@ export function plannedRemovals(): { id: string; name: string }[] {
 // ---------- CONNECT, and the poll ----------
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
-let polling = false;
+/** the connection a poll is on its way for (null: none) — another connection's poll does not wait for it */
+let polling: number | null = null;
+/** which run of the poll goes on (a poll that comes back after its run was stopped does not start the next) */
+let pollRun = 0;
 let misses = 0;
 const POLL_MS = 500;
 
 function startPoll(): void {
   if (pollTimer) return;
-  const next = () => { pollTimer = setTimeout(() => { void pollOnce().finally(() => { if (pollTimer) next(); }); }, POLL_MS); };
+  const run = ++pollRun;
+  const next = () => { pollTimer = setTimeout(() => { void pollOnce().finally(() => { if (run === pollRun) next(); }); }, POLL_MS); };
   next();
 }
 function stopPoll(): void {
+  pollRun++;
   if (pollTimer) clearTimeout(pollTimer);
   pollTimer = null;
   misses = 0;
 }
 
 async function pollOnce(): Promise<void> {
-  if (polling) return;
-  polling = true;
+  const mine = link;
+  if (polling === mine) return;
+  polling = mine;
   try {
     const st = await tdStatus(ep());
+    if (mine !== link) return;
     misses = 0;
     const was = useTouchDesigner.getState().status;
     if (!useTouchDesigner.getState().connected) {
@@ -1016,11 +1036,13 @@ async function pollOnce(): Promise<void> {
       if (was && was.component !== st.component) { set({ setlistTooOld: false }); sentComps.clear(); void sendSetlist(true); }
       // nothing sent this connection (a STANDBY computer become LIVE, a project loaded since): TouchDesigner gets the set
       // list, and what it then holds tells StruKture's choices from those made in TouchDesigner
-      else if (!sentComps.size && !setlistRun && !useTouchDesigner.getState().setlistTooOld && !isStandbyNow() && projectReady()) void sendSetlist(true);
+      // [0.64.0] nor a set list it did not answer (setlistOwed): it may not have it
+      else if ((!sentComps.size || setlistOwed) && !setlistRun && !useTouchDesigner.getState().setlistTooOld && !isStandbyNow() && projectReady()) void sendSetlist(true);
     }
     set({ status: st });
     await adoptTdScenes(st);
   } catch (e) {
+    if (mine !== link) return;
     // TouchDesigner builds a scene on its main thread: while StruKture bakes, a slow answer is not a lost TouchDesigner
     const b = useTouchDesigner.getState().busy;
     if (b !== 'bake' && b !== 'bakeAll') misses++;
@@ -1028,7 +1050,7 @@ async function pollOnce(): Promise<void> {
       set({ connected: false, error: 'TouchDesigner stopped answering' });
       logRepeat('warn', 'touchdesigner', 'td-lost', `TouchDesigner stopped answering — ${errText(e)}`);
     }
-  } finally { polling = false; }
+  } finally { if (polling === mine) polling = null; }
 }
 
 /** the COMP an operator is in */
@@ -1054,6 +1076,7 @@ async function inspectAll(): Promise<void> {
 }
 
 async function inspectOnce(): Promise<void> {
+  const mine = link;
   const paths = new Set<string>();
   for (const song of useApp.getState().songs) {
     if (isFiller(song)) continue;
@@ -1072,6 +1095,7 @@ async function inspectOnce(): Promise<void> {
       if (codeOf(e) === 'NOT_FOUND') gone.push(p);
       else break; // TouchDesigner away: the poll says so
     }
+    if (mine !== link) return;
   }
   const inspects = { ...useTouchDesigner.getState().inspects, ...got };
   for (const p of gone) delete inspects[p];
@@ -1091,6 +1115,8 @@ export const TD_SETLIST_SOON_MS = 300;
 let setlistRun: Promise<void> | null = null;
 let setlistAgain = false;
 let setlistForce = false;
+/** the last set list got no answer: the next poll TouchDesigner answers sends it again [0.64.0] */
+let setlistOwed = false;
 let setlistTimer: ReturnType<typeof setTimeout> | null = null;
 /** the set list TouchDesigner took last (its JSON): the same one again is not sent */
 let setlistLast = '';
@@ -1138,30 +1164,40 @@ async function setlistOnce(): Promise<void> {
   const songs = tdSetlistRows();
   // a set list of no songs (a project emptied, or only FILLER slots) is never sent: TouchDesigner keeps the last one
   if (!songs.length) return;
-  const send = async (list: TdSetlistSong[]) => {
+  const mine = link;
+  const send = async (list: TdSetlistSong[]): Promise<boolean> => {
     await tdSendSetlist(ep(), list);
+    if (mine !== link) return false;
+    setlistOwed = false;
     setlistLast = JSON.stringify(list);
     sentComps.clear();
     for (const x of list) sentComps.set(x.id, x.sceneComp ?? null);
     set({ setlistSentAt: new Date().toISOString() });
+    return true;
   };
+  const acks = new Map(ackFirst);
   try {
     // an assignment made in TouchDesigner, taken and given back: TouchDesigner keeps its own while StruKture sends what
     // it sent before — so it hears StruKture take it, then StruKture's own (which then wins)
     if (ackFirst.size) {
       const ack = songs.map((x) => (ackFirst.has(x.id) ? { ...x, sceneComp: ackFirst.get(x.id) ?? null } : x));
       ackFirst.clear();
-      await send(ack);
+      if (!(await send(ack))) return;
+      acks.clear();
     }
     const text = JSON.stringify(songs);
     if (text === setlistLast && !setlistForce) return;
     setlistForce = false;
     await send(songs);
   } catch (e) {
-    if (codeOf(e) === 'NOT_FOUND') {
+    if (mine !== link) return;
+    if (codeOf(e) === 'UNREACHABLE') {
+      setlistOwed = true;
+      for (const [id, path] of acks) if (!ackFirst.has(id)) ackFirst.set(id, path);
+    } else if (codeOf(e) === 'NOT_FOUND') {
       set({ setlistTooOld: true });
       log('warn', 'touchdesigner', 'SET LIST — the Strukture Timeline component in TouchDesigner is too old to take the set list (and to give StruKture the scene COMPs set there) — GET COMPONENT (⚙ CONNECTION) and load the new one into the project');
-    } else if (codeOf(e) !== 'UNREACHABLE') logRepeat('warn', 'touchdesigner', 'td-setlist', `SET LIST — TouchDesigner did not take the set list: ${errText(e)}`);
+    } else logRepeat('warn', 'touchdesigner', 'td-setlist', `SET LIST — TouchDesigner did not take the set list: ${errText(e)}`);
   }
 }
 
@@ -1237,8 +1273,10 @@ export async function connectTd(quiet = false, o: { byModel?: boolean } = {}): P
   const mine = !useTouchDesigner.getState().busy;
   if (mine) set({ busy: 'connect' });
   set({ error: '' });
+  const at = link;
   try {
     const st = await tdStatus(ep(), 2500);
+    if (at !== link) throw new TdCalledOffError();
     set({ connected: true, status: st, opening: null, setlistTooOld: false });
     if (!useTouchDesigner.getState().autoConnect && !o.byModel) setTdSettings({ autoConnect: true });
     log('info', 'touchdesigner', `CONNECT — ${st.component} in TouchDesigner ${st.td} · ${st.rate} fps · ${st.scenes.length} scene${st.scenes.length === 1 ? '' : 's'}${st.projectSaved ? '' : ' · its project was never saved: save it so bakes survive a restart'}`);
@@ -1249,11 +1287,12 @@ export async function connectTd(quiet = false, o: { byModel?: boolean } = {}): P
     await sendSetlist(true);
     // the scene COMPs given in TouchDesigner, as it holds them after taking StruKture's set list
     if (sentComps.size) {
-      try { const now = await tdStatus(ep(), 2500); set({ status: now }); await adoptTdScenes(now); } catch { /* the poll brings them */ }
+      try { const now = await tdStatus(ep(), 2500); if (at === link) { set({ status: now }); await adoptTdScenes(now); } } catch { /* the poll brings them */ }
     }
     await inspectAll();
     return useTouchDesigner.getState().status ?? st;
   } catch (e) {
+    if (at !== link) throw e instanceof TdCalledOffError ? e : new TdCalledOffError();
     set({ connected: false, error: errText(e) });
     if (!quiet) log('warn', 'touchdesigner', `CONNECT — ${errText(e)}`);
     throw e;
@@ -1262,6 +1301,7 @@ export async function connectTd(quiet = false, o: { byModel?: boolean } = {}): P
 
 export function disconnectTd(): void {
   const was = useTouchDesigner.getState().connected || !!pollTimer;
+  link++;
   stopPoll();
   forgetClockElsewhere();
   set({ connected: false, latency: null });
@@ -1286,11 +1326,12 @@ export function installTdWatch(): void {
     useProject.subscribe((a, b) => { if (a.started && !a.loading && !(b.started && !b.loading)) setlistSoon(); });
   }
   if (!useTouchDesigner.getState().autoConnect) return;
-  void connectTd(true).catch(() => startPoll());
+  void connectTd(true).catch(() => { if (useTouchDesigner.getState().autoConnect) startPoll(); });
 }
 
 async function refreshStatus(): Promise<void> {
-  try { set({ status: await tdStatus(ep()) }); } catch { /* the poll says so */ }
+  const mine = link;
+  try { const st = await tdStatus(ep()); if (mine === link) set({ status: st }); } catch { /* the poll says so */ }
 }
 
 // ---------- BAKE ----------

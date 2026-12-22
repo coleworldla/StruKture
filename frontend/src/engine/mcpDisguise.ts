@@ -131,7 +131,7 @@ export const DISGUISE_TOOLS: McpTool[] = [
   },
   {
     name: 'disguise_live',
-    description: 'LIVE for the active song. on: true — Designer\'s OSC device on the LIVE port is set up (added and started when missing), every VALUE field gets the expression "lo + span * osc:strukture.<lane>" (how a Designer expression names the OSC address /strukture/<lane>), and a route per lane sends the lane to the destination "Disguise Bridge"; false — the old expressions go back and the routes stop. CHOICE bindings are baked, not live.',
+    description: 'LIVE for the active song. on: true — Designer\'s OSC device on the LIVE port is set up (added and started when missing), every VALUE field gets the expression "lo + span * osc:strukture.<lane>" (how a Designer expression names the OSC address /strukture/<lane>), and a route per lane sends the lane to the destination "Disguise Bridge"; false — the old expressions go back and the routes stop. CHOICE bindings are baked, not live. LIVE goes with the song in view; on a song that cannot run it (a FILLER, no Designer track, no VALUE binding) the old expressions go back and it waits for the next song that can (disguise_status › live.waiting says why) [0.64.0].',
     inputSchema: obj({ on: bool('true to start, false to stop') }, ['on']),
     run: async (a) => {
       only(a, ['on']);

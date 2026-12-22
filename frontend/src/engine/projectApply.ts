@@ -13,7 +13,7 @@
 import { E, dropSongData, songDataFor, type Band } from './state';
 import { sanitizeGroups } from './parameterGroups';
 import { sanitizeKfGroups } from './kfGroups';
-import { applyTempoMap, validateTempoMap, type TempoRange } from './tempoMap';
+import { applyTempoMap, fitTempoMap, validateTempoMap, type TempoRange } from './tempoMap';
 import { lyricsTimed } from './lyricsTypes';
 import { stemsMeta } from './library';
 import { djLinkOf } from './deckMatch';
@@ -39,7 +39,7 @@ import { applyOverlay, type MachineOverlay } from './backupOverlay';
 import { notchKey, PROJECT_WIDE_KEYS, songIdOfKey, songKey, type MetaPart, type NotchPart, type PartKey, type SetlistPart, type SongPart } from './backupPartitions';
 import { mergeSavedSettings, useSettings, type Settings } from '@/settings/settings';
 import { useApp, type Song } from '@/store/app';
-import { log } from '@/log/log';
+import { clearLogOnce, log, logOnce } from '@/log/log';
 
 export interface ApplyOpts {
   overlay?: MachineOverlay | null;
@@ -147,8 +147,9 @@ export function serializePartitions(only: ReadonlySet<PartKey>): Map<PartKey, un
 // ---------- applying ----------
 
 /** The grid a tempo map gives an analysis (applyTempoMap), or its own detected grid back when the map is gone. */
-function syncGrid(A: NonNullable<ReturnType<typeof songDataFor>['analysis']>, map: TempoRange[] | undefined): boolean {
+function syncGrid(A: NonNullable<ReturnType<typeof songDataFor>['analysis']>, songMap: TempoRange[] | undefined): boolean {
   const before = JSON.stringify(A.tempoMap ?? null);
+  const map = fitTempoMap(songMap, A.dur);
   if (map) applyTempoMap(A, map);
   else if (A.tempoMap) {
     delete A.tempoMap;
@@ -167,14 +168,20 @@ const sameStemFiles = (a: { files?: Record<string, { path: string }> } | undefin
  * buffers stay (the stems' too when they are the same files). The set-list entry takes the partition's title, TC offset,
  * channel, BPM, length and deck link — its audio path only through `relocate` (this computer's); not with `keepEntry`
  * (loadProject: its step 2 made the entries from the file's own). The active song's E arrays are re-pointed, and its
- * analysis follows a changed tempo map or structure. A tempo map that does not fit the song throws before anything
- * changed. No undo, no dirty mark (the caller runs it in suppressDirty), no bump.
+ * analysis follows a changed tempo map or structure. A tempo map that is none throws before anything changed; its
+ * changes past the song's end are left out, with a LOG line [0.64.0]. No undo, no dirty mark (the caller runs it in
+ * suppressDirty), no bump.
  */
 export function applySongWork(songId: string, p: SongPart, o: ApplyOpts = {}): void {
   const s = o.relocate ? o.relocate(p.song) : p.song;
-  const tempoMap = s.tempoMap ? validateTempoMap(s.tempoMap, s.audio?.durationSec ?? Infinity) : undefined;
+  const wholeMap = s.tempoMap ? validateTempoMap(s.tempoMap, Infinity) : undefined;
+  // (length 0: a song never decoded — not known)
+  const tempoMap = fitTempoMap(wholeMap, s.audio?.durationSec || Infinity);
   const reuse = s.reuse ? validateSongReuse(s.reuse) : null;
   if (reuse && !reuse.ok) throw new Error(`Invalid reuse work for ${s.title}: ${reuse.error}`);
+  const past = (wholeMap?.length ?? 0) - (tempoMap?.length ?? 0), pastKey = `tempo-past-end:${songId}`;
+  if (!past || o.keepEntry) clearLogOnce(pastKey);
+  if (past) logOnce('warn', 'project', pastKey, `"${s.title}" · ${past} tempo change${past === 1 ? '' : 's'} past the song's end left out — check TEMPO`);
   const d = songDataFor(songId);
   d.notes = clone(p.notes ?? []);
   d.kfTracks = clone(p.keyframeTracks ?? []);

@@ -13,14 +13,18 @@ import { currentJumpCause, hasAudio, heardPosAt, now, pause, play, rate, rateIsU
 import { useApp } from '@/store/app';
 import { FOLLOW_LEAD_MAX, followable, followTick, newFollowMem, TC_ADOPT_MS, tcAdoptVerdict, tcOffsetSec, type FollowMem, type TcAdoptVerdict } from './tcFollow';
 import { backupOn } from './backupGate';
+import { hostProblem } from './oscHost';
 import { E, onActiveSong } from './state';
-import { songSwitchingIn } from './transportReading';
+import { clockSong } from './transportReading';
 import { clearLogOnce, log, logOnce } from '@/log/log';
 import { markProjectDirty } from './projectStore';
 import { parseLtcStatus, setLtcStatus } from './ltcStatus';
 import { deckSyncEngaged } from './deckSyncState';
 import { noteBridgeRtt } from './machineHealth';
 import { runningFiller, useFillers } from './fillers';
+
+/** the song the timecode outputs carry [0.59.9] (transportReading.ts) */
+export { clockSong };
 
 export interface TcEngine { on: boolean; src: string; rate: string; /** chase this incoming timecode: pick the song by its TC range and keep the playhead on it */ follow?: boolean }
 
@@ -296,6 +300,8 @@ export function engineStatus(en: TcEngine, native: NativeEngineState | null): { 
 }
 
 let syncing = false;
+/** a change came while a configure was on its way: one more goes out once that one landed [0.64.0] */
+let resync = false;
 let lastSent = '';
 /** reopenMtcOut: the configure goes out with the MTC output off, once */
 let mtcClosed = false;
@@ -326,7 +332,8 @@ async function armCaptureForLtc(): Promise<void> {
  * the MTC / Art-Net timecode outputs: a second Generator would otherwise send a second stream to the same port.
  */
 export async function syncNative(): Promise<void> {
-  if (!isNative() || syncing) return;
+  if (!isNative()) return;
+  if (syncing) { resync = true; return; }
   const { engines } = useTimecode.getState();
   const S = useSettings.getState().set;
   const bpm = E.A?.bpm ?? 120;
@@ -343,11 +350,11 @@ export async function syncNative(): Promise<void> {
     durationSec: 86400,
     bpm: Math.max(1, bpm),
     offsetSec: 0,
-    outputs: { mtc: !mtcClosed && i === outputEngine && !!S.mtcOut && S.mtcOut !== 'None', artnetTimecode: i === outputEngine && !!S.anTcOut && !!S.anHost },
+    outputs: { mtc: !mtcClosed && i === outputEngine && !!S.mtcOut && S.mtcOut !== 'None', artnetTimecode: i === outputEngine && !!S.anTcOut && hostProblem(S.anHost) === '' },
   }));
   const protocolSettings = {
     mtc: { inputDevice: S.mtcIn === 'None' ? '' : S.mtcIn, outputDevice: S.mtcOut === 'None' ? '' : S.mtcOut },
-    artnet: { inputPort: Number(S.anIn) || 6454, host: S.anHost, port: Number(S.anPort) || 6454, broadcast: !!S.anBc },
+    artnet: { inputPort: Number(S.anIn) || 6454, host: (S.anHost ?? '').trim(), port: Number(S.anPort) || 6454, broadcast: !!S.anBc },
     ltc: { inputChannel: S.ltcCh === 'auto' || !S.ltcCh ? 0 : Math.max(1, Number(S.ltcCh) || 1) },
     output: { hold: S.tcHold !== false },
   };
@@ -373,13 +380,11 @@ export async function syncNative(): Promise<void> {
     log('warn', 'timecode', `native configure failed · ${(e as Error).message}`);
   } finally {
     syncing = false;
+    if (resync) { resync = false; await syncNative(); }
   }
 }
 
-/**
- * syncNative once a configure on its way has landed [0.63.1]: one running swallows every call made meanwhile, so
- * settings changed while it runs would reach the host only at the next change.
- */
+/** syncNative once a configure on its way has landed [0.63.1]: this one's own has gone out when it resolves. */
 export async function syncNativeSettled(): Promise<void> {
   for (let i = 0; syncing && i < 50; i++) await new Promise((r) => setTimeout(r, 20));
   await syncNative();
@@ -391,7 +396,7 @@ export async function syncNativeSettled(): Promise<void> {
  * freed by another program) after StruKture set MTC up stays closed until then. Nothing is marked unsaved.
  */
 export async function reopenMtcOut(): Promise<void> {
-  // a configure on its way would swallow ours (syncNative skips while one runs): let it land first
+  // while a configure is on its way ours would only be asked for (syncNative): let it land first
   for (let i = 0; syncing && i < 50; i++) await new Promise((r) => setTimeout(r, 20));
   mtcClosed = true;
   lastSent = '';
@@ -475,18 +480,6 @@ export function generatorControl(action: 'play' | 'pause' | 'stop' | 'seek', sec
  * (29.97 NDF / 23.976 count 0.1 % slow). MTC / Art-Net out then read what the house clock reads:
  * `_TC_01150000` at 12.5 s in is 01:15:12:15.
  */
-/**
- * The song whose TC offset the timecode outputs carry [0.59.9]: the one the clock's position is — the song being switched
- * in from its playhead reset on, else the engine's (as transportReading names it); the set-list row only before the
- * engine holds any. Never a row picked while its audio still decodes: until its reset the clock still runs the song before
- * it, and its TC offset on that position put a frame of neither song on the wire (DECK SYNC's switch to a deck whose song
- * was not decoded: the new song's hour at the old deck's position, ~250 ms).
- */
-export function clockSong(a = useApp.getState()): { id: string; tcOffset?: string } | undefined {
-  const id = songSwitchingIn() ?? E.songId;
-  return (id ? a.songs.find((s) => s.id === id) : undefined) ?? a.songs[a.activeSong];
-}
-
 export function generatorShowSec(pos: number, song: { tcOffset?: string } | undefined, fpsSel: string): number {
   return Math.max(0, pos + tcOffsetSec(song?.tcOffset, fpsSel));
 }
@@ -745,6 +738,13 @@ function outStat(s: NativeOutStat | undefined): TcOutStat | null {
   };
 }
 
+/** Art-Net timecode switched on with a host it cannot go to (being typed, a dot missing): syncNative holds it back, and it reads as that output's error [0.64.0] */
+function artnetHeldBack(): TcOutStat | null {
+  const S = useSettings.getState().set;
+  const why = S.anTcOut && S.anHost ? hostProblem(S.anHost) : '';
+  return why ? { state: 'error', sentCount: 0, lastError: why, lastSentAgeMs: null } : null;
+}
+
 function outServices(ps: NativeSnapshot['protocolStates']): TcOutServices {
   const a = ps?.artnet;
   return { mtc: typeof ps?.mtc?.outputState === 'string' ? ps.mtc.outputState : '', artnet: a && typeof a.outputHost === 'string' ? { host: a.outputHost, port: Number(a.outputPort) || 0 } : null };
@@ -752,6 +752,22 @@ function outServices(ps: NativeSnapshot['protocolStates']): TcOutServices {
 
 let pollTimer: ReturnType<typeof setTimeout> | null = null;
 const followMem: FollowMem[] = SLOTS.map(() => newFollowMem());
+/** each locked slot's time at the last poll (NaN = not locked) */
+const lastSec: number[] = SLOTS.map(() => NaN);
+
+/**
+ * What FOLLOW is told of a locked slot whose time stands still [0.64.0]: a master that pauses and keeps sending its frame,
+ * a paused player. A locked clock that runs moves on every poll, so one that did not is a stopped clock, as LTC going
+ * flat is: FOLLOW parks on its frame, and the operator plays and picks songs until it rolls. A song FOLLOW is still
+ * loading comes first: it is parked on the frame once it is there.
+ */
+function heardByFollow(i: number, st: NativeEngineState | null, ready: boolean): NativeEngineState | null {
+  const still = !!st?.inputLocked && st.currentSec === lastSec[i];
+  lastSec[i] = st?.inputLocked ? st.currentSec : NaN;
+  const m = followMem[i];
+  if (!still || m.activating >= 0 || (m.engaged && !ready)) return st;
+  return { ...st!, inputLocked: false, sourceState: 'stopped' };
+}
 
 /** TIMECODE › FOLLOW: chase the locked input engines (engine/tcFollow.ts) after every snapshot. */
 export function runFollow(native: (NativeEngineState | null)[]): void {
@@ -774,7 +790,8 @@ export function runFollow(native: (NativeEngineState | null)[]): void {
   for (let i = 0; i < TC_ENGINE_COUNT; i++) {
     if (!engines[i]) continue;
     const en = effectiveEngine(engines[i]);
-    if (slotFollows(i, en, native[i] ?? null, io.playing, io.nowMs)) followTick(i, en, native[i] ?? null, io, followMem[i]);
+    const st = heardByFollow(i, native[i] ?? null, io.ready);
+    if (slotFollows(i, en, native[i] ?? null, io.playing, io.nowMs)) followTick(i, en, st, io, followMem[i]);
   }
 }
 
@@ -864,7 +881,7 @@ export function tcFollowMemory(): { slot: number; engaged: boolean; started: boo
 
 /** Tests: FOLLOW's memory, the takeover proofs and the stand-downs start over. */
 export function resetTcFollowForTest(): void {
-  for (const i of SLOTS) { followMem[i] = newFollowMem(); adoption[i] = null; stoodDown[i] = null; }
+  for (const i of SLOTS) { followMem[i] = newFollowMem(); lastSec[i] = NaN; adoption[i] = null; stoodDown[i] = null; }
   adoptEars = null;
 }
 
@@ -915,7 +932,7 @@ export function startTimecodePolling(): () => void {
       const visible = (n: NativeEngineState | null) => (n ? `${n.inputLocked ? 1 : 0}|${n.sourceState}|${n.timecode}|${n.error || ''}|${n.rate || ''}|${n.generatorRunning ? 1 : 0}` : '-');
       const oi = outputEngineIndex();
       const oe = oi >= 0 ? snap.engines?.find((x) => x.id === `eng_${oi + 1}`) : undefined;
-      const out = oe ? { engine: oi, timecode: String(oe.timecode || ''), mtc: outStat(oe.outputStats?.mtc), artnet: outStat(oe.outputStats?.artnetTimecode) } : null;
+      const out = oe ? { engine: oi, timecode: String(oe.timecode || ''), mtc: outStat(oe.outputStats?.mtc), artnet: artnetHeldBack() ?? outStat(oe.outputStats?.artnetTimecode) } : null;
       // the sending Generator against where it should have stood at the round trip's midpoint (the TIMECODE OUT dots) [0.40.0]
       const ensNow = useTimecode.getState().engines;
       const inputs = SLOTS.flatMap((i) => (ensNow[i]?.on && isInputEngine(ensNow[i]) && native[i] ? [{ src: ensNow[i].src, locked: native[i]!.inputLocked, currentSec: native[i]!.currentSec, chases: followable(effectiveEngine(ensNow[i])) }] : []));

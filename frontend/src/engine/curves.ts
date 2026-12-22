@@ -23,14 +23,14 @@ export function isEventsLane(lane: string): boolean {
   return !!LANES.find((l) => l.name === lane && l.kind === 'events');
 }
 
+/** What a lane nobody has set in CURVE LAB is set to. */
+export function defaultCfg(lane: string): LaneCfg {
+  return { behavior: isEventsLane(lane) ? 'Transient Pulse' : 'Envelope Follow', easing: 'easeOutCubic', bez: [0.25, 0.1, 0.75, 0.9], shape: [[0, 1, 'smooth'], [1, 0]], manual: [[0, 0.2, 'smooth'], [1, 0.8]] };
+}
+
 /** Per-lane curve config (project-wide), created on first use like the prototype's `cfg()`. */
 export function cfg(lane: string): LaneCfg {
-  let c = E.laneCfg[lane];
-  if (!c) {
-    c = { behavior: isEventsLane(lane) ? 'Transient Pulse' : 'Envelope Follow', easing: 'easeOutCubic', bez: [0.25, 0.1, 0.75, 0.9], shape: [[0, 1, 'smooth'], [1, 0]], manual: [[0, 0.2, 'smooth'], [1, 0.8]] };
-    E.laneCfg[lane] = c;
-  }
-  return c;
+  return (E.laneCfg[lane] ??= defaultCfg(lane));
 }
 
 const RAW_KEY: Record<string, 'low' | 'bass' | 'mid' | 'high' | 'energy' | 'vocal' | 'brightness' | 'density'> = {
