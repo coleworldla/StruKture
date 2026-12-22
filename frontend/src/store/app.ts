@@ -115,6 +115,7 @@ export interface AppState {
   activeSong: number;
   songMenu: number;
   tcEditSong: number;
+  /** SET LIST: the place a dragged row would go — 0 above the first row, the number of rows under the last */
   songDragOver: number | null;
   midiLearn: string | null;
   err: string | null;
@@ -464,9 +465,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
   reorderSong: (from, to) => {
     const s = get();
+    const dest = from < to ? to - 1 : to;
+    // let go where it was, or gone from the set while it was dragged
+    if (!s.songs[from] || dest === from) { set({ songDragOver: null }); return; }
     const arr = [...s.songs];
     const [mv] = arr.splice(from, 1);
-    const dest = from < to ? to - 1 : to;
     arr.splice(dest, 0, mv);
     let act = s.activeSong;
     if (s.activeSong === from) act = dest;

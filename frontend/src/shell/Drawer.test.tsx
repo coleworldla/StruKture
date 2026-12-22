@@ -208,3 +208,81 @@ describe('the set list\'s jobs and the song they were asked for [0.64.0]', () =>
     } finally { for (const m of [decode, hash, activate, create]) m.mockRestore(); }
   });
 });
+
+describe('dragging on the set list [0.64.2]', () => {
+  const ROW = 50, STEP = 57;   // a row's height, and the next row's top: 7 px apart, as in the drawer
+  const names = () => useApp.getState().songs.map((s) => s.name);
+  const list = () => host.querySelector<HTMLElement>('.list')!;
+  const rows = () => [...host.querySelectorAll<HTMLElement>('.song')];
+  const lines = () => rows().map((r) => (r.classList.contains('over') ? 'above' : r.classList.contains('over-end') ? 'below' : '-')).join(' ');
+
+  /** one drag event as the WebView sends it; true when something took it (preventDefault) */
+  function drag(type: string, el: Element, transfer: object, y = 0, relatedTarget: Element | null = null): boolean {
+    const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientY: y, relatedTarget });
+    Object.defineProperty(event, 'dataTransfer', { value: transfer });
+    act(() => { el.dispatchEvent(event); });
+    return event.defaultPrevented;
+  }
+  const rowTransfer = (from: number) => ({ types: ['song/idx'], files: [], getData: () => String(from), setData: () => undefined });
+  const fileTransfer = { types: ['Files'], files: [], getData: () => '', setData: () => undefined };
+
+  beforeEach(() => {
+    useApp.setState({ songs: [], activeSong: 0, songMenu: -1, songDragOver: null });
+    for (const name of ['One', 'Two', 'Three']) useApp.getState().addSong({ id: name, name, dur: 30, bpm: null, nEv: null, source: '' }, { activate: false });
+    act(() => root.render(<Drawer />));
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function rect(this: HTMLElement) {
+      const i = rows().indexOf(this);
+      return new DOMRect(0, Math.max(0, i) * STEP, 300, i < 0 ? 0 : ROW);
+    });
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('a file held over the list keeps its "drop to add" while the pointer crosses the rows, and loses it on leaving', () => {
+    const [a, b] = [rows()[0].querySelector('.nm')!, rows()[0].querySelector('.sub')!];
+    drag('dragover', a, fileTransfer);
+    expect(host.querySelector('.imp.drop')).not.toBeNull();
+    drag('dragleave', a, fileTransfer, 0, b);              // from the name to the line under it: still on the list
+    expect(host.querySelector('.imp.drop')).not.toBeNull();
+    drag('dragleave', b, fileTransfer, 0, null);           // out of the window
+    expect(host.querySelector('.imp.drop')).toBeNull();
+  });
+
+  it('a row held over another keeps its line while the pointer crosses that row, and loses it on leaving or letting go elsewhere', () => {
+    const [a, b] = [rows()[1].querySelector('.nm')!, rows()[1].querySelector('.sub')!];
+    drag('dragover', a, rowTransfer(0), STEP + 10);
+    expect(lines()).toBe('- above -');
+    drag('dragleave', a, rowTransfer(0), STEP + 10, b);
+    expect(lines()).toBe('- above -');
+    drag('dragleave', b, rowTransfer(0), STEP + 10, document.body);
+    expect(lines()).toBe('- - -');
+    drag('dragover', a, rowTransfer(0), STEP + 10);
+    drag('dragend', rows()[0], rowTransfer(0));            // Esc: no drop comes
+    expect(lines()).toBe('- - -');
+  });
+
+  it('the line is where the song would go: above a row on its upper half, under it on its lower half, and under the last', () => {
+    drag('dragover', rows()[1], rowTransfer(0), STEP + ROW - 5);
+    expect(lines()).toBe('- - above');
+    drag('dragover', rows()[2], rowTransfer(0), 2 * STEP + ROW - 5);
+    expect(lines()).toBe('- - below');
+    expect(drag('dragover', list(), rowTransfer(0), STEP - 3)).toBe(true);   // the space between two rows takes it too
+    expect(lines()).toBe('- above -');
+  });
+
+  it('every step onto another part of a row takes the drag at once: no "not allowed" cursor, and a quick release still drops', () => {
+    expect(drag('dragenter', rows()[1].querySelector('.nm')!, rowTransfer(0), STEP + ROW - 5)).toBe(true);
+    expect(lines()).toBe('- - above');
+    expect(drag('dragenter', rows()[1].querySelector('.sub')!, fileTransfer)).toBe(true);
+    expect(host.querySelector('.imp.drop')).not.toBeNull();
+  });
+
+  it('a song goes one place down, to the end of the list, and back to the top', () => {
+    drag('drop', rows()[1], rowTransfer(0), STEP + ROW - 5);
+    expect(names()).toEqual(['Two', 'One', 'Three']);
+    drag('drop', list(), rowTransfer(0), 3 * STEP + 20);
+    expect(names()).toEqual(['One', 'Three', 'Two']);
+    drag('drop', rows()[0], rowTransfer(2), 5);
+    expect(names()).toEqual(['Two', 'One', 'Three']);
+    expect(lines()).toBe('- - -');
+  });
+});

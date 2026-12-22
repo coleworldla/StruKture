@@ -37,4 +37,14 @@ describe('set list ids', () => {
     expect(useApp.getState().songs.map((s) => s.name)).toEqual(['A']);
     expect(useProject.getState().dirty).toBe(true);
   });
+
+  it('a song let go where it was changes nothing, and a row that left the set meanwhile moves nothing [0.64.2]', () => {
+    for (const name of ['A', 'B']) useApp.getState().addSong({ name, dur: 1, bpm: null, nEv: 0, source: '' });
+    useProject.setState({ dirty: false });
+    useApp.getState().reorderSong(0, 0);
+    useApp.getState().reorderSong(0, 1);                    // the place right under it is its own
+    useApp.getState().reorderSong(5, 0);
+    expect(useApp.getState().songs.map((s) => s?.name)).toEqual(['A', 'B']);
+    expect(useProject.getState().dirty).toBe(false);
+  });
 });

@@ -211,7 +211,7 @@ The app normally **autosaves two seconds after an edit burst** once the project 
 ### First song walkthrough
 
 1. Finish the model checks above, then close Settings.
-2. Open **SET LIST › + Add songs to set** and choose a song from disk. Use the picker for a file you intend to reopen later; direct Explorer drops may need relinking.
+2. Open **SET LIST › + Add songs to set** and choose a song from disk. Use the picker for a file you intend to reopen later; direct Explorer drops may need relinking. Drag a row to change the order: the pink line shows where the song lands — above a row over its upper half, under it over its lower half [0.64.2].
 3. Wait for **ANALYZING…** to finish. The first song in an empty set becomes the active song.
 4. Choose the **ANALYZE** workspace or open **TIMELINE**, **WAVEFORM** and **ANALYSIS** with **+ PANEL**.
 5. Play with **Space**. Confirm that the music output is correct. If the file contains music on one side and LTC on the other, choose its music side with the song's **L / ST / R** chips before continuing.
