@@ -347,7 +347,14 @@ target_sources(StruKtureApp PRIVATE
     src/analysis/TrainedAnalysisModel.h
     src/NativeEngineRuntime.cpp
     src/NativeEngineRuntime.h
+    src/MidiPortService.cpp
+    src/MidiPortService.h
+    src/SystemAudioOutput.cpp
+    src/SystemAudioOutput.h
+    $<$<PLATFORM_ID:Darwin>:src/MacHost.mm>
     src/ResolumeTimelineService.cpp
+    src/net/HttpWsClient.cpp
+    src/net/HttpWsClient.h
     src/ResolumeTimelineService.h
     src/NativeRealtimeAudioAnalyzer.cpp
     src/NativeRealtimeAudioAnalyzer.h
@@ -613,8 +620,13 @@ add_test(NAME native_audio_transport COMMAND test_native_audio_transport)
 add_executable(test_resolume_timeline_service
     tests/test_resolume_timeline_service.cpp
     src/ResolumeTimelineService.cpp
+    src/net/HttpWsClient.cpp
+    src/net/HttpWsClient.h
+    src/net/SocketIo.cpp
+    src/net/SocketIo.h
     src/ResolumeTimelineService.h
 )
+target_include_directories(test_resolume_timeline_service PRIVATE src)
 target_link_libraries(test_resolume_timeline_service PRIVATE
     juce::juce_core
     juce::juce_recommended_config_flags
@@ -624,6 +636,59 @@ if(WIN32)
     target_link_libraries(test_resolume_timeline_service PRIVATE winhttp)
 endif()
 add_test(NAME resolume_timeline_service COMMAND test_resolume_timeline_service)
+# the wire itself, against a stand-in for Arena on this computer (Python's standard library alone)
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_Interpreter_FOUND)
+    add_test(NAME resolume_timeline_wire
+        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_resolume_timeline_wire.py"
+            "$<TARGET_FILE:test_resolume_timeline_service>")
+endif()
+
+# The page's MIDI ports and the Mac's sound output, where the WebView has neither [0.65.0]
+add_executable(test_midi_port_service
+    tests/test_midi_port_service.cpp
+    src/MidiPortService.cpp
+    src/MidiPortService.h
+)
+target_include_directories(test_midi_port_service PRIVATE src)
+target_link_libraries(test_midi_port_service PRIVATE
+    juce::juce_audio_devices
+    juce::juce_events
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+target_compile_definitions(test_midi_port_service PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)   # runDispatchLoopUntil
+add_test(NAME midi_port_service COMMAND test_midi_port_service)
+
+add_executable(test_system_audio_output
+    tests/test_system_audio_output.cpp
+    src/SystemAudioOutput.cpp
+    src/SystemAudioOutput.h
+)
+target_include_directories(test_system_audio_output PRIVATE src)
+target_link_libraries(test_system_audio_output PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+if(APPLE)
+    target_link_libraries(test_system_audio_output PRIVATE "-framework CoreAudio")
+endif()
+add_test(NAME system_audio_output COMMAND test_system_audio_output)
+
+if(APPLE)
+    add_executable(test_mac_host tests/test_mac_host.mm src/MacHost.mm src/MacHost.h)
+    target_include_directories(test_mac_host PRIVATE src)
+    target_compile_definitions(test_mac_host PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)   # runDispatchLoopUntil
+    target_link_libraries(test_mac_host PRIVATE
+        juce::juce_events
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+        "-framework AppKit"
+        "-framework WebKit"
+    )
+    add_test(NAME mac_host COMMAND test_mac_host)
+endif()
 
 add_executable(test_tempo_detector
     tests/test_tempo_detector.cpp
@@ -653,6 +718,9 @@ target_link_libraries(test_trained_analysis_model PRIVATE
 )
 strukture_configure_onnx_runtime(test_trained_analysis_model)
 add_test(NAME trained_analysis_model COMMAND test_trained_analysis_model)
+# a model set up on this computer (docs/TRAINED_ANALYSIS.md) is not this test's: "no model" must mean none
+set_tests_properties(trained_analysis_model PROPERTIES ENVIRONMENT_MODIFICATION
+    "STRUKTURE_ANALYSIS_MODEL_CARD=unset:;STRUKTURE_ANALYSIS_MODEL=unset:")
 
 add_executable(test_timecode_engine_manager
     tests/test_timecode_engine_manager.cpp
@@ -2128,6 +2196,8 @@ add_executable(test_backup_gate
     src/OscRouter.cpp
     src/OscRouter.h
     src/ResolumeTimelineService.cpp
+    src/net/HttpWsClient.cpp
+    src/net/HttpWsClient.h
     src/ResolumeTimelineService.h
     src/UnrealBridgeServer.cpp
     src/UnrealBridgeServer.h
@@ -2185,12 +2255,14 @@ target_link_libraries(test_backup_coverage PRIVATE juce::juce_core juce::juce_re
 target_compile_definitions(test_backup_coverage PRIVATE ${STRUKTURE_BACKUP_TEST_DEFINITIONS})
 add_test(NAME backup_coverage COMMAND test_backup_coverage)
 
+if(WIN32)   # the patch is only ever applied to JUCE's Windows sources
 add_test(NAME backup_mute_patch
     COMMAND ${CMAKE_COMMAND}
         -DPATCH_SCRIPT=${CMAKE_CURRENT_SOURCE_DIR}/cmake/PatchJuceWebView2Mute.cmake
         -DFIXTURE=${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/juce_webview2_windows_fixture.cpp
         -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}/backup_mute_patch
         -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_backup_mute_patch.cmake)
+endif()
 
 # Every target that compiles NativeRealtimeAudioAnalyzer must resolve the same
 # platform factory. Keeping the backend in one library also prevents duplicate

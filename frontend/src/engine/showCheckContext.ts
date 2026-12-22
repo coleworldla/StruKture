@@ -239,7 +239,7 @@ async function readAudio(c: ShowCtx): Promise<void> {
   const proto = typeof AudioContext !== 'undefined' ? (AudioContext.prototype as unknown as { setSinkId?: unknown }) : null;
   c.audio = {
     ...c.audio, error: current(s.error, outSink, s.sink), tcError: current(s.tcError, tcSink, s.tcSink), appliedSink: s.sink, tcAppliedSink: s.tcSink,
-    canPick: typeof proto?.setSinkId === 'function', devices: s.devices.map((d) => ({ ...d })), labelsUnlocked: s.labelsUnlocked, outSink, tcSink,
+    canPick: typeof proto?.setSinkId === 'function' || ao.hostOutputMode(), devices: s.devices.map((d) => ({ ...d })), labelsUnlocked: s.labelsUnlocked, outSink, tcSink,
   };
   await settleAudio(c);
 }

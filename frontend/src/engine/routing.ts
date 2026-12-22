@@ -43,6 +43,7 @@ import { gateViewOf, type GateClosedWhy } from './gateState';
 import { routeOverrideOf } from './routeOverride';
 import { midiNoteAddr, nextFreeNote, NOTE_DEFAULT_CH1, NOTE_DEFAULT_NOTE } from './noteOut';
 import { heldMidiPort } from './backupGate';
+import { midiRequest } from './nativeMidi';
 import { engineNow, fillerLoopSec, fillerRunning } from './fillers';
 
 export { ON_PREFIX, ON_SOURCES };
@@ -1046,9 +1047,9 @@ function ensureMidi() {
   }
   if (midiTried) return;
   midiTried = true;
-  const nav = navigator as Navigator & { requestMIDIAccess?: () => Promise<{ outputs: { values(): IterableIterator<unknown> } }> };
-  if (!nav.requestMIDIAccess) return;
-  nav.requestMIDIAccess().then((access) => {
+  const request = midiRequest<{ outputs: { values(): IterableIterator<unknown> } }>();
+  if (!request) return;
+  request().then((access) => {
     ownAccess = access;
     ensureMidi();
     if (midiOutRaw) log('info', 'midi', `MIDI out → ${(midiOutRaw as CcPort).name || 'output'}`);

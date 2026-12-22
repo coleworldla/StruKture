@@ -5,6 +5,11 @@
 
 #include "InboundOscBatch.h"
 
+#ifdef __APPLE__
+ #include <objc/message.h>
+ #include <objc/runtime.h>
+#endif
+
 #include <iostream>
 #include <vector>
 
@@ -187,6 +192,10 @@ int main() {
     // 8. a real receiver: datagrams from a socket reach the inbound callback with the sender's address
     {
         using strukture::OscRouter;
+       #if JUCE_MAC
+        // JUCE's loop on a Mac is [NSApp run], which returns at once in a console program that has no NSApplication
+        reinterpret_cast<id (*)(Class, SEL)>(objc_msgSend)(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+       #endif
         juce::MessageManager::getInstance();                        // callAsync needs a queue; this thread is the message thread
         OscRouter router;
         std::vector<OscRouter::InboundMessage> got;

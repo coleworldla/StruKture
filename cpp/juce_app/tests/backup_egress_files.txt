@@ -20,6 +20,8 @@ timecode/ProDjLinkNfs.cpp	G5	timecode/TimecodeEngineManager.cpp	SAVE refused
 timecode/StageLinqService.cpp	G5	timecode/StageLinqService.cpp	talk hold
 timecode/StageLinqService.h	G5	timecode/StageLinqService.cpp	declarations
 ResolumeTimelineService.cpp	G5	ResolumeTimelineService.cpp	worker hold flag
+MidiPortService.cpp	G5	WebBridge.cpp	midiSend: note-offs only while held
+net/HttpWsClient.cpp	G5	ResolumeTimelineService.cpp	the Resolume worker's requests and WebSocket where there is no WinHTTP; it holds them
 UnrealBridgeServer.cpp	G5	WebBridge.cpp	live and beacon forced off
 UnrealBridgeServer.h	G5	WebBridge.cpp	declarations
 ShotzBridgeServer.cpp	G5	WebBridgeBackup.cpp	a held computer serves mirror, never transport; never a witness

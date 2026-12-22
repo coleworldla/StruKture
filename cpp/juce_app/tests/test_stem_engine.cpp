@@ -11,6 +11,9 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+#else
+ #include <csignal>
+ #include <unistd.h>
 #endif
 
 using namespace juce;
@@ -28,7 +31,7 @@ int runAsHelper(const StringArray& args) {
        #if JUCE_WINDOWS
         File(args[2]).replaceWithText(String(static_cast<int64> (GetCurrentProcessId())));
        #else
-        File(args[2]).replaceWithText("0");
+        File(args[2]).replaceWithText(String(static_cast<int64> (getpid())));
        #endif
         Thread::sleep(60000);
         return 0;
@@ -65,8 +68,8 @@ bool runs(const File& pidFile) {
     CloseHandle(handle);
     return alive;
    #else
-    ignoreUnused(pidFile);
-    return false;
+    const auto pid = static_cast<pid_t> (pidFile.loadFileAsString().getLargeIntValue());
+    return pid > 0 && ::kill(pid, 0) == 0;
    #endif
 }
 
@@ -98,6 +101,17 @@ int main(int argc, char** argv) {
         check(within(4000, [&] { return idle(engine); }) && state(engine) == "missing", "with no Python there the engine is missing");
         check(within(2000, [&] { return ! runs(pid); }), "the installer's pip ends with it");
         check(! engine.cancel(), "nothing left to cancel");
+    }
+
+    {
+        // where a Mac keeps it: the folder the guide and the installer name; an engine the app put in ~/Library before 0.65 is still found
+        const auto library = folder.getChildFile("Library");
+        const auto documented = library.getChildFile("Application Support/StruKture/stem-engine"), older = library.getChildFile("StruKture/stem-engine");
+        check(StemEngine::macRoot(library) == documented, "a Mac's engine goes to Application Support");
+        older.getChildFile("bin/python3").create();
+        check(StemEngine::macRoot(library) == older, "an engine of an earlier Mac version is found where it is");
+        documented.getChildFile("bin/python3").create();
+        check(StemEngine::macRoot(library) == documented, "with both, the documented one");
     }
 
     const auto root = folder.getChildFile("stem-engine");
@@ -148,27 +162,36 @@ int main(int argc, char** argv) {
         check(Time::getMillisecondCounterHiRes() - t < 3000.0, "closing does not wait for it");
         check(within(2000, [&] { return ! runs(pid); }), "and leaves no pip behind");
     }
-   #if JUCE_WINDOWS
     {
         // pip exchanges packages: a cancel, or the app closing, never leaves the engine between two of them
         const auto package = folder.getChildFile("package"), after = folder.getChildFile("after");
+       #if JUCE_WINDOWS
         const auto exchange = "& '" + self.getFullPathName() + "' --exchange '" + package.getFullPathName() + "' | Out-Host\n";
         const auto then = "Set-Content -LiteralPath '" + after.getFullPathName() + "' -Value 1\n";
         const auto script = helpers.getChildFile("install_stem_engine.ps1");
+        const String head = "param([string]$Root)\n", pause = "Start-Sleep ";
+        const auto say = [](const String& line) { return "[Console]::Out.WriteLine('" + line + "')\n"; };
+       #else
+        const auto exchange = "'" + self.getFullPathName() + "' --exchange '" + package.getFullPathName() + "'\n";
+        const auto then = "echo 1 > '" + after.getFullPathName() + "'\n";
+        const auto script = helpers.getChildFile("install_stem_engine.sh");
+        const String head, pause = "sleep ";
+        const auto say = [](const String& line) { return "echo '" + line + "'\n"; };
+       #endif
         const auto install = [&](StemEngine& engine, const String& body) {
-            script.replaceWithText("param([string]$Root)\n" + body + "Start-Sleep 60\n");
+            script.replaceWithText(head + body + pause + "60\n", false, false, "\n");
             package.replaceWithText("old");
             after.deleteFile();
             return engine.startInstall(helpers) && within(15000, [&] { return engine.status().getProperty("log", "").toString().contains("Attempting uninstall") && ! package.exists(); });
         };
         StemEngine engine(root);
-        check(install(engine, exchange + "Start-Sleep 5\n" + then), "pip has taken the old package away");
+        check(install(engine, exchange + pause + "5\n" + then), "pip has taken the old package away");
         check(engine.cancel() && engine.status().getProperty("stage", "").toString().contains("package"), "a cancel now says that it waits for pip");
         check(within(8000, [&] { return idle(engine); }) && state(engine) == "ready", "and the install ends");
         check(package.loadFileAsString() == "new" && ! after.exists(), "with the new package in place, and nothing after it");
 
         // PyTorch and what goes with it are exchanged one after the other: "::swap" holds them together
-        check(install(engine, "[Console]::Out.WriteLine('::swap begin')\n" + exchange + exchange + then + "[Console]::Out.WriteLine('::swap end')\n"), "the first of two");
+        check(install(engine, say("::swap begin") + exchange + exchange + then + say("::swap end")), "the first of two");
         engine.cancel();
         check(within(12000, [&] { return idle(engine); }) && after.existsAsFile() && package.loadFileAsString() == "new", "a cancel waits for both");
 
@@ -179,7 +202,6 @@ int main(int argc, char** argv) {
         check(Time::getMillisecondCounterHiRes() - t < 900.0, "closing does not wait for pip");
         check(within(4000, [&] { return package.loadFileAsString() == "new"; }), "which ends what it began");
     }
-   #endif
 
     Thread::sleep(200);
     folder.deleteRecursively();

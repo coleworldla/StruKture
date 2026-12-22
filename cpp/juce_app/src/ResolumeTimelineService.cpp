@@ -17,6 +17,8 @@
  #endif
  #include <windows.h>
  #include <winhttp.h>
+#else
+ #include "net/HttpWsClient.h"
 #endif
 
 namespace strukture {
@@ -298,6 +300,12 @@ struct ResolumeTimelineService::Impl {
 #if JUCE_WINDOWS
     HINTERNET session = nullptr, connection = nullptr;
     std::atomic<HINTERNET> socket { nullptr };
+#else
+    String connectedHost;                    // worker only
+    int connectedPort = 0;
+    std::mutex socketMutex;
+    std::shared_ptr<net::WebSocketClient> socket;
+    std::shared_ptr<net::WebSocketClient> currentSocket() { std::lock_guard<std::mutex> lock(socketMutex); return socket; }
 #endif
 
     Impl() { worker = std::thread([this] { run(); }); }
@@ -322,7 +330,9 @@ struct ResolumeTimelineService::Impl {
         if (started != 0 && Time::currentTimeMillis() - started > afterMs)
             if (const auto ws = socket.exchange(nullptr)) WinHttpCloseHandle(ws);
 #else
-        (void) afterMs;
+        const auto started = sendStartedMs.load();
+        if (started != 0 && Time::currentTimeMillis() - started > afterMs)
+            if (const auto ws = currentSocket()) ws->cut();
 #endif
     }
     double positionLocked() const {
@@ -519,10 +529,60 @@ struct ResolumeTimelineService::Impl {
         if (session != nullptr) { WinHttpCloseHandle(session); session = nullptr; }
     }
 #else
-    bool request(const wchar_t*, const String&, const String&, var* = nullptr) { return false; }
-    bool send(const var&) { return false; }
-    bool openConnection(const String&, int) { return false; }
-    void closeConnection() {}
+    bool request(const wchar_t* method, const String& path, const String& body, var* json = nullptr) {
+        const bool mutation = String(method) != "GET";
+        if (connectedPort == 0 || (stopping.load() && ! restoring) || (mutation && ! canWrite())) return false;
+        net::HttpResponse response;
+        const bool ok = net::httpRequest(connectedHost, connectedPort, String(method), path, body.toStdString(), 1500, 16 * 1024 * 1024, response)
+                        && response.status >= 200 && response.status < 300;
+        if (ok && json != nullptr) *json = JSON::parse(String::fromUTF8(response.body.data(), static_cast<int>(response.body.size())));
+        if (ok && mutation) hasWritten = true;
+        if (! ok) fail("Resolume request failed: " + path + " (HTTP " + String(response.status) + "). LIVE is off.");
+        return ok;
+    }
+    bool send(const var& message) {
+        if (! canWrite()) return false;
+        const auto ws = currentSocket();
+        if (ws == nullptr) return false;
+        sendStartedMs.store(Time::currentTimeMillis());
+        const bool ok = ws->sendText(JSON::toString(message, true).toStdString());
+        sendStartedMs.store(0);
+        if (! ok) { fail("Resolume WebSocket send failed. LIVE is off."); return false; }
+        hasWritten = true;
+        return true;
+    }
+    void receiveLoop(net::WebSocketClient& ws, uint64_t epoch) {
+        std::string message;
+        while (! stopping.load() && connectionEpoch.load() == epoch) {
+            const auto got = ws.receive(message, 16 * 1024 * 1024);
+            if (got == net::WebSocketClient::Got::closed) break;
+            if (got == net::WebSocketClient::Got::text)
+                received(JSON::parse(String::fromUTF8(message.data(), static_cast<int>(message.size()))), epoch);
+        }
+        if (! stopping.load() && connectionEpoch.load() == epoch) {
+            std::lock_guard<std::mutex> lock(mutex);
+            connected = false; wantedArm = false; arming = false; error = "Resolume connection closed. LIVE is off.";
+        }
+    }
+    bool openConnection(const String& targetHost, int targetPort) {
+        auto ws = std::make_shared<net::WebSocketClient>();
+        if (! ws->open(targetHost, targetPort, "/api/v1", 1500)) return false;
+        connectedHost = targetHost;
+        connectedPort = targetPort;
+        { std::lock_guard<std::mutex> lock(socketMutex); socket = ws; }
+        { std::lock_guard<std::mutex> lock(mutex); connected = true; }
+        const auto epoch = connectionEpoch.load();
+        receiver = std::thread([this, ws, epoch] { receiveLoop(*ws, epoch); });
+        return true;
+    }
+    void closeConnection() {
+        ++connectionEpoch;
+        std::shared_ptr<net::WebSocketClient> ws;
+        { std::lock_guard<std::mutex> lock(socketMutex); ws = std::move(socket); socket = nullptr; }
+        if (ws != nullptr) ws->cut();
+        if (receiver.joinable()) receiver.join();
+        connectedPort = 0;
+    }
 #endif
 
     bool setValue(const String& id, const var& value, bool force = false) {

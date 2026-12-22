@@ -29,6 +29,8 @@ public:
     ~StemEngine() override;
 
     juce::File root() const;
+    /** a Mac's engine folder under `library` (~/Library): Application Support/StruKture/stem-engine, or StruKture/stem-engine where only that has one */
+    static juce::File macRoot(const juce::File& library);
     juce::File pythonPath() const;
     // Lyrics engine (faster-whisper) lives in the same environment; its model
     // is downloaded by the installer into <root>/models/faster-whisper-base with

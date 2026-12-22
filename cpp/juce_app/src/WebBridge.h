@@ -15,7 +15,9 @@
 #include "NativeEngineRuntime.h"
 #include "NativeAudioAnalyzer.h"
 #include "NativeAudioTransport.h"
+#include "MidiPortService.h"
 #include "ResolumeTimelineService.h"
+#include "SystemAudioOutput.h"
 #include "NativeRealtimeAudioAnalyzer.h"
 #include "EssentiaService.h"
 #include "NativeStemSeparator.h"
@@ -619,6 +621,20 @@ public:
     /** "StruKture TC Out" on a Mac [0.38.1]: {installed, bundled, path}; install with an administrator prompt */
     void tcDeviceStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void tcDeviceInstall(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // The page's MIDI and its music output where the WebView has neither Web MIDI nor AudioContext.setSinkId (a Mac) [0.65.0]
+    // JS: invoke("midiPorts") -> { supported, inputs: [{id, name}], outputs }; ("midiListen", [[ids]]) -> { missing: [ids] };
+    // page -> native: the event strukture_midi_out [[id, byte, byte, ...], ...], in order (nothing waits for an answer)
+    // native -> page: strukture_midi [[id, ageMs, status, d1, d2], ...]; strukture_midi_ports when a port came or went
+    void midiPorts(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void midiListen(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void midiSend(const juce::var& messages);
+    //     ("audioOutputStatus") / ("audioOutputSelect", [id]) -> { supported, devices: [{id, name}], current, currentName, chosen, error? }
+    void audioOutputStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void audioOutputSelect(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void setMidiEmitters(std::function<void(const juce::var&)> messages, std::function<void()> portsChanged) {
+        midi.onMessages = std::move(messages);
+        midi.onPortsChanged = std::move(portsChanged);
+    }
     void timecodeListMtcDevices(const juce::Array<juce::var>& args,
                                 juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void timecodeScanProDJLink(const juce::Array<juce::var>& args,
@@ -752,6 +768,9 @@ private:
     strukture::NativeEngineRuntime nativeEngine { engineRuntime };
     strukture::NativeAudioTransport nativeAudio;
     strukture::ResolumeTimelineService resolumeTimeline;
+    strukture::MidiPortService midi;
+    strukture::SystemAudioOutput systemOutput { strukture::SystemAudioOutput::systemBackend(),
+        juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory).getChildFile("StruKture").getChildFile("audio-output.json") };
     // G3 / G4 / G5: its ctor applies the held DJ Link config before any service starts and hands the LTC out its hold [X24]
     strukture::timecode::TimecodeEngineManager timecodeManager { &outputGate };
     strukture::timecode::AbletonLinkService abletonLink;

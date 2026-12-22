@@ -460,6 +460,18 @@ describe('what SHOW CHECK may ask the host', () => {
     await runShowCheck({ reason: 'check-now', deep: true, operator: true });
     expect(calls(bridge).filter((n) => !TIMER.has(n) && !READ_FS.test(n))).toEqual([]);
   });
+  it('a Mac, where the host lists the outputs: it reads the list too, and never sets the output [0.65.0]', async () => {
+    const w = window as unknown as { AudioContext?: unknown };
+    const had = w.AudioContext;
+    w.AudioContext = class { /* WebKit: no setSinkId */ };
+    try {
+      const bridge = nativeStub((n) => (n === 'audioOutputStatus' ? { supported: true, devices: [], current: '', currentName: '', chosen: '' } : undefined));
+      setShowChecksForTest([def({ reads: [], needs: ALL_NEEDS }), ...SHOW_CHECKS]);
+      await runShowCheck({ reason: 'check-now', deep: true, operator: true });
+      expect(calls(bridge)).toContain('audioOutputStatus');
+      expect(calls(bridge).filter((n) => !TIMER.has(n) && !READ_FS.test(n) && n !== 'audioOutputStatus' && !/^(timecodeLtcOut(Status|Devices)|tcDeviceStatus)$/.test(n))).toEqual([]);
+    } finally { w.AudioContext = had; }
+  });
   it('a show with everything on: a timer run still asks only for the MTC ports, OSC senders, networks, drives and load; CHECK NOW adds only the song files, the library and the ESSENTIA analyses', async () => {
     freshShow({ songs: 2 });
     const undo = busyShow();

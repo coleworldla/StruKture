@@ -3,6 +3,25 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## Unreleased
+
+StruKture on a Mac again (Apple Silicon, macOS 14.2 or newer).
+
+- **One command makes the Mac disk image**: `scripts/build-macos.sh`, on a Mac.
+- **MIDI on a Mac**: controllers and MIDI learn, MIDI CC and MIDI NOTE routes, cue notes. The Mac's WebView has no MIDI
+  of its own, so none of it worked there; StruKture now opens the ports itself. A controller plugged in again mid-show is
+  heard again.
+- **RESOLUME TIMELINE connects on a Mac.** It could only do so on Windows.
+- **Settings › AUDIO › Output device works on a Mac**: it sets the Mac's sound output and puts it back when you quit.
+- **Full speed behind other windows**: with Resolume over it, StruKture's page stood still on a Mac. Now it keeps its
+  frame rate, and the Mac does not fall asleep while StruKture is open.
+- **OPEN IN TOUCHDESIGNER starts TouchDesigner on a Mac.**
+- **Big replies arrive whole on a Mac**: NDI VIEWER's frames, a big show's lanes for the Notch link, and the OSC viewer's
+  page were cut short.
+- **CANCEL during INSTALL STEM ENGINE, and quitting while it runs, no longer hang on a Mac.** The installer also finds a
+  Python from Homebrew when StruKture was opened from the Finder, and StruKture finds a stem engine in
+  `~/Library/Application Support/StruKture`, where the installer puts it.
+
 ## 0.64.2
 
 **SET LIST**
