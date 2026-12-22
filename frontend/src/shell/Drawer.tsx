@@ -21,6 +21,7 @@ import { openAbletonFile, openAbletonSetFile, pickAbletonImport, pickAbletonSet 
 import { standbySongHelp } from '@/engine/standbyPolicy';
 import { StandbyGuard, useLiveHost, useStandby } from './StandbyGuard';
 import { FillerRow } from './FillerRow';
+import { rowDragHandlers, startRowDrag, staysIn, useDropLine } from './songDrag';
 import { addFiller } from '@/engine/fillerEdits';
 
 const AUDIO_FILTER = '*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a';
@@ -85,11 +86,9 @@ function SongRow({ sg, i }: { sg: Song; i: number }) {
   const ready = useApp((s) => s.ready);
   const menuOpen = useApp((s) => s.songMenu === i);
   const tcEdit = useApp((s) => s.tcEditSong === i);
-  const over = useApp((s) => s.songDragOver === i);
+  const line = useDropLine(i);
   const setSongMenu = useApp((s) => s.setSongMenu);
   const setTcEditSong = useApp((s) => s.setTcEditSong);
-  const setSongDragOver = useApp((s) => s.setSongDragOver);
-  const reorderSong = useApp((s) => s.reorderSong);
   const setSongTcOffset = useApp((s) => s.setSongTcOffset);
   const [tcDraft, setTcDraft] = useState<string | null>(null);
   // a file dragged from the desktop over this row: a REAPER file dropped here goes into this song [0.40.0]
@@ -140,23 +139,11 @@ function SongRow({ sg, i }: { sg: Song; i: number }) {
   const sub = `${loading ? 'decoding · ' : ''}${sg.bpm ? sg.bpm + ' BPM · ' : ''}${sg.dur != null ? fmtShort(sg.dur) : ''}${sg.nEv ? ' · ' + sg.nEv + ' events' : ''}${sg.fingerprint ? '' : (sg.dur != null ? ' · no fingerprint' : '')}`;
 
   return (
-    <div className={`song${active ? ' active' : ''}${over ? ' over' : ''}${missing ? ' missing' : ''}${fileOver ? ' filedrop' : ''}`} draggable data-song-id={sg.id}
-      onDragStart={(e) => { e.dataTransfer.setData('song/idx', String(i)); e.dataTransfer.effectAllowed = 'move'; }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('song/idx')) { e.preventDefault(); setSongDragOver(i); }
-        else if (e.dataTransfer.types.includes('Files') && !fileOver) setFileOver(true);
-      }}
-      onDragLeave={(e) => {
-        if (useApp.getState().songDragOver === i) setSongDragOver(null);
-        if (fileOver && !e.currentTarget.contains(e.relatedTarget as Node)) setFileOver(false);
-      }}
-      onDrop={(e) => {
-        setFileOver(false);
-        // only a set-list row being dragged reorders: a file from the desktop carries no song/idx, and Number('') is 0 —
-        // it used to move the first song onto this row (SET LIST below takes the files)
-        if (!e.dataTransfer.types.includes('song/idx')) return;
-        const from = Number(e.dataTransfer.getData('song/idx')); if (Number.isNaN(from)) return; e.preventDefault(); reorderSong(from, i);
-      }}>
+    <div className={`song${active ? ' active' : ''}${line}${missing ? ' missing' : ''}${fileOver ? ' filedrop' : ''}`} draggable data-song-id={sg.id}
+      onDragStart={(e) => startRowDrag(e, i)}
+      onDragOver={(e) => { if (e.dataTransfer.types.includes('Files') && !fileOver) setFileOver(true); }}
+      onDragLeave={(e) => { if (fileOver && !staysIn(e)) setFileOver(false); }}
+      onDrop={() => setFileOver(false)}>
       <div className="row" data-help={standby ? `${sg.name}: ${standbySongHelp(liveHost)}` : missing ? `The audio file of ${sg.name} was not found. Click to ${menuOpen ? 'close' : 'open'} its actions — Relink audio… points it at the file again.` : undefined}
         aria-disabled={standby ? true : undefined} data-help-disabled={standby ? standbySongHelp(liveHost) : undefined}
         onClick={() => (missing ? setSongMenu(menuOpen ? -1 : i) : loadSong(i))}>
@@ -362,7 +349,7 @@ export function Drawer() {
   return (
     <>
       <div className="drawer-scrim" onClick={toggleDrawer} />
-      <div className={`drawer${dropping ? ' dropping' : ''}`} onDragOver={onDragOver} onDragLeave={() => setDropping(false)} onDrop={onDrop}>
+      <div className={`drawer${dropping ? ' dropping' : ''}`} onDragEnter={onDragOver} onDragOver={onDragOver} onDragLeave={(e) => { if (!staysIn(e)) setDropping(false); }} onDrop={onDrop}>
         {/* BACKUP [0.43.0]: read-only on a STANDBY, as a panel body is — closing it still works */}
         <StandbyGuard panelKey="settracker">
         <div className="hd">
@@ -383,7 +370,7 @@ export function Drawer() {
         )}
         {!imp.running && imp.failed.length > 0 && <div className="imp done">{imp.failed.length} import{imp.failed.length === 1 ? '' : 's'} failed — see the LOG panel</div>}
         {dropping && <div className="imp drop">drop to add {'\u2014'} every audio file lands in the set list; a REAPER .rpp, marker CSV or .mid, or a Live Set (.als), goes into the song it is dropped on</div>}
-        <div className="list">
+        <div className="list" {...rowDragHandlers}>
           {songs.map((sg, i) => (sg.filler ? <FillerRow key={sg.id} sg={sg} i={i} /> : <SongRow key={sg.id} sg={sg} i={i} />))}
           {isNative() ? (
             <>

@@ -3,6 +3,16 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.64.2
+
+**SET LIST**
+
+- **Dragging holds still.** A file from Explorer held over the set list made the whole list jump up and down, and a
+  song's row dragged to another place flickered with its line and the "not allowed" cursor: every step from one part of
+  a row to the next counted as leaving the list. Now nothing moves but the line, and a quick drop is taken.
+- **A song lands where the line is**: above a row when you hold it over its upper half, under it over its lower half.
+  One place down and the end of the list work now; they did nothing before. A song let go where it was changes nothing.
+
 ## 0.64.1
 
 Your whole show in Notch from one button.

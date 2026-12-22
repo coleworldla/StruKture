@@ -216,7 +216,8 @@ input, select, textarea, button { font-family: inherit; }
 .drawer .imp-bar { height: 4px; background: var(--k-1a1d25); border-radius: 2px; overflow: hidden; margin-top: 6px; }
 .drawer .imp-bar > div { height: 100%; background: var(--k-7dd8ff); transition: width .2s; }
 .drawer .imp.done { color: var(--t-ffc94d); }
-.drawer .imp.drop { color: var(--t-ff4d8f); text-align: center; }
+/* over the drawer's title, not above the list: the row a file is held over stays under the pointer */
+.drawer .imp.drop { position: absolute; top: 0; left: 0; right: 0; z-index: 1; pointer-events: none; color: var(--t-ff4d8f); text-align: center; }
 .drawer .x { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--t-8a90a0); }
 .drawer .x:hover { background: var(--k-262a35); }
 .drawer .list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px; display: flex; flex-direction: column; gap: 7px; scrollbar-width: thin; scrollbar-color: var(--k-2a2e3a) transparent; }
@@ -229,7 +230,9 @@ input, select, textarea, button { font-family: inherit; }
 .song { border-radius: 7px; background: var(--k-121318); border: 1px solid var(--k-1c1f27); overflow: hidden; }
 .song:hover { border-color: var(--k-3a3f4d); }
 .song.active { background: var(--k-171922); border-color: var(--k-ff4d8f); }
-.song.over { border-top: 2px solid var(--k-ff4d8f); }
+/* the line lies in the space between two rows and takes no room of its own: a row that moved under the pointer flickered */
+.song.over { box-shadow: 0 -3px 0 var(--k-ff4d8f); }
+.song.over-end { box-shadow: 0 3px 0 var(--k-ff4d8f); }
 .song.filedrop { box-shadow: inset 0 0 0 2px var(--k-7dd8ff); }
 .song .row { display: flex; align-items: center; gap: 9px; padding: 11px 12px; cursor: pointer; }
 .song .sgrip { color: var(--t-3a3f4d); font-size: 10px; letter-spacing: 2px; cursor: grab; flex: none; }

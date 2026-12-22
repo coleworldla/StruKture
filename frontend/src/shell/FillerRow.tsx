@@ -19,6 +19,7 @@ import { fillerCueAddress } from '@/engine/transportOut';
 import { openFillerGuide } from '@/engine/fillerGuide';
 import { standbySongHelp } from '@/engine/standbyPolicy';
 import { useLiveHost, useStandby } from './StandbyGuard';
+import { startRowDrag, useDropLine } from './songDrag';
 
 /**
  * an input that commits on Enter or when it loses focus; typing never reaches the app's keyboard shortcuts. `help` is its
@@ -124,11 +125,9 @@ function FillerEditor({ sg }: { sg: Song }) {
 export function FillerRow({ sg, i }: { sg: Song; i: number }) {
   const running = useFillers((s) => s.running === sg.id);
   const menuOpen = useApp((s) => s.songMenu === i);
-  const over = useApp((s) => s.songDragOver === i);
+  const line = useDropLine(i);
   const learning = useApp((s) => s.midiLearn);
   const setSongMenu = useApp((s) => s.setSongMenu);
-  const setSongDragOver = useApp((s) => s.setSongDragOver);
-  const reorderSong = useApp((s) => s.reorderSong);
   useMidi((s) => s.rev);
   useRouting((s) => s.rev);
   useKeyframes((s) => s.rev);
@@ -143,14 +142,8 @@ export function FillerRow({ sg, i }: { sg: Song; i: number }) {
   const help = standby ? `${sg.name}: ${standbySongHelp(liveHost)}`
     : `${running ? `${sg.name} is running — its routes and loops send on the live beat; a click does nothing (↩ SONG, in its ⋯ or PERFORM, goes back to the song).` : `Click to start ${sg.name} now (punt): the song stops, its routes and ${spec.bars}-bar loops send on the live beat.`} Right-click to learn a MIDI button for it (shift-right-click unbinds); drag the row to move it in the running order; ⋯ for its loop, DEFAULT, MOODS and TRANSPORT cue.${spec.isDefault ? ' ★ = the DEFAULT filler: DECK SYNC falls back to it.' : ''}`;
   return (
-    <div className={`song filler${running ? ' running' : ''}${over ? ' over' : ''}`} draggable data-song-id={sg.id}
-      onDragStart={(e) => { e.dataTransfer.setData('song/idx', String(i)); e.dataTransfer.effectAllowed = 'move'; }}
-      onDragOver={(e) => { if (e.dataTransfer.types.includes('song/idx')) { e.preventDefault(); setSongDragOver(i); } }}
-      onDragLeave={() => { if (useApp.getState().songDragOver === i) setSongDragOver(null); }}
-      onDrop={(e) => {
-        if (!e.dataTransfer.types.includes('song/idx')) return;
-        const from = Number(e.dataTransfer.getData('song/idx')); if (Number.isNaN(from)) return; e.preventDefault(); reorderSong(from, i);
-      }}>
+    <div className={`song filler${running ? ' running' : ''}${line}`} draggable data-song-id={sg.id}
+      onDragStart={(e) => startRowDrag(e, i)}>
       <div className="row" data-help-title={`FILLER · ${sg.name}`} data-help={help}
         aria-disabled={standby ? true : undefined} data-help-disabled={standby ? standbySongHelp(liveHost) : undefined}
         onClick={() => { if (!running) void startFiller(sg.id, 'ui'); }} onContextMenu={midiCtx(target)}>
