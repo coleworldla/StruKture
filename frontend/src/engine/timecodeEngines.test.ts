@@ -115,6 +115,52 @@ describe('TIMECODE engine slots', () => {
     expect(native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure')).toHaveLength(0);
   });
 
+  it('a setting changed while a configure is on its way goes out right after it, once [0.64.0]', async () => {
+    const configures = () => native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure').map((c) => (c[1] as [{ engines: Payload[]; protocolSettings: { artnet: { host: string } } }])[0]);
+    setEngines(engines({ 0: { on: true, src: 'Generator' } }));
+    await syncNative();
+    native.invoke.mockClear();
+    let land = () => {};
+    native.invoke.mockImplementation((name: string) => (name === 'timecodeConfigure' && configures().length === 1 ? new Promise((r) => { land = () => r({}); }) : Promise.resolve({})));
+    useSettings.getState().update('tcHold', false);
+    const first = syncNative();
+    useSettings.getState().update('anHost', '10.0.0.7');
+    void syncNative();
+    useSettings.getState().update('mtcOut', 'None');
+    void syncNative();
+    expect(configures()).toHaveLength(1);
+    land();
+    await first;
+    expect(configures()).toHaveLength(2);
+    expect(configures()[1].protocolSettings.artnet.host).toBe('10.0.0.7');
+    expect(configures()[1].engines[0].outputs).toEqual({ mtc: false, artnetTimecode: true });
+    await syncNative();
+    expect(configures()).toHaveLength(2);
+  });
+
+  it('a configure the host refuses is tried again once for a change made meanwhile, never in a loop [0.64.0]', async () => {
+    const configures = () => native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure').length;
+    setEngines(engines({ 0: { on: true, src: 'Generator' } }));
+    await syncNative();
+    native.invoke.mockReset();
+    native.invoke.mockRejectedValue(new Error('no answer'));
+    const set = (p: object) => useSettings.setState((s) => ({ set: { ...s.set, ...p } }));   // (no sync of its own)
+    set({ tcHold: false });
+    const first = syncNative();
+    set({ anHost: '10.0.0.7' });
+    await syncNative();
+    await first;
+    await new Promise((r) => setTimeout(r, 20));
+    expect(configures()).toBe(2);
+  });
+
+  it.each([['192.168.1', false], ['', false], ['stage-', false], ['192.168.1.40', true], ['stage-pc', true]])('Art-Net timecode to "%s": sent %s — a host still being typed never reaches the sender [0.64.0]', async (host, sent) => {
+    useSettings.getState().update('anHost', host);
+    setEngines(engines({ 0: { on: true, src: 'Generator' } }));
+    await syncNative();
+    expect(lastPayload()[0].outputs).toEqual({ mtc: true, artnetTimecode: sent });
+  });
+
   it('an input engine past slot 4 can chase (FOLLOW)', () => {
     useTimecode.setState({ engines: engines({ 5: { on: true, src: 'MTC (MIDI device)', follow: true } }) });
     expect(tcChasing()).toBe(true);

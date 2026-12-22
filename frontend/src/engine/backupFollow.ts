@@ -21,6 +21,7 @@ import {
 } from './clock';
 import { E } from './state';
 import { suppressDirty } from './projectStore';
+import { fillerRunning, stopFiller } from './fillers';
 import { useApp } from '@/store/app';
 import { log, logOnce } from '@/log/log';
 import { outputsHeld } from './backupGate';
@@ -93,6 +94,7 @@ function mirrorIo(perf: number): MirrorIo {
     prefetch: (id) => { const i = indexOf(id); if (i >= 0) void loadSongAudio(i).catch(() => false); },
     seek: seekTo, play, pause, setRateLive, setRateV,
     setLoop: (l) => useTransport.setState({ loopOn: l.on, loopA: l.a, loopB: l.b }),
+    ...(fillerRunning() ? { stopFiller: () => { void suppressDirty(() => stopFiller('it stopped on the LIVE computer')); } } : {}),
   };
 }
 

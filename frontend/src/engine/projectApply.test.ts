@@ -19,6 +19,8 @@ import { MemoryFileStore } from '@/persist/fsMemory';
 import { usePrefs } from '@/persist/prefs';
 import { useLibrary } from './libraryStore';
 import { fileId } from './songIdentity';
+import { clearLog, logEntries } from '@/log/log';
+import type { Analysis } from './analysis';
 
 const sha = (n: number) => n.toString(16).padEnd(64, 'c');
 const idOf = (n: number) => `song_${sha(n).slice(0, 12)}`;
@@ -179,6 +181,37 @@ describe('a song applied in place', () => {
     part.song.tempoMap = [{ start: 5, bpm: 120 }];
     expect(() => applySongWork(id, part)).toThrow();
     expect(songDataFor(id).notes).toHaveLength(1);
+  });
+
+  it('a show saved with tempo changes past a song\'s end opens: those are left out, the LOG says so once, the song\'s work stays [0.64.0]', async () => {
+    const file = show();
+    file.strukture.songs[2].tempoMap = [{ start: 0, bpm: 120 }, { start: 50, bpm: 128 }, { start: 400, bpm: 90 }, { start: 500, bpm: 91 }];
+    file.strukture.songs[1].tempoMap = [{ start: 0, bpm: 98 }];
+    (file.strukture.songs[1].audio as { durationSec?: number }).durationSec = 0;      // never decoded: its length is not known
+    clearLog();
+    await loadProject(JSON.parse(JSON.stringify(file)));
+    expect(songDataFor(idOf(3)).tempoMap).toEqual([{ start: 0, bpm: 120 }, { start: 50, bpm: 128 }]);
+    expect(songDataFor(idOf(3)).notes).toHaveLength(1);
+    expect(songDataFor(idOf(2)).tempoMap).toEqual([{ start: 0, bpm: 98 }]);
+    const said = logEntries().filter((e) => e.msg.includes('tempo change'));
+    expect(said.map((e) => [e.level, e.msg])).toEqual([['warn', '"Song 3" · 2 tempo changes past the song\'s end left out — check TEMPO']]);
+    expect(useProject.getState().dirty).toBe(false);
+    // one that is no tempo map at all still refuses the file, before the open show is touched
+    file.strukture.songs[2].tempoMap = [{ start: 0, bpm: 9000 }];
+    await expect(loadProject(JSON.parse(JSON.stringify(file)))).rejects.toThrow(/BPM must be between/);
+    expect(useApp.getState().songs).toHaveLength(3);
+  });
+
+  it('a tempo change past the end of the analysis in memory is left out of its grid, not refused [0.64.0]', async () => {
+    const file = show();
+    await loadProject(JSON.parse(JSON.stringify(file)));
+    const id = idOf(3), d = songDataFor(id);
+    d.analysis = { dur: 80, sr: 48000, bpm: 120, beatDur: 0.5, totalBeats: 160, beats: [0], downbeats: [0], sections: [], events: {}, allEvents: [], bassNotes: [] } as unknown as Analysis;
+    const part = JSON.parse(JSON.stringify(cutPartitions(file).get(songKey(id)))) as SongPart;
+    part.song.tempoMap = [{ start: 0, bpm: 120 }, { start: 90, bpm: 128 }];
+    expect(() => applySongWork(id, part)).not.toThrow();
+    expect(d.tempoMap).toHaveLength(2);
+    expect(d.analysis!.tempoMap).toEqual([{ start: 0, bpm: 120 }]);
   });
 
   it('the set list adds, removes and reorders by the LIVE computer\'s ids and keeps the active song', async () => {

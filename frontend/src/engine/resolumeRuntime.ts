@@ -6,7 +6,7 @@ import { useMoods } from './moods';
 import { applyLoop, now, onReachedEnd, useTransport } from './clock';
 import { useKeyframes } from './keyframes';
 import { parameterForBinding } from './resolumeCatalog';
-import { acceptResolumeSnapshot, armedResolumeSignature, getTimeline, relinkResolumeBindings, reservedResolumeParameter, setResolumeLive, useResolumeTimeline } from './resolumeTimeline';
+import { acceptResolumeSnapshot, armedResolumeSignature, getTimeline, readChangedComposition, relinkResolumeBindings, reservedResolumeParameter, resolumeCompositionGeneration, setResolumeLive, useResolumeTimeline } from './resolumeTimeline';
 import { isBlackout, onPanic } from './perform';
 import { registerTransportOwner } from './transportOut';
 import { isStandbyNow } from './backupGate';
@@ -188,9 +188,12 @@ export function startResolumeRuntime(): () => void {
       try {
         let snapshot = await invoke<ResolumeNativeSnapshot>('resolumeTimelineSnapshot', [false]);
         // another generation (a new connection or composition), or Arena's parameters changed under LIVE: read the catalog again
-        const shown = useResolumeTimeline.getState().status;
-        if (!stopped && (snapshot.generation !== shown?.generation || (snapshot.catalogRevision ?? 0) !== (shown?.catalogRevision ?? 0))) snapshot = await invoke<ResolumeNativeSnapshot>('resolumeTimelineSnapshot', []);
-        if (!stopped) acceptResolumeSnapshot(snapshot);
+        const shown = useResolumeTimeline.getState().status, read = resolumeCompositionGeneration();
+        if (!stopped && (snapshot.generation !== read || (snapshot.catalogRevision ?? 0) !== (shown?.catalogRevision ?? 0))) snapshot = await invoke<ResolumeNativeSnapshot>('resolumeTimelineSnapshot', []);
+        if (!stopped) {
+          acceptResolumeSnapshot(snapshot);
+          if (resolumeCompositionGeneration() !== read) void readChangedComposition();
+        }
       }
       catch (e) { if (!stopped) { await setResolumeLive(false); useResolumeTimeline.setState({ error: (e as Error).message, live: false }); log('warn', 'resolume', (e as Error).message); } }
       finally { polling = false; }

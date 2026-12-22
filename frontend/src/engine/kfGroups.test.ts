@@ -260,6 +260,14 @@ describe('LOCK — a group\'s lanes take no edit', () => {
     expect(setLanesGroup(['b'], 'g2')).toBe(1);
   });
 
+  it('SELECT takes a group with a 200,000-key lane [0.64.0]', () => {
+    startSong();
+    E.kfGroups = [kg('g1', 'BIG')]; songDataFor(E.songId!).kfGroups = E.kfGroups;
+    E.kfTracks[0].group = 'g1';
+    E.kfTracks[0].keys = Array.from({ length: 200_000 }, (_, k) => [k / 1000, 0.5] as KfTrack['keys'][number]);
+    expect(selectGroupKeys('g1')).toBe(200_000);
+  });
+
   it('SELECT on a LOCKED group selects nothing; on another, every key of its lanes (sub-groups opened)', () => {
     locked();
     expect(selectGroupKeys('g2')).toBe(0);

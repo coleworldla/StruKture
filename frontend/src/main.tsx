@@ -65,7 +65,8 @@ registerMock('saveTextFile', ([name, text]) => {
 registerMock('oscOpenReceiver', ([port]) => ({ ok: true, port: Number(port) }));
 registerMock('oscCloseReceiver', () => ({ ok: true }));
 
-createRoot(document.getElementById('root')!).render(
+// (an error a Guard caught is in the LOG already: shell/Guard.tsx)
+createRoot(document.getElementById('root')!, { onCaughtError: () => {} }).render(
   <StrictMode>
     <App />
   </StrictMode>,

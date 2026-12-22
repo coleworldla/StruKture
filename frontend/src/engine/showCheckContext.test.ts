@@ -184,6 +184,15 @@ describe('readShowContext', () => {
     expect(E.songId).toBe(useApp.getState().songs[0].id);
   });
 
+  it('disguise LIVE counts as on while it waits for a song that can run it: a Designer that is gone is still named [0.64.0]', async () => {
+    fakeHost();                                                 // (the desktop app reads the bridges)
+    const { useDisguise } = await import('./disguiseStore');
+    try {
+      useDisguise.setState({ connected: false, live: false, liveWaiting: 'Interlude is a FILLER', rev: 1 });
+      expect((await readShowContext(opts)).integrations.disguise).toMatchObject({ connected: false, live: true, liveForMs: 0 });
+    } finally { useDisguise.setState({ liveWaiting: '', rev: 0 }); }
+  });
+
   it('the music output\'s error is the current choice\'s: one left from an earlier device does not count once it is the system default', async () => {
     // a saved USB interface that was unplugged at open (or a host with no output picking): the apply failed, nothing moved
     useAudioOutput.setState({ sink: '', error: 'Requested device not found' });

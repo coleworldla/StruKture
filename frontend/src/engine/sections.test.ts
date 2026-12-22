@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { clearSections, deleteSection, mergeWithNext, moveBoundary, moveSection, normalizeSections, parseTime, refreshSections, renameSection, resetSections, setSections, splitSectionAt, useSections } from './sections';
 import { useProject } from './projectStore';
-import { redo, redoDepth, undo, undoDepth } from './notes';
+import { pushUndo, redo, redoDepth, undo, undoDepth } from './notes';
 import { E, setActiveSong, songDataFor } from './state';
 import { useApp } from '@/store/app';
 import type { Analysis } from './analysis';
@@ -150,6 +150,22 @@ describe('sections editor', () => {
     expect(songDataFor(E.songId!).sectionsEdited).toBe(false);
     expect(E.A!.sections.length).toBeGreaterThan(0);
     expect(E.A!.sections[E.A!.sections.length - 1].end).toBe(20);
+  });
+
+  it('an undo and a redo give back whether the sections were edited by hand, not only the sections [0.64.0]', () => {
+    const edited = () => songDataFor(E.songId!).sectionsEdited;
+    pushUndo({ label: 'key' });                                 // an edit that leaves the sections alone
+    expect(undo()).toBe(true);
+    expect(edited()).toBeFalsy();                               // found by the analysis: re-derived with the next one
+    moveBoundary(1, 10);
+    expect(edited()).toBe(true);
+    pushUndo({ label: 'key' });
+    expect(undo()).toBe(true);
+    expect(edited()).toBe(true);
+    expect(undo()).toBe(true);
+    expect(edited()).toBeFalsy();
+    expect(redo()).toBe(true);
+    expect(edited()).toBe(true);
   });
 
   it('clear leaves one section over the whole song (undoable) and refresh only re-renders', () => {

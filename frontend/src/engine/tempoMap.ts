@@ -373,6 +373,13 @@ export function applyTempoMap(A: Analysis, ranges: TempoRange[]): void {
   }
 }
 
+/** An analysis without a tempo map: its own detected grid back, as it was before applyTempoMap. */
+export function clearTempoMap(A: Analysis): void {
+  if (!A.tempoMap) return;
+  delete A.tempoMap;
+  if (A.baseGrid) { A.beats = [...A.baseGrid.beats]; A.downbeats = [...A.baseGrid.downbeats]; A.totalBeats = A.baseGrid.totalBeats; }
+}
+
 /** Local autocorrelation with fractional lags, avoiding the old integer-lag BPM steps.
  * This is a suggestion, not a confidence-calibrated beat tracker. Silent spans return null.
  */

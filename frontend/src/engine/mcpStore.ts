@@ -22,8 +22,8 @@ export interface McpState {
   envConfigured: boolean; envDev: boolean;
   /** the gateway's connections (one per model client that keeps its connection) [0.41.0] */
   clientList: McpClient[];
-  /** tool names published by engine/mcp once it has loaded */
-  toolNames: string[]; devToolNames: string[];
+  /** published by engine/mcp once it has loaded: the tools a model is offered now (none a switch keeps back [0.64.0]), and the developer ones */
+  toolNames: () => string[]; devToolNames: string[];
   recent: McpRecent[];
   rev: number;
 }
@@ -31,7 +31,7 @@ export interface McpState {
 export const useMcp = create<McpState>(() => ({
   running: false, port: 47410, token: '', clients: 0, requests: 0, error: '', scriptPath: '', pythonPath: '', discoveryPath: '',
   discoveryWritten: [], discoveryPaths: [], discoveryError: '', envConfigured: false, envDev: false, clientList: [],
-  toolNames: [], devToolNames: [], recent: [], rev: 0,
+  toolNames: () => [], devToolNames: [], recent: [], rev: 0,
 }));
 
 export const bumpMcp = (): void => useMcp.setState((s) => ({ rev: s.rev + 1 }));

@@ -963,17 +963,40 @@ function transportGuarded(action: TransportGuardAction): boolean {
 
 /**
  * CUE CALLER [0.45.0]: each stretch the playhead runs without a jump is a run — it begins at every play, so at every seek
- * and loop wrap while playing too (both pause and play again) — numbered, with the song second it began at.
+ * and loop wrap while playing too (both pause and play again) — numbered, with the song second it began at. TEMPO starts
+ * none, though it restarts the source: a slider on the move does that faster than the cues are looked at [0.64.0].
  */
 let runId = 0;
 let runStart = 0;
-export function playRun(): { id: number; start: number } { return { id: runId, start: runStart }; }
+/** The last run that ended [0.64.0]: the second it played up to, and why — the song's end, a loop's OUT, else what stopped or moved it. */
+export interface RunEnd { id: number; at: number; why: 'end' | 'loop' | TcJumpWhy }
+export interface PlayRun { id: number; start: number; ended?: RunEnd }
+let runEnded: RunEnd | undefined;
+/** applyLoop's OUT while it wraps: the run plays up to it, not to the frame that saw it */
+let wrappingAt: number | null = null;
+export function playRun(): PlayRun { return { id: runId, start: runStart, ended: runEnded }; }
+
+/** a follower's correction up to this plays on (BEAT GATES' NUDGE_MAX_SEC); a longer one is a jump of the DJ's or the clock's */
+export const RUN_NUDGE_SEC = 0.5;
+/**
+ * The run goes on from run `since` as if it had not ended [0.64.0]: from the same place (a stem, PLAY after a
+ * pause), or DECK SYNC, TC FOLLOW or a STANDBY's follower set it right by a little — what lies between was not jumped over.
+ */
+export function runsOn(run: PlayRun, since: number): boolean {
+  const e = run.ended;
+  if (!e || e.id !== since || run.id !== since + 1) return false;
+  const moved = Math.abs(run.start - e.at);
+  return moved <= 0.005 || ((e.why === 'deck' || e.why === 'chase' || e.why === 'mirror') && moved <= RUN_NUDGE_SEC);
+}
 
 function playNow(): void {
   if (useTransport.getState().playing) return;
-  if (clock.offset >= duration() - 0.05) clock.offset = 0;
-  runId++;
-  runStart = clock.offset;
+  // (TEMPO moved: the same run goes on, in the song's last moment too)
+  if (!rateRestart) {
+    if (clock.offset >= duration() - 0.05) clock.offset = 0;
+    runId++;
+    runStart = clock.offset;
+  }
   if (buffer) {
     const ctx = audioContext();
     void ctx.resume();
@@ -984,9 +1007,10 @@ function playNow(): void {
     routeOutput(out, ctx, outMode, src.buffer.numberOfChannels).connect(musicExit(ctx));
     const thisSrc = src;
     src.onended = () => {
-      if (src !== thisSrc) return;
+      if (src !== thisSrc || loopTakesEnd()) return;
       if (useTransport.getState().playing && now() >= duration() - 0.1) {
         clock.offset = duration();
+        runEnded = { id: runId, at: clock.offset, why: 'end' };
         useTransport.setState({ playing: false });
         // the timecode branch ends with the song (generated LTC would run on with no source to end it)
         stopTcBranch();
@@ -1023,6 +1047,7 @@ function pauseNow(): void {
   // (the segment that stops here: what it rendered is still heard for one output latency — heardStampAt)
   if (buffer && ac) cutSeg(ac);
   else { pastSegs = []; clock.offset = now(); }
+  if (!rateRestart) runEnded = { id: runId, at: wrappingAt ?? clock.offset, why: wrappingAt != null ? 'loop' : currentJumpCause() };
   stopSource();
   useTransport.setState({ playing: false });
   if (!rateRestart && currentJumpCause() !== 'mirror') log('info', 'transport', `stop @ ${fmt(clock.offset)}`);
@@ -1054,8 +1079,9 @@ function seekNow(t: number): void {
 
 /** Called by the tick loop when playback runs past the end. */
 export function onReachedEnd(): void {
-  if (!useTransport.getState().playing) return;
+  if (!useTransport.getState().playing || loopTakesEnd()) return;
   clock.offset = duration();
+  runEnded = { id: runId, at: clock.offset, why: 'end' };
   stopSource();
   useTransport.setState({ playing: false });
   refreshTcHold();
@@ -1167,7 +1193,20 @@ export function applyLoop(): void {
   const s = useTransport.getState();
   if (!s.playing || !s.loopOn || s.loopA == null || s.loopB == null || s.loopB <= s.loopA) return;
   // (a STANDBY wraps at the copied loop's B itself: its journal says 'loop' as the LIVE computer's does)
-  if (now() >= s.loopB) seekNow(s.loopA);
+  if (now() < s.loopB) return;
+  wrappingAt = s.loopB;
+  try { seekNow(s.loopA); } finally { wrappingAt = null; }
+}
+
+/**
+ * The song's end belongs to a loop whose OUT is not past it [0.64.0]: an OUT at the end, or closer to it than a frame, is
+ * first seen there, and the song stopped instead of looping. True = it wraps, now or in the frame that reaches its OUT.
+ */
+function loopTakesEnd(): boolean {
+  const s = useTransport.getState();
+  if (!s.playing || !s.loopOn || s.loopA == null || s.loopB == null || s.loopB <= s.loopA || s.loopB > duration()) return false;
+  applyLoop();
+  return true;
 }
 
 // ---------- scrub (press-drag on any canvas) ----------

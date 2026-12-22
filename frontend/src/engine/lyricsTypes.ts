@@ -69,7 +69,8 @@ export function lyricsVoiceTiming(l: Lyrics): 'timed' | 'edited' | 'untimed' {
   return 'timed';
 }
 
-const sameLines = (a: Lyrics, b: Lyrics): boolean => JSON.stringify(a.lines) === JSON.stringify(b.lines) && (a.pasted ?? '') === (b.pasted ?? '');
+/** The same words at the same times (and the same pasted text). */
+export const sameLines = (a: Lyrics, b: Lyrics): boolean => JSON.stringify(a.lines) === JSON.stringify(b.lines) && (a.pasted ?? '') === (b.pasted ?? '');
 
 /**
  * [0.48.2] Which copy of a song's lyrics a show opens with: a show file carries its own, and until 0.48.2 it always won —

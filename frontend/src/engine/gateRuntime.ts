@@ -17,7 +17,7 @@
  * (resendStandingOverrides).
  */
 import { routeSourceMuted } from './routing';
-import { collectDmx, compiledGateOf, destFor, frameIndex, mappings, midiCcOut, noteRouteSend, onRoutesChanged, oscMonitor, parseDmxAddr, parseMidiAddr, routeActive, routeArg, routeArgType, routeArgValue, routeGateSig, routeKindChoice, routeLive, routeOutputValue, routeSourceMissing, routeVal, routeValues, routingStreaming, sendRoutePackets, type Mapping, type OscPacket } from './routing';
+import { collectDmx, compiledGateOf, destFor, frameIndex, mappings, midiCcOut, noteRouteSend, onRoutesChanged, oscMonitor, parseDmxAddr, parseMidiAddr, routeActive, routeArg, routeArgType, routeArgValue, routeGateSig, routeKindChoice, routeLive, routeOutputValue, routeSourceMissing, routeVal, routeValues, routingStreaming, sendRoutePackets, sendRoutesOnce, type Mapping, type OscPacket } from './routing';
 import { advanceGates, closeGates, startGateEdges, type GateReader, type GateRouteInput } from './gateEdges';
 import { deckSourceValOn } from './deckWave';
 import { deckEssValOn } from './deckEssentia';
@@ -110,12 +110,20 @@ let started = false;
 /** OVERRIDE changes waiting for this frame's send: one send per route per frame */
 const pendingOverrideSends = new Set<string>();
 
+/** BLACKOUT sent the zeros the rig holds itself, with nothing streaming: its release gives the values back [0.64.0] */
+let idleZeros = false;
+/** PANIC sent the zeros the rig holds: only a source that streams again brings values back, never a BLACKOUT released */
+let panicZeros = false;
+
+const streamingNow = () => routingStreaming(useTransport.getState().playing);
+
 /** tick.ts, every frame, after applyLoop and before the meters: sec = the post-loop playhead. A no-op until started (X11). */
 export function gateFrame(sec: number, nowMs: number): void {
   if (!started) return;
   sendGateEdges(advanceGates(gatedRoutes(), gateReader, nowMs, sec), nowMs);
   if (pendingOverrideSends.size) flushOverrideSends(nowMs);
   if (routeOverrides.size) reconcileOverrides();
+  if (panicZeros && !isBlackout() && streamingNow()) panicZeros = false;
 }
 
 function wireText(w: GateWire): string {
@@ -130,7 +138,7 @@ function wireText(w: GateWire): string {
 /** the DMX routes' frame now: N7 — a forced frame while ROUTING does not stream, else one best-effort frame (never retried) */
 function sendDmxNow(nowMs: number): void {
   const set = useSettings.getState().set;
-  sendDmxFrames(collectDmx(now(), isBlackout()), nowMs, artnetTarget(set), !routingStreaming(useTransport.getState().playing));
+  sendDmxFrames(collectDmx(now(), isBlackout()), nowMs, artnetTarget(set), !streamingNow());
 }
 
 /** the TIME destinations among `names`: an edge to one is a bundle with its stamp, as a send tick is */
@@ -402,21 +410,32 @@ export function startGateEngine(): () => void {
   offs.push(startGateEdges((edges) => sendGateEdges(edges)));
   offs.push(usePerform.subscribe((s, p) => {
     if (s.blackout === p.blackout) return;
-    const overridden = [...routeOverrides].map(([id, e]) => ({ m: mappings().find((x) => x.id === id), e })).filter((o): o is { m: Mapping; e: typeof o.e } => !!o.m && o.m.on && routeActive(o.m));
+    const idle = !streamingNow();
+    // nothing streams: the zeros, and later the values, are one send of every route here — the OVERRIDEs in it, but a NOTE's
+    const once = idle && (s.blackout || idleZeros);
+    const overridden = [...routeOverrides].map(([id, e]) => ({ m: mappings().find((x) => x.id === id), e }))
+      .filter((o): o is { m: Mapping; e: typeof o.e } => !!o.m && o.m.on && routeActive(o.m) && (!once || (o.m.kind === 'MIDI' && isMidiNoteAddr(o.m.addr))));
     if (s.blackout) {
       const before = soundingNotes().length;
       sendGateEdges(closeGates(() => true, 'blackout'));
       for (const o of overridden) sendRouteNow(o.m, 0, 'ovr');
+      if (once) sendRoutesOnce();
+      idleZeros = once && !panicZeros && !outputsHeld('osc');
       const n = before - soundingNotes().length;
       // a STANDBY's BLACKOUT is the LIVE computer's, said in its LOG: its own notes were held, nothing went off on a wire
       if (n > 0 && !outputsHeld('osc')) log('info', 'routing', `BLACKOUT · note-off for ${plural(n, 'sounding MIDI note')} — gates open again from their next beat once it is released`);
     } else {
       // the OVERRIDEs come back; the gates need nothing — they kept counting and open at their next edge
       for (const o of overridden) o.e.wire = sendRouteNow(o.m, o.e.value, 'ovr') ?? o.e.wire;
+      if (once) sendRoutesOnce();
+      idleZeros = false;
     }
   }));
-  // (runs before routing's sendZeros: PANIC's own zeros and its CC 123 follow, and no frame can come after them)
+  // (runs before routing's sendZeros: PANIC's own zeros and its CC 123 follow; a frame that still streams after them sends
+  // BLACKOUT's zeros, perform.ts)
   offs.push(onPanic(() => {
+    idleZeros = false;
+    panicZeros = true;
     closeGates(() => true, 'panic', { silent: true });
     const n = allNotesOff({ cc123: true });
     releaseAllOverrides('PANIC', true);
@@ -443,6 +462,7 @@ export function startGateEngine(): () => void {
   }
   stopEngine = () => {
     for (const off of offs) { try { off(); } catch { /* the rest still go */ } }
+    idleZeros = panicZeros = false;
     started = false;
     stopEngine = null;
   };

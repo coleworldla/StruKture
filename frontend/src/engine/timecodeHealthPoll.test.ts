@@ -83,6 +83,22 @@ describe('the timecode poll\'s stamps [0.40.0]', () => {
     } finally { useSettings.getState().replace(defaultSettings()); }
   });
 
+  it('an Art-Net host that is not whole reads as that output\'s error — the engine is not asked to send there [0.64.0]', async () => {
+    const seen = async (host_: string, anTcOut = true) => {
+      useSettings.setState((s) => ({ set: { ...s.set, anTcOut, anHost: host_ } }));
+      useTimecode.setState({ out: null });
+      host({ engines: [{ id: 'eng_1', inputLocked: false, sourceState: 'running', timecode: '', currentSec: 1, generatorRunning: false, outputStats: { mtc: { enabled: true, state: 'online' }, artnetTimecode: { enabled: false } } }] });
+      const stop = startTimecodePolling();
+      try { await vi.waitFor(() => expect(useTimecode.getState().out).not.toBeNull()); } finally { stop(); }
+      return useTimecode.getState().out!.artnet;
+    };
+    try {
+      expect(await seen('192.168.1')).toEqual({ state: 'error', sentCount: 0, lastError: 'IP address incomplete — four numbers 0–255, like 192.168.1.50', lastSentAgeMs: null });
+      expect(await seen('192.168.1.40')).toBeNull();
+      expect(await seen('192.168.1', false)).toBeNull();
+    } finally { useSettings.getState().replace(defaultSettings()); }
+  });
+
   it('no Generator sends: no sample', async () => {
     useTimecode.setState({ engines: DEFAULT_ENGINES().map((e, i) => (i === 0 ? { ...e, on: false } : e)) });
     host({ engines: [] });

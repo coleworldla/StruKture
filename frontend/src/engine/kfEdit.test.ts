@@ -437,6 +437,15 @@ describe('QUANTIZE', () => {
     tr.keys.forEach((k, i) => expect(k).toBe(refs[i]));
   });
 
+  it('a 200,000-key lane: its array refilled by a loop, never a spread of every key [0.64.0]', () => {
+    const tr = lane('a', 'A', Array.from({ length: 200_000 }, (_, i) => [i + 0.1, (i % 10) / 10] as KfPoint));
+    const { keys } = tr;
+    expect(quantizeKeys([tr], [...tr.keys], halfBeat)).toEqual({ moved: 200_000, merged: 0 });
+    expect(tr.keys).toBe(keys);
+    expect(tr.keys).toHaveLength(200_000);
+    expect(tr.keys[199_999][0]).toBe(199_999);
+  });
+
   it('a cut moves whole when only one of its keys is selected', () => {
     const tr = lane('a', 'A', [[0, 0], [3.2, 0.1], [3.2 + CUT_UNIT_BEATS / 2, 0.9], [8, 0.5]]);
     quantizeKeys([tr], [tr.keys[2]], halfBeat);

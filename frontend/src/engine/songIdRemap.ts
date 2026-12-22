@@ -93,6 +93,6 @@ function renameSessionState(ids: ReadonlyMap<string, string>): void {
   }
   const tempo = useTempo.getState().songId;
   if (id(tempo) !== tempo) useTempo.setState({ songId: id(tempo) });
-  const source = useSongTransfer.getState().sourceId;
-  if (id(source) !== source) useSongTransfer.setState((s) => ({ sourceId: id(source), rev: s.rev + 1 }));
+  const { sourceId, targetId } = useSongTransfer.getState();
+  if (id(sourceId) !== sourceId || id(targetId) !== targetId) useSongTransfer.setState((s) => ({ sourceId: id(sourceId), targetId: id(targetId), rev: s.rev + 1 }));
 }

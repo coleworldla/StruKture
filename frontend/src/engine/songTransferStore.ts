@@ -27,6 +27,8 @@ export interface TransferUiState {
   open: boolean;
   /** the song the work comes from */
   sourceId: string | null;
+  /** the song it was lined up for: the work goes into that one, never into another made active since [0.64.0] */
+  targetId: string | null;
   busy: '' | 'audio' | 'measuring' | 'applying';
   error: string;
   alignment: Alignment | null;
@@ -41,7 +43,7 @@ export interface TransferUiState {
   rev: number;
 }
 
-const INITIAL: TransferUiState = { open: false, sourceId: null, busy: '', error: '', alignment: null, manual: null, lanes: [], takeTempoMap: true, takeCues: false, plan: null, done: null, rev: 0 };
+const INITIAL: TransferUiState = { open: false, sourceId: null, targetId: null, busy: '', error: '', alignment: null, manual: null, lanes: [], takeTempoMap: true, takeCues: false, plan: null, done: null, rev: 0 };
 
 export const useSongTransfer = create<TransferUiState>(() => ({ ...INITIAL }));
 const set = (patch: Partial<TransferUiState>) => useSongTransfer.setState((s) => ({ ...patch, rev: s.rev + 1 }));
@@ -137,27 +139,50 @@ export function chooseSource(id: string): Promise<void> {
   return align();
 }
 
-/** Measure again — after a manual offset, or when the audio has since been decoded. */
+/** the newest measurement asked for: an older one that ends after it says nothing */
+let measuring = 0;
+
+/** Measure again — after a manual offset, or when the audio has since been decoded, or for another open song. */
 export async function align(): Promise<void> {
   const s = useSongTransfer.getState();
   const id = s.sourceId;
-  if (!id || !E.songId) return;
+  const into = E.songId;
+  if (!id || !into) return;
+  const turn = ++measuring;
+  set({ targetId: into });
   const songs = useApp.getState().songs;
   const i = songs.findIndex((x) => x.id === id);
   try {
     if (!songDataFor(id).buffer && i >= 0) { set({ busy: 'audio' }); await loadSongAudio(i); }
+    if (turn !== measuring) return;
     set({ busy: 'measuring', error: '' });
     const source = audioOf(id);
-    const target = audioOf(E.songId);
+    const target = audioOf(into);
     if (!source.curve || !target.curve) throw new Error('Both songs have to be analysed before they can be lined up.');
     const request: AlignRequest = { type: 'align', source, target, ...(s.manual !== null ? { guess: s.manual } : {}) };
     const alignment = await measure(request);
+    if (turn !== measuring) return;
     set({ alignment, busy: '' });
     replan();
-    log('info', 'keyframes', `transfer · ${songs.find((x) => x.id === id)?.name ?? id} → ${songs[useApp.getState().activeSong]?.name ?? ''} · ${alignment.note}`);
+    log('info', 'keyframes', `transfer · ${songs.find((x) => x.id === id)?.name ?? id} → ${songs.find((x) => x.id === into)?.name ?? ''} · ${alignment.note}`);
   } catch (e) {
+    if (turn !== measuring) return;
     set({ busy: '', error: (e as Error).message, alignment: null, plan: null });
   }
+}
+
+/**
+ * Another song became the active one while the dialog is open (TC FOLLOW, DECK SYNC, a click): the plan was made for the
+ * one before, so it is measured again for this one. True when it was so.
+ */
+export function followActiveSong(): boolean {
+  const s = useSongTransfer.getState();
+  if (!s.open || !s.targetId || !E.songId || s.targetId === E.songId || s.busy === 'applying') return false;
+  measuring++;
+  // (the song the work came from is the open one now: another has to be picked)
+  if (s.sourceId === E.songId) set({ sourceId: null, targetId: null, alignment: null, plan: null, manual: null, lanes: [], busy: '', error: '', done: null });
+  else { set({ alignment: null, plan: null, manual: null, busy: '', error: '', done: null }); void align(); }
+  return true;
 }
 
 /** An offset the user typed: it replaces the coarse pass, and the windows still check it. */
@@ -180,7 +205,7 @@ export function setTransferOption(patch: Partial<Pick<TransferUiState, 'takeTemp
 function replan(): void {
   const s = useSongTransfer.getState();
   const source = s.sourceId ? sideOf(s.sourceId) : null;
-  const target = E.songId ? sideOf(E.songId) : null;
+  const target = s.targetId && s.targetId === E.songId ? sideOf(s.targetId) : null;
   if (!source || !target || !s.alignment) { set({ plan: null }); return; }
   try {
     set({ plan: planTransfer(source, target, { offset: s.alignment.offset, trackIds: s.lanes, takeTempoMap: s.takeTempoMap, takeCues: s.takeCues, newId: newParamId }), error: '' });
@@ -194,6 +219,9 @@ function replan(): void {
  * song already had keep their own times), then the lanes, the parameters and the cues.
  */
 export function applyTransfer(): void {
+  if (followActiveSong()) { log('warn', 'keyframes', 'transfer · nothing written — another song is open now; it is lined up again for that one'); return; }
+  // both songs as they are now: lanes edited since it was planned go as they are, none is lost
+  replan();
   const s = useSongTransfer.getState();
   const plan = s.plan;
   const sourceName = s.sourceId ? useApp.getState().songs.find((x) => x.id === s.sourceId)?.name ?? '' : '';

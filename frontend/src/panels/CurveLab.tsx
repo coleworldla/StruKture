@@ -14,6 +14,7 @@ import { fmt } from '@/time/smpte';
 import { log } from '@/log/log';
 import { midiBind, midiCtx, midiFg, midiLearn as learnTarget, useMidi } from '@/engine/midi';
 import type { CurvePayload } from '@/engine/curveTypes';
+import { BEH_HELP, MODE_HELP } from '@/engine/curveLabText';
 import { beginCurveDrag } from '@/shell/curveDrag';
 
 const clone = <T,>(o: T): T => JSON.parse(JSON.stringify(o)) as T;
@@ -40,26 +41,8 @@ const srcHelp = (name: string, kind: string): string => `${SRC_HELP[name] ?? `Th
   : kind === 'lyrics' ? 'Select it to give it a BEHAVIOR and easing.'
   : 'Select it to shape it: the preview shows its RAW analysis against the OUTPUT its BEHAVIOR, easing and BLEND LAYER make.'}`;
 
-/** Hover help for each BEHAVIOR: the curve engine/curves.ts processed() makes from it. */
 /** Why BEHAVIOR and BLEND LAYER cannot be changed while SIGNAL NOTE is the source. */
 const NOTE_MODE_REASON = 'A signal note keeps its own curve — BEHAVIOR and BLEND LAYER shape analysis lanes. Pick a lane on the left to use them.';
-
-const BEH_HELP: Record<string, string> = {
-  'Envelope Follow': 'Follows the lane\'s analysis curve frame by frame, through the easing. On KICK, SNARE or HAT each hit plays the EVENT SHAPE at its strength, for as long as the hit lasts.',
-  'Beat Pulse': 'Fires the EVENT SHAPE on every beat of the grid, lasting 90% of a beat at the tempo there. Each pulse is as tall as the lane\'s level on that beat (0.9 on a lane with no curve).',
-  'Transient Pulse': 'Fires the EVENT SHAPE on every detected hit, as tall as the hit is strong, for the hit\'s length (at least 0.25 s). KICK, SNARE and HAT use their own hits; other lanes use all of them.',
-  'Section Ramp': 'Ramps from 0 to 1 across each section, through the easing, and drops back to 0 where the next section starts.',
-  'Marker Ramp': 'Ramps from 0 to 1 across every bar — downbeat to downbeat — through the easing, dropping back to 0 on each downbeat.',
-  'Step Sequence': 'Holds one level per half-beat: the lane\'s average over that half-beat (onset strength on a lane with no curve), through the easing. GENERATOR › BEHAVIOR writes it as stepped keys.',
-  'Manual Envelope': 'Ignores the audio: the envelope drawn in the shape editor is stretched across the whole song. The editor switches to MANUAL ENVELOPE so you can draw it.',
-};
-
-/** Hover help for each BLEND LAYER mode (engine/curves.ts processed()). */
-const MODE_HELP: Record<'ADD' | 'MULT' | 'MAX', string> = {
-  ADD: 'Adds the BLEND LAYER lane, scaled by the amount, onto this lane\'s output — capped at 1.',
-  MULT: 'Multiplies the output by the BLEND LAYER lane — at 100% it comes through only where both are up; a lower amount lets more of the output through.',
-  MAX: 'Takes the higher of the output and the BLEND LAYER lane, scaled by the amount, at every moment.',
-};
 
 function pathFor(fn: (t: number) => number): string {
   const pts: string[] = [];

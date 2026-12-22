@@ -12,6 +12,7 @@ import { fakeComp, fakeFloat, installTdHost, type FakeTd } from '@/test/tdHost';
 import type { Analysis } from './analysis';
 import { allSongData, E, setActiveSong, songDataFor, type KfTrack } from './state';
 import { undo, undoDepth } from './notes';
+import { useProject } from './projectStore';
 import { TD_PROTOCOL, type TdPar, type TdScenePayload } from './tdProtocol';
 import { base64Float32, TD_TARGET, tdSceneReference } from './tdBake';
 import { captureSnapshot } from './lightactExport';
@@ -130,6 +131,85 @@ describe('TOUCHDESIGNER BRIDGE store — CONNECT', () => {
     useTouchDesigner.setState({ busy: null });
     await vi.advanceTimersByTimeAsync(3000);
     expect(useTouchDesigner.getState().connected).toBe(false);
+  });
+
+  // [0.64.0] an answer (or a failure) that was on its way when the connection ended says nothing about the next one
+  it('DISCONNECT with a status poll on its way stays disconnected, whether that poll answers or fails, and writes nothing', async () => {
+    vi.useFakeTimers();
+    for (const late of ['answers', 'fails'] as const) {
+      host.up();
+      useProject.setState({ dirty: false, started: true, loading: false });
+      await connectTd();
+      let release: () => void = () => undefined;
+      host.intercept('status', () => new Promise<void>((r) => { release = r; }));
+      await vi.advanceTimersByTimeAsync(600);
+      disconnectTd();
+      const sent = host.requests.length;
+      if (late === 'fails') host.down();
+      host.intercept('status', null);
+      release();
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(useTouchDesigner.getState()).toMatchObject({ connected: false, autoConnect: false, error: '' });
+      expect(host.requests.length).toBe(sent);
+      expect(tdLog().filter((m) => /answers again|stopped answering/.test(m))).toEqual([]);
+    }
+    useProject.setState({ started: false });
+  });
+
+  it('DISCONNECT while CONNECT waits for its answer calls that CONNECT off: no connection, no AUTO CONNECT, no poll', async () => {
+    vi.useFakeTimers();
+    let release: () => void = () => undefined;
+    host.intercept('status', () => new Promise<void>((r) => { release = r; }));
+    const waiting = connectTd().then(() => 'connected', (e: Error) => e.message);
+    await vi.advanceTimersByTimeAsync(10);
+    disconnectTd();
+    host.intercept('status', null);
+    release();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(await waiting).toMatch(/called off/);
+    expect(useTouchDesigner.getState()).toMatchObject({ connected: false, autoConnect: false, busy: null, error: '' });
+    expect(host.requests).toHaveLength(1);
+  });
+
+  it('DISCONNECT and CONNECT again while a poll is still on its way leaves one poll running, and the next DISCONNECT ends it', async () => {
+    vi.useFakeTimers();
+    await connectTd();
+    let release: () => void = () => undefined;
+    host.intercept('status', () => new Promise<void>((r) => { release = r; }));
+    await vi.advanceTimersByTimeAsync(600);
+    disconnectTd();
+    host.intercept('status', null);
+    await connectTd();
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    const polls = () => host.requests.filter((r) => r.url.includes('/status')).length;
+    const n = polls();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(polls() - n).toBe(10);
+    disconnectTd();
+    const stopped = host.requests.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(host.requests.length).toBe(stopped);
+    expect(useTouchDesigner.getState().connected).toBe(false);
+  });
+
+  it('another HOST or PORT while the old one still owes an answer: that answer is dropped, and the new one is asked at once', async () => {
+    vi.useFakeTimers();
+    await connectTd();
+    let release: () => void = () => undefined;
+    host.intercept('status', (req) => (req.url.includes(':47940') ? new Promise<void>((r) => { release = r; }) : undefined));
+    await vi.advanceTimersByTimeAsync(600);
+    setTdSettings({ port: 47941 });
+    release();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useTouchDesigner.getState()).toMatchObject({ connected: false, status: null });
+    // (the next old answer never comes: the new port does not wait for it)
+    setTdSettings({ port: 47940 });
+    await vi.advanceTimersByTimeAsync(600);
+    setTdSettings({ port: 47941 });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(useTouchDesigner.getState().connected).toBe(true);
+    expect(host.requests.at(-1)?.url).toContain(':47941');
   });
 
   it('a PIN set in the settings goes to a TouchDesigner on this computer too; a local PIN refusal says to enter it', async () => {

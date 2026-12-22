@@ -111,27 +111,37 @@ export function openOscReceivers(): { port: number; label: string }[] {
   return [...openPorts.entries()].map(([port, label]) => ({ port, label }));
 }
 
+/** A receiver's label as the panels name the part it belongs to. */
+const holderName = (label: string): string => (label.startsWith('incoming:') ? 'OSC INCOMING' : label === 'audioslice' ? 'AudioSlice' : label === 'shotz' ? 'The SHOTZ plugin' : label);
+
 /**
  * Open a UDP receiver on the host. In the browser nothing can listen, but the
  * port is still recorded so the plugin state reads the same on the dev page.
+ * A port another part has open is refused, with who holds it (`held`): the host stamps
+ * every message with the one label, so a second listener would hear nothing [0.64.0].
  */
-export async function openOscReceiver(port: number, label: string): Promise<{ ok: boolean; error?: string }> {
+export async function openOscReceiver(port: number, label: string): Promise<{ ok: boolean; error?: string; held?: boolean }> {
   if (!Number.isFinite(port) || port < 1 || port > 65535) return { ok: false, error: `port ${port} is out of range` };
   ensureSubscribed();
-  if (openPorts.has(port)) return { ok: true };
-  if (!isNative()) { openPorts.set(port, label); return { ok: true }; }
+  const holder = openPorts.get(port);
+  if (holder === label) return { ok: true };
+  if (holder !== undefined) return { ok: false, held: true, error: `${holderName(holder)} already listens on UDP ${port}` };
+  // taken before the host answers, so two parts asking at once cannot both get it
+  openPorts.set(port, label);
+  if (!isNative()) return { ok: true };
+  let error: string;
   try {
     const r = await invoke<{ ok?: boolean; error?: string } | null>('oscOpenReceiver', [port, label]);
-    if (!r || r.ok === false || r.error) return { ok: false, error: r?.error || `could not open UDP ${port}` };
-    openPorts.set(port, label);
-    return { ok: true };
-  } catch (e) {
-    return { ok: false, error: (e as Error).message };
-  }
+    if (r && r.ok !== false && !r.error) return { ok: true };
+    error = r?.error || `could not open UDP ${port}`;
+  } catch (e) { error = (e as Error).message; }
+  if (openPorts.get(port) === label) openPorts.delete(port);
+  return { ok: false, error };
 }
 
-export async function closeOscReceiver(port: number): Promise<void> {
-  if (!openPorts.has(port)) return;
+/** Close a port; with `label`, only while that part is the one that has it open. */
+export async function closeOscReceiver(port: number, label?: string): Promise<void> {
+  if (!openPorts.has(port) || (label !== undefined && openPorts.get(port) !== label)) return;
   openPorts.delete(port);
   if (!isNative()) return;
   try { await invoke('oscCloseReceiver', [port]); } catch (e) { log('warn', 'osc', `close receiver ${port} · ${(e as Error).message}`); }

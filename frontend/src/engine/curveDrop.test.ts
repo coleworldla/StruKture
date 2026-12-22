@@ -179,6 +179,22 @@ describe('a transition dropped ON a segment', () => {
   });
 });
 
+describe('a 200,000-key lane [0.64.0]', () => {
+  const N = 200_000;
+  const big = () => lane(Array.from({ length: N }, (_, i) => [i, (i % 10) / 10, 'linear'] as KfPoint));
+
+  it('takes a stamp near its start: the keys after it are never spread', () => {
+    const plan = planCurveDrop([big()], recipe('Punch'), at(2.5, 0.99, { valueTol: 0 }), opts({ totalBeats: N }))!;
+    expect(keysOf(plan).at(-1)).toEqual([N - 1, 0.9, 'linear']);
+  });
+
+  it('takes a shape on every segment', () => {
+    const tr = big();
+    const plan = planSegmentShape([tr], easing('easeInCubic'), tr.keys)!;
+    expect(plan.stamped).toHaveLength(N);
+  });
+});
+
 describe('an envelope dropped ON a segment', () => {
   it('rides the segment\'s line and comes back to it, the drop height as its peak', () => {
     const tr = lane([[0, 0.2, 'linear'], [8, 0.2, 'linear'], [16, 0.6, 'smooth'], [24, 0.3]]);

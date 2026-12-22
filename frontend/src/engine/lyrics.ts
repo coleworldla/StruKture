@@ -9,11 +9,11 @@ import { secondsToBeat } from './tempoMap';
  */
 import { create } from 'zustand';
 import { E, songDataFor, type KfTrack } from './state';
-import { lyricsTimed, lyricsVoiceTiming, wordsSignature, type Lyrics, type LyricLine, type LyricWord } from './lyricsTypes';
+import { lyricsTimed, lyricsVoiceTiming, sameLines, wordsSignature, type Lyrics, type LyricLine, type LyricWord } from './lyricsTypes';
 import { pickAligner, pickLyricsModel, useStemEngine } from './stemEngine';
 import { markDirty } from './tick';
 import { markProjectDirty } from './projectStore';
-import { songDirFor, writeSongRecord } from './libraryStore';
+import { jobSong, keepInLibrary, recordFor, rowOfJob, songDirFor, writeSongRecord, type JobSong } from './libraryStore';
 import { hooks as backupHooks } from './backupHooks';
 import { heardStampAt, now, seekTo, useTransport } from './clock';
 import { addCue } from './cues';
@@ -413,6 +413,22 @@ export async function setLyrics(id: string, l: Lyrics | undefined, persist = tru
   void writeSongRecord(id);
 }
 
+// A transcription takes minutes [0.64.0]: its lyrics go to the song wherever it is by then (libraryStore.ts rowOfJob), and
+// into its library record when the open show does not hold it — never into a song that left, nor the show that came.
+
+/** The id the job's song has in the open show, null when it is not in it. */
+const idOfJob = (job: JobSong): string | null => useApp.getState().songs[rowOfJob(job)]?.id ?? null;
+function lyricsOfJob(job: JobSong): Lyrics | undefined {
+  const id = idOfJob(job);
+  return id ? songDataFor(id).lyrics : recordFor(job.id, job.sha)?.record.lyrics;
+}
+async function setLyricsOfJob(job: JobSong, l: Lyrics): Promise<void> {
+  const id = idOfJob(job);
+  if (id) return setLyrics(id, l);
+  l.editedAt = new Date().toISOString();
+  await keepInLibrary(job, 'the lyrics', { lyrics: l });
+}
+
 /** Set list / LYRICS › TRANSCRIBE: run the timed transcript on the vocal stem and keep the words with the song. */
 export async function transcribeLyrics(i: number): Promise<boolean> {
   const app = useApp.getState();
@@ -421,6 +437,7 @@ export async function transcribeLyrics(i: number): Promise<boolean> {
   const avail = lyricsAvailability(song);
   if (!avail.ok || !avail.vocalsPath) { log('warn', 'lyrics', `"${song.name}" · ${avail.reason}`); return false; }
   if (useLyrics.getState().busy) { log('warn', 'lyrics', 'a transcription is already running'); return false; }
+  const mine = jobSong(song);
   const se = useStemEngine.getState();
   const model = pickLyricsModel(usePrefs.getState().lyricsModel)!;
   const hint = lyricsHint(song.id).trim();
@@ -463,20 +480,21 @@ export async function transcribeLyrics(i: number): Promise<boolean> {
           bump();
           return false;
         }
-        const previous = songDataFor(song.id).lyrics;
+        const previous = lyricsOfJob(mine);
         let realign: Lyrics | null = null;
         if (previous?.pasted) {
           const a = alignLyricsToText(previous.pasted, lyrics, song.dur ?? Infinity);
           lyrics = a.lyrics; realign = a.lyrics;
           log('info', 'lyrics', `"${song.name}" · pasted lyrics re-matched · ${a.report.matched}/${a.report.total} words have an engine twin`);
         }
-        await setLyrics(song.id, lyrics);
+        await setLyricsOfJob(mine, lyrics);
         log('info', 'lyrics', `"${song.name}" · ${lyricsSummary(lyrics)}${raw.passes ? ` · passes ${raw.passes.join('+')}` : ''}`);
         useLyrics.setState({ busy: false, progress: 1, message: 'done' });
         bump();
         // whisper's word starts run early (a word after a breath swallows the breath): the aligner times every word
         // to the vocal stem itself, transcribed or pasted [0.37.1]
-        void acousticAlign(song.id, realign ?? lyrics);
+        const at = idOfJob(mine);
+        if (at) void acousticAlign(at, realign ?? lyrics);
         return true;
       }
       if (jobFailed(st)) throw new Error(jobFailure(st));
@@ -511,11 +529,13 @@ export async function getLyrics(i: number): Promise<boolean> {
     log('info', 'lyrics', stale ? `"${song.name}" · the stems came from the ${songDataFor(song.id).stems?.channel || 'stereo'} mix but the song now uses its ${song.channel} channel — separating again first` : `"${song.name}" · no vocal stem yet — creating the stems first`);
     useLyrics.setState({ busy: true, progress: 0, message: 'separating the stems (Demucs) — the vocal stem gets transcribed next…' });
     bump();
+    const mine = jobSong(song);
     const { createStems } = await import('./jobs'); // dynamic: a static import here closes an init-order cycle (jobs → sections → notes → lyrics)
     try { await createStems(i); } finally { useLyrics.setState({ busy: false }); }
-    const j = useApp.getState().songs.findIndex((x) => x.id === song.id);
-    if (j < 0 || !lyricsAvailability(useApp.getState().songs[j]).vocalsPath) { log('warn', 'lyrics', `"${song.name}" · stems did not produce a vocal stem`); bump(); return false; }
-    if (stemsStale(useApp.getState().songs[j], songDataFor(song.id))) { log('warn', 'lyrics', `"${song.name}" · stems still use the previous music channel — re-scan stopped`); bump(); return false; }
+    const j = rowOfJob(mine);
+    if (j < 0) { log('warn', 'lyrics', `"${song.name}" · not transcribed — it is no longer in the open show; GET LYRICS once it is`); bump(); return false; }
+    if (!lyricsAvailability(useApp.getState().songs[j]).vocalsPath) { log('warn', 'lyrics', `"${song.name}" · stems did not produce a vocal stem`); bump(); return false; }
+    if (stemsStale(useApp.getState().songs[j], songDataFor(useApp.getState().songs[j].id))) { log('warn', 'lyrics', `"${song.name}" · stems still use the previous music channel — re-scan stopped`); bump(); return false; }
     return transcribeLyrics(j);
   }
   return transcribeLyrics(i);
@@ -531,6 +551,7 @@ export async function alignPastedLyrics(songId: string, text: string): Promise<b
   const i = app.songs.findIndex((x) => x.id === songId);
   const song = app.songs[i];
   if (!song) return false;
+  const mine = jobSong(song);
   let current = songDataFor(songId).lyrics;
   if (!text.trim()) {
     if (current?.pasted) {
@@ -542,7 +563,7 @@ export async function alignPastedLyrics(songId: string, text: string): Promise<b
   }
   if (!current) {
     const ok = await getLyrics(i);
-    current = songDataFor(songId).lyrics;
+    current = lyricsOfJob(mine);
     if (!ok || !current) {
       // no usable transcript: still lay the pasted words out over the song (evenly) so they can be nudged
       const empty: Lyrics = { v: 1, lang: '', engine: 'pasted', model: '', createdAt: new Date().toISOString(), source: { stem: 'vocals', path: '', sha256: '' }, lines: [] };
@@ -550,10 +571,11 @@ export async function alignPastedLyrics(songId: string, text: string): Promise<b
     }
   }
   const { lyrics, report } = alignLyricsToText(text, current, song.dur ?? Infinity);
-  await setLyrics(songId, lyrics);
+  await setLyricsOfJob(mine, lyrics);
   log('info', 'lyrics', `"${song.name}" · pasted lyrics matched to the transcript · ${report.matched}/${report.total} words have an engine twin`);
   // the acoustic aligner places every pasted word against the vocal stem itself (whisper's word times drift on singing)
-  const timed = await acousticAlign(songId, lyrics);
+  const at = idOfJob(mine);
+  const timed = at ? await acousticAlign(at, lyrics) : null;
   if (timed == null) log('info', 'lyrics', `"${song.name}" · ${report.total - report.matched ? `${report.total - report.matched} words estimated (shown dashed)` : 'all words matched'}${isNative() ? ' · install the aligner (Settings › MODELS › REINSTALL STEM ENGINE) for exact timing of every word' : ''}`);
   return true;
 }
@@ -598,6 +620,7 @@ export async function acousticAlign(songId: string, aligned: Lyrics): Promise<nu
   if (useLyrics.getState().busy) { log('warn', 'lyrics', 'a transcription is already running'); return null; }
   const spans = alignSpans(aligned, song.dur ?? Infinity);
   if (!spans.length) return null;
+  const mine = jobSong(song);
   const se = useStemEngine.getState();
   useLyrics.setState({ busy: true, progress: 0, message: 'timing every word to the vocal stem…', jobId: '' });
   bump();
@@ -616,7 +639,9 @@ export async function acousticAlign(songId: string, aligned: Lyrics): Promise<nu
         if (!path) throw new Error('the aligner finished without a result file');
         const art = JSON.parse(await fs().readText(path)) as { words?: AlignedWord[] };
         // a word corrected, the lyrics forgotten or transcribed again while the job ran: those win, the timing is dropped
-        if (songLyrics(songId) !== aligned) {
+        // (the same words, not the same object: the song may be read from its library record, or from another show's file)
+        const held = lyricsOfJob(mine);
+        if (!held || !(held === aligned || sameLines(held, aligned))) {
           log('warn', 'lyrics', `"${song.name}" · the lyrics changed while they were being timed — kept the change; TIME TO VOICE times them again`);
           useLyrics.setState({ busy: false, progress: 1, message: 'the lyrics changed while timing — not applied' });
           bump();
@@ -627,7 +652,7 @@ export async function acousticAlign(songId: string, aligned: Lyrics): Promise<nu
         // the snaps of the words it took (a low-confidence aligned word keeps the transcript's time, and is not counted)
         const { snapped } = res;
         res.lyrics.voiceTimed = { at: new Date().toISOString(), words: wordsSignature(res.lyrics), snapped };
-        await setLyrics(songId, res.lyrics);
+        await setLyricsOfJob(mine, res.lyrics);
         log('info', 'lyrics', `"${song.name}" · ${res.timed} words timed to the voice${snapped ? ` (${snapped} started where the voice comes in after a pause)` : ''}, ${res.engine} kept the transcript's time${res.unsure ? `, ${res.unsure} unsure (dashed)` : ''} · ${allWords(res.lyrics).length} total`);
         useLyrics.setState({ busy: false, progress: 1, message: 'timed to the voice' });
         bump();

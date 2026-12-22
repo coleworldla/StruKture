@@ -18,6 +18,7 @@ import { useSettings } from '@/settings/settings';
 import { E } from './state';
 import { useApp, type Song } from '@/store/app';
 import { useTransport } from './clock';
+import { workspaceGeneration } from './projectStore';
 import { usePrefs } from '@/persist/prefs';
 import { basename, dirname, fs, join, safeFileName } from '@/persist/fs';
 import { invoke, isNative } from '@/bridge/juce';
@@ -169,7 +170,9 @@ async function defaultDeps(): Promise<LiveSetDeps> {
       if (!id) return false;
       if (useApp.getState().activeSong !== i || E.songId !== id) await activateSong(i);
       // the analysis lands as the activation ends; a song still analysing gets a little longer
-      for (let k = 0; k < 600 && !(E.songId === id && E.A); k++) await new Promise((r) => setTimeout(r, 100));
+      // (another one picked meanwhile, or the show closed: it does not come any more)
+      const coming = () => E.songId === id || !useApp.getState().ready;
+      for (let k = 0; k < 600 && !(E.songId === id && E.A) && coming(); k++) await new Promise((r) => setTimeout(r, 100));
       return E.songId === id && !!E.A;
     },
     order: (names) => { applySetlistOrder(names.join('\n'), 'the Live Set'); },
@@ -178,6 +181,13 @@ async function defaultDeps(): Promise<LiveSetDeps> {
 
 let running = false;
 export const liveSetRunning = () => running;
+
+/** An import takes minutes and belongs to the show it was started in: closed, nothing of it goes into the next one [0.64.0]. */
+function showWatch(cancelled?: () => boolean): { closed: () => boolean; stop: () => boolean; stopped: () => string } {
+  const show = workspaceGeneration();
+  const closed = () => workspaceGeneration() !== show;
+  return { closed, stop: () => closed() || !!cancelled?.(), stopped: () => (closed() ? ' · stopped — the show it was for was closed' : cancelled?.() ? ' · stopped before the end' : '') };
+}
 
 // ---------- set-list songs cut elsewhere: found in the set [0.56.0] ----------
 
@@ -236,16 +246,17 @@ export async function findAndImportSongs(set: AlsSet, alsPath: string, choice: F
     if (!ok.ok) refuse(ok.why); else tcStart = ok.tc;
   }
   running = true;
+  const watch = showWatch(o.cancelled);
   let k = 0, name = '';
   const progress = (p: LiveSetProgress & { found?: FindProgress }) => { try { o.onProgress?.(p); } catch { /* the dialog's own */ } };
   const d: FindImportDeps = deps ?? {
     activate: (await defaultDeps()).activate,
-    find: (songId) => findSongInSet(set, alsPath, songId, { by: o.by, cancelled: o.cancelled, onProgress: (f) => progress({ phase: 'import', i: k, n: choice.songs.length, current: name, found: f }) }),
+    find: (songId) => findSongInSet(set, alsPath, songId, { by: o.by, cancelled: watch.stop, onProgress: (f) => progress({ phase: 'import', i: k, n: choice.songs.length, current: name, found: f }) }),
   };
   const result: FindImportResult = { file, songs: [], imported: 0, failed: 0, weak: 0 };
   try {
     for (; k < choice.songs.length; k++) {
-      if (o.cancelled?.()) break;
+      if (watch.stop()) break;
       const songId = choice.songs[k];
       const index = useApp.getState().songs.findIndex((x) => x.id === songId);
       const song = useApp.getState().songs[index];
@@ -253,20 +264,24 @@ export async function findAndImportSongs(set: AlsSet, alsPath: string, choice: F
       const row: FindImportResult['songs'][number] = { songId, name, found: null, imported: false };
       result.songs.push(row);
       progress({ phase: 'import', i: k, n: choice.songs.length, current: name });
-      if (index < 0 || !(await d.activate(index))) { row.why = 'it could not be loaded'; result.failed++; continue; }
+      const loaded = index >= 0 && await d.activate(index);
+      if (watch.closed()) break;
+      if (!loaded) { row.why = 'it could not be loaded'; result.failed++; continue; }
       try {
         row.found = await d.find(songId);
+        if (watch.closed()) break;
         if (row.found.verdict === 'weak') { result.weak++; row.why = `a WEAK match at ${row.found.label} — not imported: check it by ear with its IMPORT…, or type the bar`; continue; }
         // (the songs brought in so far are the sections' sources too)
         const sources = await sectionSourcesFor(set, file);
+        if (watch.closed()) break;
         const { matched, ...c } = defaultChoice(set, useApp.getState().songs[index], null, { startBeat: row.found.startBeat, sources });
         void matched;
         importAbleton(set, songId, { ...c, startBeat: row.found.startBeat, parts: [...choice.parts], tcStart }, { by: o.by, fileName: file, sources, found: row.found });
         row.imported = true;
         result.imported++;
-      } catch (e) { row.why = (e as Error).message; result.failed++; }
+      } catch (e) { if (watch.closed()) break; row.why = (e as Error).message; result.failed++; }
     }
-    const stopped = o.cancelled?.() ? ' · stopped before the end' : '';
+    const stopped = watch.stopped();
     log(result.failed || result.weak ? 'warn' : 'info', 'ableton', `${file} · FIND & IMPORT — ${result.imported} of ${plural(choice.songs.length, 'song')} found in the set and imported${result.weak || result.failed ? ` · not: ${result.songs.filter((x) => x.why).map((x) => `"${x.name}" (${x.why})`).join('; ')}` : ''}${stopped}${tag}`,
       result.songs.filter((x) => x.found).map((x) => `${x.name} at ${x.found!.label} (${x.found!.verdict})`).join(' · ') || undefined);
     progress({ phase: 'done', i: choice.songs.length, n: choice.songs.length, current: '' });
@@ -295,6 +310,7 @@ export async function importLiveSet(set: AlsSet, alsPath: string, choice: LiveSe
     if (!ok.ok) refuse(ok.why); else tcStart = ok.tc;
   }
   running = true;
+  const watch = showWatch(o.cancelled);
   const d = deps ?? (await defaultDeps());
   const progress = (p: LiveSetProgress) => { try { o.onProgress?.(p); } catch { /* the dialog's own */ } };
   const home = usePrefs.getState().home;
@@ -309,7 +325,7 @@ export async function importLiveSet(set: AlsSet, alsPath: string, choice: LiveSe
     const usedNames = new Set<string>();
     let madeFolder = false;
     for (let i = 0; i < songs.length; i++) {
-      if (o.cancelled?.()) break;
+      if (watch.stop()) break;
       const s = songs[i];
       // the song by its name — or the song whose audio is this song's render from an earlier import (renamed since):
       // its file is never rendered over under it
@@ -357,11 +373,11 @@ export async function importLiveSet(set: AlsSet, alsPath: string, choice: LiveSe
       toAdd.push({ name: s.name, path: out });
     }
     // 2 · the renders into the set list (decoded, analysed and written to the song library, one after another)
-    if (toAdd.length && !o.cancelled?.()) {
+    if (toAdd.length && !watch.stop()) {
       progress({ phase: 'add', i: 0, n: toAdd.length, current: toAdd[0].name });
       await d.addSongs(toAdd);
       for (const x of result.songs) {
-        if (!x.rendered || !x.path) continue;
+        if (!x.rendered || !x.path || watch.closed()) continue;
         const sg = useApp.getState().songs.find((y) => y.source === x.path);
         if (sg) x.songId = sg.id; else { x.why = 'it was rendered but not added to SET LIST (see the LOG)'; result.failed++; }
       }
@@ -369,12 +385,14 @@ export async function importLiveSet(set: AlsSet, alsPath: string, choice: LiveSe
     // 3 · each song loaded in turn, and the set brought into it
     const targets = result.songs.filter((x) => x.songId);
     for (let k = 0; k < targets.length; k++) {
-      if (o.cancelled?.()) break;
+      if (watch.stop()) break;
       const x = targets[k];
       const s = songs.find((y) => y.locator.id === x.locatorId)!;
       progress({ phase: 'import', i: k, n: targets.length, current: x.name });
       const index = useApp.getState().songs.findIndex((y) => y.id === x.songId);
-      if (index < 0 || !(await d.activate(index))) { x.why = 'it could not be loaded'; result.failed++; continue; }
+      const loaded = index >= 0 && await d.activate(index);
+      if (watch.closed()) break;
+      if (!loaded) { x.why = 'it could not be loaded'; result.failed++; continue; }
       const song = useApp.getState().songs[index];
       const { matched, ...c } = defaultChoice(set, song, s.locator.id);
       void matched;
@@ -386,11 +404,11 @@ export async function importLiveSet(set: AlsSet, alsPath: string, choice: LiveSe
       } catch (e) { x.why = (e as Error).message; result.failed++; }
     }
     // 4 · the set list in the set's order
-    if (!o.cancelled?.()) {
+    if (!watch.stop()) {
       const names = result.songs.map((x) => useApp.getState().songs.find((y) => y.id === x.songId)?.name).filter((n): n is string => !!n);
       if (names.length > 1) d.order(names);
     }
-    const stopped = o.cancelled?.() ? ' · stopped before the end' : '';
+    const stopped = watch.stopped();
     log(result.failed ? 'warn' : 'info', 'ableton', `${file} · ${plural(songs.length, 'song')} from the set — ${result.rendered} rendered from its audio (${choice.audio === 'main' ? 'its main mix' : set.tracks.find((t) => t.id === choice.audio)?.name ?? 'one track'}) into ${folder}${result.matched ? `, ${result.matched} already in SET LIST` : ''}${result.left ? `, ${result.left} left to FIND & IMPORT (${result.songs.filter((x) => x.left).map((x) => x.left).join(', ')})` : ''} · ${result.imported} imported${result.failed ? ` · ${result.failed} not: ${result.songs.filter((x) => x.why).map((x) => `"${x.name}" (${x.why})`).join('; ')}` : ''}${stopped}${tag}`);
     progress({ phase: 'done', i: songs.length, n: songs.length, current: '' });
     return result;

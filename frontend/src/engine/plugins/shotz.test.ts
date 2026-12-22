@@ -333,14 +333,16 @@ describe('SHOTZ plugin receiver (test 11)', () => {
     expect(logs().filter((m) => m.includes('9122'))).toEqual([]);
   });
 
-  it('a port another part moved onto stays open for it when the plugin lets go', async () => {
+  it('a port another part moved onto is closed for it: that part opens it itself [0.64.0]', async () => {
     cfg({ listenPort: '9121' });
     await syncShotz();
     usePrefs.setState({ oscInPort: 9121 });
+    await syncShotz();
+    expect(oscReceiverOpen(9121)).toBe(false);
+    expect(logs()).toContain('SHOTZ plugin — UDP 9121 cannot be used (OSC INCOMING is set to 9121) — pick another port in Settings › PLUGINS');
     setShotz({ on: false });
     await syncShotz();
-    expect(oscReceiverOpen(9121)).toBe(true);
-    expect(logs().filter((m) => m.startsWith('SHOTZ plugin — UDP 9121 is now used elsewhere'))).toEqual(['SHOTZ plugin — UDP 9121 is now used elsewhere (OSC INCOMING is set to 9121): left open for it — pick another port in Settings › PLUGINS']);
+    expect(openOscReceivers()).toEqual([]);
   });
 
   it('a receiver that fails is said, in the LOG and in red', async () => {
@@ -369,24 +371,24 @@ describe('SHOTZ plugin receiver (test 11)', () => {
     expect(line(1e9)).toEqual({ text: 'UDP 9010 cannot be used (OSC INCOMING is set to 9010): pick another port', fg: '#f36f7c' });
   });
 
-  it('[review] a port another part moved onto and off again: the plugin opens it again once it is closed under it', async () => {
+  it('a port another part moved onto and off again: the plugin opens it again by itself once it is free [0.64.0]', async () => {
     cfg({ listenPort: '9121' });
     await syncShotz();
     usePrefs.setState({ oscInPort: 9121 });                 // OSC INCOMING moved onto the plugin's port
     await syncShotz();
-    expect(oscReceiverOpen(9121)).toBe(true);                // left open for it
-    await openOscReceiver(9121, 'incoming:9121');            // OSC INCOMING shares the open receiver
-    usePrefs.setState({ oscInPort: 9010 });                  // … and moves away again: the plugin takes 9121 back
+    await openOscReceiver(9121, 'incoming:9121');            // … and listens there
+    expect(openOscReceivers()).toEqual([{ port: 9121, label: 'incoming:9121' }]);
+    usePrefs.setState({ oscInPort: 9010 });                  // … and moves away again: its receiver is still open for a moment
     await syncShotz();
-    await closeOscReceiver(9121);                            // OSC INCOMING's stop closes 9121 for everyone
-    expect(oscReceiverOpen(9121)).toBe(false);
+    expect(openOscReceivers()).toEqual([{ port: 9121, label: 'incoming:9121' }]);
+    await closeOscReceiver(9121, 'incoming:9121');
     checkShotzReceiver();                                    // the 1 s check
     await syncShotz();
-    expect(oscReceiverOpen(9121)).toBe(true);
+    expect(openOscReceivers()).toEqual([{ port: 9121, label: 'shotz' }]);
     expect(line(1e9).text).toBe('LISTENING on UDP 9121 · in SHOTZ add StruKture Status Out (this computer, port 9121)');
   });
 
-  it('[review] a part that never shares the receiver (a TCP port, BACKUP) gets the port closed, not left open', async () => {
+  it('[review] a part that listens outside the page (a TCP port, BACKUP) gets the port closed too', async () => {
     cfg({ listenPort: '9121' });
     await syncShotz();
     usePrefs.setState((s) => ({ unrealBridge: { ...s.unrealBridge, port: 9121 } }));

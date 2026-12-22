@@ -19,6 +19,8 @@ const state = vi.hoisted(() => ({
   unreadable: [] as { recordPath: string; reason: string }[],
   project: null as unknown,
   opened: [] as string[],
+  /** openProjectPath was told the user already said the unsaved changes may go */
+  asked: [] as boolean[],
 }));
 
 const fakeHost = {
@@ -66,9 +68,10 @@ vi.mock('./libraryStore', () => ({
   findBySha: () => state.library[0] ?? null,
   unreadableRecords: () => state.unreadable,
 }));
-vi.mock('./project', () => ({ serializeProject: () => state.project, openProjectPath: async (p: string) => { state.opened.push(p); return true; } }));
+vi.mock('./project', () => ({ serializeProject: () => state.project, openProjectPath: async (p: string, o?: { asked?: boolean }) => { state.opened.push(p); state.asked.push(!!o?.asked); return true; } }));
 
 import { useApp } from '@/store/app';
+import { useProject } from './projectStore';
 import { optionBytes, packageReport, openPackageExport, openPackageImport, runPackageExport, runPackageImport, setPackageHost, setPackageOption, usePackage } from './projectPackageStore';
 
 // stems as a real separation leaves them: Stems/<job>/<model>/<job>_<channel>/<stem>.wav, `dir` the job's folder, `trackDir` the SONG's folder
@@ -195,5 +198,27 @@ describe('a show packaged on one computer and imported on another', () => {
     expect(usePackage.getState().phase).toBe('error');
     expect(usePackage.getState().error).toMatch(/did not answer “packageList” within 0\.05 s/);
     expect(usePackage.getState().steps.find((x) => x.key === 'read')).toMatchObject({ state: 'failed' });
+  });
+
+  it('asks once about the open show\'s unsaved changes: the open at the end is told the answer [0.64.0]', async () => {
+    const b = new MemoryFileStore();
+    setFileStore(b); state.disk = b; state.home = '/Users/b/Documents/StruKture'; state.library = [];
+    state.asked.length = 0;
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const manifest = { schema: 'strukture-package/1', name: 'Low Tide', createdAt: '', appVersion: 'dev', project: 'project.json', options: { analysis: false, stems: false }, songs: [], totalBytes: 0 };
+    const { PACKAGE_MANIFEST, PACKAGE_PROJECT, PACKAGE_SCHEMA } = await import('./projectPackage');
+    const show = project('');
+    show.strukture.songs = [];
+    state.packages.set('/usb/Show.strukpkg', new Map([[PACKAGE_MANIFEST, JSON.stringify({ ...manifest, schema: PACKAGE_SCHEMA, project: PACKAGE_PROJECT })], [PACKAGE_PROJECT, JSON.stringify(show)]]));
+    try {
+      for (const dirty of [true, false]) {
+        useProject.setState({ dirty });
+        await openPackageImport('/usb/Show.strukpkg');
+        await runPackageImport();
+        expect(usePackage.getState().error).toBe('');
+      }
+      expect(confirm).toHaveBeenCalledTimes(1);
+      expect(state.asked).toEqual([true, false]);
+    } finally { confirm.mockRestore(); useProject.setState({ dirty: false }); }
   });
 });

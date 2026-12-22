@@ -353,6 +353,19 @@ describe('out-midi-notes', () => {
   it('nothing when the chosen port is connected', () => {
     expect(result('out-midi-notes', notesOn(started(['Port A', 'Drum Box']), { S: { midiOut: 'Drum Box' } }))).toBeNull();
   });
+
+  it("CUE OUT's MIDI notes count too, alone or beside the routes [0.64.0]", () => {
+    const cues = (midiOut: string, ...over: Parameters<typeof show>) => show(started(['Port A']), ...over, { S: { cueMidiOn: true, midiOut } });
+    const alone = finding('out-midi-notes', cues('None'));
+    expect(alone).toMatchObject({ reason: 'unset', title: 'CUE OUT\'s MIDI notes have no MIDI output — they play nothing' });
+    expect(alone.detail).toBe('CUE OUT\'s MIDI notes are on, but Settings › MIDI › Output device is None — notes never go to a port you did not choose, so they play nothing. Pick the port the instrument or desk listens on.');
+    expect(finding('out-midi-notes', cues('Desk')).detail).toBe('CUE OUT\'s MIDI notes are on, but Desk is not connected — no note goes out until it is.');
+    const both = finding('out-midi-notes', cues('None', routes(note())));
+    expect(both.title).toBe('MIDI NOTE routes have no MIDI output — they play nothing');
+    expect(both.detail).toContain('1 MIDI NOTE route and CUE OUT\'s MIDI notes are on, but Settings › MIDI › Output device is None');
+    expect(both.detail).toContain('so they play nothing');
+    expect(result('out-midi-notes', cues('Port A'))).toBeNull();
+  });
 });
 
 describe('out-midi counts the CC routes only', () => {

@@ -37,6 +37,10 @@ export const useProject = create<ProjectState>(() => ({ path: '', name: '', dirt
 export type DirtyScope = 'song' | 'project';
 
 let suppressed = 0;
+/** every unsuppressed mark counts [0.64.0]: a save knows by it whether something changed while it was being written */
+let marks = 0;
+/** one more at every reset of the workspace [0.64.0]: a save (or an import) begun before it belongs to the show closed since */
+let workspace = 0;
 let onDirty: ((scope: DirtyScope) => void) | null = null;
 
 /** project.ts registers autosave + song-record scheduling here. */
@@ -64,6 +68,11 @@ export function dirtySuppressed(): boolean {
   return suppressed > 0;
 }
 
+export function dirtyMarks(): number { return marks; }
+export function workspaceGeneration(): number { return workspace; }
+/** project.ts resetWorkspace, as the closed show's songs leave memory. */
+export function noteWorkspaceReset(): void { workspace++; }
+
 /**
  * Something the .struk (or a song's library record) should remember changed.
  * `song` covers the active song's notes / keyframes / cues / sections / stems;
@@ -71,14 +80,16 @@ export function dirtySuppressed(): boolean {
  */
 export function markProjectDirty(scope: DirtyScope = 'project'): void {
   if (suppressed) return;
+  marks++;
   const s = useProject.getState();
   if (!s.dirty) useProject.setState({ dirty: true, rev: s.rev + 1 });
   onDirty?.(scope);
   for (const fn of dirtyListeners) { try { fn(scope); } catch { /* a listener never blocks a mark */ } }
 }
 
-export function markProjectClean(path: string, name: string): void {
-  useProject.setState((s) => ({ path, name, dirty: false, savedAt: Date.now(), started: true, lastSaveError: '', lastSaveErrorAt: 0, rev: s.rev + 1 }));
+/** The show is on the disk at `path`. `dirty`: something changed while it was being written — that is not in the file. */
+export function markProjectClean(path: string, name: string, dirty = false): void {
+  useProject.setState((s) => ({ path, name, dirty, savedAt: Date.now(), started: true, lastSaveError: '', lastSaveErrorAt: 0, rev: s.rev + 1 }));
 }
 
 /** A save did not reach the disk: what the computer answered, kept until the next good save (lastSaveError). */

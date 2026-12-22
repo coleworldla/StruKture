@@ -20,12 +20,48 @@ function only(a: Record<string, unknown>, keys: string[]): void {
 }
 
 /** A KEYFRAMES lane of the active song by id or name (letters and digits). */
-function findLane(want: string): KfTrack {
+export function findLane(want: string): KfTrack {
   const exact = E.kfTracks.find((t) => t.id === want || t.name === want || t.name.trim() === want.trim());
   if (exact) return exact;
   const loose = E.kfTracks.filter((t) => notchNorm(t.name) === notchNorm(want));
   if (loose.length === 1) return loose[0];
   throw new Error(`no lane "${want}" in the active song${loose.length > 1 ? ' (several match — pass its id)' : ''}`);
+}
+
+/** The span a tool is given, one way: from / to beats, a section, the loop's I → O, or the KEYFRAMES range the operator drew. */
+export async function namedSpan(a: Record<string, unknown>): Promise<{ from: number; to: number; label: string }> {
+  const said = [a.from !== undefined || a.to !== undefined, a.section !== undefined, a.span !== undefined].filter(Boolean).length;
+  if (said > 1) throw new Error('give the span one way: from / to, section, or span');
+  if (a.span === 'loop') {
+    const io = (await import('./kfMoves')).loopIoSpan();
+    if (!io) throw new Error('set the loop first — its I and O (transport loop { a, b })');
+    return { from: io.from, to: io.to, label: 'the loop I → O' };
+  }
+  if (a.span === 'keyframes') {
+    const { activeKfRange } = await import('./drawKf');
+    const r = activeKfRange();
+    if (!r) throw new Error('no range is drawn in KEYFRAMES');
+    return { from: r.from, to: r.to, label: 'the KEYFRAMES range' };
+  }
+  if (a.section !== undefined) {
+    const { sectionSpans } = await import('./kfGen/anchors');
+    const { useApp } = await import('@/store/app');
+    const spans = sectionSpans(E.A!, useApp.getState().kfSnap);
+    const s = typeof a.section === 'number' ? spans.find((x) => x.index === a.section) : spans.find((x) => x.name.trim().toLowerCase() === String(a.section).trim().toLowerCase()) ?? spans.find((x) => notchNorm(x.name) === notchNorm(String(a.section)));
+    if (!s || s.empty) throw new Error(`no section ${JSON.stringify(a.section)} — the song has ${spans.filter((x) => !x.empty).map((x) => `${x.index} ${x.name}`).join(', ')}`);
+    return { from: s.from, to: s.to, label: `${s.name} (section ${s.index})` };
+  }
+  if (typeof a.from !== 'number' || typeof a.to !== 'number') throw new Error('give the span: from and to (beats), section, or span "loop" / "keyframes"');
+  return { from: a.from, to: a.to, label: `beats ${a.from}–${a.to}` };
+}
+
+/** A parameter of the active song by id or label (letters and digits). */
+export async function namedParameter(name: string): Promise<import('./state').ParameterGroup> {
+  const { findGroup } = await import('./parameterGroups');
+  const want = name.trim();
+  const g = findGroup(want) ?? E.paramGroups.find((x) => x.label === want) ?? E.paramGroups.find((x) => notchNorm(x.label) === notchNorm(want));
+  if (!g) throw new Error(`no parameter "${want}" in the active song`);
+  return g;
 }
 
 const MOVES = ['repeat', 'loop', 'stutter', 'chase', 'freeze'] as const;
@@ -69,47 +105,18 @@ export const KF_MOVE_TOOLS: McpTool[] = [
       const opts = a.options && typeof a.options === 'object' ? a.options as Record<string, unknown> : {};
       const { prefs, bad } = patchKfMoves(usePrefs.getState().kfMoves, opts);
       if (bad.length) throw new Error(`not a move option, or out of range: ${bad.join(', ')} — see the tool's options`);
-      // the span: beats, a section, the loop's I → O, or the KEYFRAMES range
-      const spanOf = async (): Promise<{ from: number; to: number; label: string }> => {
-        const said = [a.from !== undefined || a.to !== undefined, a.section !== undefined, a.span !== undefined].filter(Boolean).length;
-        if (said > 1) throw new Error('give the span one way: from / to, section, or span');
-        if (a.span === 'loop') {
-          const io = mv.loopIoSpan();
-          if (!io) throw new Error('set the loop first — its I and O (transport loop { a, b })');
-          return { from: io.from, to: io.to, label: 'the loop I → O' };
-        }
-        if (a.span === 'keyframes') {
-          const { activeKfRange } = await import('./drawKf');
-          const r = activeKfRange();
-          if (!r) throw new Error('no range is drawn in KEYFRAMES');
-          return { from: r.from, to: r.to, label: 'the KEYFRAMES range' };
-        }
-        if (a.section !== undefined) {
-          const { sectionSpans } = await import('./kfGen/anchors');
-          const { useApp } = await import('@/store/app');
-          const spans = sectionSpans(E.A!, useApp.getState().kfSnap);
-          const s = typeof a.section === 'number' ? spans.find((x) => x.index === a.section) : spans.find((x) => x.name.trim().toLowerCase() === String(a.section).trim().toLowerCase()) ?? spans.find((x) => notchNorm(x.name) === notchNorm(String(a.section)));
-          if (!s || s.empty) throw new Error(`no section ${JSON.stringify(a.section)} — the song has ${spans.filter((x) => !x.empty).map((x) => `${x.index} ${x.name}`).join(', ')}`);
-          return { from: s.from, to: s.to, label: `${s.name} (section ${s.index})` };
-        }
-        if (typeof a.from !== 'number' || typeof a.to !== 'number') throw new Error('give the span: from and to (beats), section, or span "loop" / "keyframes"');
-        return { from: a.from, to: a.to, label: `beats ${a.from}–${a.to}` };
-      };
       let src: import('./kfMoves').MoveSource;
       if (typeof a.parameter === 'string' && a.parameter.trim()) {
         if (move !== 'chase') throw new Error('parameter is for chase: across its components');
-        const { findGroup } = await import('./parameterGroups');
-        const want = a.parameter.trim();
-        const g = findGroup(want) ?? E.paramGroups.find((x) => x.label === want) ?? E.paramGroups.find((x) => notchNorm(x.label) === notchNorm(want));
-        if (!g) throw new Error(`no parameter "${want}" in the active song`);
-        const sp = a.from !== undefined || a.section !== undefined || a.span !== undefined ? await spanOf() : null;
+        const g = await namedParameter(a.parameter);
+        const sp = a.from !== undefined || a.section !== undefined || a.span !== undefined ? await namedSpan(a) : null;
         // with a span its components are named lanes; without one, CHASE takes the KEYFRAMES range or component 1's keys, as the panel does
         src = sp ? { kind: 'lanes', trackIds: g.components.map((c) => c.scalarTrackId), from: sp.from, to: sp.to } : { kind: 'parameter', groupId: g.id };
       } else {
         const names = Array.isArray(a.lanes) ? a.lanes.map(String) : [];
         if (!names.length) throw new Error('name the lanes: lanes [ids or names]');
         const ids = names.map((n) => findLane(n).id);
-        const sp = await spanOf();
+        const sp = await namedSpan(a);
         src = { kind: 'lanes', trackIds: ids, from: sp.from, to: sp.to };
       }
       // REPEAT's choice: the family (or the cues) to copy onto, and which members

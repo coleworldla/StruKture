@@ -42,10 +42,11 @@ export function CueLanesExtras() {
   const on = useSettings((s) => s.set.cueOutOn);
   const addr = useSettings((s) => s.set.cueOutAddr);
   const dests = useSettings((s) => s.set.dests);
+  const midi = useSettings((s) => s.set.cueMidiOn);
   const live = dests.filter((d) => d.on).length;
   return (
     <div className={`tc-follow${on ? ' on' : ''}`} role="button" aria-pressed={on} data-help-title="CUE OUT"
-      data-help={`${on ? 'On' : 'Off'}. While on, the moment CUE CALLER calls a cue GO — the playhead ran into it while the song plays — one OSC message goes to every enabled destination of Settings › OSC & NETWORK (${live} now): ${addr || '/strukture/cue/{dept}'} with the cue's number in the song and its name. A seek past a cue sends nothing, and neither does a skipped cue. The address is Settings › OSC & NETWORK › Cue address.`}
+      data-help={`${on ? 'On' : 'Off'}. While on, the moment CUE CALLER calls a cue GO — the playhead ran into it while the song plays — one OSC message goes to every enabled destination of Settings › OSC & NETWORK (${live} now): ${addr || '/strukture/cue/{dept}'} with the cue's number in the song and its name. A seek past a cue sends nothing, and neither does a skipped cue. The address is Settings › OSC & NETWORK › Cue address. A MIDI note a cue type, for a lighting desk, is a switch of its own beside it: Cue MIDI notes (${midi ? 'on' : 'off'} now).`}
       onClick={() => useSettings.getState().update('cueOutOn', !on, 'Cue out')}>CUE OUT</div>
   );
 }

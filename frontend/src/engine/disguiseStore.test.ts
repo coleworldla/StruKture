@@ -17,7 +17,7 @@ import { forgetModule, setDisguiseHttp } from './disguiseApi';
 import { d3Eval } from './disguiseEval';
 import {
   bakeDisguise, bakeIsStale, connectDisguise, createDisguiseLanes, disconnectDisguise, disguiseBindings, disguiseStatus, installDisguisePlugin, linkLane, openDisguisePlugin, pluginUrl, pollDisguiseNow,
-  setDisguiseFollow, setDisguiseSettings, setStartBeat, startDisguiseLive, stopDisguiseLive, syncDisguisePlugin, unlinkLane, useDisguise,
+  setDisguiseFollow, setDisguiseSettings, setSongTrack, setStartBeat, startDisguiseLive, stopDisguiseLive, syncDisguisePlugin, unlinkLane, useDisguise,
 } from './disguiseStore';
 
 const fakeAnalysis = (dur: number): Analysis => ({ dur, beatDur: 0.5, bpm: 120, beats: [0], downbeats: [0], sections: [], totalBeats: dur * 2 } as unknown as Analysis);
@@ -50,7 +50,7 @@ beforeEach(async () => {
   setDisguiseHttp(host.http);
   forgetModule();
   setDisguiseSettings({ host: '127.0.0.1', port: 80, oscPort: 7401, follow: 'off', followCopy: true, autoPlugin: true });
-  useDisguise.setState({ connected: false, hello: null, track: null, live: false, liveSongId: null, liveAt: 0, error: '', busy: null, lastBake: null });
+  useDisguise.setState({ connected: false, hello: null, track: null, live: false, liveSongId: null, liveWaiting: '', liveAt: 0, error: '', busy: null, lastBake: null });
   songId = addSong('Fathom');
   setActiveSong(songId);
 });
@@ -399,5 +399,217 @@ describe('DISGUISE BRIDGE store — the review’s cases [0.50.0]', () => {
     const { liveAddresses } = await import('./disguiseBridge');
     const m = liveAddresses([{ id: 'k1', name: 'Video 1' }, { id: 'k2', name: 'video-1' }, { id: 'k3', name: 'Other' }]);
     expect([...m.values()]).toEqual(['/strukture/video_1_k1', '/strukture/video_1_k2', '/strukture/other']);
+  });
+});
+
+describe('DISGUISE BRIDGE store — answers of a connection that ended [0.64.0]', () => {
+  /** every request to Designer waits while `hold` is on; let() answers them (or, `host.down`, fails them) */
+  let hold = false;
+  let waiting: (() => void)[] = [];
+  const letGo = () => { hold = false; for (const w of waiting.splice(0)) w(); };
+  beforeEach(() => {
+    vi.useFakeTimers();
+    hold = false; waiting = [];
+    setDisguiseHttp(async (req) => { if (hold) await new Promise<void>((r) => { waiting.push(r); }); return host.http(req); });
+  });
+  afterEach(() => { letGo(); vi.useRealTimers(); });
+
+  it('DISCONNECT with a poll on its way stays disconnected, whether it answers or fails: AUTO CONNECT stays off and Designer is left alone', async () => {
+    for (const late of ['answers', 'fails'] as const) {
+      host.down = false;
+      await connectDisguise();
+      setDisguiseFollow('api');
+      await vi.advanceTimersByTimeAsync(10);
+      hold = true;
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(waiting).toHaveLength(1);
+      disconnectDisguise();
+      host.queue.push({ do: 'live', value: true });
+      const calls = host.calls.filter((c) => !c.startsWith('op poll')).length;
+      if (late === 'fails') host.down = true;
+      await vi.advanceTimersByTimeAsync(4000);
+      // Designer answers again to whoever still asks
+      letGo();
+      await vi.advanceTimersByTimeAsync(1);
+      host.down = false;
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(useDisguise.getState()).toMatchObject({ connected: false, autoConnect: false, live: false, transport: null });
+      expect(host.calls.filter((c) => c === 'op set_expr')).toEqual([]);
+      // (the poll itself reaches Designer; nothing goes out after it)
+      expect(host.calls.filter((c) => !c.startsWith('op poll')).length - calls).toBeLessThanOrEqual(2);
+      host.queue.length = 0;
+    }
+  });
+
+  it('DISCONNECT while CONNECT waits calls that CONNECT off', async () => {
+    hold = true;
+    const waits = connectDisguise();
+    await vi.advanceTimersByTimeAsync(10);
+    disconnectDisguise();
+    letGo();
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(await waits).toBe(false);
+    expect(useDisguise.getState()).toMatchObject({ connected: false, autoConnect: false, busy: null, hello: null, error: '' });
+    expect(dg().filter((m) => m.startsWith('CONNECT'))).toEqual([]);
+    expect(host.calls.filter((c) => c === 'op poll')).toEqual([]);
+  });
+
+  it('another HOST while the old one owes an answer: that answer is dropped', async () => {
+    await connectDisguise();
+    hold = true;
+    await vi.advanceTimersByTimeAsync(2100);
+    setDisguiseSettings({ host: '10.0.0.5' });
+    letGo();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(useDisguise.getState()).toMatchObject({ connected: false, hello: null, track: null });
+  });
+
+  it('DISCONNECT and CONNECT again while a poll is on its way leaves one poll running', async () => {
+    await connectDisguise();
+    hold = true;
+    await vi.advanceTimersByTimeAsync(2100);
+    const old = waiting.splice(0);
+    hold = false;
+    disconnectDisguise();
+    await connectDisguise();
+    for (const w of old) w();
+    await vi.advanceTimersByTimeAsync(0);
+    const polls = () => host.calls.filter((c) => c === 'op poll').length;
+    const n = polls();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(polls() - n).toBe(10);
+  });
+});
+
+describe('DISGUISE BRIDGE store — LIVE goes with the song in view [0.64.0]', () => {
+  const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 1)); };
+  const liveLog = () => dg().filter((m) => /^LIVE (on|off|waits)/.test(m));
+  const expr = () => host.tracks.find((t) => t.path === 'objects/track/fathom.apx')!.layers[0].fields[0].expression;
+  const openSong = async (id: string | null) => { setActiveSong(id); await settle(); };
+
+  it('a song that cannot run it puts the fields back and LIVE waits, said once; the next song that can starts it again', async () => {
+    const calm = addSong('Night Signal'), low = addSong('Low Tide');
+    setActiveSong(songId);
+    await connectDisguise();
+    await startDisguiseLive();
+    await openSong(calm);
+    expect(useDisguise.getState()).toMatchObject({ live: false, liveSongId: null });
+    expect(useDisguise.getState().liveWaiting).toMatch(/^no Designer track for Night Signal/);
+    expect(expr()).toBe('');
+    expect(useRouting.getState().mappings.filter((m) => m.src.startsWith('DSG·')).every((m) => !m.on)).toBe(true);
+    await openSong(low);
+    expect(useDisguise.getState().liveWaiting).toMatch(/^no Designer track for Low Tide/);
+    await openSong(songId);
+    expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: songId, liveWaiting: '', error: '' });
+    expect(expr()).toBe('osc:strukture.screen_brightness');
+    expect(liveLog()).toEqual([
+      expect.stringMatching(/^LIVE on — 1 field of fathom/),
+      expect.stringMatching(/^LIVE waits — no Designer track for Night Signal.*: the fields play their own keys again, and LIVE goes on with the next song that can run it$/),
+      expect.stringMatching(/^LIVE on — 1 field of fathom/),
+    ]);
+    expect((disguiseStatus() as { live: { waiting: string | null } }).live.waiting).toBeNull();
+  });
+
+  it('a song opened while a BAKE runs: LIVE goes on with it once the bake is through', async () => {
+    const calm = addSong('Night Signal');
+    setActiveSong(songId);
+    await connectDisguise();
+    await startDisguiseLive();
+    await openSong(calm);
+    expect(useDisguise.getState().live).toBe(false);
+    useDisguise.setState({ busy: 'bake' });                          // another song's bake is still writing
+    await openSong(songId);
+    expect(useDisguise.getState().liveWaiting).toMatch(/busy \(BAKE\)/);
+    useDisguise.setState({ busy: null });
+    await settle();
+    expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: songId, liveWaiting: '', error: '' });
+  });
+
+  it('a FILLER is said as one', async () => {
+    const i = useApp.getState().addSong({ name: 'Interlude', dur: null, bpm: null, nEv: 0, source: '', filler: { bars: 8, bpm: 120 } as never });
+    const filler = useApp.getState().songs[i].id;
+    songDataFor(filler).analysis = fakeAnalysis(16);
+    setActiveSong(songId);
+    await connectDisguise();
+    await startDisguiseLive();
+    await openSong(filler);
+    expect(useDisguise.getState().liveWaiting).toBe('Interlude is a FILLER');
+    expect((disguiseStatus() as { live: { on: boolean; waiting: string | null } }).live).toMatchObject({ on: false, waiting: 'Interlude is a FILLER' });
+  });
+
+  it('LIVE OFF, DISCONNECT, no song in view (PANIC on a filler, a project closed) and a STANDBY end the wait', async () => {
+    const calm = addSong('Night Signal');
+    const wait = async () => { standby = false; if (!useDisguise.getState().connected) await connectDisguise(); await openSong(songId); if (!useDisguise.getState().live) await startDisguiseLive(); await openSong(calm); expect(useDisguise.getState().liveWaiting).not.toBe(''); };
+    const ends: [string, () => Promise<void> | void][] = [
+      ['LIVE OFF', () => stopDisguiseLive()], ['DISCONNECT', () => disconnectDisguise()], ['no song', () => openSong(null)], ['STANDBY', async () => { standby = true; await openSong(songId); }],
+    ];
+    for (const [why, end] of ends) {
+      await wait();
+      await end();
+      expect(useDisguise.getState().liveWaiting, why).toBe('');
+      standby = false;
+      if (!useDisguise.getState().connected) await connectDisguise();
+      await openSong(calm);
+      await openSong(songId);
+      expect(useDisguise.getState().live, why).toBe(false);
+    }
+  });
+
+  it('songs switched faster than Designer takes LIVE: it ends on the song in view', async () => {
+    const i = host.tracks.findIndex((t) => t.name === 'encore');
+    host.tracks[i].layers = JSON.parse(JSON.stringify(host.tracks[0].layers)) as typeof host.tracks[0]['layers'];
+    const encore = addSong('Encore');
+    setActiveSong(songId);
+    await connectDisguise();
+    await startDisguiseLive();
+    setDisguiseHttp(async (req) => { await new Promise((r) => setTimeout(r, 3)); return host.http(req); });
+    setActiveSong(encore);
+    await new Promise((r) => setTimeout(r, 12));
+    setActiveSong(songId);
+    await new Promise((r) => setTimeout(r, 12));
+    setActiveSong(encore);
+    await vi.waitFor(() => expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: encore, busy: null }), { timeout: 2000 });
+    await settle();
+    expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: encore, liveWaiting: '' });
+    expect(host.tracks[i].layers[0].fields[0].expression).toBe('osc:strukture.screen_brightness');
+    expect(expr()).toBe('');
+  });
+
+  it('a Designer that was away at the song change: LIVE moves once it answers again', async () => {
+    const calm = addSong('Night Signal');
+    for (const again of [() => connectDisguise(true), () => pollDisguiseNow()]) {
+      setActiveSong(songId);
+      await connectDisguise();
+      await startDisguiseLive();
+      useDisguise.setState({ connected: false });
+      await openSong(calm);
+      expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: songId });
+      await again();
+      await settle();
+      expect(useDisguise.getState().live).toBe(false);
+      expect(useDisguise.getState().liveWaiting).toMatch(/Night Signal/);
+      expect(expr()).toBe('');
+      disconnectDisguise();
+    }
+  });
+
+  it('the TRACK picked for the song it waits on starts it there', async () => {
+    const calm = addSong('Night Signal');
+    setActiveSong(songId);
+    await connectDisguise();
+    await startDisguiseLive();
+    await openSong(calm);
+    expect(useDisguise.getState().liveWaiting).not.toBe('');
+    await setSongTrack('objects/track/fathom.apx');
+    await settle();
+    expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: calm, liveWaiting: '' });
+  });
+
+  it('the first song opened after CONNECT gets its track read (no song was in view before it)', async () => {
+    setActiveSong(null);
+    await connectDisguise();
+    expect(useDisguise.getState().track).toBeNull();
+    await openSong(songId);
+    expect(useDisguise.getState().track?.name).toBe('fathom');
   });
 });

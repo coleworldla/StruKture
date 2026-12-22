@@ -39,6 +39,15 @@ describe('band math', () => {
     expect(hits).toEqual([10 / FPS, 40 / FPS, 50 / FPS]);
   });
 
+  it('a sound that is there from the first frame is a hit at 0:00 [0.64.0]', () => {
+    const cur = new Float32Array(FPS * 2).fill(-30);
+    for (let f = 0; f < 6; f++) cur[f] = -5;                     // the song starts on its first kick
+    cur[40] = -5;
+    expect(hitsFor(cur, -12)).toEqual([0, 40 / FPS]);
+    cur.fill(-30); cur[1] = -5;
+    expect(hitsFor(cur, -12)).toEqual([1 / FPS]);
+  });
+
   it('classifies envelopes into curves like the prototype', () => {
     expect(autoCurveFor(0, 1, 0.2)).toBe('hit');
     expect(autoCurveFor(0, 1, 0.8)).toBe('pluck');

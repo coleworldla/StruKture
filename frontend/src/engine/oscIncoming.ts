@@ -158,7 +158,7 @@ export async function startIncoming(port = usePrefs.getState().oscInPort): Promi
   const r = await openOscReceiver(port, label(port));
   if (!r.ok) {
     useOscIncoming.setState((s) => ({ on: false, port, error: r.error || `could not open UDP ${port}`, rev: s.rev + 1 }));
-    log('error', 'osc', `INCOMING · ${r.error || `could not open UDP ${port}`} — another program may hold the port; pick another`);
+    log('error', 'osc', `INCOMING · ${r.error || `could not open UDP ${port}`} — ${r.held ? 'pick another port' : 'another program may hold the port; pick another'}`);
     return false;
   }
   useOscIncoming.setState((s) => ({ on: true, port, error: '', rev: s.rev + 1 }));
@@ -169,7 +169,7 @@ export async function startIncoming(port = usePrefs.getState().oscInPort): Promi
 
 export async function stopIncoming(): Promise<void> {
   const { port, on } = useOscIncoming.getState();
-  if (on) await closeOscReceiver(port);
+  if (on) await closeOscReceiver(port, label(port));
   useOscIncoming.setState((s) => ({ on: false, error: '', rev: s.rev + 1 }));
 }
 

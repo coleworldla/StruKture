@@ -16,10 +16,14 @@ import { fmt } from '@/time/smpte';
 import { activeFillerEntry, useFillers } from '@/engine/fillers';
 import './cueCaller.css';
 
-/** ten frames a second: the countdown and the GO move with the playhead */
+/** ten frames a second while the playhead moves: the countdown and the GO move with it. Standing still, once a second. */
 function useFrame(): void {
   const [, tick] = useReducer((n: number) => (n + 1) % 1e6, 0);
-  useEffect(() => { const t = setInterval(tick, 100); return () => clearInterval(t); }, []);
+  useEffect(() => {
+    let at = NaN, still = 0;
+    const t = setInterval(() => { const p = now(); if (p === at && ++still < 10) return; at = p; still = 0; tick(); }, 100);
+    return () => clearInterval(t);
+  }, []);
 }
 
 function rowsNow(): CallRow[] {

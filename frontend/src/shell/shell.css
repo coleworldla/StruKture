@@ -179,6 +179,10 @@ input, select, textarea, button { font-family: inherit; }
 .cross-ghost { position: absolute; pointer-events: none; z-index: 24; border: 2px dashed var(--k-ff4d8f); border-radius: 8px; background: var(--k-ff4d8f14); width: 300px; height: 200px; }
 .cross-btn { position: absolute; pointer-events: none; z-index: 25; width: 36px; height: 30px; border-radius: 5px; transform: translate(-50%, -50%); border: 1.5px solid var(--k-ff4d8f); background: var(--k-ff4d8f2e); }
 .cross-btn.on { background: var(--k-ff4d8f); }
+/* a part that could not be drawn (Guard.tsx) */
+.guard { flex: 1; display: flex; flex-wrap: wrap; align-content: center; align-items: center; justify-content: center; gap: 8px 14px; padding: 10px 14px; background: var(--k-0b0c0f); font-size: 11px; color: var(--t-8a90a0); user-select: text; }
+.guard b { color: var(--t-e8eaf0); }
+.root > .guard { flex: none; }
 .empty { position: absolute; inset: 0; display: grid; place-items: center; }
 .empty .msg { font-weight: 700; color: var(--t-575d6d); margin-bottom: 10px; text-align: center; }
 .pinkbtn { display: inline-block; background: var(--k-ff4d8f); color: var(--t-0b0c0f); font-weight: 800; font-size: 11px; letter-spacing: .08em; padding: 8px 16px; border-radius: 5px; cursor: pointer; }

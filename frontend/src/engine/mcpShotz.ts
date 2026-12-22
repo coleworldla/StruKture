@@ -69,6 +69,8 @@ export const SHOTZ_TOOLS: McpTool[] = [
       const { song } = resolveSongRef(a.song);
       await readFor(song.id);
       const d = useShotzPanel.getState().song;
+      // (the panel reads no song while it sends, or was asked for another meanwhile)
+      if (d && d.songId !== song.id) throw new ShotzMcpError(`the SHOTZ panel is busy with another song: "${song.name}" was not read — ask again in a moment`);
       if (!d?.shotzId || !d.detail) throw new ShotzMcpError(d?.why ?? 'this song is not in the SHOTZ show');
       return { song: song.name, shotzSong: d.detail.title, cutList: d.detail.cutList, sections: d.detail.sections.map((s) => ({ label: s.label, kind: s.kind, startSec: s.startSec, endSec: s.endSec, at: s.at })),
         cuts: d.detail.cuts.map((c) => ({ number: c.number, sec: c.sec, at: c.at, camera: c.camera, transition: c.transition, ...(c.note ? { note: c.note } : {}), ...(c.enabled === false ? { enabled: false } : {}) })) };

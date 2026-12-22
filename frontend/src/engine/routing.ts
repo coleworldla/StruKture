@@ -14,12 +14,12 @@ import { bandLevel01 } from './bands';
 import { anLevel } from './drawAnalysis';
 import { AN_DB } from './bands';
 import { heardPosAt, now, useTransport } from './clock';
-import { currentRtVals, rtGain, rtLive, RT_LANES, type RtKey } from './realtime';
+import { currentRtVals, rtGain, rtLive, rtNativeLive, RT_LANES, type RtKey } from './realtime';
 import { analyzerLane, analyzerSlug, analyzerSources, analyzersLive, analyzerVal, EXT_PREFIX } from './analyzers';
 import { DECK_PREFIX, deckRouteSources, deckSourceSlug, deckSourceVal, decksPlaying } from './deckWave';
 import { DECK_ESS_PREFIX, deckEssRouteSources, deckEssSlug, deckEssVal } from './deckEssentia';
 import { ESS_PREFIX, essLive, essRouteSources, essSourceSlug, essSourceVal } from './essentia';
-import { isBlackout, setPanicHook } from './perform';
+import { isBlackout, setPanicHook, setStreamingHook } from './perform';
 import { midiOutput } from './midi';
 import { liveBandLevel01, liveRunning } from './live';
 import { lyricPulse, songLyrics } from './lyrics';
@@ -1070,6 +1070,21 @@ export function routingStreaming(playing: boolean): boolean {
   return playing || rtLive() || liveRunning() || analyzersLive() || essLive() || decksPlaying() || fillerRunning();
 }
 
+/** PANIC's question [0.64.0]: what keeps ROUTING streaming with the transport stopped — "a DJ deck still streams"; '' = nothing. */
+function stillStreaming(): string {
+  if (!routingStreaming(useTransport.getState().playing)) return '';
+  const what = [
+    useTransport.getState().playing && 'the transport',
+    (rtNativeLive() || liveRunning()) && 'the live input',
+    analyzersLive() && 'a plugin',
+    essLive() && 'ESSENTIA',
+    decksPlaying() && 'a DJ deck',
+    fillerRunning() && 'a filler',
+  ].filter((x): x is string => !!x);
+  return `${what.length > 1 ? `${what.slice(0, -1).join(', ')} and ${what.at(-1)}` : what[0] ?? 'a source'} still ${what.length > 1 ? 'stream' : 'streams'}`;
+}
+setStreamingHook(stillStreaming);
+
 /** Last `/strukture/realtime/*` packet text for the REALTIME footer. */
 export let rtLastPacket = '';
 
@@ -1300,7 +1315,7 @@ function ratedDests(set: Pick<Settings, 'dests'>): OscDest[] {
  * One send: the routes of `scope` (all of them, or one destination's) collected at `t`, TIME destinations stamped and
  * bundled, sent. The frame loop's sends carry MIDI, DMX, the realtime lanes and the MON line as well; a RATE send is OSC only.
  */
-function sendTick(t: number, nowMs: number, playing: boolean, set: Settings, scope: { only?: (dest: string | null) => boolean; oscOnly?: boolean; timed: OscDest[] }): void {
+function sendTick(t: number, nowMs: number, playing: boolean, set: Settings, scope: { only?: (dest: string | null) => boolean; oscOnly?: boolean; timed: OscDest[]; force?: boolean }): void {
   const fi = frameIndex(t);
   const { packets, dests, shown, midi, dmx, rtLast, provenance } = collectOutputs(t, fi, { natOsc: set.natOsc, blackout: isBlackout(), at: nowMs, only: scope.only, oscOnly: scope.oscOnly });
   if (!scope.oscOnly) {
@@ -1309,7 +1324,7 @@ function sendTick(t: number, nowMs: number, playing: boolean, set: Settings, sco
       ensureMidi();
       if (midiOut) for (const b of midi) { try { midiOut.send(b); } catch { /* device gone */ } }
     }
-    sendDmxFrames(dmx, nowMs, artnetTarget(set));
+    sendDmxFrames(dmx, nowMs, artnetTarget(set), scope.force);
   }
   // (a FILLER's loops play with the transport stopped: TIME says playing 1 while one runs [0.58.0])
   sendRoutePackets(packets, dests, provenance, nowMs, scope.timed, { t, playing: playing || fillerRunning() });
@@ -1320,6 +1335,15 @@ function sendTick(t: number, nowMs: number, playing: boolean, set: Settings, sco
     oscMonitor.push(m.type ? `${m.addr} ${m.type} ${m.type === 'i' ? m.v : m.v.toFixed(2)}` : m.dmx != null ? `${m.addr} ${m.v.toFixed(2)} = ${m.dmx}` : `${m.addr} ${m.v.toFixed(2)}`);
     if (oscMonitor.length > 3) oscMonitor.shift();
   }
+}
+
+/**
+ * One send of every active route at the playhead with nothing streaming (BLACKOUT switched on or released then) [0.64.0]:
+ * a RATE destination's routes too, and the DMX frame forced — no later frame would bring what is left out.
+ */
+export function sendRoutesOnce(nowMs = performance.now()): void {
+  const set = useSettings.getState().set;
+  sendTick(engineNow(), nowMs, false, set, { timed: set.dests.filter((d) => d.on && d.timestamp), force: true });
 }
 
 // the RATE timer: started while a destination has its own rate, stopped when none has

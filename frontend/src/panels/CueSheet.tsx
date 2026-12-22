@@ -117,6 +117,10 @@ function useCueFollow(rows: readonly { id: string; t: number }[]) {
     };
     const types = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
     for (const type of types) list.addEventListener(type, hand, { passive: true });
+    // the height is told, not asked for: reading it in the frame loop lays the page out a second time every frame
+    let height = list.clientHeight;
+    const sized = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => { height = list.clientHeight; });
+    sized?.observe(list);
     registerFrameHook(hookKey, () => {
       const { ids, times } = shown.current;
       const t = now();
@@ -131,7 +135,7 @@ function useCueFollow(rows: readonly { id: string; t: number }[]) {
       if (!f.on || f.paused) return;
       const ti = followTopIndex(times, t);
       // (the list's height too: a panel made smaller or taller scrolls again — a scroll asked while every row fitted moved nothing)
-      const key = `${ti >= 0 ? ids[ti] : ''}|${ids.length}|${ids[0] ?? ''}|${list.clientHeight}`;
+      const key = `${ti >= 0 ? ids[ti] : ''}|${ids.length}|${ids[0] ?? ''}|${sized ? height : list.clientHeight}`;
       if (key === f.lastKey) return;
       const row = ti >= 0 ? rowOf(ids[ti]) : null;
       if (ti >= 0 && !row) return;                                       // not on the page yet: the next frame
@@ -144,6 +148,7 @@ function useCueFollow(rows: readonly { id: string; t: number }[]) {
     return () => {
       for (const type of types) list.removeEventListener(type, hand);
       registerFrameHook(hookKey, null);
+      sized?.disconnect();
       window.clearTimeout(f.timer);
       if (f.markEl) delete f.markEl.dataset.next;
       f.markEl = null; f.markId = null; f.lastKey = ''; f.smooth = false;

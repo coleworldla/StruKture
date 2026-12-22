@@ -20,12 +20,13 @@
  */
 import { create } from 'zustand';
 import { hooks as backupHooks } from './backupHooks';
-import { ANALYSIS_CACHE_FILE, SONG_RECORD_FILE, SPECTRO_CACHE_FILE, applyRecordToSong, decodeAnalysis, encodeAnalysis, keepCaches, matchRecord, mergeSongRecords, recordFromSong, recordSummary, slugFor, type AnalysisCache, type Fingerprint, type MatchProbe, type SongRecord } from './library';
+import { ANALYSIS_CACHE_FILE, SONG_RECORD_FILE, SPECTRO_CACHE_FILE, SAME_LENGTH_SEC, applyRecordToSong, decodeAnalysis, encodeAnalysis, keepCaches, matchRecord, mergeSongRecords, recordFromSong, recordSummary, slugFor, type AnalysisCache, type Fingerprint, type MatchProbe, type SongRecord } from './library';
 import type { Analysis } from './analysis';
-import { E, songDataFor, type SongData } from './state';
+import { E, allSongData, songDataFor, type SongData } from './state';
 import { songChannel } from './channel';
 import { kfGestureHeld } from './kfView';
-import { markProjectDirty } from './projectStore';
+import { markProjectDirty, workspaceGeneration } from './projectStore';
+import { applyTempoMap, clearTempoMap, fitTempoMap } from './tempoMap';
 import { invoke, isNative } from '@/bridge/juce';
 import { basename, fs, join, probe, readJson, safeFileName, writeJson, type FsEntry, type FsStat } from '@/persist/fs';
 import { resolveHome, songsDir } from '@/persist/prefs';
@@ -597,9 +598,20 @@ function lateRecord(who: SongIdentity, prev: LibraryEntry | null, dir: string): 
 function restoreLate(song: Song, rec: SongRecord, dir: string): void {
   log('info', 'library', `"${song.name}" · its library record could not be read when the song was added — now merged with the work since (that work wins where it has any), the record as it was kept as ${SONG_RECORD_FILE}.bak (${dir}) · ${recordSummary(rec)}`);
   if (!useApp.getState().songs.some((s) => s.id === song.id)) return;
-  applyRecordToSong(rec, songDataFor(song.id));
+  const d = songDataFor(song.id);
+  applyRecordToSong(rec, d);
   markProjectDirty('project');
-  if (E.songId === song.id) void Promise.all([import('./notes'), import('./keyframes'), import('./cues')]).then(([n, k, c]) => { n.bumpNotes(); k.bumpKeyframes(); c.bumpCues(); }).catch(() => undefined);
+  if (E.songId !== song.id) return;
+  // the engine holds the song's arrays themselves, and new ones came in: the panels edit those from here on
+  E.notes = d.notes; E.kfTracks = d.kfTracks; E.paramGroups = d.paramGroups; E.kfGroups = d.kfGroups ??= []; E.cues = d.cues;
+  if (E.kfSoloGroup && !E.kfGroups.some((g) => g.id === E.kfSoloGroup)) E.kfSoloGroup = null;
+  if (d.analysis) {
+    const map = fitTempoMap(d.tempoMap, d.analysis.dur);
+    if (map) applyTempoMap(d.analysis, map); else clearTempoMap(d.analysis);
+    if (d.sections && d.sections !== d.analysis.sections) { d.analysis.sections.length = 0; d.analysis.sections.push(...d.sections); d.sections = d.analysis.sections; }
+    useApp.getState().bumpAnalysis();
+  }
+  void Promise.all([import('./notes'), import('./keyframes'), import('./cues')]).then(([n, k, c]) => { n.bumpNotes(); k.bumpKeyframes(); c.bumpCues(); }).catch(() => undefined);
 }
 
 /** Write `analysis.json` next to the record (≈1 MB; pitch data is never cached). */
@@ -634,7 +646,10 @@ export async function readAnalysisCache(entry: LibraryEntry, channel: string | u
  * record of the song's own identity (songEntry), never one of other audio.
  */
 export async function restoreFromLibrary(id: string): Promise<LibraryEntry | null> {
+  const show = workspaceGeneration();
   await libraryIndex();
+  // (another show opened meanwhile: its song of that id came with its own work)
+  if (workspaceGeneration() !== show) return null;
   const entry = songEntry(id);
   if (!entry) {
     const who = identityOf(id);
@@ -886,6 +901,41 @@ export function patchSongRecord(id: string, sha: string, dir: string, patch: Par
     putEntry({ ...entry, record: rec });
     return true;
   });
+}
+
+// ---------- a long job's song (stems, lyrics) [0.64.0] ----------
+
+/** A song as a job that takes minutes took it on: its identity, and its data in the show it was started in. */
+export interface JobSong { id: string; sha: string | null; name: string; source: string; dur: number | null; data: SongData }
+export function jobSong(song: Song): JobSong {
+  return { id: song.id, sha: song.fingerprint?.sha256 ?? null, name: song.name, source: song.source, dur: song.dur, data: songDataFor(song.id) };
+}
+
+/**
+ * The set-list row the results of a job go to, looked up when they are there: the song it was started for, under the id
+ * it has by now, or the open show's own copy of it — the same audio (or the same cut relinked). -1: neither is there.
+ */
+export function rowOfJob(job: JobSong): number {
+  return useApp.getState().songs.findIndex((s) => {
+    const own = allSongData().get(s.id) === job.data;
+    const sameFile = job.sha && s.fingerprint ? s.fingerprint.sha256 === job.sha : s.source === job.source;
+    if (sameFile) return own || s.id === job.id;
+    return own && s.dur != null && job.dur != null && Math.abs(s.dur - job.dur) <= SAME_LENGTH_SEC;
+  });
+}
+
+/** Results for a song that is not in the open show any more: into its library record, where its show finds them. The open show is not touched. */
+export async function keepInLibrary(job: JobSong, what: string, patch: Partial<SongRecord>): Promise<boolean> {
+  let dir = '', why = 'the library has no record of it';
+  try {
+    const entry = job.sha ? recordFor(job.id, job.sha) : null;
+    if (entry) {
+      if (await patchSongRecord(job.id, job.sha!, entry.dir, patch)) dir = entry.dir;
+      else why = `its record in ${entry.dir} could not be written now`;
+    }
+  } catch (e) { why = (e as Error).message; }
+  log(dir ? 'info' : 'warn', 'library', `"${job.name}" · no longer in the open show — ${what} ${dir ? `are kept in its song library folder (${dir})` : `were not kept: ${why}`}`);
+  return !!dir;
 }
 
 /**

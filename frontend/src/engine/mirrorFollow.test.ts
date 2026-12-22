@@ -16,6 +16,8 @@ import { resetBackupStoreForTest, useBackup } from './backupStore';
 import { currentJumpCause, now, pause, rate, setBuffer, setRateLive, setRateV, transportOwner, useTransport } from './clock';
 import { E, setActiveSong, songDataFor } from './state';
 import { useApp } from '@/store/app';
+import { addFiller } from './fillerEdits';
+import { fillerRunning, resetFillersForTest } from './fillers';
 import { logEntries } from '@/log/log';
 import { gateAnalysis, perfClock } from '@/test/gateTestKit';
 import { installBackupHost, settle, uninstallBackupHost, type FakeBackupHost } from '@/test/backupTestKit';
@@ -116,6 +118,22 @@ describe('the follower (pure)', () => {
     expect(calls).toEqual([]);
     expect(mirrorFollowTick(target({ songId: 'Z' }), io, m)).toBe('wait');   // a song this show does not have
     expect(calls).toEqual([]);
+  });
+
+  it('the LIVE computer holds no song (PANIC stopped its FILLER): a filler here is stopped; a song never is; nothing on stale data [0.64.0]', () => {
+    const { io, calls } = rig({ activeSongId: 'filler', playing: false });
+    io.stopFiller = () => { calls.push('stop filler'); io.activeSongId = null; io.stopFiller = undefined; };
+    const m = newMirrorMem();
+    const none = target({ songId: '', playing: false, pos: 0 });
+    expect(mirrorFollowTick({ ...none, stale: true }, io, m)).toBe('freewheel');
+    expect(mirrorFollowTick({ ...none, switching: 'B' }, io, m)).toBe('activate');
+    expect(calls).toEqual(['activate 1']);
+    expect(mirrorFollowTick(none, io, m)).toBe('park');
+    mirrorFollowTick(none, io, m);
+    expect(calls.filter((c) => c === 'stop filler')).toHaveLength(1);
+    const song = rig();                                            // a song here, no filler running: left as it is
+    expect(mirrorFollowTick(none, song.io, newMirrorMem())).toBe('wait');
+    expect(song.calls).toEqual([]);
   });
 
   it('loading: wait; the LIVE computer paused: pause and park on its position (in step there)', () => {
@@ -256,6 +274,24 @@ describe('the driver (backupFollow)', () => {
     perf.step(45); h.inbox([tp({ s: B, p: 0.2 })]); frame();
     expect(useTransport.getState().playing).toBe(true);
     expect(now()).toBeCloseTo(0.2, 3);
+  });
+
+  it('PANIC on the LIVE computer stops its FILLER: this one\'s stops with it, and a takeover brings none back [0.64.0]', async () => {
+    const f = addFiller('FILLER CHILL');
+    try {
+      h.inbox([tp({ s: f.id, pl: 0, p: 0 })]); frame();
+      await settle(12);
+      expect([E.songId, fillerRunning()]).toEqual([f.id, true]);
+      perf.step(45); h.inbox([tp({ s: '', pl: 0, p: 0 })]); frame();
+      expect([E.songId, fillerRunning()]).toEqual([null, false]);
+      // an empty answer over a song stops nothing
+      perf.step(45); h.inbox([tp({ s: A, pl: 1, p: 3 })]); frame();
+      await settle(12);
+      perf.step(45); h.inbox([tp({ s: A, pl: 1, p: 3 })]); frame();
+      expect(useTransport.getState().playing).toBe(true);
+      perf.step(45); h.inbox([tp({ s: '', pl: 0, p: 0 })]); frame();
+      expect([E.songId, useTransport.getState().playing]).toEqual([A, true]);
+    } finally { resetFillersForTest(); }
   });
 
   it('a takeover snaps the nudge back to the LIVE computer\'s rate with no seek, and finishes a switch it died in', async () => {

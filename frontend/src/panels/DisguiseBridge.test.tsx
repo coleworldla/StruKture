@@ -28,7 +28,7 @@ beforeEach(() => {
   const host = installDisguiseHost();
   setDisguiseHttp(host.http);
   forgetModule();
-  useDisguise.setState({ connected: false, hello: null, track: null, live: false, error: '', busy: null, lastBake: null, picking: null });
+  useDisguise.setState({ connected: false, hello: null, track: null, live: false, liveWaiting: '', error: '', busy: null, lastBake: null, picking: null });
   const i = useApp.getState().addSong({ name: 'Fathom', dur: 20, bpm: 120, nEv: 0, source: 'C:\\Music\\fathom.wav', fingerprint: { sha256: 'a'.repeat(64), size: 1, durationSec: 20 } });
   const id = useApp.getState().songs[i].id;
   const d = songDataFor(id);
@@ -65,5 +65,19 @@ describe('DISGUISE BRIDGE panel', () => {
     expect(text()).toContain('Screen · VideoModule');
     expect(text()).toContain('Blend mode'.toLowerCase().includes('blend') ? 'blendMode' : '');
     expect(audit()).toEqual([]);
+  });
+
+  it('LIVE that waits for a song that can run it says so, in the caption and at its button, which switches it off [0.64.0]', async () => {
+    await act(async () => { await connectDisguise(); });
+    act(() => useDisguise.setState({ live: false, liveWaiting: 'Interlude is a FILLER' }));
+    show();
+    expect(text()).toContain('Designer connected · LIVE waits');
+    expect(text()).toContain('waits for a song that can run it — Interlude is a FILLER');
+    expect(audit()).toEqual([]);
+    const live = [...el.querySelectorAll('button')].find((b) => b.textContent === 'LIVE WAITS')!;
+    await act(async () => { live.click(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(useDisguise.getState()).toMatchObject({ live: false, liveWaiting: '' });
+    expect(text()).toContain('LIVE OFF');
+    expect(text()).not.toContain('waits');
   });
 });

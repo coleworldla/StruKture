@@ -6,7 +6,7 @@ import { fft } from './fft';
  * ⚡ AUTO note generation. Ported from the prototype.
  */
 import { create } from 'zustand';
-import { E, setNotes, songDataFor, type Band, type SigNote } from './state';
+import { E, allSongData, setNotes, songDataFor, type Band, type SigNote, type SongData } from './state';
 import { FPS } from './analysis';
 import { bumpNotes, newNoteId, pushUndo, runUndoTransaction, snLegal, totalBeats } from './notes';
 import { markDirty } from './tick';
@@ -36,6 +36,8 @@ export function bumpBands(): void {
   markDirty();
   markProjectDirty('project');
 }
+/** The spectrogram's progress and its end: the band header shows them, no band changed — nothing to save, no canvas but the spectrum's own to draw. */
+const showSpectro = () => useBands.setState((s) => ({ rev: s.rev + 1 }));
 
 
 const scratch = {
@@ -74,7 +76,8 @@ export function specBuilding(): boolean {
   return !!activeSongData()?.specBuilding;
 }
 
-let autoPending = false;
+/** the songs ⚡ AUTO was pressed on before their spectrogram was ready: each waits for its own (it was one flag, and the next song's spectrogram made the notes there) [0.64.0] */
+const autoPending = new WeakSet<SongData>();
 
 type IdleDeadline = { timeRemaining(): number };
 type IdleWindow = Window & { requestIdleCallback?: (cb: (d: IdleDeadline) => void, o?: { timeout: number }) => number };
@@ -96,16 +99,19 @@ export function buildSpectro(): void {
   const K = AN_N / 2;
   d.specBuilding = true;
   d.specProg = 0;
-  bumpBands();
+  showSpectro();
   const finish = (spec: { data: Float32Array; n: number }, fromCache: boolean) => {
     d.spec = spec;
     d.specBuilding = false;
     if (E.songId === songId) {
       anRecompute();
       log('info', 'analysis', fromCache ? `spectrogram restored from the song folder · ${spec.n} frames` : `spectrogram ready · ${spec.n} frames`);
-      if (autoPending) { autoPending = false; autoNotes(); }
     }
-    bumpBands();
+    if (autoPending.delete(d)) {
+      if (activeSongData() === d) autoNotes();
+      else if ([...allSongData().values()].includes(d)) log('warn', 'notes', `⚡ AUTO · "${songName}" is not the active song any more: no notes were made — its spectrogram is ready now, so press ⚡ AUTO there again`);
+    }
+    showSpectro();
     if (!fromCache) void saveSpectroCache(songId, songName, spec, K);
   };
   void loadSpectroCache(songId, K).then((cached) => {
@@ -124,9 +130,8 @@ export function buildSpectro(): void {
       // idle time: whatever the frame has left (2–6 ms); a plain timer gives 4 ms every 16 ms
       const budget = deadline ? Math.max(2, Math.min(6, deadline.timeRemaining())) : 4;
       while (f < n && performance.now() - t0 < budget) { data.set(anSpectrumAt(buffer, f / FPS), f * K); f++; }
-      d.specProg = f / n;
-      markDirty();
-      if (t0 - lastBump > 250) { lastBump = t0; bumpBands(); } // header caption progress
+      d.specProg = f / n;   // (the frame loop draws the spectrum every frame while this builds: a redraw of every canvas per step made it a slide show)
+      if (t0 - lastBump > 250) { lastBump = t0; showSpectro(); } // header caption progress
       if (f < n) { if (idle) idle(step, { timeout: 200 }); else setTimeout(step, 16); return; }
       finish({ data, n }, false);
     };
@@ -162,20 +167,16 @@ export function anRecompute(b?: Band): void {
     let y = raw[0];
     for (let f = 0; f < n; f++) { y = raw[f] > y ? raw[f] : y * a + raw[f] * (1 - a); cur[f] = y; }
     bd.curve = cur;
-    const hits: number[] = [];
-    let above = false;
-    let last = -1;
-    for (let f = 0; f < n; f++) { const on = cur[f] >= bd.thr; if (on && !above && f - last > FPS * 0.09) { hits.push(f / FPS); last = f; } above = on; }
-    bd.hits = hits;
+    bd.hits = hitsFor(cur, bd.thr);
   }
   markDirty();
 }
 
-/** Hit detection on an existing envelope (exposed for tests). */
+/** A band's hits on its envelope: every rise over the threshold, 90 ms apart — the first frame counts as one (a song that starts on its first kick) [0.64.0]. */
 export function hitsFor(cur: Float32Array, thr: number): number[] {
   const hits: number[] = [];
   let above = false;
-  let last = -1;
+  let last = -Infinity;
   for (let f = 0; f < cur.length; f++) { const on = cur[f] >= thr; if (on && !above && f - last > FPS * 0.09) { hits.push(f / FPS); last = f; } above = on; }
   return hits;
 }
@@ -249,7 +250,7 @@ export function autoNotes(): void {
   const d = activeSongData();
   if (!d || !d.analysis) { log('warn', 'notes', 'auto: load a song first'); return; }
   if (!d.spec) {
-    autoPending = true;
+    autoPending.add(d);
     buildSpectro();
     log('info', 'notes', 'analysing song — notes will auto-generate when the spectrogram is ready');
     bumpBands();

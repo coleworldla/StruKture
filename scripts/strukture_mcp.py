@@ -28,7 +28,7 @@ from typing import Any
 
 try:
     import mcp.types as types
-    from mcp.server import Server
+    from mcp.server import NotificationOptions, Server
     from mcp.server.stdio import stdio_server
 except ImportError:  # pragma: no cover
     sys.stderr.write("strukture_mcp: the 'mcp' package is missing — run Settings › MODELS › REINSTALL STEM ENGINE, or pip install 'mcp<2'\n")
@@ -116,6 +116,15 @@ class _Dropped(ConnectionError):
 # Calls that only read: one dropped after it left is asked again (a write never is - it may have run).
 READ_METHODS = ("tools/list", "ping")
 READ_TOOL = re.compile(r"^(get_|estimate_|detect_|earshot_)|_status$|^(lane_values|deck_history|ndi_sources|ndi_frame)$")
+
+
+# Tools that answer when their work on a whole song, project or set is done. StruKture's gateway waits 300 s for any
+# call and then says so itself (McpGateway.h, pendingTimeoutMs): this side gives up just after it, else a bake that
+# finishes in 90 s reads as "did not answer". Every other call answers within a minute.
+LONG_TOOLS = frozenset({"time_lyrics", "essentia_analyze_song", "get_ableton_set", "import_ableton", "import_live_set",
+                        "lightact_export", "notch_prepare", "notch_bake", "disguise_bake", "touchdesigner_bake"})
+CALL_S = 60.0
+LONG_CALL_S = 305.0
 
 
 def is_read(method: str, params: dict[str, Any] | None) -> bool:
@@ -284,16 +293,34 @@ class Gateway:
             self._give_back(conn)
             return result
 
-    def call(self, method: str, params: dict[str, Any] | None = None, timeout: float = 60.0, client: str | None = None) -> Any:
+    def alive(self) -> bool:
+        """Whether the app that last answered still holds a connection of ours, or takes a new one. Asks nothing: a
+        request would be a line in its LOG."""
+        source = self.active
+        if source is None:
+            return False
+        conn = self._take(source[0])
+        if conn is None:
+            try:
+                conn = _Conn(source[0])
+            except OSError:
+                return False
+        self._give_back(conn)
+        return True
+
+    def call(self, method: str, params: dict[str, Any] | None = None, timeout: float = CALL_S, client: str | None = None,
+             shares: bool = True) -> Any:
         """Try the source that last worked, then every other one; a 401 (stale token) or a refused
         connection moves on to the next candidate instead of failing the call. When every cached source
-        failed, the discovery files are read again, then with the admin-share copies too."""
+        failed, the discovery files are read again, then with the admin-share copies too (unless `shares` is off)."""
         read = is_read(method, params)
         failures: list[str] = []
         tried: set[tuple[int, str]] = set()
         found = False
-        for refresh, shares in ((False, False), (True, False), (True, True)):
-            sources = self.sources(refresh=refresh, include_shares=shares)
+        for refresh, with_shares in ((False, False), (True, False), (True, True)):
+            if with_shares and not shares:
+                break
+            sources = self.sources(refresh=refresh, include_shares=with_shares)
             found = found or bool(sources)
             ordered = ([self.active] if self.active in sources else []) + [s for s in sources if s != self.active]
             for port, token, where in ordered:
@@ -488,11 +515,95 @@ def hear(order: dict[str, Any], label: str) -> types.CallToolResult:
         return types.CallToolResult(content=[types.TextContent(type="text", text=f"earshot: {type(exc).__name__}: {exc}")], isError=True)
 
 
+class ToolListWatch:
+    """Tells the client when the tool list it was given no longer fits the app (notifications/tools/list_changed): one
+    that connected while StruKture was closed got app_status alone, and asks again only when it is told to.
+
+    It looks every few seconds, says so once and rests until the client has listed again. After app_status alone it asks
+    the app for its tools (a page still loading does not answer yet); after the app's tools it only checks that the
+    connection stands. A daemon thread of its own, not asyncio.to_thread: the server ends with its client even in the
+    middle of a look at an app that does not answer. It starts no process (a child would inherit the MCP stdin) and
+    never prints (stdout is the MCP stream)."""
+
+    EVERY_S = 3.0
+    # the discovery files' admin-share copies can take seconds to give up (discovery_candidates): only now and then
+    SHARES_EVERY = 10
+
+    def __init__(self) -> None:
+        self._changed = threading.Condition()
+        self._thread: threading.Thread | None = None
+        self._list = 0           # counts the client's lists: a look that began before the last one is void
+        self._watching = False
+        self._from_app = False   # whether the last list was the app's own
+        self._session: Any = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._label = ""
+
+    def listed(self, session: Any, from_app: bool, label: str) -> None:
+        """The client was just given a list (on the event loop)."""
+        with self._changed:
+            self._list += 1
+            self._watching = True
+            self._session, self._from_app, self._label = session, from_app, label
+            self._loop = asyncio.get_running_loop()
+            if self._thread is None:
+                self._thread = threading.Thread(target=self._run, name="tool list watch", daemon=True)
+                self._thread.start()
+            self._changed.notify_all()
+
+    async def app_answered(self) -> None:
+        """app_status reached the app (on the event loop): a client that holds app_status alone is told now."""
+        with self._changed:
+            if not self._watching or self._from_app:
+                return
+            self._watching = False
+            session = self._session
+        await self._tell(session)
+
+    async def _tell(self, session: Any) -> None:
+        try:
+            await session.send_tool_list_changed()
+        except Exception:  # noqa: BLE001 - the client is leaving, or an mcp 1.x without the notification
+            pass
+
+    def _run(self) -> None:
+        looks = 0
+        while True:
+            with self._changed:
+                while not self._watching:
+                    self._changed.wait()
+                current, from_app, label = self._list, self._from_app, self._label
+                if self._changed.wait(self.EVERY_S):
+                    continue  # the client listed again: the wait starts over
+            looks += 1
+            if from_app:
+                changed = not gateway.alive()
+            else:
+                try:
+                    gateway.call("tools/list", None, CALL_S, label, shares=looks % self.SHARES_EVERY == 0)
+                    changed = True
+                except Exception:  # noqa: BLE001 - still closed
+                    changed = False
+            with self._changed:
+                if not changed or not self._watching or current != self._list:
+                    continue
+                self._watching = False
+                session, loop = self._session, self._loop
+            told = self._tell(session)
+            try:
+                asyncio.run_coroutine_threadsafe(told, loop)
+            except RuntimeError:  # the server has ended
+                told.close()
+
+
+tool_list_watch = ToolListWatch()
+
+
 @server.list_tools()
 async def list_tools() -> list[types.Tool]:
     tools: list[types.Tool] = []
     try:
-        res = await asyncio.to_thread(gateway.call, "tools/list", None, 60.0, client_label())
+        res = await asyncio.to_thread(gateway.call, "tools/list", None, CALL_S, client_label())
         for t in (res or {}).get("tools", []):
             tools.append(types.Tool(name=t["name"], description=t.get("description", ""), inputSchema=t.get("inputSchema") or {"type": "object", "properties": {}}))
     except Exception as exc:  # noqa: BLE001
@@ -503,13 +614,30 @@ async def list_tools() -> list[types.Tool]:
     return tools
 
 
+_list_request = server.request_handlers[types.ListToolsRequest]
+
+
+async def list_for_client(req: types.ListToolsRequest | None) -> types.ServerResult:
+    """tools/list as the client asked for it. The SDK also runs the handler itself, without a request, to check a call's
+    arguments against the tool's schema: the client never sees that list, so the watch does not count it."""
+    result = await _list_request(req)
+    if req is not None:
+        from_app = all(t.name != "app_status" for t in result.root.tools)
+        tool_list_watch.listed(server.request_context.session, from_app, client_label())
+    return result
+
+
+server.request_handlers[types.ListToolsRequest] = list_for_client
+
+
 @server.call_tool()
 async def call_tool(name: str, arguments: dict[str, Any] | None) -> types.CallToolResult:
     args = arguments or {}
     label = client_label()
     if name == "app_status":
         try:
-            res = await asyncio.to_thread(gateway.call, "ping", None, 60.0, label)
+            res = await asyncio.to_thread(gateway.call, "ping", None, CALL_S, label)
+            await tool_list_watch.app_answered()
             return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps({"reachable": True, "ping": res, "hint": "re-list the tools to see the app's tools"}))])
         except Exception as exc:  # noqa: BLE001
             return types.CallToolResult(content=[types.TextContent(type="text", text=json.dumps({"reachable": False, "error": str(exc), "hint": "open Settings › MCP: the Status and Discovery file rows say whether the server runs and where its token was written; STRUKTURE_MCP_PORT / STRUKTURE_MCP_TOKEN (or --port / --token) bypass the file"}))])
@@ -519,7 +647,7 @@ async def call_tool(name: str, arguments: dict[str, Any] | None) -> types.CallTo
         except Exception as exc:  # noqa: BLE001
             return types.CallToolResult(content=[types.TextContent(type="text", text=f"error: {exc}")], isError=True)
     try:
-        res = await asyncio.to_thread(gateway.call, "tools/call", {"name": name, "arguments": args}, 60.0, label)
+        res = await asyncio.to_thread(gateway.call, "tools/call", {"name": name, "arguments": args}, LONG_CALL_S if name in LONG_TOOLS else CALL_S, label)
         order = listen_order(name, res)
         if order is not None:
             return await asyncio.to_thread(hear, order, label)
@@ -531,7 +659,7 @@ async def call_tool(name: str, arguments: dict[str, Any] | None) -> types.CallTo
 
 async def main_async() -> None:
     async with stdio_server() as (read, write):
-        await server.run(read, write, server.create_initialization_options())
+        await server.run(read, write, server.create_initialization_options(NotificationOptions(tools_changed=True)))
 
 
 def main(argv: list[str] | None = None) -> int:

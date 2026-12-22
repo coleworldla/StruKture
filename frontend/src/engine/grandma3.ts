@@ -40,6 +40,20 @@ export function ma3Name(s: string): string {
   return s.replace(/["\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX);
 }
 
+/** the first `n` characters of a name, the last of them … when that is not all of it */
+const cut = (s: string, n: number) => (s.length <= n ? s : `${s.slice(0, Math.max(0, n - 1)).replace(/[\ud800-\udbff]$/, '').trimEnd()}…`);
+
+/**
+ * A cue's name on the desk: its own, the song's and its timecode. What does not fit comes off the cue's name first, then
+ * off a song name longer than half the room — never off the timecode, which the operator reads the cue by [0.64.0].
+ */
+function ma3CueName(cue: string, song: string, tc: string): string {
+  const name = ma3Name(cue) || 'Cue', of = ma3Name(song);
+  const room = NAME_MAX - ` ·  · ${tc}`.length;
+  const songPart = cut(of, Math.max(Math.floor(room / 2), room - name.length));
+  return ma3Name(`${cut(name, room - songPart.length)} · ${songPart} · ${tc}`);
+}
+
 /** One sequence a cue type that has cues, in the show's type order: every cue of that type, song by song, in time order. */
 export function ma3Sequences(songs: readonly Ma3Song[], fps: string): Ma3Sequence[] {
   const real = songs.filter((s) => !s.filler);
@@ -49,7 +63,7 @@ export function ma3Sequences(songs: readonly Ma3Song[], fps: string): Ma3Sequenc
     const cues: string[] = [];
     for (const s of real) {
       for (const c of [...s.cues].sort((a, b) => a.t - b.t)) {
-        if (c.dept === type) cues.push(ma3Name(`${c.name || 'Cue'} · ${s.name} · ${smpte(c.t, fps, s.tcOffset)}`));
+        if (c.dept === type) cues.push(ma3CueName(c.name, s.name, smpte(c.t, fps, s.tcOffset)));
       }
     }
     if (cues.length) out.push({ name: ma3Name(`SK ${deptNameOf(type)}`), cues });

@@ -154,16 +154,18 @@ describe('release — once, at once, never an opening (N2)', () => {
 
 describe('BLACKOUT', () => {
   it('sends 0 over it once, and the value again once when released — the OVERRIDE stays', () => {
+    // (nothing streams: every other route's 0 and value go out with it, panicBlackout.test.ts)
+    const ovr = () => oscPackets().filter((p) => p.address === '/g/osc');
     setRouteOverride('osc', 0.75); setRouteOverride('note', 0.75);
     resetWire();
     usePerform.setState({ blackout: true });
-    expect(oscPackets()).toEqual([{ host: '127.0.0.1', port: 9000, address: '/g/osc', args: [{ f: 0 }] }]);
+    expect(ovr()).toEqual([{ host: '127.0.0.1', port: 9000, address: '/g/osc', args: [{ f: 0 }] }]);
     expect(midiBytes('Notes')).toEqual([[0x89, 36, 0]]);
     expect(logEntries().at(-1)!.msg).toBe('BLACKOUT · note-off for 1 sounding MIDI note — gates open again from their next beat once it is released');
     expect(routeOverrideOf('osc')).toBe(0.75);
     resetWire();
     usePerform.setState({ blackout: false });
-    expect(oscPackets().map((p) => p.args)).toEqual([[{ f: 0.75 }]]);
+    expect(ovr().map((p) => p.args)).toEqual([[{ f: 0.75 }]]);
     expect(midiBytes('Notes')).toEqual([[0x99, 36, 95]]);
     // set during BLACKOUT: 0 goes out, the value is kept for after
     usePerform.setState({ blackout: true });

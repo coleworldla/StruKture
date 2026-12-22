@@ -41,7 +41,7 @@ import { backupOn } from './backupGate';
 import { markBusy } from './machineHealth';
 import { flushSongRecords, forgetUnrestored, heldBack, heldBackWhy, libraryIndex, noteRecordsKeptElsewhere, readAnalysisCache, recordFor, rekeySongRecord, scheduleSongRecordWrite, songEntry, type SongIdentity } from './libraryStore';
 import { alternateId, fileId, idFits, settleSongIds } from './songIdentity';
-import { markProjectClean, markSaveFailed, setDirtyHandler, suppressDirty, useProject } from './projectStore';
+import { dirtyMarks, markProjectClean, markSaveFailed, noteWorkspaceReset, setDirtyHandler, suppressDirty, useProject, workspaceGeneration } from './projectStore';
 import { bootStep } from './bootSteps';
 import { basename, dirname, exists, fs, join, safeFileName } from '@/persist/fs';
 import { ensureHomeLayout, forgetRecent, projectsDir, rememberRecent, resolveHome, usePrefs } from '@/persist/prefs';
@@ -248,6 +248,7 @@ async function resetWorkspace() {
   const { setBuffer } = await import('./clock');
   const { setActiveSong } = await import('./state');
   const { cancelBackgroundLoading } = await import('./songs');
+  const { dropImports } = await import('./importQueue');
   // the closed show's AS captures: what was recorded is saved into its songs' folders, then they leave memory — kept,
   // a capture of the closed show was renamed onto the next show's song of that id (a re-keyed one) and took the place
   // of that song's own capture.json at its next save
@@ -255,6 +256,7 @@ async function resetWorkspace() {
   await closeLaneCaptures();
   forgetUnrestored();
   cancelBackgroundLoading();
+  dropImports();
   setBuffer(null);
   setActiveSong(null);
   // FILLER [0.58.0]: the timecode hold of the closed show's filler (it lasts while a filler row is the active one), and
@@ -262,6 +264,8 @@ async function resetWorkspace() {
   const { forgetFillerTimecodeHold } = await import('./timecode');
   forgetFillerTimecodeHold();
   forgetFillerOrigin();
+  // (from here to the end nothing waits: a save asked for before this line holds the closed show, one after it the next)
+  noteWorkspaceReset();
   allSongData().clear();
   // the closed show's undo and redo go with it: a song has the same id in every project (its audio's SHA-256), and
   // Ctrl+Z in the next one gave back the closed show's notes and keys
@@ -319,8 +323,9 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
   const file = opts.relocate && Array.isArray(input?.strukture?.songs) ? { ...input, strukture: { ...input.strukture, songs: input.strukture.songs.map(opts.relocate) } } : input;
   const p = file.strukture;
   if (!p || typeof p.schema !== 'number') throw new Error('not a StruKture desktop project (missing strukture block)');
-  // Reject malformed tempo edits before resetting the currently open workspace.
-  for (const s of p.songs) if (s.tempoMap) validateTempoMap(s.tempoMap, s.audio?.durationSec ?? Infinity);
+  // Reject malformed tempo edits before resetting the currently open workspace. (Changes past a song's end are no reason
+  // to refuse a show: applySongWork leaves them out [0.64.0].)
+  for (const s of p.songs) if (s.tempoMap) validateTempoMap(s.tempoMap, Infinity);
   if (p.reuseLibrary) { const r = validateReuseLibrary(p.reuseLibrary); if (!r.ok) throw new Error(`Invalid reuse library: ${r.error}`); }
   for (const s of p.songs) if (s.reuse) { const r = validateSongReuse(s.reuse); if (!r.ok) throw new Error(`Invalid reuse work for ${s.title}: ${r.error}`); }
   if (p.schema > PROJECT_SCHEMA) log('warn', 'project', `project schema ${p.schema} is newer than this build (${PROJECT_SCHEMA}) — what it does not know it plays as written or as a straight line; update StruKture on this machine`);
@@ -333,6 +338,8 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
   let cached = 0;
   let withAudio = 0;
   let songs: Song[] = [];
+  const closing = useProject.getState();
+  const from = workspaceGeneration();
   try {
     await suppressDirty(async () => {
       await resetWorkspace();
@@ -463,8 +470,15 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
         fromLibrary.length = 0;
         for (const s of songs) {
           if (!s.fingerprint || !backupHooks.mayAnalyse(s.id)) continue;
-          const lib = songEntry(s.id)?.record.lyrics;
+          const rec = songEntry(s.id)?.record;
+          const lib = rec?.lyrics;
           const d = songDataFor(s.id);
+          // [0.64.0] stems the show does not know of: they were ready after it closed, or another show made them. (Not
+          // marked unsaved for them: every open finds them again.)
+          if (!d.stems && rec?.stems?.files && (rec.stems.channel || 'stereo') === (s.channel ?? 'stereo')) {
+            d.stems = { ...clone(rec.stems), buffers: {}, curves: {} };
+            log('info', 'stems', `"${s.name}" · ${Object.keys(rec.stems.files).length} separated stems from the song library`);
+          }
           if (newerLyrics(d.lyrics, lib, d.lyricsRemovedAt) === 'library') { d.lyrics = clone(lib as Lyrics); d.lyricsRemovedAt = undefined; fromLibrary.push(s.name); }
         }
         if (fromLibrary.length) log('info', 'lyrics', `${fromLibrary.length === 1 ? `"${fromLibrary[0]}"'s lyrics` : `the lyrics of ${fromLibrary.length} songs`} from the song library, newer than the show's copy${fromLibrary.length > 1 ? ` (${fromLibrary.join(', ')})` : ''} — save the show to keep them in it`);
@@ -495,6 +509,11 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
       prog(0.98, 'ready');
       bumpNotes(); bumpKeyframes(); bumpCues(); bumpBands(); markDirty();
     });
+  } catch (e) {
+    // the workspace is this file's by now, half of it: left under the path of the show before it, the next autosave wrote
+    // it over that show [0.64.0]
+    if (workspaceGeneration() !== from) await closeShow(closing.path ? `"${closing.name}" was closed for the show that did not open — its file is as it was last saved (${closing.path})` : '').catch(() => undefined);
+    throw e;
   } finally {
     useProject.setState({ loading: false, progress: 1, stage: '' });
     busyDone();
@@ -514,7 +533,7 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
   updateWindowTitle();
   flushLoadPins();   // routes pinned to the first active song during the load get saved, not re-pinned next launch [0.17.49]
   const pending = pendingCount;
-  const report: LoadReport = { songs: songs.length, withAudio, notes: p.notes.length, cues: p.cues.length, tracks: p.keyframeTracks.length, migrated, cached, pending };
+  const report: LoadReport = { songs: songs.length, withAudio, notes: (p.notes ?? []).length, cues: (p.cues ?? []).length, tracks: (p.keyframeTracks ?? []).length, migrated, cached, pending };
   // (FILLER slots [0.58.0] are entries, not songs: counted apart, as SET LIST's header counts them)
   const fillers = songs.filter((s) => s.filler).length;
   log('info', 'project', `opened "${name}" · ${report.songs - fillers} songs (${report.withAudio} decoded${cached ? `, ${cached} from the library cache` : ''}${pending ? `, ${pending} on disk — they decode when activated` : ''})${fillers ? ` · ${fillers} filler${fillers === 1 ? '' : 's'}` : ''} · ${report.notes} notes · ${report.tracks} tracks · ${report.cues} cues${migrated ? ` · migrated ${migrated} song id${migrated === 1 ? '' : 's'} to fingerprints` : ''}`);
@@ -544,36 +563,73 @@ function pushRecentToNative(): void {
 
 // ---------- save ----------
 
-/** Write the project to `path` (atomic, rolling .bak) and make it the current project. */
-export async function saveProjectTo(path: string, opts: { quiet?: boolean } = {}): Promise<boolean> {
+/** the save being written, or the last of those waiting for it (null: none) */
+let lastSave: Promise<boolean> | null = null;
+/** Every save asked for so far is over (written or failed). */
+async function savesLanded(): Promise<void> {
+  while (lastSave) await lastSave;
+}
+
+/**
+ * Write the project to `path` (atomic, rolling .bak) and make it the current project. The show is taken as it is when
+ * this is called; the writes go one after another, so two saves of a show land in the order they were asked for. What
+ * changed while it was being written is not in the file: the show stays unsaved, with an autosave on its way. A save
+ * that lands after its show was closed says nothing about the show open since [0.64.0].
+ */
+export async function saveProjectTo(path: string, opts: { quiet?: boolean; /** the autosave's own: the same failure again is no new LOG line */ auto?: boolean } = {}): Promise<boolean> {
   // compact on purpose: the pretty-printed form of a 2,000-note project was 0.9 MB (2.3 × the content) and
   // every autosave pushes it through the bridge; readers do not care about the whitespace
   const file = serializeProject();
   // BACKUP [0.43.0]: the copy's publisher cuts its big partitions (the Notch profiles) from this snapshot, never again
   try { backupHooks.onSerialized(file); } catch { /* the copy never stops a save */ }
   const json = JSON.stringify(file);
-  try {
-    await fs().writeText(path, json, true);
-  } catch (e) {
-    const msg = (e as Error)?.message || String(e);
-    // kept in the project store until a save goes through: SHOW CHECK reads it there, not from the LOG (which can be cleared)
-    markSaveFailed(msg);
-    log('error', 'project', `save failed · ${msg}`);
-    return false;
-  }
-  const name = basename(path, true);
-  markProjectClean(path, name);
-  rememberRecent(path);
-  pushRecentToNative();
-  updateWindowTitle();
-  void syncNativeProject(path);
-  void flushSongRecords();
-  if (!opts.quiet) log('info', 'project', `saved → ${path}`);
+  const marks = dirtyMarks();
+  const show = workspaceGeneration();
+  const write = async (): Promise<boolean> => {
+    // an autosave that waited behind a Save As: the show lives in the new file now, and its autosave goes there
+    if (opts.auto && workspaceGeneration() === show && useProject.getState().path !== path) return false;
+    try {
+      await fs().writeText(path, json, true);
+    } catch (e) {
+      const msg = (e as Error)?.message || String(e);
+      const p = useProject.getState();
+      const again = !!opts.auto && p.lastSaveError === msg;
+      if (!again) log('error', 'project', `save failed · ${msg}`);
+      if (workspaceGeneration() !== show) return false;
+      // kept in the project store until a save goes through: SHOW CHECK reads it there, not from the LOG (which can be cleared)
+      markSaveFailed(msg);
+      if (p.path === path) retryAutosave();
+      return false;
+    }
+    if (!opts.quiet) log('info', 'project', `saved → ${path}`);
+    if (workspaceGeneration() !== show) return true;
+    failedSaves = 0;
+    const changed = dirtyMarks() !== marks;
+    markProjectClean(path, basename(path, true), changed);
+    if (changed && !autosaveTimer) scheduleAutosave();
+    rememberRecent(path);
+    pushRecentToNative();
+    updateWindowTitle();
+    void syncNativeProject(path);
+    void flushSongRecords();
+    return true;
+  };
+  const turn: Promise<boolean> = (lastSave ? lastSave.then(write) : write()).catch((e: Error) => { log('error', 'project', `save · ${e?.message || String(e)}`); return false; })
+    .finally(() => { if (lastSave === turn) lastSave = null; });
+  lastSave = turn;
+  return turn;
+}
+
+/** Ctrl+S while a show is opening: what is in memory is neither show yet. */
+function savedWhileOpening(): boolean {
+  if (!useProject.getState().loading) return false;
+  log('warn', 'project', 'not saved — a show is opening; save again once it is open');
   return true;
 }
 
 /** Save in place; asks for a location when the project has none yet. */
 export async function saveProject(): Promise<boolean> {
+  if (savedWhileOpening()) return false;
   const p = useProject.getState();
   if (p.path) return saveProjectTo(p.path);
   return saveProjectAs();
@@ -598,6 +654,7 @@ export async function saveProjectAs(): Promise<boolean> {
     const safe = safeFileName(name);
     path = join(projectsDir(home), safe, safe + PROJECT_EXT);
   }
+  if (savedWhileOpening()) return false;
   return saveProjectTo(path);
 }
 
@@ -628,8 +685,38 @@ export async function createProject(name: string, dir?: string): Promise<{ ok: b
 
 // ---------- open ----------
 
-/** Open a `.struk` by path (Open Recent, start screen, drag-drop). */
-export async function openProjectPath(path: string): Promise<boolean> {
+/**
+ * May the open show go (Open, Open Recent, New)? What the autosave still held is written first; work that is unsaved all
+ * the same (Autosave off, a save that failed) is asked about [0.64.0].
+ */
+async function mayCloseShow(then: string): Promise<boolean> {
+  await flushAutosave();
+  const p = useProject.getState();
+  if (!p.dirty || !p.path || p.loading) return true;
+  if (window.confirm(`The open project has changes that are not saved${p.lastSaveError ? ` (the last save failed: ${p.lastSaveError})` : ''}. ${then} anyway?`)) return true;
+  log('info', 'project', `"${p.name}" stays open — it has changes that are not saved`);
+  return false;
+}
+
+/** The workspace emptied and no show open: File › New, and an open that broke half-way (`why`: its LOG line). */
+async function closeShow(why = ''): Promise<void> {
+  await suppressDirty(resetWorkspace);
+  bumpNotes(); bumpKeyframes(); bumpCues(); markDirty();
+  useProject.setState((s) => ({ path: '', name: '', dirty: false, started: false, lastSaveError: '', lastSaveErrorAt: 0, rev: s.rev + 1 }));
+  updateWindowTitle();
+  void syncNativeProject('');
+  noteShowOpened({ path: '', name: '', closed: true });
+  if (why) log('warn', 'project', why);
+}
+
+/**
+ * Open a `.struk` by path (Open Recent, start screen, drag-drop). `asked`: the user already said the open show's unsaved
+ * changes may go (a package import).
+ */
+export async function openProjectPath(path: string, opts: { asked?: boolean } = {}): Promise<boolean> {
+  // (before the file is read: it may be the open show's own)
+  if (opts.asked) await flushAutosave();
+  else if (!(await mayCloseShow(`Open "${basename(path, true)}"`))) return false;
   useProject.setState({ loading: true, progress: 0.01, stage: 'reading the file' });
   // a file that cannot be read or parsed (or a load that throws before its own finally) must not leave `loading` on:
   // autosave and SHOW CHECK both wait while it is
@@ -680,6 +767,7 @@ export async function openProject(): Promise<boolean> {
         const home = await ensureHomeLayout();
         const safe = safeFileName(f.name.replace(/\.struk$/i, ''));
         const path = join(projectsDir(home), safe, safe + PROJECT_EXT);
+        if (!(await mayCloseShow(`Open "${safe}"`))) { resolve(false); return; }
         await loadProject(JSON.parse(await f.text()) as ProjectFile, reattachFromLibrary, { path });
         await saveProjectTo(path, { quiet: true });
         resolve(true);
@@ -708,12 +796,8 @@ export async function listProjects(): Promise<{ name: string; path: string; mtim
 
 /** File › New: close the current project and show the start screen. */
 export async function newProject(): Promise<void> {
-  await suppressDirty(resetWorkspace);
-  bumpNotes(); bumpKeyframes(); bumpCues(); markDirty();
-  useProject.setState((s) => ({ path: '', name: '', dirty: false, started: false, lastSaveError: '', lastSaveErrorAt: 0, rev: s.rev + 1 }));
-  updateWindowTitle();
-  void syncNativeProject('');
-  noteShowOpened({ path: '', name: '', closed: true });
+  if (!(await mayCloseShow('Close it'))) return;
+  await closeShow();
   log('info', 'project', 'new project — choose a name and location');
 }
 
@@ -727,6 +811,11 @@ let autosaveTimer: ReturnType<typeof setTimeout> | null = null;
 export const AUTOSAVE_MS = 2000;
 /** How soon an autosave held back by a KEYFRAMES gesture looks again for the pointer to have let go. */
 export const AUTOSAVE_HELD_POLL_MS = 300;
+/** A failed save is tried again by itself after this, then twice as long each time, up to AUTOSAVE_RETRY_MAX_MS [0.64.0]. */
+export const AUTOSAVE_RETRY_MS = 4000;
+export const AUTOSAVE_RETRY_MAX_MS = 60_000;
+/** saves of the open show that failed since the last good one */
+let failedSaves = 0;
 
 /**
  * The autosave: AUTOSAVE_MS after the last unsaved mark, the project written in place when it is dirty. Not while a
@@ -745,21 +834,45 @@ function scheduleAutosave(delay = AUTOSAVE_MS) {
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
     const p = useProject.getState();
-    if (!p.dirty || !p.path || p.loading) return;
+    if (!p.dirty || !p.path) return;
     if (!useSettings.getState().set.autosave) return;
+    if (p.loading) { scheduleAutosave(); return; }
     if (kfGestureHeld()) { scheduleAutosave(AUTOSAVE_HELD_POLL_MS); return; }
-    void saveProjectTo(p.path, { quiet: true }).then((ok) => { if (ok) log('info', 'project', `autosaved · ${basename(p.path)}`); });
+    void saveProjectTo(p.path, { quiet: true, auto: true }).then((ok) => { if (ok) log('info', 'project', `autosaved · ${basename(p.path)}`); });
   }, delay);
 }
 
+/** A file in use or a full disk may pass: the unsaved show is tried again (an edit since is tried AUTOSAVE_MS after it, as ever). */
+function retryAutosave(): void {
+  const wait = Math.min(AUTOSAVE_RETRY_MAX_MS, AUTOSAVE_RETRY_MS * 2 ** failedSaves++);
+  if (!autosaveTimer) scheduleAutosave(wait);
+}
+
 /**
- * Pending autosave (tests / quit): written now when the project is dirty — under a held gesture too (the app is going
- * away), and nothing when it is not.
+ * Pending autosave (Open, New, quit): once the saves asked for have landed, written now when the project is dirty — under
+ * a held gesture too (the show is going away), and nothing when it is not. Again when something changed meanwhile.
  */
 export async function flushAutosave(): Promise<void> {
   if (autosaveTimer) { clearTimeout(autosaveTimer); autosaveTimer = null; }
+  await savesLanded();
+  for (let n = 0; n < 3; n++) {
+    const p = useProject.getState();
+    if (!p.dirty || !p.path || p.loading || !useSettings.getState().set.autosave) return;
+    if (!(await saveProjectTo(p.path, { quiet: true }))) return;
+  }
+}
+
+/**
+ * The app is about to quit [0.64.0]: saves under way are waited for, the pending autosave and song records are written.
+ * Never throws. `dirty`: work of the open show is still unsaved (Autosave off, or a save that failed: `error`).
+ */
+export async function prepareToQuit(): Promise<{ dirty: boolean; name: string; error?: string }> {
+  let error = '';
+  try { await flushAutosave(); await flushSongRecords(); } catch (e) { error = (e as Error)?.message || String(e); }
   const p = useProject.getState();
-  if (p.dirty && p.path && useSettings.getState().set.autosave) await saveProjectTo(p.path, { quiet: true });
+  const dirty = p.started && p.dirty && !p.loading;
+  error ||= dirty ? p.lastSaveError : '';
+  return { dirty, name: p.name, ...(error ? { error } : {}) };
 }
 
 setDirtyHandler((scope) => {

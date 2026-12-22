@@ -20,6 +20,7 @@ import { TransferWorkDialog } from '@/shell/TransferWorkDialog';
 import { AbletonImportDialog } from '@/shell/AbletonImportDialog';
 import { KeyboardShortcutsDialog } from '@/shell/KeyboardShortcutsDialog';
 import { RiskNotice } from '@/shell/RiskNotice';
+import { Guard } from '@/shell/Guard';
 import { HoverHelp } from '@/shell/HoverHelp';
 import { bootAppShell, fetchAppInfo } from '@/engine/appInfo';
 import { bootStep, watchAutoOpen } from '@/engine/bootSteps';
@@ -185,23 +186,23 @@ export function App() {
 
   return (
     <div className="root">
-      <TopBar />
+      <Guard name="The top bar"><TopBar /></Guard>
       <div className="main" onPointerDown={addMenu ? (e) => { if (!(e.target as HTMLElement).closest('.addmenu')) closeMenus(); } : undefined}>
         {!ready && <Analyzing />}
-        <Workspace />
-        <Drawer />
+        <Guard name="The workspace"><Workspace /></Guard>
+        <Guard name="SET LIST"><Drawer /></Guard>
       </div>
-      <Transport />
-      <SettingsOverlay />
-      <AboutDialog />
-      <RiskNotice />
-      <ProjectPackageDialog />
-      <NotchBrowserDialog />
-      <TransferWorkDialog />
-      <AbletonImportDialog />
-      <KeyboardShortcutsDialog />
-      <ProjectStart />
-      <HoverHelp />
+      <Guard name="The transport"><Transport /></Guard>
+      <Guard name="Settings"><SettingsOverlay /></Guard>
+      <Guard name="About"><AboutDialog /></Guard>
+      <Guard name="The live-show notice"><RiskNotice /></Guard>
+      <Guard name="The project package dialog"><ProjectPackageDialog /></Guard>
+      <Guard name="The Notch project browser"><NotchBrowserDialog /></Guard>
+      <Guard name="TRANSFER WORK"><TransferWorkDialog /></Guard>
+      <Guard name="IMPORT FROM ABLETON LIVE"><AbletonImportDialog /></Guard>
+      <Guard name="Keyboard shortcuts"><KeyboardShortcutsDialog /></Guard>
+      <Guard name="The start screen"><ProjectStart /></Guard>
+      <Guard name="Hover help" quiet><HoverHelp /></Guard>
     </div>
   );
 }

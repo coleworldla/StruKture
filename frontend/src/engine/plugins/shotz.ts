@@ -265,24 +265,10 @@ function portUses(): { port: number; owner: string }[] {
 }
 
 /**
- * Who shares the plugin's own receiver on `port` now (null: nobody): only a page receiver can — OSC INCOMING, AudioSlice
- * or one open under another label (openOscReceiver hands them the open port). A TCP port or BACKUP's native heartbeat
- * socket never shares it, so for those the plugin closes its receiver instead of leaving it open [0.52.0 review].
- */
-function sharerOf(port: number): string | null {
-  const pf = usePrefs.getState();
-  if (pf.oscInPort === port) return `OSC INCOMING is set to ${port}`;
-  if (Number(pf.audioslice.listenPort) === port) return `AudioSlice listens on ${port}`;
-  const r = openOscReceivers().find((x) => x.port === port && x.label !== SHOTZ_RX_LABEL);
-  return r ? `${r.label} has it open` : null;
-}
-
-/**
  * Why the plugin cannot listen on a UDP port ('' when it can): every port the UNREAL BRIDGE's table refuses (1024–65535,
  * MCP, NETWORK VIEWER, WEB REMOTE, NOTCH BRIDGE, BACKUP, the SHOTZ BRIDGE, nDisplay, Art-Net, DECK SYNC, StageLinQ,
- * AudioSlice's API), SHOTZ's own ports on a shared computer, then the ports `uses` names. Never shared: a port another
- * part has open is opened by none and closed for all (oscIn.ts), and a native socket such as BACKUP's can share a port
- * on Windows.
+ * AudioSlice's API), SHOTZ's own ports on a shared computer, then the ports `uses` names. Never shared: a port has one
+ * listener (oscIn.ts), and a native socket such as BACKUP's can share a port on Windows.
  */
 export function shotzPortProblem(port: number, uses: readonly { port: number; owner: string }[]): string {
   const u = unrealPortProblem(port);
@@ -396,11 +382,12 @@ function setLineTimer(on: boolean): void {
 }
 
 /**
- * The plugin's port was closed under it — a part that shared it closed it for everyone (OSC INCOMING moving off a port
- * the plugin had just taken back): forget it and open it again. Run every second while the plugin is on [0.52.0 review].
+ * The plugin's port was closed under it, or a refused one is free now (OSC INCOMING moved off it: its receiver closes a
+ * moment after its setting changed): open it. Run every second while the plugin is on [0.52.0 review, 0.64.0].
  */
 export function checkShotzReceiver(): void {
   if (opened != null && !oscReceiverOpen(opened)) { opened = null; void syncShotz(); }
+  else if (settled?.on && settled.problem && !shotzPortProblem(settled.port, portUses())) void syncShotz();
 }
 
 async function syncOnce(): Promise<void> {
@@ -408,16 +395,11 @@ async function syncOnce(): Promise<void> {
   const port = Number(cfg.listenPort);
   ensureListener();
   const problem = cfg.on ? shotzPortProblem(port, portUses()) : '';
-  let leftFor = -1;
-  // close the port this plugin opened when it is off, moved or refused now — unless a part that shares it names it now
+  // close the port this plugin opened when it is off, moved or refused now: the part that names it now opens it itself
   if (opened != null && (!cfg.on || opened !== port || problem)) {
     const was = opened;
     opened = null;
-    const owner = sharerOf(was);
-    if (owner) {
-      leftFor = was;
-      log('warn', 'shotz', `SHOTZ plugin — UDP ${was} is now used elsewhere (${owner}): left open for it — pick another port in Settings › PLUGINS`);
-    } else await closeOscReceiver(was);
+    await closeOscReceiver(was, SHOTZ_RX_LABEL);
   }
   let error = '';
   if (cfg.on && !problem && opened !== port) {
@@ -430,7 +412,7 @@ async function syncOnce(): Promise<void> {
   const lanes = cfg.on ? `${cfg.maxCameras}|${cfg.previewLanes}` : '';
   const now = { on: cfg.on, port, problem, error, lanes };
   if (!settled || settled.on !== now.on || settled.port !== now.port || settled.problem !== now.problem || settled.error !== now.error) {
-    if (cfg.on && problem) { if (leftFor !== port) log('warn', 'shotz', `SHOTZ plugin — UDP ${port} cannot be used (${problem}) — pick another port in Settings › PLUGINS`); }
+    if (cfg.on && problem) log('warn', 'shotz', `SHOTZ plugin — UDP ${port} cannot be used (${problem}) — pick another port in Settings › PLUGINS`);
     else if (cfg.on && error) log('error', 'shotz', `SHOTZ plugin — could not listen on UDP ${port} · ${error} — pick another port in Settings › PLUGINS`);
     else if (cfg.on) log('info', 'shotz', `SHOTZ plugin — listening on UDP ${port} · ${shotzLanes(cfg).length} lanes`);
     else if (settled?.on) log('info', 'shotz', 'SHOTZ plugin — lanes off');

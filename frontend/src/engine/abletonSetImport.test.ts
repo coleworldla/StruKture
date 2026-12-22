@@ -13,6 +13,7 @@ import { logEntries } from '@/log/log';
 import { allSongData, E, setActiveSong, songDataFor } from './state';
 import { clearHistory } from './notes';
 import { useTransport } from './clock';
+import { noteWorkspaceReset } from './projectStore';
 import { flushSongRecords, useLibrary } from './libraryStore';
 import { defaultSongLocators, importLiveSet, leftOutText, setListSongFor, setSongs, staleRender, type LiveSetDeps } from './abletonSetImport';
 import { alsClock } from './ableton';
@@ -222,5 +223,30 @@ describe('importLiveSet', () => {
     expect(none).toEqual([]);
     useTransport.setState({ playing: true });
     await expect(importLiveSet(set, SET, { songs: ['2'], audio: 'main', parts: ['tc'], tcStart: '01:00:00:00' }, {}, deps(log))).rejects.toThrow('the show is playing — stop first; the import loads each song in turn');
+  });
+
+  // [0.64.0]
+  it.each(['render', 'load'] as const)('stops when another show opens during a %s: the next show gets no song, no order and no import', async (when) => {
+    const set = await fixtureSet();
+    const log: string[] = [];
+    const d = deps(log);
+    const nextShow = () => {
+      noteWorkspaceReset();
+      useApp.setState({ songs: [], activeSong: 0 });
+      allSongData().clear();
+      useApp.getState().addSong({ id: A_ID, name: 'Alpha', dur: 8, bpm: 120, nEv: 0, source: '/audio/Alpha.wav' }, { activate: false });
+      songDataFor(A_ID).analysis = fakeAnalysis(8);
+      setActiveSong(A_ID);
+      log.push('next show');
+    };
+    const { render, activate } = d;
+    if (when === 'render') d.render = async (plan) => { const r = await render(plan); nextShow(); return r; };
+    else d.activate = async (i) => { const r = await activate(i); nextShow(); return r; };
+    const r = await importLiveSet(set, SET, { songs: ['1', '2'], audio: 'main', parts: ['cues', 'tc'], tcStart: '01:00:00:00' }, {}, d);
+    expect(log.slice(log.indexOf('next show') + 1)).toEqual([]);
+    expect(useApp.getState().songs.map((x) => [x.name, x.tcOffset])).toEqual([['Alpha', '00:00:00:00']]);
+    expect(songDataFor(A_ID).cues).toEqual([]);
+    expect(r.imported).toBe(0);
+    expect(lines().at(-1)!.msg).toMatch(/ · stopped — the show it was for was closed$/);
   });
 });

@@ -312,6 +312,7 @@ describe('the BACKUP slice from the BACKUP store (deriveBackup)', () => {
   it('local outputs: the music, LTC out, MIDI routes and MTC out', () => {
     expect(backupLocalOutputs(showCtx())).toEqual(['music']);
     expect(backupLocalOutputs(showCtx({ S: { tcOutOn: true, mtcOut: 'Port A' }, routes: { all: [...factoryRoutes(), fxRoute({ kind: 'MIDI' })] } }))).toEqual(['music', 'ltc-card', 'midi-usb']);
+    expect(backupLocalOutputs(showCtx({ S: { cueMidiOn: true } }))).toEqual(['music', 'midi-usb']);   // CUE OUT's notes [0.64.0]
   });
 
   it('the area line: which computer is LIVE, the other armed or not, the change the copy is at — no names', () => {

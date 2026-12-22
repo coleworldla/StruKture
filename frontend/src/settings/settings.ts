@@ -35,6 +35,7 @@ import { DECK_SYNC_DEFAULTS, normalizeDeckSync, type DeckSyncConfig } from './de
 import { ABLETON_LINK_DEFAULTS, normalizeAbletonLink, type AbletonLinkConfig } from './abletonLinkConfig';
 import { ESSENTIA_DEFAULTS, normalizeEssentia, type EssentiaConfig } from './essentiaConfig';
 import { CUE_LEAD_BARS_DEFAULT, cueLeadBars } from '@/engine/cueCallerConfig';
+import { CUE_MIDI_CH_DEFAULT, CUE_MIDI_NOTE_DEFAULT, cueMidiCh, cueMidiMapText, cueMidiNote } from '@/engine/cueMidi';
 import { dirname, join } from '@/persist/fs';
 import { askNewUnrealToken, refreshUnrealNetworks, setUnrealBridgeNet, setUnrealBridgeOn, setUnrealTokenText, showUnrealToken, useUnreal } from '@/engine/unrealStore';
 import { clearUnrealLockouts, useUnrealLink } from '@/engine/unrealLink';
@@ -106,6 +107,12 @@ export interface Settings {
   cueOutOn: boolean;
   /** CUE OUT's address: {dept} = the cue's type, {n} = its number in the song */
   cueOutAddr: string;
+  /** CUE OUT's MIDI notes [0.64.0]: a cue called GO plays its type's note (engine/cueMidi.ts) — a switch apart from cueOutOn */
+  cueMidiOn: boolean;
+  /** … on this channel (1–16) */
+  cueMidiCh: number;
+  /** … the first cue type's note (0–127); every type after it is one note up */
+  cueMidiNote: number;
   /** the show's own cue types, after the seven departments [0.59.0] (engine/cueTypes.ts) */
   cueTypes: { id: string; name: string; color: string }[];
   /** MIRROR TO A VIEWER: a copy of every outgoing OSC packet to this address (another StruKture's INCOMING) */
@@ -149,6 +156,7 @@ export function defaultSettings(): Settings {
     tcOutSource: 'auto', tcOutLevelDb: -10, tcOutCh: 'both', tcHold: true, anTcOut: false,
     oscMs: 66, natOsc: false,
     cueOutOn: false, cueOutAddr: '/strukture/cue/{dept}', cueTypes: [],
+    cueMidiOn: false, cueMidiCh: CUE_MIDI_CH_DEFAULT, cueMidiNote: CUE_MIDI_NOTE_DEFAULT,
     mirrorOn: false, mirrorHost: '', mirrorPort: '9010',
     dmxHost: '255.255.255.255', dmxPort: '6454', dmxUniverses: 1,
     dests: [
@@ -215,7 +223,9 @@ export function pulseModelFor(saved: { pulseModel?: string; pulsePath?: string }
  */
 export function mergeSavedSettings(current: Settings, saved: Partial<Settings>): Settings {
   const fresh = defaultSettings();
-  const since038: Partial<Settings> = { anTcOut: !!saved.tcGen && !!saved.anHost, tcOutSource: fresh.tcOutSource, tcOutLevelDb: fresh.tcOutLevelDb, tcOutCh: fresh.tcOutCh, tcHold: fresh.tcHold };
+  const since038: Partial<Settings> = { anTcOut: !!saved.tcGen && !!saved.anHost, tcOutSource: fresh.tcOutSource, tcOutLevelDb: fresh.tcOutLevelDb, tcOutCh: fresh.tcOutCh, tcHold: fresh.tcHold,
+    // CUE OUT, the show's own cue types [0.59.0] and the MIDI notes [0.64.0]: an older show opens with none, never sending what the last one did
+    cueOutOn: fresh.cueOutOn, cueOutAddr: fresh.cueOutAddr, cueTypes: fresh.cueTypes, cueMidiOn: fresh.cueMidiOn, cueMidiCh: fresh.cueMidiCh, cueMidiNote: fresh.cueMidiNote };
   const missing = Object.fromEntries(Object.entries(since038).filter(([k]) => !(k in saved)));
   // the native LTC device is this machine's: a project that names none (older, or saved on Windows) keeps it
   // TOUCHDESIGNER PROJECT is the project's own: a project saved without one opens without one
@@ -298,6 +308,8 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     tcOutNative: typeof s.tcOutNative === 'string' ? s.tcOutNative : '',
     // CUE CALLER [0.45.0]: projects saved before it call STANDBY 4 bars ahead
     cueStandbyBars: cueLeadBars(s.cueStandbyBars),
+    // CUE OUT's MIDI notes [0.64.0]: only a saved true plays them
+    cueMidiOn: s.cueMidiOn === true, cueMidiCh: cueMidiCh(s.cueMidiCh), cueMidiNote: cueMidiNote(s.cueMidiNote),
     // TOUCHDESIGNER PROJECT: projects saved before it have none
     tdProject: typeof s.tdProject === 'string' ? s.tdProject : '',
   } });
@@ -627,6 +639,16 @@ function pulseModelRow(row: SettingsRow): SettingsRow {
   };
 }
 
+/** CUE OUT's MIDI notes [0.64.0]: where they go now, or why nowhere — notes only ever go to the port chosen by name (noteOut.ts). */
+function cueMidiPortRow(C: Settings): SettingsRow {
+  const m = useMidi.getState();
+  const [val, fg] = !C.cueMidiOn ? ['off', '#8a90a0']
+    : !C.midiOut || C.midiOut === 'None' ? ['⚠ nothing is sent — Settings › MIDI › Output device is None', '#fbbf24']
+      : m.outputs.includes(C.midiOut) ? [`${C.midiOut} · channel ${cueMidiCh(C.cueMidiCh)}`, '#6ee7b7']
+        : [`⚠ nothing is sent — ${C.midiOut} is not connected`, '#fbbf24'];
+  return { kind: 'status', label: 'Cue MIDI port', val, fg, help: 'The port the cue notes play on: Settings › MIDI › Output device, by its name — never the first port when none is chosen. A STANDBY computer (BACKUP) holds them.' };
+}
+
 export function settingsRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
   return tabRows(tab, store).map((r) => (r.kind !== 'head' && r.kind !== 'note' && r.kind !== 'status' && !('machine' in r && r.machine) && machineRow(tab, r) ? { ...r, machine: true } : r) as SettingsRow);
 }
@@ -706,6 +728,14 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
         head('CUE OUT — a cue sends when it is called'),
         tog('Cue out', 'The moment CUE CALLER calls a cue GO — the playhead ran into it while the song plays — one OSC message goes to every destination above that is switched on: the cue\'s number in the song (int), then its name (string). A seek past a cue sends nothing, and neither does a skipped cue', 'cueOutOn'),
         txt('Cue address', '{dept} = the cue\'s type (lighting, pyro, a type of your own as x-co2 …), {n} = its number in the song. /strukture/cue/{dept} sends a lighting cue on /strukture/cue/lighting', 'cueOutAddr', '220px'),
+        // MIDI [0.64.0]: one note a cue type, for a lighting desk with one sequence a type (TO GRANDMA3)
+        tog('Cue MIDI notes', 'The same GO plays one short MIDI note, a note for each cue type — so a lighting desk fires the next cue of that type\'s sequence. A switch of its own: the OSC message above can be on or off. A seek past a cue plays nothing, and neither does a skipped cue', 'cueMidiOn'),
+        cueMidiPortRow(C),
+        { kind: 'select', label: 'Cue MIDI channel', desc: 'the MIDI channel every cue note plays on — the one the desk listens to', val: String(cueMidiCh(C.cueMidiCh)), opts: opts(Array.from({ length: 16 }, (_, i) => String(i + 1))),
+          set: (v) => store.update('cueMidiCh', cueMidiCh(Number(v)), 'Cue MIDI channel') },
+        { kind: 'text', label: 'First cue note', desc: '0–127: the note VIDEO plays. LIGHTING plays the next one up, and so on through the list below — a type past 127 plays nothing', val: String(cueMidiNote(C.cueMidiNote)), w: '70px', commit: 'blur',
+          set: (v) => { const n = Number(v); if (v.trim() && Number.isInteger(n) && n >= 0 && n <= 127) store.update('cueMidiNote', n, 'First cue note'); } },
+        { kind: 'code', label: 'Cue type → note', desc: 'what to set the desk up with (60 = C3). The show\'s own types come after CAMERA in the order they were made: removing one moves those after it down a note', text: cueMidiMapText(C) },
         note('Route addresses default to /strukture/<destination>/<source> (e.g. /strukture/TD/an_bass) and follow source or destination changes until you type your own. OSC routes are project-scoped; a route pinned to a song (the SONG chip in ROUTING) sends only while that song is active.'),
         head('MIRROR TO A VIEWER'),
         tog('Mirror every outgoing message', 'a copy of everything this machine sends — routes, transport commands, realtime lanes — also goes to the address below, whatever its real destination. Point it at another StruKture\'s INCOMING (OSC COMMANDS › INCOMING, port 9010) to read and copy the addresses there while LightAct, Resolume … keep receiving on their own ports', 'mirrorOn'),
@@ -876,7 +906,7 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
         { kind: 'code', label: 'Environment (local models · scripts)', desc: 'for anything that launches the helper from its own environment or cannot read the discovery file: set both before starting the client. Set them before starting StruKture and the app itself uses this fixed port + token', text: snip.envPowershell },
         { kind: 'code', label: 'Raw TCP (agents without an MCP library)', desc: 'the server speaks newline-delimited JSON on 127.0.0.1 — methods ping, tools/list, tools/call; every line carries the token; one connection carries any number of requests', text: snip.rawTcp },
         stat('Discovery file', m.discoveryWritten.length ? `written · ${m.discoveryWritten.join(' · ')}${m.discoveryError ? ` · ${m.discoveryError}` : ''}` : m.discoveryError ? `NOT WRITTEN · ${m.discoveryError}` : m.running ? `pending · ${(m.discoveryPaths || []).join(' · ') || m.discoveryPath}` : 'written when the server starts', m.discoveryWritten.length && !m.discoveryError ? '#6ee7b7' : m.discoveryError ? '#f36f7c' : '#8a90a0'),
-        note(`Tools: ${m.toolNames.length ? m.toolNames.join(' · ') : 'listed once the MCP module has loaded (desktop app)'}${m.devToolNames.length ? ` · developer: ${m.devToolNames.join(' · ')}` : ''}`),
+        note(`Tools: ${m.toolNames().join(' · ') || 'listed once the MCP module has loaded (desktop app)'}${m.devToolNames.length ? ` · developer: ${m.devToolNames.join(' · ')}` : ''}`),
         // EARSHOT [0.46.0]: the MCP server's ears — earshot in the stem engine, the operator's switch
         head('EARSHOT — models hear the music'),
         note('earshot (Leon Lin, MIT — github.com/Leonxlnx/earshot) gives a model ears: what a song, a stem, a section or any audio file sounds like in words, whether a description fits it, where the moments are, a listening transcript, an annotated picture and exact loudness — so it can tell you what is in a track and build cues and keys on what it heard. It runs on this computer\'s CPU, in a below-normal-priority process the MCP server above starts, from two open models; nothing is uploaded.'),

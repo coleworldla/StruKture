@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyTransfer, bestSource, chooseSource, closeTransfer, nameAffinity, openTransfer, setAlignRunner, setManualOffset, setTransferOption, toggleLane, transferSources, useSongTransfer } from './songTransferStore';
 import { E, setActiveSong, songDataFor } from './state';
 import { useApp } from '@/store/app';
@@ -139,6 +139,50 @@ describe('TRANSFER WORK FROM ANOTHER SONG — the store [0.22.9]', () => {
     expect(s.alignment!.disagrees).toBe(true);
     expect(s.plan).not.toBeNull();                                             // the user may still look, and still decide
     expect(E.kfTracks.map((t) => t.name)).toEqual(['']);
+  });
+
+  it('goes into the song it was lined up for: with another one open by now nothing is written, and it is lined up for that one [0.64.0]', async () => {
+    openTransfer();
+    await chooseSource(oldId);
+    const k = useApp.getState().addSong({ name: 'LOW TIDE', dur: 90, bpm: 120, nEv: 0, source: '' });
+    const other = useApp.getState().songs[k].id;
+    Object.assign(songDataFor(other), { analysis: analysis(90), buffer: buffer(90), kfTracks: [lane('kt_low', 'Low', [[4, 1]])] });
+    setActiveSong(other);                                                       // TC FOLLOW moved on while the dialog was open
+    asked = [];
+    applyTransfer();
+    expect(songDataFor(other).kfTracks.map((t) => t.name)).toEqual(['Low']);
+    expect(songDataFor(freshId).kfTracks.map((t) => t.name)).toEqual(['']);
+    expect(useSongTransfer.getState()).toMatchObject({ done: null, plan: null });
+    await vi.waitFor(() => expect(useSongTransfer.getState().plan).not.toBeNull());
+    expect(asked).toHaveLength(1);
+    expect(useSongTransfer.getState()).toMatchObject({ targetId: other, busy: '' });
+    applyTransfer();                                                            // seen, and wanted here
+    expect(songDataFor(other).kfTracks.map((t) => t.name)).toEqual(['Low', 'Content Opacity', 'invert']);
+  });
+
+  it('a measurement that ends after the song changed is not taken for the new one [0.64.0]', async () => {
+    let measured: () => void = () => {};
+    setAlignRunner(async () => { await new Promise<void>((r) => { measured = r; }); return scripted(); });
+    openTransfer();
+    const choosing = chooseSource(oldId);
+    const k = useApp.getState().addSong({ name: 'LOW TIDE', dur: 90, bpm: 120, nEv: 0, source: '' });
+    Object.assign(songDataFor(useApp.getState().songs[k].id), { analysis: analysis(90), buffer: buffer(90) });
+    setActiveSong(useApp.getState().songs[k].id);
+    measured();
+    await choosing;
+    applyTransfer();
+    expect(E.kfTracks.filter((t) => t.keys.length)).toEqual([]);
+    expect(useSongTransfer.getState().done).toBeNull();
+  });
+
+  it('takes the lanes as they are at TRANSFER, not as they were when it was planned [0.64.0]', async () => {
+    openTransfer();
+    await chooseSource(oldId);
+    songDataFor(oldId).kfTracks[0].keys.push([130, 0.5]);
+    E.kfTracks.push(lane('kt_new', 'Drawn meanwhile', [[8, 1]]));
+    applyTransfer();
+    expect(E.kfTracks.map((t) => t.name)).toEqual(expect.arrayContaining(['Drawn meanwhile', 'Content Opacity', 'invert']));
+    expect(E.kfTracks.find((t) => t.name === 'Content Opacity')!.keys.at(-1)![1]).toBe(0.5);
   });
 
   it('a song with no keys is never offered as a source', () => {

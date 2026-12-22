@@ -23,6 +23,8 @@ export interface MirrorIo {
   setRateLive(r: number): void; setRateV(v: number): void; setLoop(l: MirrorTarget['loop']): void;
   /** this computer's loop as it stands (the tick copies the LIVE computer's only when they differ); absent: copied every tick */
   loop?: MirrorTarget['loop'];
+  /** stops the FILLER that runs here; absent while none does — a song is never stopped by it [0.64.0] */
+  stopFiller?(): void;
 }
 export interface MirrorMem {
   activating: string; activatingAtMs: number; lead: number; driftPolls: number; seekAtMs: number;
@@ -65,6 +67,7 @@ const sameLoop = (x: MirrorTarget['loop'], y: MirrorTarget['loop']): boolean => 
  *     play / pause; a nudge in progress snaps back to the LIVE computer's rate.
  *  2. the song (the one it switches to, else the one it plays) is not this computer's → activate it, once, again after
  *     4 s; a song this show does not have → wait. A switch's own pause at 0 is the switch's, never "the LIVE one stopped".
+ *     The LIVE computer holds none (PANIC stopped its FILLER) → a filler running here stops too; a song stays.
  *  3. not ready (the song loads) → wait; the next song → prefetched once.
  *  4. the loop copied when it differs.
  *  5. (X4: no TEMPO rule — the rate rides in 6 to 8)
@@ -87,6 +90,7 @@ export function mirrorFollowTick(t: MirrorTarget | null, io: MirrorIo, m: Mirror
     m.locked = false;
     m.driftPolls = 0;
     m.errMs = NaN;
+    if (!want && io.stopFiller) { io.stopFiller(); return 'park'; }
     const i = want ? io.indexOf(want) : -1;
     if (i < 0) return 'wait';
     if (m.activating !== want || io.nowMs - m.activatingAtMs > MIRROR_ACTIVATE_RETRY_MS) {

@@ -7,7 +7,7 @@
  * lane by lane, before anything is written. Nothing here is a guess the user cannot see.
  */
 import { useEffect, useState } from 'react';
-import { applyTransfer, chooseSource, closeTransfer, setManualOffset, setTransferOption, toggleLane, transferSources, useSongTransfer } from '@/engine/songTransferStore';
+import { applyTransfer, chooseSource, closeTransfer, followActiveSong, setManualOffset, setTransferOption, toggleLane, transferSources, useSongTransfer } from '@/engine/songTransferStore';
 import { E, songDataFor } from '@/engine/state';
 import { useKeyframes } from '@/engine/keyframes';
 import { useApp } from '@/store/app';
@@ -26,6 +26,7 @@ export function TransferWorkDialog() {
   const s = useSongTransfer();
   useKeyframes((k) => k.rev);
   useApp((a) => a.songs);
+  useApp((a) => a.activeSong);
   const [typed, setTyped] = useState('');
   useEffect(() => { setTyped(s.alignment ? s.alignment.offset.toFixed(6) : ''); }, [s.alignment?.offset, s.sourceId]);
   useEffect(() => {
@@ -34,6 +35,9 @@ export function TransferWorkDialog() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [s.open]);
+  // the dialog names the open song: when that changes, what it shows is measured for the new one
+  const openSong = E.songId;
+  useEffect(() => { followActiveSong(); }, [openSong]);
   if (!s.open) return null;
 
   const here = useApp.getState().songs[useApp.getState().activeSong];

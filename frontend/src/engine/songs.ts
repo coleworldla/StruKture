@@ -1,11 +1,11 @@
-import { applyTempoMap, fitTempoMap } from './tempoMap';
+import { applyTempoMap, clearTempoMap, fitTempoMap } from './tempoMap';
 /**
  * Song lifecycle: fingerprint → (song library restore) → decode → analyse
  * (with the analyzing overlay) → activate. Analysis is cached per song in
  * memory and in the song library (`Songs\<slug>\analysis.json`), so a song
  * that was ever analysed on this machine loads without the ANALYZING pass.
  */
-import { analyzeBuffer, AN_STEPS, secAt } from './analysis';
+import { analyzeBuffer, AN_STEPS, secAt, type Analysis } from './analysis';
 import { decodeAudio, resetPositionForActivation, setBuffer, tcSideFor, setTimecodeBuffer, timecodeOutputOn, transportRefused, useTransport } from './clock';
 import { fillerAnalysis, fillerLoopSecOf, fillerSpecOf, noteFillerStart, type FillerBy } from './fillers';
 import { hooks as backupHooks } from './backupHooks';
@@ -23,7 +23,7 @@ import { recordSummary, SAME_LENGTH_SEC, type Fingerprint } from './library';
 import { audioCacheFor, findMatch, heldBack, heldBackWhy, libraryIndex, noteUnrestored, readAnalysisCache, recordFor, rekeySongRecord, relinkSongRecord, restoreFromLibrary, songEntry, tcCacheFor, unreadableRecords, writeAnalysisCache, writeAudioCache, writeSongRecord, writeTimecodeCache, type LibraryEntry } from './libraryStore';
 import { holdLaneCapture, relinkLaneCapture } from './laneCapture';
 import { fileId, idFits, settledIdFor, songIdFor } from './songIdentity';
-import { markProjectDirty, suppressDirty } from './projectStore';
+import { markProjectDirty, suppressDirty, workspaceGeneration } from './projectStore';
 import type { ProjectSong, ReattachResult } from './project';
 import { basename, exists, fs } from '@/persist/fs';
 import { sha256Hex } from '@/persist/hash';
@@ -34,9 +34,12 @@ import { applySongChannel, channelLabel, monoFromChannel, setDecoded, songChanne
 import { decodeLtc, describeLtc, ltcOffsetAtZero } from './ltc';
 import { djLinkOf } from './deckMatch';
 import { markBusy } from './machineHealth';
-import { endSongSwitch, noteSongSwitch } from './transportReading';
+import { endSongSwitch, noteSongSwitch, songSwitchingIn } from './transportReading';
 
 let anT0 = 0;
+
+/** The set-list row of a song, -1 when it left the set: whatever waited looks its song up again, never by the row it had. */
+const rowOf = (id: string): number => useApp.getState().songs.findIndex((s) => s.id === id);
 
 function step(i: number): Promise<void> {
   log('info', 'analysis', `step ${i + 1}/${AN_STEPS.length} · ${AN_STEPS[i]}`);
@@ -98,9 +101,12 @@ export function fileIdHeldBack(sha: string): string | null {
  * (fileIdHeldBack: LOG error, -1). A song added while song.json files could not
  * be read, its record found in none of the others, is noted (noteUnrestored): its
  * record may be one of them, and is merged, not written over, once it reads.
+ * Returns its row (-1: not added, or gone again); `show`: the workspace it was
+ * asked for (workspaceGeneration) — another show open by now does not get it.
  */
-export async function addAndAnalyze(name: string, buffer: AudioBuffer, source = '', fp: Fingerprint | null = null, preferId?: string): Promise<number> {
+export async function addAndAnalyze(name: string, buffer: AudioBuffer, source = '', fp: Fingerprint | null = null, preferId?: string, show = workspaceGeneration()): Promise<number> {
   if (fp) await libraryIndex().catch(() => undefined);
+  if (workspaceGeneration() !== show) { log('warn', 'set list', `"${name}" not added — the show it was picked for was closed`); return -1; }
   // no wait from here to addSong: what the set holds is what it holds when the song goes in
   const app = useApp.getState();
   if (fp) {
@@ -128,15 +134,16 @@ export async function addAndAnalyze(name: string, buffer: AudioBuffer, source = 
   if (id) {
     const entry = await restoreFromLibrary(id).catch(() => null);
     if (entry) {
-      if (entry.record.title && entry.record.title !== name) useApp.getState().updateSong(i, { name: entry.record.title });
-      if (entry.record.tcOffset && entry.record.tcOffset !== '00:00:00:00') useApp.getState().updateSong(i, { tcOffset: entry.record.tcOffset });
-      if (songChannel(entry.record) !== 'stereo') useApp.getState().updateSong(i, { channel: songChannel(entry.record) });
-      if (entry.record.dj && !useApp.getState().songs[i]?.dj) useApp.getState().updateSong(i, { dj: djLinkOf(entry.record.dj) });
+      const j = rowOf(song.id);
+      if (entry.record.title && entry.record.title !== name) useApp.getState().updateSong(j, { name: entry.record.title });
+      if (entry.record.tcOffset && entry.record.tcOffset !== '00:00:00:00') useApp.getState().updateSong(j, { tcOffset: entry.record.tcOffset });
+      if (songChannel(entry.record) !== 'stereo') useApp.getState().updateSong(j, { channel: songChannel(entry.record) });
+      if (entry.record.dj && !useApp.getState().songs[j]?.dj) useApp.getState().updateSong(j, { dj: djLinkOf(entry.record.dj) });
       log('info', 'library', `"${entry.record.title || name}" restored from the song library · ${recordSummary(entry.record)}`);
     } else if (fp) noteAddedUnread(name, { id, sha: fp.sha256 });
   }
-  await activateSong(i);
-  return i;
+  await activateSong(rowOf(song.id));
+  return rowOf(song.id);
 }
 
 /**
@@ -155,33 +162,96 @@ export function noteAddedUnread(name: string, who: { id: string; sha: string }):
  * On a STANDBY the LIVE computer picks the song [0.43.0]: refused (SONG) unless `mirror` — the follower's switch, the
  * copy's re-activation when a song's analysis arrives.
  */
-export async function activateSong(i: number, opts: { mirror?: boolean; /** FILLER [0.58.0]: who starts a filler entry */ by?: FillerBy; /** DECK SYNC [0.59.9]: where the song comes in (s), asked when it lands — a deck's playhead run on to that moment; default its start */ at?: () => number } = {}): Promise<void> {
+export async function activateSong(i: number, opts: ActivateOpts = {}): Promise<void> {
   if (!opts.mirror && transportRefused('SONG')) return;
   const song = useApp.getState().songs[i];
   if (!song) return;
   // FILLER [0.58.0]: no audio to load or analyse — its own switch, at once
   if (song.filler) { activateFillerNow(i, opts.by ?? (opts.mirror ? 'backup' : 'ui')); return; }
-  const done = markBusy('load', `loading "${song.name}"`);
-  // an activation that ends without the engine taking the song (its analysis failed) ends its switch too [W12]
-  try { await activateSongNow(i, opts.at); } finally { done(); endSongSwitch(song.id); }
+  const data = songDataFor(song.id);
+  // asked for again while it loads (DECK SYNC, TC FOLLOW, a second click): that load goes on, once
+  if (landing && landing.turn === activation && landing.id === song.id && landing.data === data && !opts.mirror && !opts.again) {
+    if (opts.at) landing.at = opts.at;
+    return landing.done;
+  }
+  newest = { id: song.id, name: song.name };
+  const load: Landing = { turn: ++activation, id: song.id, name: song.name, data, at: opts.at, done: Promise.resolve() };
+  landing = load;
+  load.done = runActivation(load);
+  return load.done;
+}
+
+export interface ActivateOpts {
+  mirror?: boolean;
+  /** FILLER [0.58.0]: who starts a filler entry */
+  by?: FillerBy;
+  /** DECK SYNC [0.59.9]: where the song comes in (s), asked when it lands — a deck's playhead run on to that moment; default its start */
+  at?: () => number;
+  /** its audio or its channel is another one now: loaded from the beginning, also while it is loading */
+  again?: boolean;
 }
 
 /**
- * FILLER [0.58.0]: bumped by every filler's start. A song activation that waits (a decode, the library, BACKUP's copy, an
- * analysis) and finds it moved was overtaken by a punt: the filler stays — the song is not made active over it, and no
- * buffer of its own is put under the running filler.
+ * Bumped by every activation, a song's or a filler's, and by the show closing [0.64.0]. A song activation that waits (a
+ * decode, the library, BACKUP's copy, an analysis) and finds it moved was overtaken: the newer pick stays — the song is
+ * not made active over it, and its audio is not put under it. What it decoded and analysed is kept for its next start.
  */
-let fillerGen = 0;
+let activation = 0;
+/** what the newest activation started, for the LOG (null: the show closed) */
+let newest: { id: string; name: string; filler?: boolean } | null = null;
+interface Landing { turn: number; id: string; name: string; data: SongData; at?: () => number; done: Promise<void> }
+/** the newest song activation while it is under way */
+let landing: Landing | null = null;
 
-async function activateSongNow(i: number, at?: () => number): Promise<void> {
-  const app = useApp.getState();
-  const song = app.songs[i];
+async function runActivation(load: Landing): Promise<void> {
+  const busyDone = markBusy('load', `loading "${load.name}"`);
+  try { await activateSongNow(load); } finally {
+    busyDone();
+    if (landing === load) landing = null;
+    // (a decode that threw left the row's LOADING… on)
+    const j = rowOf(load.id);
+    if (j >= 0 && useApp.getState().songs[j].loading && !inflight.has(load.id)) void suppressDirty(async () => { useApp.getState().updateSong(j, { loading: false }); });
+    // (overtaken: the switch, the row and the flags are the newer one's)
+    if (load.turn === activation) endActivation(load.id);
+  }
+}
+
+/** The newest activation is over, whether the engine took its song or not (no audio, a failed analysis, gone from the set). */
+function endActivation(id: string): void {
+  const switching = songSwitchingIn();
+  // the clock was given a song the engine never took — one this activation overtook, or its own, removed since: the
+  // engine's song gets it back. (An analysis that failed leaves its song's audio in the clock [W12].)
+  if (switching !== null && (switching !== id || rowOf(id) < 0)) {
+    noteSongSwitch(id);
+    const j = E.songId ? rowOf(E.songId) : -1;
+    resetPositionForActivation();
+    if (j >= 0 && !useApp.getState().songs[j].filler) giveClock(useApp.getState().songs[j], songDataFor(E.songId!));
+    else setBuffer(null);
+  }
+  endSongSwitch(id);
+  // (removed while it loaded: its row is another song's now, which nothing loaded)
+  const j = rowOf(id) < 0 && E.songId ? rowOf(E.songId) : -1;
+  if (j >= 0) useApp.setState({ activeSong: j });
+  if (!useApp.getState().ready) useApp.setState({ ready: true });
+}
+
+/** A song's audio into the clock — the original decode too (Settings › AUDIO can play the file's stereo or one side), which side carries timecode, and that side when it is loaded. */
+function giveClock(song: Song, data: SongData): void {
+  const side = tcSideFor(songChannel(song));
+  setBuffer(data.buffer, data.stereo ?? data.buffer, side, data.tcBuffer && data.tcBufferSide === side ? data.tcBuffer : null);
+}
+
+async function activateSongNow(load: Landing): Promise<void> {
+  const { data, id } = load;
+  let i = rowOf(id);
+  const song = useApp.getState().songs[i];
   if (!song) return;
-  const data = songDataFor(song.id);
-  const gen = fillerGen;
+  /** After a wait: false, and `i` the song's row as it is now — or true, and the song is not to be made active. */
   const overtaken = (): boolean => {
-    if (gen === fillerGen) return false;
-    log('info', 'set list', `"${song.name}" was not made active — a filler started while it loaded`);
+    i = rowOf(id);
+    if (load.turn === activation) return i < 0;
+    lastUsed.set(id, performance.now());
+    if (newest && newest.id !== id) log('info', 'set list', `"${song.name}" was not made active — ${newest.filler ? 'a filler started' : `"${newest.name}" was picked`} while it loaded`);
     return true;
   };
   if (!data.buffer && !song.missing && song.source) {
@@ -224,32 +294,49 @@ async function activateSongNow(i: number, at?: () => number): Promise<void> {
   noteSongSwitch(song.id);
   // (unguarded: the activation is past its own refusal, and this runs after its awaits, outside any synchronous mirror scope)
   // DECK SYNC's switch [0.59.9]: at the deck's playhead as it is now — asked here, after the decode, not when it was asked for
-  resetPositionForActivation(at ? at() : 0);
-  // the original decode too (Settings › AUDIO can play the file's stereo or one side), which side carries timecode, and that side when it is loaded
-  setBuffer(data.buffer, data.stereo ?? data.buffer, tcSideFor(songChannel(useApp.getState().songs[i] ?? song)), data.tcBuffer && data.tcBufferSide === tcSideFor(songChannel(useApp.getState().songs[i] ?? song)) ? data.tcBuffer : null);
+  resetPositionForActivation(load.at ? load.at() : 0);
+  giveClock(useApp.getState().songs[i] ?? song, data);
   if (timecodeOutputOn()) void ensureTimecodeBuffer(i); // TIMECODE OUTPUT: the timecode side from the song cache (or derived / decoded once)
   useApp.setState({ activeSong: i, drawer: false, songMenu: -1, tcEditSong: -1 });
   let analysed = false;
   if (!data.analysis) {
     useApp.setState({ ready: false, anStep: 0 });
     anT0 = performance.now();
+    const buffer = data.buffer;
+    const channel = songChannel(useApp.getState().songs[i] ?? song);
+    let A: Analysis;
+    // (given up for another song it goes on without the ANALYZING steps: they are the newer one's to show)
     try {
-      data.analysis = await analyzeBuffer(data.buffer, step);
+      A = await analyzeBuffer(buffer, (k) => (load.turn === activation ? step(k) : new Promise((r) => setTimeout(r, 60))));
     } catch (err) {
       const e = err as Error;
       log('error', 'analysis', e.message || String(e), e.stack);
-      useApp.setState({ ready: true, err: String(e) });
+      if (!overtaken()) useApp.setState({ ready: true, err: String(e) });
       return;
     }
+    const gone = overtaken();
+    // the analysis of the audio the song has: not of a file relinked or a channel chosen since (then once more, on that)
+    const now = useApp.getState().songs[i];
+    const same = !!now && songDataFor(id) === data && (data.buffer === buffer || !data.buffer) && songChannel(now) === channel;
+    if (same) data.analysis = A;
+    // (the analysis is kept for the song's next activation)
+    if (gone) { if (same && song.fingerprint) void writeAnalysisCache(song.id); return; }
+    if (!same) return activateSongNow(load);
     analysed = true;
-    const A = data.analysis;
     log('info', 'analysis', `complete in ${((performance.now() - anT0) / 1000).toFixed(1)}s · ${Math.round(60 / A.beatDur)} BPM · ${A.beats.length} beats · ${A.sections.length} sections`);
     log('warn', 'stems', 'VOCALS and OTHER stems are derived from band analysis — no separation model loaded (fail-closed)');
-    // (the analysis is kept for the song's next activation)
-    if (overtaken()) { if (song.fingerprint) void writeAnalysisCache(song.id); return; }
   }
-  const A = data.analysis;
-  if (data.tempoMap) applyTempoMap(A, data.tempoMap);
+  const A = data.analysis!;
+  if (data.tempoMap) {
+    // tempo changes past the end of this audio (a map made on a longer cut) are left out: applyTempoMap refuses them [0.64.0]
+    const fitted = fitTempoMap(data.tempoMap, A.dur);
+    const past = data.tempoMap.length - (fitted?.length ?? 0);
+    if (past) {
+      data.tempoMap = fitted;
+      log('warn', 'set list', `"${song.name}" · ${past} tempo change${past === 1 ? '' : 's'} past the song's end left out — check TEMPO`);
+    }
+    if (fitted) applyTempoMap(A, fitted); else clearTempoMap(A);
+  }
   // user-edited / restored structure wins over the analysis' own segmentation
   if (data.sections && data.sections !== A.sections) { A.sections.length = 0; A.sections.push(...data.sections); data.sections = A.sections; }
   if (!data.seeded) {
@@ -287,7 +374,8 @@ async function activateSongNow(i: number, at?: () => number): Promise<void> {
 function activateFillerNow(i: number, by: FillerBy): void {
   const song = useApp.getState().songs[i];
   if (!song?.filler) return;
-  fillerGen++;
+  activation++;
+  newest = { id: song.id, name: song.name, filler: true };
   const data = songDataFor(song.id);
   const spec = fillerSpecOf(song);
   // (built again on every start: its bars or BPM may have changed)
@@ -441,8 +529,9 @@ export function loadSongAudio(i: number, reattach: Reattach = backgroundReattach
       if (r?.buffer) { buffer = r.buffer; path = r.path || song.source; }
     }
     const tAudio = performance.now() - t0;
-    const j = useApp.getState().songs.findIndex((s) => s.id === song.id);
-    if (j < 0) return false; // removed meanwhile
+    const j = rowOf(song.id);
+    // removed meanwhile, or another show opened that has the song too: this decode was the closed one's
+    if (j < 0 || songDataFor(song.id) !== d) return false;
     if (!buffer) {
       await suppressDirty(async () => { useApp.getState().updateSong(j, { loading: false, missing: true }); });
       return false;
@@ -473,7 +562,7 @@ export function loadSongAudio(i: number, reattach: Reattach = backgroundReattach
     const buf = buffer;
     await suppressDirty(async () => { useApp.getState().updateSong(j, { loading: false, missing: false, source: viaCache ? song.source : path, dur: song.dur ?? buf.duration }); });
     return true;
-  })().finally(() => inflight.delete(song.id));
+  })().finally(() => { if (inflight.get(song.id) === p) inflight.delete(song.id); });
   inflight.set(song.id, p);
   return p;
 }
@@ -519,13 +608,22 @@ export async function ensureTimecodeBuffer(i: number): Promise<void> {
     if (stillActive()) setTimecodeBuffer(buf, side);
     log('info', 'audio', `"${song.name}" · timecode side (${side}) ready ${how} · ${((performance.now() - t0) / 1000).toFixed(1)} s`);
     return true;
-  })().finally(() => inflight.delete(key));
+  })().finally(() => { if (inflight.get(key) === p) inflight.delete(key); });
   inflight.set(key, p);
   await p;
 }
 
-/** Stop the background pass (a new project replaces the set list). */
-export function cancelBackgroundLoading(): void { loadGen++; }
+/**
+ * The show closes (another replaces the set list): the background passes stop, and a song still loading for it lands
+ * nowhere — the next show's song of that id (the same audio) loads its own.
+ */
+export function cancelBackgroundLoading(): void {
+  loadGen++;
+  warmGen++;
+  activation++;
+  newest = null;
+  inflight.clear();
+}
 
 /** Resolves when the current background pass is done (tests, diagnostics). */
 export function backgroundLoading(): Promise<void> { return loopPromise || Promise.resolve(); }
@@ -677,10 +775,11 @@ export async function prefetchNextSong(showSec: number | null, fpsSel: string): 
 /** Native File › Add song / drawer on the desktop: fingerprint the path, then load it through the analysis job. */
 export async function importSongByPath(path: string): Promise<void> {
   const name = basename(path, true);
+  const show = workspaceGeneration();
   log('info', 'set list', `adding "${basename(path)}"`);
   const [fp, buffer] = await Promise.all([fingerprintPath(path), decodePath(path, name)]);
   if (!buffer) { log('error', 'set list', `could not load "${path}"`); return; }
-  await addAndAnalyze(name, buffer, path, fp ? { ...fp, durationSec: buffer.duration } : null);
+  await addAndAnalyze(name, buffer, path, fp ? { ...fp, durationSec: buffer.duration } : null, undefined, show);
 }
 
 /**
@@ -694,6 +793,7 @@ export async function importSongByPath(path: string): Promise<void> {
  */
 export async function addFromLibrary(entry: LibraryEntry): Promise<void> {
   let rec = entry.record;
+  const show = workspaceGeneration();
   const app = useApp.getState();
   const sha = rec.fingerprint?.sha256;
   const dup = app.songs.findIndex((s) => (sha && s.fingerprint?.sha256 === sha) || (s.id === rec.id && (!sha || !s.fingerprint?.sha256)));
@@ -709,13 +809,14 @@ export async function addFromLibrary(entry: LibraryEntry): Promise<void> {
   } else if (app.songs.some((s) => s.id === rec.id)) { log('warn', 'set list', `"${rec.title}" not added — its library record's id ${rec.id} is another song's in this set, of other audio (${entry.dir}); add its audio file instead`); return; }
   const path = rec.audio?.path || '';
   const buffer = path && (!isNative() || (await exists(path))) ? await decodePath(path, rec.title) : null;
-  if (buffer) { await addAndAnalyze(rec.title, buffer, path, rec.fingerprint, id); return; }
+  if (buffer) { await addAndAnalyze(rec.title, buffer, path, rec.fingerprint, id, show); return; }
+  if (workspaceGeneration() !== show) { log('warn', 'set list', `"${rec.title}" not added — the show it was picked for was closed`); return; }
   // audio unavailable: list the song with its work so the user can Relink audio… — unless it came in meanwhile
   const again = useApp.getState().songs.findIndex((s) => (sha && s.fingerprint?.sha256 === sha) || s.id === id);
   if (again >= 0) { log('info', 'set list', `"${rec.title}" is already in the set`); void activateSong(again); return; }
-  const i = useApp.getState().addSong({ name: rec.title, dur: rec.fingerprint?.durationSec ?? null, bpm: rec.bpm, nEv: null, source: path, id, fingerprint: rec.fingerprint, missing: true, tcOffset: rec.tcOffset, channel: rec.channel, dj: djLinkOf(rec.dj) });
+  useApp.getState().addSong({ name: rec.title, dur: rec.fingerprint?.durationSec ?? null, bpm: rec.bpm, nEv: null, source: path, id, fingerprint: rec.fingerprint, missing: true, tcOffset: rec.tcOffset, channel: rec.channel, dj: djLinkOf(rec.dj) });
   await restoreFromLibrary(id);
-  useApp.setState({ activeSong: i });
+  if (rowOf(id) >= 0) useApp.setState({ activeSong: rowOf(id) });
   log('warn', 'set list', `"${rec.title}" added without audio (${path || 'no path on record'}) — Relink audio… (set list › ⋯) · ${recordSummary(rec)}`);
 }
 
@@ -738,19 +839,27 @@ export async function relinkSong(i: number, path: string): Promise<boolean> {
   const app = useApp.getState();
   const song = app.songs[i];
   if (!song || !path) return false;
+  const show = workspaceGeneration();
+  // after every wait: is it still this show, with the song in it — and on which row
+  const gone = (): boolean => {
+    if (workspaceGeneration() === show && rowOf(song.id) >= 0) return false;
+    log('warn', 'set list', `"${song.name}" · not relinked — it left the set while the file was read`);
+    return true;
+  };
   const buffer = await decodePath(path, song.name);
   if (!buffer) { log('error', 'set list', `"${song.name}" · could not read ${path}`); return false; }
   const fp = isNative() ? await fingerprintPath(path, buffer.duration) : null;
   // the bytes the song's work was last made against: its own fingerprint (not hashed yet: its library record's) — and
   // its record is the one of that identity, never one under its id of other audio
   await libraryIndex(true).catch(() => undefined);
+  if (gone()) return false;
   const fromEntry = recordFor(song.id, song.fingerprint?.sha256);
   const before = song.fingerprint ?? fromEntry?.record.fingerprint;
   const sameAudio = !!fp && !!before && before.sha256 === fp.sha256;
   const beforeSec = before?.durationSec ?? song.dur;
   const sameCut = sameAudio || (beforeSec != null && Math.abs(beforeSec - buffer.duration) <= SAME_LENGTH_SEC);
   // the id names the bytes: kept when it already does, else the file's id — or an alternate, when another song of the set has that
-  const id = fp ? songIdFor(fp.sha256, useApp.getState().songs.filter((_, j) => j !== i).map((s) => s.id), song.id) : song.id;
+  const id = fp ? songIdFor(fp.sha256, useApp.getState().songs.filter((s) => s.id !== song.id).map((s) => s.id), song.id) : song.id;
   const moves = !!fp && (id !== song.id || !sameAudio);
   const held = moves && fp ? heldBack([song.name, basename(path, true)], [song.id, id, fileId(fp.sha256)], [before?.sha256, fp.sha256]) : [];
   if (held.length) { log('error', 'set list', `"${song.name}" · not relinked — ${heldBackWhy(held, 'the record of the song or of the new file')}; nothing was changed. Make ${held.length === 1 ? 'that file' : 'those files'} readable (close the program holding ${held.length === 1 ? 'it' : 'them'}, make ${held.length === 1 ? 'it' : 'them'} available offline, or restore ${held.length === 1 ? 'its' : 'their'} song.json.bak — SHOW CHECK › SHOW FOLDER opens ${held.length === 1 ? 'the folder' : 'each folder'}), then relink`); return false; }
@@ -759,10 +868,12 @@ export async function relinkSong(i: number, path: string): Promise<boolean> {
   // no AS capture is recorded or saved for the song until its record and capture have moved (laneCapture.ts holdLaneCapture)
   const release = await holdLaneCapture([song.id, id]);
   try {
+    if (gone()) return false;
+    const row = rowOf(song.id);
     // the song's work, its SONG routes and its per-song transport values all follow the new id — and the set list says
     // who the song is now in the same step: nothing in between finds the new id with the old audio's identity
     if (id !== song.id) { renameSongData(song.id, id); remapSongIds(new Map([[song.id, id]])); }
-    useApp.getState().updateSong(i, { id, source: path, fingerprint: fp || song.fingerprint, missing: false, dur: buffer.duration });
+    useApp.getState().updateSong(row, { id, source: path, fingerprint: fp || song.fingerprint, missing: false, dur: buffer.duration });
     const d = songDataFor(id);
     setDecoded(d, buffer);
     d.analysis = null;
@@ -804,7 +915,7 @@ export async function relinkSong(i: number, path: string): Promise<boolean> {
   }
   log('info', 'set list', `"${song.name}" · audio relinked → ${path}`);
   markProjectDirty('project');
-  await activateSong(i);
+  await activateSong(rowOf(id), { again: true });
   return true;
 }
 
@@ -865,7 +976,7 @@ export async function setSongChannel(i: number, ch: SongChannel): Promise<void> 
   log('info', 'set list', `"${song.name}" · music channel → ${channelLabel(ch)}${ch === 'stereo' ? '' : ' (mono)'} · analysing again`);
   if (app.activeSong === i) {
     const drawer = useApp.getState().drawer;
-    await activateSong(i);
+    await activateSong(i, { again: true });
     if (drawer) useApp.setState({ drawer: true });
   } else if (d.buffer) {
     applySongChannel(useApp.getState().songs[i], d);
@@ -890,7 +1001,9 @@ export async function readSongTimecode(i: number): Promise<boolean> {
     const r = decodeLtc(c.data, c.sampleRate);
     if (!r || r.frames.length < 4) continue;
     const offset = ltcOffsetAtZero(r);
-    useApp.getState().setSongTcOffset(i, offset);
+    const j = rowOf(song.id);
+    if (j < 0) return false;   // removed while its audio was read
+    useApp.getState().setSongTcOffset(j, offset);
     log('info', 'set list', `"${song.name}" · ${describeLtc(r)} on the ${c.ch} channel → TC offset ${offset}`);
     const { useSettings } = await import('@/settings/settings');
     const fps = useSettings.getState().set.fps;

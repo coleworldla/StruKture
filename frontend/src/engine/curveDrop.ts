@@ -307,9 +307,13 @@ export function planSegmentShape(tracks: readonly KfTrack[], payload: CurvePaylo
     }
     const final = finishLane(keys, smoothOf(tr, o), own);
     edits.push({ trId: tr.id, keys: final });
-    const mine = new Set<KfPoint>();
-    for (const [a, b] of spans) { for (const k of keysIn(final, a, b)) mine.add(k); from = Math.min(from, a); to = Math.max(to, b); }
-    stamped.push(...final.filter((k) => mine.has(k)));
+    from = Math.min(from, spans[0][0]); to = Math.max(to, spans[spans.length - 1][1]);
+    // the keys on the spans, in one walk (both run forward): a walk of the lane a span took minutes on a 200k-key lane
+    let s = 0;
+    for (const k of final) {
+      while (s < spans.length && spans[s][1] < k[0] - EPS) s++;
+      if (s < spans.length && k[0] >= spans[s][0] - EPS) stamped.push(k);
+    }
     count += idx.length;
   }
   if (!edits.length) return null;
@@ -384,7 +388,7 @@ export function replaceSpan(tr: KfTrack, from0: number, to0: number, body: (base
       out.push([to, endV, 'linear'], ...linearKeys(bakeRun(to, qb, g, g).slice(1, -1)));
     } else out.push([to, endV, ti > 0 ? mode(ti - 1) : 'linear']);
   }
-  out.push(...after);
+  for (const k of after) out.push(k);                                           // (never a spread: a 200k-key lane overflows the stack)
   const own = new Set<KfPoint>([...before, ...after]);
   if (endKey) own.add(endKey);
   const keys = finishLane(out, smooth, own);

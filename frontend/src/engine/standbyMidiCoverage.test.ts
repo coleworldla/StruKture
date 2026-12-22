@@ -73,8 +73,12 @@ describe('every MIDI send goes through a held port', () => {
     const runtime = read('engine/gateRuntime.ts');
     expect(runtime).toMatch(/const port = p \? notePort\(\) : null;/);
     const callers = sources(SRC).filter((f) => !f.endsWith('noteOut.ts') && /\bnoteOn\(/.test(readFileSync(f, 'utf8'))).map(rel);
-    expect(callers).toEqual(['engine/gateRuntime.ts']);
+    expect(callers).toEqual(['engine/cueOut.ts', 'engine/gateRuntime.ts']);
     expect([...runtime.matchAll(/noteOn\(([^)]*)\)/g)].map((m) => m[1].split(',')[1].trim())).toEqual(['w.port', 'w.port']);
+    // CUE OUT's notes [0.64.0]: notePort()'s port too
+    const cueOut = read('engine/cueOut.ts');
+    expect(cueOut).toMatch(/const port = notePort\(/);
+    expect([...cueOut.matchAll(/\bnoteOn\(([^)]*)\)/g)].map((m) => m[1].split(',')[1].trim())).toEqual(['port']);
   });
 });
 

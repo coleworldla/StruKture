@@ -11,7 +11,7 @@ import { setDecoded, SONG_CHANNELS, songChannel } from '@/engine/channel';
 import { stemsStale } from '@/engine/stems';
 import { createStems, extractMidi, revealSongFolder } from '@/engine/jobs';
 import { libraryIndex, useLibrary, type LibraryEntry } from '@/engine/libraryStore';
-import { songDataFor } from '@/engine/state';
+import { E, songDataFor } from '@/engine/state';
 import { invoke, isNative } from '@/bridge/juce';
 import { cueFrom, generateCues, useCues } from '@/engine/cues';
 import { usePrefs } from '@/persist/prefs';
@@ -28,14 +28,19 @@ const AUDIO_FILTER = '*.wav;*.mp3;*.flac;*.aif;*.aiff;*.ogg;*.m4a';
 /** `C:\\in\\Song.wav` → `Song` */
 const stem = (n: string) => n.replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '');
 
+/** Where a song is in the set list now, -1 when it left: what waited never goes by the row it had. */
+const rowOf = (id: string) => useApp.getState().songs.findIndex((s) => s.id === id);
+
 /** Set-list "Generate cues": activate the song first when it is not the loaded one. */
 async function generateCuesFor(i: number) {
   const app = useApp.getState();
-  if (app.activeSong !== i || !app.ready) await activateSong(i);
-  if (!useApp.getState().ready) return;
-  // (a filler punted in while the song loaded is the entry now: refused, and the song's job is not marked done)
-  if (!generateCues()) return;
-  useApp.getState().setJob(i, 'cues', 'DONE');
+  const song = app.songs[i];
+  if (!song) return;
+  if (app.activeSong !== i || !app.ready || E.songId !== song.id) await activateSong(i);
+  // the cues go to the loaded song: not to another one (or a filler) picked meanwhile, nor to the one before when this has no audio
+  if (E.songId !== song.id) { log('warn', 'cues', `"${song.name}" · no cues generated — it is not the loaded song`); return; }
+  if (!useApp.getState().ready || !generateCues()) return;
+  useApp.getState().setJob(rowOf(song.id), 'cues', 'DONE');
 }
 
 /** Relink audio…: native file picker, or a browser file input for the same song. */
@@ -46,7 +51,7 @@ export async function relinkFor(i: number) {
     try {
       const r = await invoke<string>('pickFile', [`Relink audio for "${song.name}"`, AUDIO_FILTER, song.source || usePrefs.getState().home]);
       const path = typeof r === 'string' ? r.trim() : '';
-      if (path) await relinkSong(i, path);
+      if (path) await relinkSong(rowOf(song.id), path);
     } catch (e) { log('warn', 'set list', `relink · ${(e as Error).message}`); }
     return;
   }
@@ -60,12 +65,14 @@ export async function relinkFor(i: number) {
       const bytes = await f.arrayBuffer();
       const buffer = await decodeSong(bytes.slice(0));
       const fp = await fingerprintBytes(bytes, buffer.duration);
+      const row = rowOf(song.id);
+      if (row < 0) { log('warn', 'set list', `"${song.name}" · not relinked — it left the set while the file was read`); return; }
       const d = songDataFor(song.id);
       setDecoded(d, buffer);
       d.analysis = null;
       if (song.fingerprint && song.fingerprint.sha256 !== fp.sha256) log('warn', 'set list', `"${song.name}" · the relinked file has different audio — work kept`);
-      useApp.getState().updateSong(i, { source: URL.createObjectURL(f), fingerprint: song.fingerprint || fp, missing: false, dur: buffer.duration });
-      await activateSong(i);
+      useApp.getState().updateSong(row, { source: URL.createObjectURL(f), fingerprint: song.fingerprint || fp, missing: false, dur: buffer.duration });
+      await activateSong(row, { again: true });
     } catch (e) { log('error', 'set list', `relink · ${(e as Error).message}`); }
   };
   input.click();

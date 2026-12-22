@@ -259,7 +259,8 @@ export async function runPackageImport(): Promise<void> {
   const st = usePackage.getState();
   const plan = st.importPlan, manifest = st.manifest;
   if (!plan || !manifest || plan.problems.length) return;
-  if (useProject.getState().dirty && !window.confirm('The open project has changes that are not saved. Import the package and open it anyway?')) return;
+  const asked = useProject.getState().dirty;
+  if (asked && !window.confirm('The open project has changes that are not saved. Import the package and open it anyway?')) return;
   // the bar runs over the WHOLE import: the copy is its first nine tenths, then the project, the songs, the library, the opening
   set({ phase: 'importing', progress: 0, message: '', error: '', result: null });
   try {
@@ -303,7 +304,7 @@ export async function runPackageImport(): Promise<void> {
       await step('open', async (note) => {
         // the project's own loading stages (reading the file, the songs, the audio) show here and move the last of the bar
         const off = useProject.subscribe((p) => { if (p.loading) { note(`${p.stage || 'loading'} · ${Math.round((p.progress || 0) * 100)}%`); set({ progress: 0.96 + 0.04 * Math.min(1, p.progress || 0) }); } });
-        try { if (!(await openProjectPath(plan.projectPath))) throw new Error('it could not be read — the LOG panel says why.'); } finally { off(); }
+        try { if (!(await openProjectPath(plan.projectPath, { asked }))) throw new Error('it could not be read — the LOG panel says why.'); } finally { off(); }
         note(plan.projectPath);
       });
     }

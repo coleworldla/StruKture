@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { cancelImports, isAudioName, queueImports, useImport, type ImportDeps, type Loaded } from './importQueue';
-import { E, songDataFor } from './state';
+import { E, allSongData, setActiveSong, songDataFor } from './state';
 import { useApp } from '@/store/app';
+import { newProject } from './project';
+import { clearLog, logEntries } from '@/log/log';
 import type { Analysis } from './analysis';
 
 function fakeAnalysis(): Analysis {
@@ -31,6 +33,8 @@ function deps(over: Partial<ImportDeps> = {}): ImportDeps & { activated: number[
 }
 
 beforeEach(() => {
+  setActiveSong(null);
+  allSongData().clear();
   useApp.setState({ songs: [], activeSong: 0, drawer: true });
   useImport.setState({ running: false, total: 0, done: 0, current: '', failed: [], skipped: 0 });
 });
@@ -80,5 +84,65 @@ describe('bulk import queue', () => {
     expect(isAudioName('a.AIF')).toBe(true);
     expect(isAudioName('notes.txt')).toBe(false);
     void E;
+  });
+
+  it('stops when another show opens: nothing of the closed show\'s import reaches it, and its own import runs [0.64.0]', async () => {
+    let decoded: () => void = () => {}, analysed: () => void = () => {};
+    const slow = deps({
+      analyze: async () => { await new Promise<void>((r) => { analysed = r; }); return fakeAnalysis(); },
+    });
+    const files = ['song21', 'song22', 'song23'].map((name) => ({ name, path: `C:/in/${name}.wav` }));
+    // closed while the first song is analysed (it is in the closed show), with two more to come
+    const first = queueImports(files, slow);
+    await vi.waitFor(() => expect(useApp.getState().songs[0]?.jobs.analyze).toBe('RUNNING…'));
+    clearLog();
+    await newProject();
+    expect(useImport.getState()).toMatchObject({ running: false, current: '' });
+    expect(logEntries().filter((e) => e.level === 'warn' && e.msg.includes('import stopped')).map((e) => e.msg)).toEqual(['import stopped — the show it was for was closed · 2 files not added']);
+    // the next show holds the same song, and imports one of its own
+    const id = `song_${sha(21).slice(0, 12)}`;
+    useApp.getState().addSong({ id, name: 'Night Signal', dur: 10, bpm: 98, nEv: 3, source: 'C:/other/night.wav' }, { activate: true });
+    const next = deps();
+    const second = queueImports([{ name: 'song29', path: 'C:/in/song29.wav' }], next);
+    analysed();
+    await Promise.all([first, second]);
+    expect(useApp.getState().songs.map((s) => [s.name, s.bpm, s.jobs.analyze])).toEqual([['Night Signal', 98, '—'], ['song29', 120, 'DONE']]);
+    expect(slow.activated).toEqual([]);
+    expect(useImport.getState()).toMatchObject({ running: false, total: 1, done: 1, failed: [], skipped: 0 });
+    // closed while a file is still read
+    const third = queueImports(files.slice(1), deps({ load: async () => { await new Promise<void>((r) => { decoded = r; }); return { buffer: buf(), fp: { sha256: sha(22), size: 1, durationSec: 10 }, source: 'C:/in/song22.wav' }; } }));
+    await new Promise((r) => setTimeout(r, 0));
+    await newProject();
+    decoded();
+    await third;
+    expect(useApp.getState().songs).toEqual([]);
+  });
+
+  it('a set list reordered while a song is analysed: the results, and the active row, are the song\'s own [0.64.0]', async () => {
+    useApp.getState().addSong({ id: 'song_glass', name: 'Glass Harbor', dur: 60, bpm: 98, nEv: 3, source: 'C:/in/glass.wav' }, { activate: true });
+    let analysed: () => void = () => {};
+    const run = queueImports([{ name: 'song4', path: 'C:/in/song4.wav' }], deps({ analyze: async () => { await new Promise<void>((r) => { analysed = r; }); return fakeAnalysis(); } }));
+    await vi.waitFor(() => expect(useApp.getState().songs[1]?.jobs.analyze).toBe('RUNNING…'));
+    useApp.getState().reorderSong(1, 0);
+    analysed();
+    await run;
+    expect(useApp.getState().songs.map((s) => [s.name, s.bpm, s.jobs.analyze])).toEqual([['song4', 120, 'DONE'], ['Glass Harbor', 98, '—']]);
+  });
+
+  it('a song removed while its library record is read leaves the others alone [0.64.0]', async () => {
+    const lib = await import('./libraryStore');
+    const restore = vi.spyOn(lib, 'restoreFromLibrary');
+    let record: () => void = () => {};
+    restore.mockImplementationOnce(async () => { await new Promise<void>((r) => { record = r; }); return null; });
+    try {
+      const run = queueImports([{ name: 'song6', path: 'C:/in/song6.wav' }], deps());
+      await vi.waitFor(() => expect(useApp.getState().songs).toHaveLength(1));
+      useApp.getState().removeSong(0);
+      useApp.getState().addSong({ id: 'song_glass', name: 'Glass Harbor', dur: 60, bpm: 98, nEv: 3, source: 'C:/in/glass.wav' }, { activate: true });
+      record();
+      await run;
+      expect(useApp.getState().songs.map((s) => [s.name, s.bpm, s.jobs.analyze])).toEqual([['Glass Harbor', 98, '—']]);
+      expect(useImport.getState().failed).toEqual([]);
+    } finally { restore.mockRestore(); }
   });
 });

@@ -26,6 +26,7 @@ import { bumpKeyframes, useKeyframes } from './keyframes';
 import { pushUndo } from './notes';
 import { useMoods } from './moods';
 import { now, useTransport } from './clock';
+import { songSwitchingIn } from './transportReading';
 import { isStandbyNow } from './backupGate';
 import { preferredPython } from './lightactHelper';
 import { exactModeString } from './parameterEvaluation';
@@ -493,8 +494,20 @@ export function answerConfirm(yes: boolean): void {
 
 let stopLive: (() => void) | null = null;
 
-/** The transport as the node reads it (NotchLinkServer runs the position on between pushes). */
+/** the last transport sent, while TEST LIVE is on */
+let lastTransport: Record<string, unknown> | null = null;
+
+/**
+ * The transport as the node reads it (NotchLinkServer runs the position on between pushes). While a song switch is under
+ * way the clock is the incoming song's at 0 s and the lanes Notch has are still the previous song's: Notch holds where it
+ * was, paused, until the next song is in — as Unreal and SHOTZ do [0.64.0].
+ */
 function transportState(): Record<string, unknown> {
+  if (lastTransport && songSwitchingIn() !== null) return { ...lastTransport, playing: false };
+  lastTransport = readTransport();
+  return lastTransport;
+}
+function readTransport(): Record<string, unknown> {
   const t = useTransport.getState();
   const song = E.songId ? useApp.getState().songs.find((x) => x.id === E.songId) : undefined;
   return {
@@ -547,6 +560,7 @@ export async function startNotchLive(): Promise<NotchLinkStatus> {
   pushTransport();
   stopLive = () => {
     stopped = true;
+    lastTransport = null;
     if (lanesTimer) clearTimeout(lanesTimer);
     clearInterval(tick); clearInterval(poll);
     stopKeys(); stopMoods(); stopNotch(); stopTransport();

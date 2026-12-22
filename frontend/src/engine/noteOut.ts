@@ -42,11 +42,7 @@ export function nextFreeNote(others: readonly Pick<Mapping, 'kind' | 'addr'>[], 
   return start;
 }
 
-const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-/** 60 = C3: 36 → 'C1', 37 → 'C#1' */
-export function noteName(n: number): string {
-  return `${NAMES[((n % 12) + 12) % 12]}${Math.floor(n / 12) - 2}`;
-}
+export { noteName } from './noteName';
 
 /** value → velocity: ≤ 0 or not finite → 0 (no note); else clamp(round(v·127), 1, 127) (N6) */
 export function noteVelocity(v: number): number {
@@ -62,23 +58,25 @@ const wrappers = new WeakMap<object, MidiSendPort>();
 
 /**
  * Settings › MIDI › Output device by EXACT name. null for None / '' / not connected / Web MIDI not started (it starts it).
- * Never the first port. A LOG line once while None or a name not connected (not while MIDI is still opening).
+ * Never the first port. A LOG line once while None or a name not connected (not while MIDI is still opening) — in the
+ * name of `who` plays: MIDI NOTE routes, or CUE OUT's notes [0.64.0], each with its own line.
  */
-export function notePort(): MidiSendPort | null {
+export function notePort(who = 'MIDI NOTE routes'): MidiSendPort | null {
   if (testPort !== undefined) return testPort;
   const name = useSettings.getState().set.midiOut;
+  const key = `note-no-output ${who}`;
   if (!name || name === 'None') {
-    logOnce('warn', 'midi', 'note-no-output', 'MIDI NOTE routes send nothing: Settings › MIDI › Output device is None — notes never go to a port you did not choose');
+    logOnce('warn', 'midi', key, `${who} send nothing: Settings › MIDI › Output device is None — notes never go to a port you did not choose`);
     return null;
   }
   if (!midiStarted()) { initMidi(); return null; }
   if (!midiAccessReady()) return null;
   const p = midiOutputExact(name);
   if (!p || typeof p.send !== 'function') {
-    logOnce('warn', 'midi', 'note-no-output', `MIDI NOTE routes send nothing: "${name}" is not connected`);
+    logOnce('warn', 'midi', key, `${who} send nothing: "${name}" is not connected`);
     return null;
   }
-  clearLogOnce('note-no-output');
+  clearLogOnce(key);
   let w = wrappers.get(p);
   if (!w) {
     const send = p.send.bind(p);

@@ -3,6 +3,7 @@
  * The JUCE shell only emits; the UI must act (docs/JUCE_APP.md).
  */
 import { onNativeEvent } from './juce';
+import { answerQuit } from './quit';
 import { openUserGuide } from '@/panels/UserGuide';
 import { newProject, openProject, openProjectPath, saveProject, saveProjectAs } from '@/engine/project';
 import { openPackageExport, openPackageImport } from '@/engine/projectPackageStore';
@@ -30,13 +31,14 @@ export function standbyRefusesCommand(cmd: string): boolean {
 
 export function installNativeCommands(): () => void {
   return onNativeEvent('strukture_native_command', (payload) => {
-    const p = (payload ?? {}) as { command?: string; path?: string; name?: string; version?: string; build?: string; platform?: string };
+    const p = (payload ?? {}) as { command?: string; path?: string; name?: string; version?: string; build?: string; platform?: string; token?: number };
     const cmd = String(p.command || '');
     const app = useApp.getState();
     if (standbyRefusesCommand(cmd)) return;
     switch (cmd) {
       case 'view.workspace': if (p.name) app.choosePreset(String(p.name)); break;   // View › <tab> (presets and saved layouts)
       case 'view.setlist': app.toggleDrawer(); break;
+      case 'app.quit': void answerQuit(Number(p.token) || 0); break;   // the window is closing: save, then answer [0.64.0]
       case 'app.about': applyAppInfo(p); openAbout(); break;
       case 'help.guide': openUserGuide(); break;   // Help › User Guide: this version's guide, in the app [0.33.2]
       case 'file.new': void newProject(); break;
