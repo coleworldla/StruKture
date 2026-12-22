@@ -202,7 +202,9 @@ def keep(stored: dict, *, name: str, seconds: float, end: float, tc_seconds: flo
 # ---------------------------------------------------------------- writing
 
 
-# LightAct keeps its built-in objects (viewport props and the like) at 1,000,000,000 and up (samples: 1000000002-06)
+# LightAct keeps its built-in objects (viewport props and the like) at 1,000,000,000 and up (samples: 1000000002-06), so
+# no new id is taken there. It does not make an id up there LightAct's own: tools that build layers from outside number
+# them from there too (2026-12-21: inside the timelines of 220 of 340 projects read, none of them used outside one).
 RESERVED_IDS_FROM = 1_000_000_000
 
 
@@ -429,15 +431,16 @@ def _body(timeline: dict) -> dict:
 
 
 def template_ids(timeline: dict) -> tuple[list[int], list[str]]:
-    """The timeline's own LAIds and pins, each once, in walk order - its sections left out. The same walk on a copy reads
-    the copy's, in the same order: the map between the two is position for position."""
+    """The timeline's own LAIds (any number: an object in a timeline is that timeline's) and pins, each once, in walk
+    order - its sections left out. The same walk on a copy reads the copy's, in the same order: the map between the two is
+    position for position."""
     ids: dict[int, None] = {}
     pins: dict[str, None] = {}
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
             identity = value.get("LAId")
-            if type(identity) is int and identity != SENTINEL and identity < RESERVED_IDS_FROM:
+            if type(identity) is int and identity != SENTINEL:
                 ids.setdefault(identity)
             pin = value.get(PIN_FIELD)
             if isinstance(pin, str) and PIN.match(pin):
