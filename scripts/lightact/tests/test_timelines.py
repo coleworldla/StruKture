@@ -792,6 +792,35 @@ class LightAct417(unittest.TestCase):
         self.assertEqual(timeline(written, 2), theirs, "the template is as it was")
         self.assertEqual([c.get("template_name") for c in receipt["timelines"]], [None, "Timeline 1"])
 
+    def test_a_template_whose_layers_carry_ids_of_1_000_000_000_and_up_is_copied_with_new_ones(self):
+        """Tools that build layers from outside LightAct number them from 1,000,000,000 up (measured 2026-12-21: 220 of 340
+        projects read, none of those ids used outside the timeline). They are the timeline's own objects like any other: a
+        copy that kept them would share them with the template."""
+        project = sample417()
+        layers = timeline(project, 2)["Layers"]
+        inside = {o["LAId"] for o in adapter._objects(layers) if "LAId" in o}
+
+        def renumber(value, key=None):
+            if isinstance(value, dict):
+                return {k: renumber(v, k) for k, v in value.items()}
+            if isinstance(value, list):
+                return [renumber(v, key) for v in value]
+            return value + 1_300_000_000 if key in ("LAId", *fmt.TEMPLATE_LINKS) and type(value) is int and value in inside else value
+
+        timeline(project, 2)["Layers"] = renumber(layers)
+        ws = Workspace(project)
+        self.addCleanup(ws.close)
+        receipt = run_export(ws.project_path, ws.bundle([from_template("Anchor", template_id=2, template_name="Timeline 1", length=95.5)]),
+                             job_id="20261221T120000000Z_abcdef18")
+        written = adapter._decode(Path(receipt["output_path"]).read_bytes())
+        theirs, anchor = timeline(written, 2), written["Groups"][0]["Timelines"][-1]
+        self.assertEqual(theirs, timeline(project, 2), "the template is as it was")
+        ids = [{o["LAId"] for o in adapter._objects(t["Layers"]) if "LAId" in o} for t in (theirs, anchor)]
+        self.assertEqual(len(ids[0]), len(inside))
+        self.assertEqual((len(ids[1]), ids[0] & ids[1]), (len(inside), set()), "every object of the copy has an id of its own")
+        links = {o[k] for o in adapter._objects(anchor["Layers"]) for k in fmt.TEMPLATE_LINKS if type(o.get(k)) is int}
+        self.assertEqual(links & ids[0], set(), "and no link of the copy points into the template")
+
     def test_an_update_takes_4_17s_default_over_and_a_retime_moves_only_the_start_tc(self):
         source, updated, report = plan(sample417(), [update([("Intro", 0.0, 6), ("Verse", 20.0, None)], timeline_id=2, timeline_name="Timeline 1", tc=3600.0)])
         t = timeline(updated, 2)
