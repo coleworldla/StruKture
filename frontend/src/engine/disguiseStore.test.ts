@@ -553,7 +553,7 @@ describe('DISGUISE BRIDGE store — LIVE goes with the song in view [0.64.0]', (
       await openSong(songId);
       expect(useDisguise.getState().live, why).toBe(false);
     }
-  });
+  }, 30_000);   // 18 settles of 40 timers: past vitest's 5 s where a timer takes 8 ms and more (GitHub's Windows runner)
 
   it('songs switched faster than Designer takes LIVE: it ends on the song in view', async () => {
     const i = host.tracks.findIndex((t) => t.name === 'encore');
