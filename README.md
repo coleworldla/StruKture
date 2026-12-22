@@ -262,7 +262,7 @@ baked into that program's native keys so the show runs without StruKture. Each b
 | Bridge | What it does |
 |---|---|
 | **LIGHTACT BRIDGE** | Writes KEYFRAMES lanes into a copy of a LightAct 4.16 project as native curves on any layer control — song by song or EXPORT ALL — so LightAct plays them without StruKture. CREATE TIMELINES makes one timeline per song with its sections and Start TC; ⇣ LANES FROM LIGHTACT brings LightAct's own keys back as lanes. BINDINGS tie a lane to any layer control (CHOICE rows for Mapping, Blend mode and Notch choices, + LANE FROM A CONTROL… to make the lane), and a binding row's ⇣ KEYS FROM LIGHTACT refills that one lane from LightAct's curve, in one undo step. |
-| **NOTCH BRIDGE** | Reads a Notch `.dfx` and CREATE LANES for its node properties; TEST LIVE plays your lanes in Notch Builder over a local link; BAKE writes native keys into a `_BAKED.dfx` copy; RENDER makes a video with the song's audio. |
+| **NOTCH BRIDGE** | Reads a Notch `.dfx` and CREATE LANES for its node properties; TEST LIVE plays your lanes in Notch Builder over a local link; BAKE writes native keys into a `_BAKED.dfx` copy; RENDER makes a video with the song's audio. CREATE NOTCH PROJECT makes a Notch project with a receiver for every OSC message of the show. |
 | **DISGUISE BRIDGE** | Connects over Designer's web API: LIVE drives layer fields from your lanes over OSC (an `osc:strukture.<lane>` expression on each field), FOLLOW keeps Designer's transport on StruKture's, BAKE writes Designer's own keyframes on a copy of the track. With Designer on this computer, the StruKture Link plugin installs inside it on connect (for another computer, copy the plugin folder across). |
 | **UNREAL BRIDGE** | Unreal Engine 5.8 on this or another computer pairs by token: TEST LIVE moves actors with your lanes and MOODS, CREATE LANES reads the level, BAKE writes a Level Sequence. The StruKture Link plugin ships with StruKture (Settings › UNREAL BRIDGE › 📁 REVEAL TEST KIT). |
 | **RESOLUME BROWSER / TIMELINE** | Browse Arena's clips, effects and parameters over its webserver, turn any parameter into a KEYFRAMES lane, arrange clips and composition effects against the song, and LIVE plays it all on StruKture's clock. |
@@ -486,7 +486,7 @@ lets you run, change and share it, as long as you share your changes the same wa
 | [scripts/](scripts/) | The MCP helper, the stem-engine and EARSHOT installers, the helper worker, the LightAct and Notch helpers, bridge simulators, packaging and release scripts, and their tests. |
 | [installer/windows/](installer/windows/) | The Inno Setup script — `StruKture.iss` builds the app installer. |
 | [touchdesigner/](touchdesigner/) | The Struks kit, the lyric visualizer project and the StruKture TDFam blueprint. |
-| [notch/](notch/) | StruKture Link and StruKture Lyrics for Notch's Javascript node, and the lyric visualizer kit. |
+| [notch/](notch/) | StruKture Link, StruKture Lyrics and StruKture OSC for Notch's Javascript node, and the lyric visualizer kit. |
 | [disguise/](disguise/) | StruKture Link, the plugin inside disguise Designer. |
 | [unreal/](unreal/) | StruKture Link for Unreal Engine 5.8, as the zip the build unpacks (pinned by SHA-256). |
 | [docs/](docs/) | The user guide, MCP setup, the plugin layer, the BACKUP, UNREAL BRIDGE and SHOTZ BRIDGE protocols, the LightAct and Notch notes, and the third-party notices. |
@@ -504,7 +504,7 @@ they share are under the **MIT licence**, each folder with its own `LICENSE`:
 | everything not listed below | AGPL-3.0-or-later | The app: `frontend/`, `cpp/juce_app/`, the scripts, the installer and the docs. |
 | `unreal/` | MIT | StruKture Link for Unreal Engine (the `LICENSE` is inside the zip too). |
 | `touchdesigner/` | MIT | The CHOP family, the Struks kit and the examples. |
-| `notch/` | MIT | StruKture Link and StruKture Lyrics for Notch, and the lyric visualizer example. |
+| `notch/` | MIT | StruKture Link, StruKture Lyrics and StruKture OSC for Notch, and the lyric visualizer example. |
 | `disguise/` | MIT | StruKture Link for disguise Designer. |
 | `rust/` | MIT | The SMPTE, lane and sync core the TouchDesigner CHOP links. |
 | `cpp/src/` | MIT | The shared timecode core and the TouchDesigner Timecode CHOP built from it. |

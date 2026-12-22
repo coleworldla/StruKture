@@ -10,6 +10,7 @@
  *   TEST LIVE  the live link: Notch follows the playhead and plays the lanes as they are edited
  *   BAKE  <project>_BAKED.dfx: the lanes as native Notch keyframes, the link node off
  *   RENDER  NotchRenderNodeCLI on the baked copy, the song's audio beside it
+ *   CREATE NOTCH PROJECT  a Notch project with a receiver for every OSC message of the show (notchOscStore.ts)
  *
  * The source project is never written: every output is a new file beside it, and one that exists is replaced only
  * after a yes (the panel asks; an MCP call says replace: true).
@@ -79,7 +80,7 @@ function readSettings(): NotchSettings {
 
 // ---------- state ----------
 
-export type NotchAction = 'inspect' | 'prepare' | 'bake' | 'render';
+export type NotchAction = 'osc' | 'inspect' | 'prepare' | 'bake' | 'render';
 export interface NotchProgress {
   progress: number; stage: string; frame?: number; frames?: number;
   /** Date.now() when the job started, and when (and at which frame) the render's first frame was reported */
@@ -107,12 +108,12 @@ export function progressLine(p: NotchProgress | null, now: number): { pct: numbe
   const pct = Math.max(0, Math.min(100, Math.round(p.progress * 100)));
   return { pct, text: `${pct} % · ${p.stage}` };
 }
-export interface NotchReport { action: NotchAction; at: string; ok: boolean; lines: string[]; out?: string; result?: Record<string, unknown>; error?: string }
+export interface NotchReport { action: NotchAction; at: string; ok: boolean; lines: string[]; out?: string; result?: Record<string, unknown>; error?: string; /** CREATE NOTCH PROJECT's: the show it is about */ show?: string }
 export interface NotchLinkStatus {
   running: boolean; live?: boolean; port: number; error?: string; lanesVersion?: string; lastRequestAgoSec?: number;
   notch?: { connected?: boolean; paused?: boolean; secondsAgo?: number; composition?: string; applied?: number; missing?: string[]; fps?: number; err?: number; rate?: number; jumps?: number; playing?: number; notch?: string; version?: string };
 }
-export interface NotchConfirm { action: Exclude<NotchAction, 'inspect'>; path: string }
+export interface NotchConfirm { action: Exclude<NotchAction, 'inspect' | 'osc'>; path: string }
 
 export interface NotchState extends NotchSettings {
   inspect: NotchInspect | null;

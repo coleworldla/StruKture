@@ -21,7 +21,7 @@ import type { LightActExportPreset } from './lightactTypes';
 import type { Section } from './analysis';
 import { useApp, type FillerSpec, type Song } from '@/store/app';
 import { forgetFillerOrigin, normalizeFillerSpec } from './fillers';
-import { useSettings, type Settings } from '@/settings/settings';
+import { defaultSettings, useSettings, type Settings } from '@/settings/settings';
 import { flushLoadPins, type Mapping, type OscArgType } from './routing';
 import type { TcEngine } from './timecode';
 import { useCurvePresets, type CurvePreset } from './curves';
@@ -275,6 +275,8 @@ async function resetWorkspace() {
   // show [0.23.1]; the device's ★ are the device's and stay
   useCurvePresets.getState().setProject([]);
   setProjectReuseLibrary(emptyReuseLibrary());
+  // what the closed show's CREATE NOTCH PROJECT sent: a song in both shows would have its lanes left out of the next one
+  useSettings.setState((s) => ({ set: { ...s.set, notchOsc: defaultSettings().notchOsc } }));
   useApp.setState({ songs: [], activeSong: 0, ready: true, snSel: null, snCards: [], cueCards: [], ntMenu: null, edMenu: null, kfMenu: null, songMenu: -1, tcEditSong: -1 });
 }
 

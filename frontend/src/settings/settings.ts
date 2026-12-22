@@ -147,6 +147,16 @@ export interface Settings {
   essentia: EssentiaConfig;
   /** TOUCHDESIGNER BRIDGE › TOUCHDESIGNER PROJECT: the .toe OPEN IN TOUCHDESIGNER starts, '' none (this project's own) */
   tdProject: string;
+  /** NOTCH BRIDGE › CREATE NOTCH PROJECT, this project's own */
+  notchOsc: NotchOscSettings;
+}
+
+/** `lanes`: KEYFRAMES lanes without a route get one to Notch. `sent`: the sources it has sent there, by song id ('' = every song) — one of them without a route to Notch now was taken out of ROUTING. */
+export interface NotchOscSettings { lanes: boolean; sent: Record<string, string[]> }
+/** A project saved before it has the lanes on and nothing sent. */
+function normalizeNotchOsc(v: unknown): NotchOscSettings {
+  const o = (v && typeof v === 'object' ? v : {}) as { lanes?: unknown; sent?: unknown }, sent = o.sent && typeof o.sent === 'object' ? Object.entries(o.sent) : [];
+  return { lanes: o.lanes !== false, sent: Object.fromEntries(sent.filter(([, k]) => Array.isArray(k)).map(([song, k]) => [song, (k as unknown[]).filter((x): x is string => typeof x === 'string')])) };
 }
 
 export function defaultSettings(): Settings {
@@ -182,6 +192,7 @@ export function defaultSettings(): Settings {
     abletonLink: { ...ABLETON_LINK_DEFAULTS },
     essentia: { ...ESSENTIA_DEFAULTS },
     tdProject: '',
+    notchOsc: { lanes: true, sent: {} },
   };
 }
 
@@ -228,8 +239,8 @@ export function mergeSavedSettings(current: Settings, saved: Partial<Settings>):
     cueOutOn: fresh.cueOutOn, cueOutAddr: fresh.cueOutAddr, cueTypes: fresh.cueTypes, cueMidiOn: fresh.cueMidiOn, cueMidiCh: fresh.cueMidiCh, cueMidiNote: fresh.cueMidiNote };
   const missing = Object.fromEntries(Object.entries(since038).filter(([k]) => !(k in saved)));
   // the native LTC device is this machine's: a project that names none (older, or saved on Windows) keeps it
-  // TOUCHDESIGNER PROJECT is the project's own: a project saved without one opens without one
-  return { ...current, ...missing, ...saved, pulseModel: pulseModelFor(saved), tcOutNative: saved.tcOutNative || current.tcOutNative || '', tdProject: typeof saved.tdProject === 'string' ? saved.tdProject : '' } as Settings;
+  // TOUCHDESIGNER PROJECT and CREATE NOTCH PROJECT's are the project's own: a project saved without them opens without them
+  return { ...current, ...missing, ...saved, pulseModel: pulseModelFor(saved), tcOutNative: saved.tcOutNative || current.tcOutNative || '', tdProject: typeof saved.tdProject === 'string' ? saved.tdProject : '', notchOsc: normalizeNotchOsc(saved.notchOsc) } as Settings;
 }
 
 /**
@@ -312,6 +323,7 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     cueMidiOn: s.cueMidiOn === true, cueMidiCh: cueMidiCh(s.cueMidiCh), cueMidiNote: cueMidiNote(s.cueMidiNote),
     // TOUCHDESIGNER PROJECT: projects saved before it have none
     tdProject: typeof s.tdProject === 'string' ? s.tdProject : '',
+    notchOsc: normalizeNotchOsc(s.notchOsc),
   } });
   },
   updateTransportApp: (id, patch) => {

@@ -23,9 +23,9 @@ import template from '../../../notch/examples/lyric_visualizer/dfx/template/Demo
 
 export const LYRIC_VISUALIZER_DFX = 'Lyric Visualizer.dfx';
 const TICKS_PER_SECOND = 6000;
-const TEMPLATE_TICKS = 1578000;                                   // the template's composition, on the Layer and nine nodes
+export const TEMPLATE_TICKS = 1578000;                            // the template's composition, on the Layer and nine nodes
 const TEMPLATE_CSV_NAME = 'Low Tide 26 6.1 words.csv';      // named in the LYRIC TEXT box's notes
-const CSV = '6B320F1F-48BB-4214-99B5-FF01DEDA59BA', JS = '57B77EFD-BD3F-4E02-BEDD-C2B855089B73', AUDIO = '423E2EAE-BCC0-463A-8D5B-E7D2C2399C7C';
+export const CSV = '6B320F1F-48BB-4214-99B5-FF01DEDA59BA', JS = '57B77EFD-BD3F-4E02-BEDD-C2B855089B73', AUDIO = '423E2EAE-BCC0-463A-8D5B-E7D2C2399C7C';
 
 /** A song's length in Notch ticks, as Notch counts it from the audio: 6000 a second, rounded down. */
 export const dfxTicks = (seconds: number): number => Math.floor(seconds * TICKS_PER_SECOND + 1e-6);
@@ -64,8 +64,11 @@ export interface LyricDfxSong {
   channels: number;
 }
 
+/** The Notch-saved project both exports start from: the lyric visualizer's, and NOTCH BRIDGE's OSC project (notchOsc.ts). */
+export const DFX_TEMPLATE: string = template;
+
 /** Replace every match, and fail unless there were exactly `count`: a template that changed fails here, not in Notch. */
-function sub(x: string, re: RegExp, to: (m: string[]) => string, what: string, count = 1): string {
+export function sub(x: string, re: RegExp, to: (m: string[]) => string, what: string, count = 1): string {
   let n = 0;
   const out = x.replace(re, (...m: unknown[]) => { n++; return to(m as string[]); });
   if (n !== count) throw new Error(`the Notch template changed: ${what} matched ${n} times, not ${count}`);
@@ -75,7 +78,7 @@ function sub(x: string, re: RegExp, to: (m: string[]) => string, what: string, c
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /** One property of the template's only resource of this type. */
-function resourceProp(x: string, classId: string, prop: string, value: string): string {
+export function resourceProp(x: string, classId: string, prop: string, value: string): string {
   const m = new RegExp(`<Resource id="\\d+" classId="${classId}"[^>]*>[\\s\\S]*?</Resource>`).exec(x);
   if (!m) throw new Error(`the Notch template changed: it has no ${classId} resource`);
   const block = sub(m[0], new RegExp(`(<PRP name="${escapeRe(prop)}" [^>]*value=")[^"]*(")`, 'g'), ([, a, b]) => a + value + b, `the ${prop} of resource ${classId}`);
@@ -138,10 +141,10 @@ export async function lyricDfxAudio(song: Song): Promise<{ path: string; channel
   return { path: cache.path, channels: 1 };
 }
 
-interface ZipEntry { name: string; src: string; level: number }
+export interface ZipEntry { name: string; src: string; level: number }
 
 /** The host's package writer: zip beside `dest`, then rename into place. */
-async function zip(dest: string, entries: ZipEntry[]): Promise<number> {
+export async function zip(dest: string, entries: ZipEntry[]): Promise<number> {
   const started = await invoke<{ ok: boolean; jobId?: string; error?: string }>('packageCreateStart', [dest, entries]);
   if (!started?.ok || !started.jobId) throw new Error(started?.error || 'the zip job did not start');
   for (;;) {

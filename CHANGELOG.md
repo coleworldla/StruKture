@@ -3,6 +3,31 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.64.1
+
+Your whole show in Notch from one button.
+
+**NOTCH BRIDGE › CREATE NOTCH PROJECT**
+
+- **A Notch project with every OSC message of the show, ready to connect.** One button writes a `.dfx` that listens on
+  the port StruKture sends to; opened in Notch Builder it makes one receiver for each message — named by song and
+  source, with its address and range — and a moving meter for each, so you see what arrives. Stay in Notch until the
+  meters are all there: Notch stops its scripts behind another window, and a few hundred take about a minute.
+- **Every OSC route goes to Notch**: a route aimed at another app gets a copy aimed at Notch, in ROUTING like any other.
+  Where your other apps' data goes does not change. An INT route goes to Notch as a FLOAT 0 or 1, because Notch reads
+  an INT as 0.
+- **So does every KEYFRAMES lane, routed or not.** The panel counts the lanes that have keys and no route — "also send
+  12 lanes" — and the button gives each one, in every song, a route to Notch in ROUTING. Switch a route off or take it
+  out and it stays out; switch **also send … lanes** off and only what you routed goes.
+- **Export again when the show changes.** Your Notch project is never overwritten: it reads the new list, adds what is
+  new, changes what moved on the receiver it has — connections stay — and marks what is no longer sent. A lane renamed
+  in KEYFRAMES, or given another range, is changed in Notch too.
+- `StruKture OSC.js` does the same in a Notch project of your own. Over MCP: `notch_export_osc`.
+
+**LIGHTACT BRIDGE**
+
+- LightAct: NEW TIMELINES FROM a template works when the template's layers carry very high ids, as layers made by outside tools do. It used to refuse with 'duplicate native object IDs'.
+
 ## 0.64.0
 
 A lighter app on a big show, and a sweep of bugs that could cost you work or a cue.

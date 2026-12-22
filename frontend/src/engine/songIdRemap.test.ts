@@ -106,6 +106,13 @@ describe('remapSongIds', () => {
     expect(useProject.getState().dirty).toBe(true);
   });
 
+  it('what CREATE NOTCH PROJECT sent of the song moves with it: a lane taken out of ROUTING stays out', () => {
+    useSettings.setState((s) => ({ set: { ...s.set, notchOsc: { lanes: true, sent: { [OLD]: ['kf:kt1'], [OTHER]: ['kf:kt2'], '': ['kick'] } } } }));
+    remapSongIds(new Map([[OLD, 'song_new']]));
+    expect(useSettings.getState().set.notchOsc).toEqual({ lanes: true, sent: { song_new: ['kf:kt1'], [OTHER]: ['kf:kt2'], '': ['kick'] } });
+    expect(useProject.getState().dirty).toBe(true);
+  });
+
   it('a renamed song\'s entry wins over a stale one under its new id; nothing referencing the id leaves the project clean', () => {
     useSettings.getState().updateTransportApp('tapp_lightact', { songValues: { old: '5', new: 'stale' } });
     remapSongIds(new Map([['old', 'new']]));
