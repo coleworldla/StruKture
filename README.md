@@ -2,15 +2,19 @@
 
 > **Use at your own risk.** StruKture is free software, shared as is, with no warranty of any kind. It is made for live shows, but you are responsible for testing it on your own rig and having a backup plan. I'm not liable for anything that happens during a show or because of it — a crash, a missed cue, wrong timecode, a light or video output doing something unexpected, lost work or anything else.
 
-StruKture is a Windows desktop app for live shows. Add the songs of a set and it analyses each one —
-tempo and beat grid, sections, drum hits, energy. On that music you author sections, cues, notes and
-keyframe lanes, and drive lighting, video and media servers from them: OSC, MIDI, Art-Net DMX and
-timecode, plus native bridges into LightAct, Notch, disguise, Unreal Engine, Resolume Arena and
-TouchDesigner.
+**Program the show to the music, then run it.** StruKture is a free Windows app for concerts, tours, DJ
+sets and any other show that runs on music. It is for the production team — lighting and video
+programmers, VJs, show designers, show callers, timecode and playback operators — and for the artists
+and DJs on stage.
 
-It is for musicians and the people who build and run their shows — lighting and video programmers,
-VJs, show designers and playback operators. Songs are analysed on your own computer, and stems and
-lyrics are made offline too.
+Add the songs of a set and StruKture analyses each one: tempo and beat grid, sections, drum hits,
+energy. On that music you lay out sections, cues, notes and keyframe lanes, and drive lighting, video
+and media servers from them: OSC, MIDI, Art-Net DMX and timecode, plus native bridges into LightAct,
+Notch, disguise, Unreal Engine, Resolume Arena and TouchDesigner. On the night it is the show clock:
+it sends or follows timecode, calls the cues, follows the DJ's decks, checks the rig and keeps a
+backup computer in step.
+
+Songs are analysed on your own computer, and stems and lyrics are made offline too.
 
 > **Using the app?** The **[User Guide](docs/USER_GUIDE.md)** walks through every panel, workflow and
 > shortcut. The same guide ships inside the app (+ PANEL › USER GUIDE), for the version you have
@@ -46,16 +50,16 @@ Mac disk image is the one attached to 0.39.0.
 
 ## What's inside
 
-StruKture is one window of dockable panels. Five factory workspaces lay them out — STUDIO, ANALYZE,
-KEYFRAMES, REALTIME, PERFORM — and + PANEL adds any of its 35 panels anywhere. Dock, split, float or
-maximise them, and save your own named layouts with the project.
+StruKture is one window of dockable panels. Seven factory workspaces lay them out — STUDIO, ANALYZE,
+KEYFRAMES, CUES, REALTIME, PERFORM, DJ — and + PANEL adds any of its 38 panels anywhere. Dock, split,
+float or maximise them, and save your own named layouts with the project.
 
 | + PANEL group | Panels |
 |---|---|
 | SONG & ANALYSIS | TIMELINE · WAVEFORM · ANALYSIS · ESSENTIA · STEMS · LYRICS |
-| SHOW PROGRAMMING | SIGNAL NOTES · KEYFRAMES · RESOLUME BROWSER · RESOLUME TIMELINE · CURVE LAB · GENERATOR · MOODS · MOVE LIBRARY · CUE SHEET |
+| SHOW PROGRAMMING | SIGNAL NOTES · KEYFRAMES · RESOLUME BROWSER · RESOLUME TIMELINE · CURVE LAB · GENERATOR · MOODS · MOVE LIBRARY · CUE SHEET · CUE LANES |
 | LIVE & PERFORMANCE | PERFORM · CUE CALLER · SET TRACKER · DECK VIEWER · DECK HISTORY · REALTIME · LIVE ANALYSIS |
-| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · DISGUISE BRIDGE |
+| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · DISGUISE BRIDGE · TOUCHDESIGNER BRIDGE · SHOTZ |
 | MONITORING | SHOW CHECK · NDI VIEWER · LOG |
 | HELP | USER GUIDE |
 
@@ -173,6 +177,10 @@ between DARK, MIDDAY and LIGHT.
   PANIC pauses, zeroes every route, silences MIDI and releases every override.
 - **CUE SHEET** — cues by department with notes, time and SMPTE; M drops one at the playhead.
   Filter, search, export CSV, or GENERATE cues from the analysis.
+- **CUE LANES** — the same cues as one lane a cue type: tap a type's key as the song plays to drop them
+  in time, drag them along, stretch one to give it a length, and add types of your own (CO2, BUMP 1).
+- **TO GRANDMA3** — CUE SHEET writes the show's cues as a grandMA3 plugin that builds one sequence a
+  cue type. It has not been run on a console yet, so try it in a copy of your show first.
 - **CUE CALLER** — calls the song's cues like a stage manager: STANDBY bars ahead with a beat
   countdown, then GO in the department's colour.
 - **SET TRACKER** — the set list against the show clock: incoming timecode, the song playing and its
@@ -248,9 +256,8 @@ between DARK, MIDDAY and LIGHT.
 ### Bridges to show software
 
 Lanes you make in StruKture become another program's own animation — live while StruKture plays, or
-baked into that program's native keys so the show runs without StruKture. Each bridge but TouchDesigner is a panel
-under + PANEL; SHOTZ BRIDGE is a Settings tab, and TouchDesigner works through its node family, the
-lyric visualizer and OSC routes.
+baked into that program's native keys so the show runs without StruKture. Each bridge is a panel under
++ PANEL, except SHOTZ BRIDGE, which is a Settings tab beside the SHOTZ panel.
 
 | Bridge | What it does |
 |---|---|
@@ -259,7 +266,8 @@ lyric visualizer and OSC routes.
 | **DISGUISE BRIDGE** | Connects over Designer's web API: LIVE drives layer fields from your lanes over OSC (an `osc:strukture.<lane>` expression on each field), FOLLOW keeps Designer's transport on StruKture's, BAKE writes Designer's own keyframes on a copy of the track. With Designer on this computer, the StruKture Link plugin installs inside it on connect (for another computer, copy the plugin folder across). |
 | **UNREAL BRIDGE** | Unreal Engine 5.8 on this or another computer pairs by token: TEST LIVE moves actors with your lanes and MOODS, CREATE LANES reads the level, BAKE writes a Level Sequence. The StruKture Link plugin ships with StruKture (Settings › UNREAL BRIDGE › 📁 REVEAL TEST KIT). |
 | **RESOLUME BROWSER / TIMELINE** | Browse Arena's clips, effects and parameters over its webserver, turn any parameter into a KEYFRAMES lane, arrange clips and composition effects against the song, and LIVE plays it all on StruKture's clock. |
-| **SHOTZ BRIDGE** | SHOTZ (multicam previz) follows StruKture's heard playhead, songs and set list over a paired link (TCP 47970). With Settings › PLUGINS › SHOTZ lanes on, its camera cuts come back as SHOTZ· routing sources. |
+| **SHOTZ BRIDGE** | SHOTZ (multicam previz) follows StruKture's heard playhead, songs and set list over a paired link (TCP 47970). With Settings › PLUGINS › SHOTZ lanes on, its camera cuts come back as SHOTZ· routing sources. In the SHOTZ panel a model that hears the song proposes camera cuts; you review them, and nothing reaches SHOTZ until you press SEND TO SHOTZ. |
+| **TOUCHDESIGNER BRIDGE** | Bakes each song's lanes as one scene of the Strukture Timeline component in your TouchDesigner project — TouchDesigner's own keys on the parameters they drive. TouchDesigner then plays the show from timecode, without StruKture. |
 | **TouchDesigner** | The Struks node family, a lyric visualizer per song, and OSC — see [TouchDesigner](#touchdesigner). |
 
 Wire protocols for the other side: [UNREAL BRIDGE](docs/UNREAL_BRIDGE_PROTOCOL.md),

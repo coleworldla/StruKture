@@ -1,7 +1,7 @@
 # AGENTS.md — StruKture
 
-Live-show control for musicians: a JUCE desktop host (C++) rendering a React/TypeScript UI in a WebView, a Rust
-core for SMPTE/lane/sync, and a private Python environment for stem separation (Demucs) and lyrics
+Live-show control for production teams and artists: a JUCE desktop host (C++) rendering a React/TypeScript UI in a
+WebView, a Rust core for SMPTE/lane/sync, and a private Python environment for stem separation (Demucs) and lyrics
 (faster-whisper + a forced aligner). It ships as a Windows installer on GitHub Releases. A macOS (Apple Silicon)
 build exists in CI (`.github/workflows/macos.yml`, run on a push to a `mac/<version>` branch) but is on hold.
 

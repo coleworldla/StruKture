@@ -238,13 +238,13 @@ For example, replacing the paths with the ones shown in Settings:
 ```toml
 [mcp_servers.strukture]
 command = "C:\\Users\\you\\AppData\\Local\\StruKture\\stem-engine\\Scripts\\python.exe"
-args = ["C:\\Program Files\\StruKture\\Helpers\\strukture_mcp.py"]
+args = ["C:\\Users\\you\\AppData\\Local\\Programs\\StruKture\\Helpers\\strukture_mcp.py"]
 ```
 
 Or register the same server from a Windows terminal:
 
 ```powershell
-codex mcp add strukture -- "C:\Users\you\AppData\Local\StruKture\stem-engine\Scripts\python.exe" "C:\Program Files\StruKture\Helpers\strukture_mcp.py"
+codex mcp add strukture -- "C:\Users\you\AppData\Local\StruKture\stem-engine\Scripts\python.exe" "C:\Users\you\AppData\Local\Programs\StruKture\Helpers\strukture_mcp.py"
 ```
 
 For development, the tab provides a `strukture-dev` entry using the same script. Replace the
@@ -254,11 +254,11 @@ with spaces quoted:
 ```toml
 [mcp_servers.strukture-dev]
 command = "C:\\Users\\you\\AppData\\Local\\StruKture\\stem-engine\\Scripts\\python.exe"
-args = ["C:\\Program Files\\StruKture\\Helpers\\strukture_mcp.py", "--dev", "--repo", "C:\\path\\to\\STRUKTURE"]
+args = ["C:\\Users\\you\\AppData\\Local\\Programs\\StruKture\\Helpers\\strukture_mcp.py", "--dev", "--repo", "C:\\path\\to\\STRUKTURE"]
 ```
 
 ```powershell
-codex mcp add strukture-dev -- "C:\Users\you\AppData\Local\StruKture\stem-engine\Scripts\python.exe" "C:\Program Files\StruKture\Helpers\strukture_mcp.py" --dev --repo "C:\path\to\STRUKTURE"
+codex mcp add strukture-dev -- "C:\Users\you\AppData\Local\StruKture\stem-engine\Scripts\python.exe" "C:\Users\you\AppData\Local\Programs\StruKture\Helpers\strukture_mcp.py" --dev --repo "C:\path\to\STRUKTURE"
 ```
 
 Use `codex mcp list` to check registration and `/mcp` inside Codex CLI to check the connection.
@@ -373,7 +373,7 @@ The bridge is grouped by responsibility:
 | Area | Native functions |
 |---|---|
 | Project/files | `saveProject`, `openProject`, `saveTextFile`, `saveBinaryFile` (base64 → bytes, e.g. `.mid` from Extract MIDI), `pickFile`, `pickFiles`, `pickFolder`, `pickSaveFile` (path only), `ensureProjectAssets`, `ensureSongAssetFolder`, `revealProjectAssets`, `revealPath` |
-| File store (project folder system) | `fsReadText`, `fsWriteText` (atomic tmp + rename, optional rolling `.bak`), `fsWriteBinary` (base64 → bytes, e.g. `.mid` into `Songs<slug>Midi`), `fsList`, `fsStat`, `fsMkdir`, `fsRemove`, `fsSha256` (background thread), `fsSpecialPaths` — absolute paths only (`NativeFileStore.cpp`); `fsVolumes` (each path's drive: present, root, label, free and total bytes — on a background thread, ≤ 16 paths, so an unplugged or sleeping drive never holds up the message thread) and `machineLoad` (this computer's CPU now, over the last 10 s and the last minute, with the core count) for SHOW CHECK's machine health (`MachineHealth.cpp`) [0.40.0]; `setCurrentProject` / `getCurrentProject`, `setWindowTitle`, `setRecentProjects` (fills File › Open Recent, which emits `file.open_recent` with `path`) |
+| File store (project folder system) | `fsReadText`, `fsWriteText` (atomic tmp + rename, optional rolling `.bak`), `fsWriteBinary` (base64 → bytes, e.g. `.mid` into `Songs<slug>Midi`), `fsList`, `fsStat`, `fsMkdir`, `fsRemove`, `fsSha256` (background thread), `fsSpecialPaths` — absolute paths only (`NativeFileStore.cpp`); `fsVolumes` (each path's drive: present, root, label, free and total bytes — on a background thread, ≤ 16 paths, so an unplugged or sleeping drive never holds up the message thread) and `machineLoad` (this computer's CPU now, over the last 10 s and the last minute, with the core count) for SHOW CHECK's machine health (`MachineHealth.cpp`) [0.40.0]; `setCurrentProject` / `getCurrentProject`, `appQuitAnswer(token, state, info)` (the window is closing: the host emits the command `app.quit` with a `token`, and the page answers `"working"` once, then `"clean"` or `"dirty"` with `{name, error?}` — `QuitHandshake.h`, `bridge/quit.ts`) [0.64.0], `setWindowTitle`, `setRecentProjects` (fills File › Open Recent, which emits `file.open_recent` with `path`) |
 | Offline audio | `readAudioFileInfo`, `startAudioAnalysis`, `getAudioAnalysisStatus`, `cancelAudioAnalysis` |
 | Local playback | `nativeAudioLoad`, `nativeAudioTransport`, `nativeAudioSnapshot` |
 | Realtime audio | `listRealtimeAudioDevices`, `startRealtimeAudio`, `getRealtimeAudioSnapshot`, `stopRealtimeAudio` |

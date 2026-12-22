@@ -3,6 +3,126 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.64.0
+
+A lighter app on a big show, and a sweep of bugs that could cost you work or a cue.
+
+**Speed**
+
+- **A paused app does almost nothing now.** Every frame used to rewrite each readout on screen, changed or not: 200
+  cues in CUE SHEET and 66 routes in ROUTING were written and laid out again sixty times a second. Only what changed
+  is written, and rows out of view or untouched are not painted again.
+- **ANALYZE no longer stutters while a spectrogram builds**: each step redrew every canvas of the app. Building one
+  does not mark the project unsaved any more either.
+- CUE CALLER rests while the playhead stands still.
+
+**On the show**
+
+- **PANIC stays at zero.** With a DJ deck, a live input, ESSENTIA or a plugin still streaming, the next frame used to
+  write over PANIC's zeros. BLACKOUT now comes on with it, and the LOG says what still streams; release BLACKOUT to
+  send again. PANIC on the LIVE computer stops the STANDBY's filler too.
+- **BLACKOUT works with the song stopped**: pressed then, the zeros go out once, and releasing it gives the values at
+  the playhead back. It used to reach the rig only at the next PLAY.
+- **A timecode master that pauses and keeps sending its frame** (MTC, Art-Net or LTC under HOLD) stands still in
+  StruKture now. The clock used to run on, so FOLLOW played past the stop and "incoming timecode stopped" was never
+  said. FOLLOW pauses on that frame and chases again when the clock rolls.
+- **A loop that ends at the song's end loops.** It used to stop the song.
+- **Cues at the edges.** CUE CALLER, CUE OUT and the LightAct cue triggers no longer miss a cue right before the song's
+  end or a loop's OUT, or one at 0:00, a loop's IN or the point you moved to; a small DECK SYNC or timecode correction
+  neither skips a cue nor calls it twice, and neither does TEMPO on the move.
+- TEMPO moved in a song's last moment no longer jumps back to its top.
+- **TRANSPORT OUT sends the song that is playing**, also while another one is still loading.
+- **LIVE ANALYSIS says NO INPUT and reads 0** when its input goes away, instead of holding the last sound.
+- **One panel's error no longer takes the interface, and the outputs, with it.** The panel says that it could not be drawn
+  and comes back by itself (**DRAW AGAIN** does it at once), everything beside it runs on, and the LOG names the error.
+- **The LOG keeps its history when something fails again and again**: the same error counts on one line (×N) instead of
+  pushing everything else out.
+- **Timecode past midnight counts from 00.** MTC and Art-Net sent 23:00:05 for 24:00:05.
+- **A computer name works as the Art-Net address** of timecode and DMX, and one that cannot be found no longer holds up
+  the show clock; when that computer gets another address, StruKture finds it again within a minute or so. OSC bundles
+  reach a broadcast address too.
+- A timecode setting changed while the last one was still being applied is applied too, and Art-Net timecode waits for
+  a complete address and says so.
+
+**Your work**
+
+- **Closing StruKture saves first.** Edits of the last two seconds were lost when you closed the window before the
+  autosave ran. The app now writes them, and asks **Quit Without Saving** or **Keep Running** when it cannot.
+- **Open, Open Recent and New save first too**, and ask when work is still unsaved (Autosave off, a failed save).
+- **A save that failed is tried again by itself.** It used to wait for your next edit.
+- An edit made while a save was being written is no longer marked as saved, two saves always land in order, and a show
+  file that breaks while opening is never autosaved over the show you had open.
+- **The song you picked last is the one that loads.** A slower song picked before it used to take over when it
+  arrived, and could stop the show.
+- **Stems, lyrics and imports go to the song they were made for**, also when you moved it, removed it or opened another
+  show meanwhile; for a closed show they wait in the song library. IMPORT FROM ABLETON LIVE stops when its show
+  closes.
+- TRANSFER WORK never writes into a song you switched to while it measured.
+- **A save, a package or an export that cannot be written whole says so and leaves the old file as it was.** On a full
+  disk the part that fitted used to take its place. Paths of up to 259 characters work everywhere, and a read-only show
+  file is never written over.
+- **BACKUP**: a big file on a slow link is no longer given up after two minutes while it is still arriving, and two quick
+  edits of the same part no longer lose the second on the STANDBY until the next one.
+- A show whose tempo changes run past the end of a song opens: those changes are left out, and the LOG says so.
+
+**Stems, lyrics and the installer**
+
+- **NVIDIA cards with the newest drivers separate stems on the GPU again.** The installer did not recognise how those
+  drivers name their CUDA version and put the CPU build in. If Settings › MODELS says CPU on an NVIDIA computer, press
+  **REINSTALL STEM ENGINE** once; when it stays on the CPU, Settings now says why.
+- **REINSTALL STEM ENGINE repairs a broken engine**: one whose install was cut short, or whose Python was uninstalled.
+  The downloaded models stay.
+- The lyrics aligner installs again: its label file was written broken.
+- A Windows user name with an apostrophe no longer breaks the model downloads.
+- Stem separation and transcription really run below normal priority now, so they give way to a running show.
+- Cancelling an engine install ends everything it started, and a working engine is checked instead of called missing. A
+  package that is just being exchanged is finished first, so a cancel never leaves the engine without its PyTorch.
+- ESSENTIA analyses songs in long folders.
+- `·`, `…` and `—` read right in the stem engine's messages and on the OSC and NDI viewer pages.
+- Quitting, or switching a bridge or BACKUP off, on a computer at full load no longer ends in a crash or a freeze.
+- Upgrading removes the previous version's interface files, and no longer adds one more firewall rule each time.
+
+**Notch and TouchDesigner**
+
+- Cancelling a Notch render takes about 2 seconds (it took 25), and a render that hangs is ended at its time limit.
+- Baking a song longer than its Notch composition no longer changes the length written in other compositions.
+- The TouchDesigner Recorder's **Stop** works while StruKture has not answered yet: the movie used to go on recording.
+  Stopping a bake pauses StruKture and puts its loop back.
+
+**New**
+
+- **CUE OUT plays MIDI notes for a lighting desk**: one note for each cue TYPE, so every LIGHTING cue steps the desk's
+  LIGHTING sequence, and so on (Settings › OSC & NETWORK › CUE OUT; off until you turn it on). TO GRANDMA3 builds one
+  sequence a type, so the two fit together. SHOW CHECK says when the notes have no MIDI output.
+- **CURVE LAB for models (MCP)**: `get_curve_lab` lists its behaviours, easings, shapes and presets, and `apply_curve`
+  bakes a behaviour or stamps a shape on the lanes you name, as dragging it there does: one undo step, with `preview`.
+
+**Bridges and OSC**
+
+- **TOUCHDESIGNER BRIDGE and DISGUISE BRIDGE stay disconnected after DISCONNECT**, and a new HOST or PORT is asked at
+  once. An answer still on its way used to bring the old connection back.
+- **disguise LIVE goes with the set list.** On a FILLER, or a song that cannot run it, the fields play their own keys
+  and the button reads **LIVE WAITS**, with why; the next song that can run it starts it again. It used to stay off.
+- **Resolume lanes keep their dashboard dials** after the composition changes in Arena, and a big composition is read
+  without rebuilding the whole list for every parameter.
+- **One listener on an OSC port.** OSC INCOMING, AudioSlice and the SHOTZ plugin could be set to the same port: one of
+  them heard nothing. The second is refused now and says who holds it.
+- **Notch TEST LIVE** holds its position while the song changes.
+- **For models (MCP):** `timecode_out` with `generator` never takes an input's engine, and one wrong argument changes
+  nothing; `transport`, `add_cue` and `add_note` refuse a missing number by name instead of reading it as 0;
+  `shotz_cuts` never answers with another song's cuts; Settings › MCP lists only the tools a model is offered.
+
+**Notes, keys and cues**
+
+- **Ctrl+Z after Relink audio** gives back the keys, notes and cues and keeps the new file's beats. It used to restore
+  the old file's timing, or stop with an error.
+- **Ctrl+Z during a drag** in SIGNAL NOTES or CUE LANES ends the drag cleanly.
+- **⚡ AUTO** writes its notes into the song it was pressed on, never into the one opened since.
+- A cue block dragged past the song's end and back keeps its length, and a band's hit on the very first frame counts.
+- Group SELECT, stamps, shapes and QUANTIZE work on lanes with more than 100,000 keys.
+- An older project opens with its own CUE OUT settings and cue types, not those of the show before it.
+- TO GRANDMA3 shortens a long name with "…" and always keeps its timecode.
+
 ## 0.63.2
 
 Stems for songs with long names, or with a character Windows' code page does not have.
