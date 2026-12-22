@@ -22,6 +22,9 @@ The app is `cpp\build-redesign\juce_app\StruKtureApp_artefacts\Release\StruKture
 so run `npm run build` in `frontend/` before launching it after a UI change. `npm run dev` serves the UI alone
 while you work on it.
 
+On an Apple Silicon Mac, `scripts/build-macos.sh` builds the app and its disk image, and `scripts/build-macos.sh --check`
+runs the interface's and the native tests with it.
+
 [docs/FORKING_WORKFLOW.md](docs/FORKING_WORKFLOW.md) walks through fork → branch → pull request.
 
 ## The checks
