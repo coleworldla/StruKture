@@ -204,6 +204,7 @@ set(STRUKTURE_BACKUP_CORE_SOURCES
     src/backup/BackupLiveness.h
     src/backup/BackupFiles.cpp
     src/backup/BackupFiles.h
+    src/net/FnThread.h
     src/net/SocketIo.cpp
     src/net/SocketIo.h
     src/net/NetCategory.cpp
@@ -378,6 +379,8 @@ target_sources(StruKtureApp PRIVATE
     src/timecode/MtcTimecodeService.h
     src/timecode/ArtnetTimecodeService.cpp
     src/timecode/ArtnetTimecodeService.h
+    src/HostResolver.cpp
+    src/HostResolver.h
     src/timecode/ProDjLinkService.cpp
     src/timecode/ProDjLinkService.h
     src/timecode/ProDjLinkPackets.cpp
@@ -407,6 +410,7 @@ target_sources(StruKtureApp PRIVATE
     src/NotchLinkServer.h
     src/NotchBridgeService.cpp
     src/NotchBridgeService.h
+    src/net/FnThread.h
     src/net/SocketIo.cpp
     src/net/SocketIo.h
     src/UnrealBridgeWire.cpp
@@ -425,6 +429,8 @@ target_sources(StruKtureApp PRIVATE
     src/ProjectPackageService.h
     src/StemEngine.cpp
     src/StemEngine.h
+    src/HelperProcess.cpp
+    src/HelperProcess.h
     src/NativeFileStore.cpp
     src/NativeFileStore.h
     src/MachineHealth.cpp
@@ -661,6 +667,8 @@ add_executable(test_timecode_engine_manager
     src/timecode/MtcTimecodeService.h
     src/timecode/ArtnetTimecodeService.cpp
     src/timecode/ArtnetTimecodeService.h
+    src/HostResolver.cpp
+    src/HostResolver.h
     src/timecode/ProDjLinkService.cpp
     src/timecode/ProDjLinkService.h
     src/timecode/ProDjLinkPackets.cpp
@@ -688,6 +696,49 @@ target_link_libraries(test_timecode_engine_manager PRIVATE
     juce::juce_recommended_warning_flags
 )
 add_test(NAME timecode_engine_manager COMMAND test_timecode_engine_manager)
+
+add_executable(test_host_resolver
+    tests/test_host_resolver.cpp
+    src/HostResolver.cpp
+    src/HostResolver.h
+    src/timecode/ArtnetTimecodeService.cpp
+    src/timecode/ArtnetTimecodeService.h
+    src/timecode/TimecodeProtocols.cpp
+    src/timecode/TimecodeProtocols.h
+)
+target_include_directories(test_host_resolver PRIVATE src ${CMAKE_SOURCE_DIR}/src)
+target_link_libraries(test_host_resolver PRIVATE
+    SmpteEngine
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+add_test(NAME host_resolver COMMAND test_host_resolver)
+
+add_executable(test_stem_engine
+    tests/test_stem_engine.cpp
+    src/StemEngine.cpp
+    src/StemEngine.h
+    src/HelperProcess.cpp
+    src/HelperProcess.h
+)
+target_link_libraries(test_stem_engine PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+add_test(NAME stem_engine COMMAND test_stem_engine)
+
+add_executable(test_quit_handshake
+    tests/test_quit_handshake.cpp
+    src/QuitHandshake.h
+)
+target_link_libraries(test_quit_handshake PRIVATE
+    juce::juce_core
+    juce::juce_recommended_config_flags
+    juce::juce_recommended_warning_flags
+)
+add_test(NAME quit_handshake COMMAND test_quit_handshake)
 
 # Streaming LTC decoder (pure C++17, header-only): reference-encoded timecode
 # in device-sized blocks at every rate, polarity, level and through dropouts.
@@ -804,6 +855,8 @@ add_executable(test_native_stem_separator
     src/StemArtifactPostprocessor.h
     src/StemEngine.cpp
     src/StemEngine.h
+    src/HelperProcess.cpp
+    src/HelperProcess.h
 )
 target_link_libraries(test_native_stem_separator PRIVATE
     juce::juce_audio_formats
@@ -1214,6 +1267,8 @@ set(STRUKTURE_REALTIME_EVIDENCE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/EssentiaFeatures.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ProjectPackageService.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/StemEngine.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/HelperProcess.cpp"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/HostResolver.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/WebBridge.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/PulseNetNativeModel.cpp"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/analysis/PulseNetNativeModel.h"
@@ -2035,6 +2090,9 @@ target_link_libraries(test_ndi_receiver PRIVATE
 target_compile_definitions(test_ndi_receiver PRIVATE JUCE_USE_CURL=0 JUCE_WEB_BROWSER=0)
 add_test(NAME ndi_receiver COMMAND test_ndi_receiver)
 
+# no thread of the app is ended by force (stopThread with a time limit) [0.64.0]
+add_test(NAME no_timed_thread_stop COMMAND ${CMAKE_COMMAND} "-DSRC_DIR=${CMAKE_CURRENT_SOURCE_DIR}/src" -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/no_timed_thread_stop.cmake")
+
 # BACKUP STRUKTURE [0.43.0]: the gate, backup.json, the inbox and the epochs (backup_core); the wire, the liveness
 # decisions and two peers in one process over loopback - with a Python on the PATH, scripts/backup_fake.py as the
 # other one (backup_wire, backup_liveness, backup_peer); every output path held at its gate (backup_gate); no egress
@@ -2088,6 +2146,8 @@ add_executable(test_backup_gate
     src/timecode/MtcTimecodeService.h
     src/timecode/ArtnetTimecodeService.cpp
     src/timecode/ArtnetTimecodeService.h
+    src/HostResolver.cpp
+    src/HostResolver.h
     src/timecode/ProDjLinkService.cpp
     src/timecode/ProDjLinkService.h
     src/timecode/ProDjLinkPackets.cpp

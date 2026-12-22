@@ -1,8 +1,10 @@
+#include "../src/AtomicFileWrite.h"
 #include "../src/NativeFileStore.h"
 #include "../src/MachineHealth.h"
 
 #include <cmath>
 #include <iostream>
+#include <thread>
 
 #if JUCE_WINDOWS
  #ifndef NOMINMAX
@@ -59,6 +61,121 @@ bool makeJunction(const File& link, const String& target)
     return made != FALSE;
 }
 #endif
+
+#if JUCE_WINDOWS
+/** a stretch of a file no other handle may read or write while this lives: the way to a write that fails without a full disk */
+struct LockedRange
+{
+    LockedRange(const File& f, int64 from, int64 bytes)
+        : handle(CreateFileW(f.getFullPathName().toWideCharPointer(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                             nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr))
+    {
+        OVERLAPPED at {};
+        at.Offset = static_cast<DWORD> (from & 0xffffffff);
+        at.OffsetHigh = static_cast<DWORD> (from >> 32);
+        locked = handle != INVALID_HANDLE_VALUE
+                 && LockFileEx(handle, LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY, 0, static_cast<DWORD> (bytes), 0, &at) != FALSE;
+    }
+    ~LockedRange() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
+    HANDLE handle;
+    bool locked = false;
+};
+#endif
+
+int temporariesIn(const File& folder)
+{
+    return folder.getNumberOfChildFiles(File::findFiles, "*.tmp*");
+}
+
+// a save that fails leaves what was there, and says so [0.64.0]
+bool testSavesWholeOrNotAtAll(const File& root)
+{
+    bool ok = true;
+    const auto wrote = [](const var& r) { return static_cast<bool> (r.getProperty("ok", false)); };
+
+    // a write that stops half way (a full disk): the show file and its .bak stay, the failure is told
+    using namespace strukture::fs;
+    const auto show = root.getChildFile("show.struk"), showBak = root.getChildFile("show.struk.bak");
+    NativeFileStore::writeText(show.getFullPathName(), "one", true);
+    NativeFileStore::writeText(show.getFullPathName(), "two", true);
+    const auto whole = [&](const char* what) {
+        return expect(show.loadFileAsString() == "two" && showBak.loadFileAsString() == "one" && temporariesIn(root) == 0, what);
+    };
+    File backup;
+    auto half = replaceFile(show, [](FileOutputStream& out) { out.write("thr", 3); return false; }, &backup);
+    ok = expect(half.failed() && half.getErrorMessage().isNotEmpty() && backup == File(), "a write that stops half way fails, with a reason") && ok;
+    ok = whole("and leaves the file and its .bak as they were") && ok;
+   #if JUCE_WINDOWS
+    // the last bytes sit in the stream's buffer: only the flush meets the full disk
+    std::unique_ptr<LockedRange> full;
+    half = replaceFile(show, [&full](FileOutputStream& out) {
+        full = std::make_unique<LockedRange>(out.getFile(), 0, 16);
+        return full->locked && out.write("three", 5);
+    }, &backup);
+    ok = expect(half.failed() && half.getErrorMessage().isNotEmpty() && backup == File(), "a flush that fails is a failed write, with a reason") && ok;
+    full.reset();
+    ok = whole("and it too leaves the file and its .bak as they were") && ok;
+   #endif
+    // the new file cannot take the name: the old one is still there
+    ok = expect(! putInPlace(root.getChildFile("not-written.tmp"), show), "a file that is not there cannot take the name") && ok;
+    ok = whole("and the old one keeps it") && ok;
+    ok = expect(replaceFileWithText(show, "a\nb").wasOk() && show.loadFileAsString() == "a\r\nb", "text lines end as they always did") && ok;
+
+    // a protected (read-only) show file is never written over, by any way in, and the failure says why
+    const auto archive = root.getChildFile("archive.struk"), archiveBak = root.getChildFile("archive.struk.bak");
+    NativeFileStore::writeText(archive.getFullPathName(), "kept", true);
+    archive.setReadOnly(true);
+    for (const bool keepBackup : { true, false }) {
+        const auto r = NativeFileStore::writeText(archive.getFullPathName(), "autosaved", keepBackup);
+        ok = expect(! wrote(r) && r.getProperty("error", "").toString().contains("read-only"), "a read-only file is not saved over, and the failure says so") && ok;
+    }
+    ok = expect(! putInPlace(show, archive) && show.existsAsFile(), "nor does another file take its name") && ok;
+    ok = expect(archive.loadFileAsString() == "kept" && ! archive.hasWriteAccess() && ! archiveBak.exists() && temporariesIn(root) == 0, "it is as it was, and still read-only") && ok;
+    archive.setReadOnly(false);
+
+   #if JUCE_WINDOWS
+    // a scanner or a sync client holds the old file for a moment: a save from a dialog waits for it
+    {
+        const auto f = root.getChildFile("held.struk");
+        f.replaceWithText("old");
+        const HANDLE held = CreateFileW(f.getFullPathName().toWideCharPointer(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        ok = expect(held != INVALID_HANDLE_VALUE, "the file can be held") && ok;
+        std::thread letGo([held] { Thread::sleep(250); CloseHandle(held); });
+        ok = expect(replaceFileWithText(f, "new", nullptr, "\r\n", kPatientTries).wasOk() && f.loadFileAsString() == "new", "a save from a dialog waits up to half a second for a held file") && ok;
+        letGo.join();
+    }
+
+    // every path Windows takes (259 characters) can be saved over, with its .bak while that still fits
+    auto folder = root.getChildFile("long");
+    while (folder.getFullPathName().length() < 190)
+        folder = folder.getChildFile(String::repeatedString("n", jlimit(1, 60, 194 - folder.getFullPathName().length())));
+    ok = expect(folder.createDirectory().wasOk(), "a long folder") && ok;
+    for (const int length : { 208, 209, 240, 255, 259 })
+    {
+        const auto f = folder.getChildFile(String::repeatedString("s", length - folder.getFullPathName().length() - 7) + ".struk");
+        ok = expect(f.getFullPathName().length() == length, "the path is as long as meant") && ok;
+        ok = expect(wrote(NativeFileStore::writeText(f.getFullPathName(), "one", true))
+                        && wrote(NativeFileStore::writeText(f.getFullPathName(), "two", true)) && f.loadFileAsString() == "two",
+                    ("a path of " + String(length) + " characters is saved").toRawUTF8()) && ok;
+        const auto bak = f.getSiblingFile(f.getFileName() + ".bak");
+        ok = expect(length > 255 || bak.loadFileAsString() == "one", ("and has its .bak at " + String(length)).toRawUTF8()) && ok;
+    }
+    ok = expect(temporariesIn(folder) == 0, "no temporary stays beside a long path") && ok;
+
+    // the .bak could not be made: the one of before stays, and the save itself counts
+    {
+        const auto f = root.getChildFile("kept.struk"), bak = root.getChildFile("kept.struk.bak");
+        NativeFileStore::writeText(f.getFullPathName(), "first", true);
+        NativeFileStore::writeText(f.getFullPathName(), "second", true);
+        const LockedRange unreadable(f, 0, 6);
+        const auto r = NativeFileStore::writeText(f.getFullPathName(), "third", true);
+        ok = expect(unreadable.locked, "the show file can be locked") && ok;
+        ok = expect(wrote(r) && ! r.hasProperty("backup") && f.loadFileAsString() == "third", "a save without its .bak still counts") && ok;
+        ok = expect(bak.loadFileAsString() == "first", "a .bak that cannot be renewed keeps the one of before") && ok;
+    }
+   #endif
+    return ok;
+}
 
 // SHOW CHECK › machine health [0.40.0]: the CPU arithmetic, the minute's ring and the drives under a path
 bool testMachineHealth(const File& tempRoot)
@@ -304,6 +421,7 @@ int main()
     for (const char* name : { "song.wav", "tool.exe", "markers.tsv", "README" })
         ok = expect(! NativeFileStore::isServableDataFile(root.getChildFile(name)), "a file that is not data was accepted") && ok;
 
+    ok = testSavesWholeOrNotAtAll(root) && ok;
     ok = testMachineHealth(root) && ok;
 
     root.deleteRecursively();

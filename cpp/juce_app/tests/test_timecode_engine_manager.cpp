@@ -2,14 +2,17 @@
 #include "timecode/MtcTimecodeService.h"
 #include "timecode/TimecodeProtocols.h"
 #include "timecode/LtcDecoder.h"
+#include "timecode/LtcRenderer.h"
 #include "timecode/NativeLtcOutput.h"
 #include "timecode/ProDjLinkService.h"
+#include "KillWatch.h"
 
 #include <juce_core/juce_core.h>
 
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <functional>
 #include <iostream>
 #include <vector>
 
@@ -106,6 +109,292 @@ std::vector<uint8_t> makeStageLinqBeatInfoFixture() {
     packet.insert(packet.end(), payload.begin(), payload.end());
     return packet;
 }
+}
+
+// A chased clock on made-up time (no message manager here, so the manager runs no timer): one source fed and one engine
+// read, 4 ms at a time.
+struct ChasedClock {
+    TimecodeEngineManager manager;
+    double at = Time::getMillisecondCounterHiRes();   // configure() stamps the outputs with the real clock
+    double last = -1.0;
+    double biggestStepBack = 0.0;
+    int stepsBack = 0, stood = 0;
+
+    void configure(const char* source, const char* rate, const var& outputs = var(new DynamicObject())) {
+        Array<var> list;
+        list.add(var(makeObj({ {"id", "eng_1"}, {"enabled", true}, {"source", source}, {"smpteRate", rate}, {"durationSec", 86400.0}, {"outputs", outputs} }).get()));
+        manager.configure(var(makeObj({ {"protocolSettings", var(makeObj({ {"artnet", var(makeObj({ {"inputPort", 53250} }).get())} }).get())}, {"engines", list} }).get()));
+    }
+    var engine() { return manager.snapshotForTest(at).getProperty("engines", var())[0]; }
+    double seconds() { return static_cast<double>(engine()["currentSec"]); }
+    double secondsAt(double ms) { return static_cast<double>(manager.snapshotForTest(ms).getProperty("engines", var())[0]["currentSec"]); }
+    String lock() { return engine()["sourceLockState"].toString(); }
+    /** time to `until`, `feed` called before every tick */
+    void runTo(double until, const std::function<void(double)>& feed) {
+        while (at < until) {
+            at += 4.0;
+            feed(at);
+            manager.tickForTest(at);
+            const double now = seconds();
+            if (last >= 0.0) {
+                if (now < last - 1.0e-9) { ++stepsBack; biggestStepBack = std::max(biggestStepBack, last - now); }
+                if (std::abs(now - last) <= 1.0e-9) ++stood;
+            }
+            last = now;
+        }
+    }
+};
+
+struct DecodedLtc final : LtcInputSource {
+    LtcDecoder decoder;
+    void setLtcChannel(int) override {}
+    std::optional<LtcDecoder::Frame> latestLtcFrame() const override { return decoder.latestFrame(); }
+    LtcInputStatus ltcInputStatus() const override {
+        LtcInputStatus s;
+        s.captureActive = true;
+        s.deviceName = "In";
+        s.inputChannels = 1;
+        s.channel = 0;
+        s.decoder = decoder.status();
+        return s;
+    }
+};
+
+// [0.64.0] A master that pauses under HOLD sends its frame again and again. The chasing clock stands on that frame (TC
+// FOLLOW pauses on a clock that stands), stays locked, and runs again with the first new frame. Until 0.63 every repeat
+// moved the clock on by the time since the last one and the song played on.
+void testHeldInputStands() {
+    const auto check = [](const char* name, ChasedClock& c, const std::function<void(double)>& run, const std::function<void(double)>& hold,
+                          const std::function<void(double)>& resume, double heldAt) {
+        const String tag = String(name) + ": ";
+        const auto say = [&tag](const char* what) { return tag + what; };
+        const double t0 = c.at;
+        c.runTo(t0 + 1000.0, run);
+        expect(c.lock() == "locked", say("a running source locks").toRawUTF8());
+        expect(std::abs(c.seconds() - heldAt) < 0.09, say("and reads its time").toRawUTF8());
+        c.stood = 0;
+        c.runTo(t0 + 1300.0, hold);
+        expect(std::abs(c.seconds() - heldAt) < 1.0e-6, (say("300 ms after the stop the clock stands on the held frame, reads ") + String(c.seconds(), 4)).toRawUTF8());
+        c.stepsBack = 0;
+        c.stood = 0;
+        c.runTo(t0 + 4000.0, hold);
+        expect(c.stepsBack == 0 && c.stood >= 670, say("it stands there as long as the frame is held").toRawUTF8());
+        expect(std::abs(c.seconds() - heldAt) < 1.0e-6, say("after 3 s it still reads the held frame").toRawUTF8());
+        expect(c.lock() == "locked", say("frames still arrive, so the lock holds").toRawUTF8());
+        c.biggestStepBack = 0.0;
+        c.runTo(t0 + 4120.0, resume);
+        expect(std::abs(c.seconds() - (heldAt + 0.12)) < 0.09, (say("running again it follows at once, reads ") + String(c.seconds(), 4)).toRawUTF8());
+        c.runTo(t0 + 5000.0, resume);
+        expect(c.biggestStepBack < 0.045, say("with no jump back").toRawUTF8());
+        expect(std::abs(c.seconds() - (heldAt + 1.0)) < 0.09, say("and keeps up").toRawUTF8());
+    };
+
+    for (const auto rate : { SmpteRate::Rate_30, SmpteRate::Rate_24 }) {
+        const double fps = trueFps(rate);
+        const char* key = getRateSpec(rate).key;
+        const int64_t held = static_cast<int64_t>(3610 * fps);
+        {
+            // one packet a frame, from the frame 1 s before the held one
+            ChasedClock c;
+            c.configure("artnet", key);
+            const double t0 = c.at;
+            int64_t sent = -1;
+            const auto packets = [&](double since, int64_t from, bool holds) {
+                return [&, since, from, holds](double at) {
+                    const int64_t n = static_cast<int64_t>(std::floor((at - since) * fps / 1000.0));
+                    if (n == sent) return;
+                    sent = n;
+                    const auto packet = encodeArtNetTimeCode(timecodePartsForFrame(holds ? held : from + n, rate));
+                    c.manager.injectArtnetPacket(packet.data(), packet.size(), at);
+                };
+            };
+            check("Art-Net", c, packets(t0, held - static_cast<int64_t>(fps), false), packets(t0, 0, true), packets(t0 + 4000.0, held, false), 3610.0);
+        }
+        {
+            // quarter frames; under HOLD the stopped cycle over and over, labelled two frames back (what StruKture sends)
+            ChasedClock c;
+            c.configure("mtc", key);
+            const double t0 = c.at;
+            const double quarterMs = mtcQuarterFrameIntervalMs(rate);
+            int64_t sent = -1;
+            const auto cycle = encodeMtcQuarterFrameData(timecodePartsForFrame(held - 2, rate));
+            const auto quarters = [&](double since, int64_t fromFrame, bool holds) {
+                return [&, since, fromFrame, holds](double at) {
+                    const int64_t due = static_cast<int64_t>(std::floor((at - since) / quarterMs));
+                    if (sent > due) sent = -1;   // a new count
+                    while (sent < due) {
+                        ++sent;
+                        const auto q = mtcQuarterFrameAt(fromFrame * 4 + sent, rate);
+                        c.manager.injectMtcQuarterFrameData(holds ? cycle[static_cast<size_t>(sent % 8)] : static_cast<uint8_t>((q.piece << 4) | q.value), at);
+                    }
+                };
+            };
+            check("MTC", c, quarters(t0, held - static_cast<int64_t>(fps), false), quarters(t0 + 1000.0, 0, true), quarters(t0 + 4000.0, held, false), 3610.0);
+        }
+        {
+            // the cable: LTC rendered, the held word repeated, through the decoder
+            ChasedClock c;
+            DecodedLtc ltc;
+            c.manager.setLtcInput(&ltc);
+            c.configure("ltc", key);
+            const double t0 = c.at;
+            const LtcRate ltcRate = LtcRenderer::rateFor(rate == SmpteRate::Rate_24 ? 24 : 30, false, false);
+            LtcRenderer renderer;
+            std::vector<float> block(480);
+            double fed = t0;
+            const auto audio = [&](double since, double from, bool holds) {
+                return [&, since, from, holds](double at) {
+                    while (fed + 10.0 <= at) {
+                        for (int k = 0; k < 480; ++k) {
+                            const double into = (fed - since) / 1000.0 + k / 48000.0;
+                            renderer.render(&block[static_cast<size_t>(k)], 1, holds ? 3610.0 + std::fmod(into, 1.0 / fps) : from + into, 1.0 / 48000.0, ltcRate, 0.3f);
+                        }
+                        fed += 10.0;
+                        ltc.decoder.process(block.data(), 480, 48000.0, fed);
+                    }
+                };
+            };
+            check("LTC", c, audio(t0, 3609.0, false), audio(t0 + 1000.0, 0.0, true), audio(t0 + 4000.0, 3610.0, false), 3610.0);
+            c.manager.setLtcInput(nullptr);
+        }
+    }
+}
+
+// what must not read as a stop: packets sent twice a frame over a network that hands them over in lumps, and no packets
+void testUnevenInputRuns() {
+    for (const auto rate : { SmpteRate::Rate_24, SmpteRate::Rate_25, SmpteRate::Rate_30 }) {
+        ChasedClock c;
+        c.configure("artnet", getRateSpec(rate).key);
+        const double t0 = c.at, fps = trueFps(rate);
+        // every packet of a stretch arrives at its end, stretches of 4 to 220 ms; the repeat of the last frame before a
+        // gap is the first packet after it, and ticks fall between the packets of a lump
+        Random random(7);
+        double lumpAt = t0;
+        int64_t sent = 0;
+        const auto lumps = [&](double at) {
+            if (at < lumpAt) return;
+            lumpAt = at + 4.0 + random.nextDouble() * 216.0;
+            // off the 4 ms grid, so a correction never happens to read as the tick before
+            double arrives = at - 1.0 - random.nextDouble();
+            for (; t0 + sent * 500.0 / fps <= at; ++sent) {
+                const auto packet = encodeArtNetTimeCode(timecodePartsForFrame(static_cast<int64_t>(3600 * fps) + sent / 2, rate));
+                const double before = c.secondsAt(arrives);
+                c.manager.injectArtnetPacket(packet.data(), packet.size(), arrives);
+                c.manager.tickForTest(arrives);
+                if (sent % 2 == 1) expect(c.secondsAt(arrives) >= before - 1.0e-9, "a late repeat of the frame before a gap does not pull the clock back");
+                arrives += 0.001;
+            }
+        };
+        c.runTo(t0 + 200.0, lumps);
+        c.stood = 0;
+        c.runTo(t0 + 12000.0, lumps);
+        expect(c.stood == 0, (String("Art-Net at ") + getRateSpec(rate).key + " arriving in lumps never stands, stood " + String(c.stood) + " ticks").toRawUTF8());
+        expect(std::abs(c.seconds() - 3612.0) < 0.3, "and keeps the time");
+        // the cable goes: the clock runs on through the freewheel, then the source is offline (as before)
+        const double from = c.seconds(), cut = c.at;
+        const auto nothing = [](double) {};
+        c.runTo(cut + 400.0, nothing);
+        c.stood = 0;
+        c.runTo(cut + 1500.0, nothing);
+        expect(c.lock() == "freewheel" && c.stood == 0 && std::abs(c.seconds() - from - 1.5) < 0.01, "a running source that drops out freewheels");
+        c.runTo(cut + 3000.0, nothing);
+        expect(c.lock() == "offline", "and times out");
+    }
+}
+
+// a held source whose packets stop, and a configuration sent while it is held: the clock does not start to run
+void testHeldInputKeepsStanding() {
+    ChasedClock c;
+    std::vector<MidiMessage> sent;
+    c.manager.mtcForTest()->setOutputSinkForTest([&sent](const MidiMessage& m) { sent.push_back(m); });
+    const var outputs = var(makeObj({ {"mtc", true} }).get());
+    c.configure("artnet", "30", outputs);
+    const double t0 = c.at;
+    int64_t last = -1;
+    const auto packets = [&](double at) {
+        const int64_t n = static_cast<int64_t>(std::floor((at - t0) * 30.0 / 1000.0));
+        if (n == last) return;
+        last = n;
+        const auto packet = encodeArtNetTimeCode(timecodePartsForFrame(3600 * 30 + std::min<int64_t>(n, 30), SmpteRate::Rate_30));
+        c.manager.injectArtnetPacket(packet.data(), packet.size(), at);
+    };
+    c.runTo(t0 + 900.0, packets);
+    expect(c.manager.sendingOutputs() == StringArray { "MTC out" }, "an engine passing a running input on is sending");
+    c.runTo(t0 + 2000.0, packets);
+    expect(std::abs(c.seconds() - 3601.0) < 1.0e-6, "the held Art-Net frame stands");
+    expect(c.manager.sendingOutputs().isEmpty(), "a stopped frame passed on under HOLD is no show running");
+    sent.clear();
+    c.runTo(t0 + 2500.0, packets);
+    expect(sent.size() >= 50, "HOLD: the MTC passed on repeats the held frame's quarter frames");
+
+    c.configure("artnet", "30", outputs);
+    c.stood = 0;
+    c.runTo(t0 + 3000.0, packets);
+    expect(c.stood >= 124 && std::abs(c.seconds() - 3601.0) < 1.0e-6, "a configuration sent again does not start a held clock");
+
+    const auto nothing = [](double) {};
+    c.stood = 0;
+    const double cut = c.at;
+    c.runTo(cut + 3000.0, nothing);
+    expect(c.stood >= 749 && std::abs(c.seconds() - 3601.0) < 1.0e-6, "a held source that goes quiet leaves the clock standing");
+}
+
+// a song that starts before midnight and ends after it: MTC and Art-Net count on from 00:00:00:00, as the LTC does [0.64.0]
+void testTimecodePastMidnight() {
+    const int64_t frame = static_cast<int64_t>(24 * 3600 + 5) * 30 + 7;
+    const auto parts = timecodePartsForFrame(frame, SmpteRate::Rate_30);
+    expect(parts.hours == 0, "the frame's label, which a full-frame message carries too");
+    const auto quarters = encodeMtcQuarterFrameData(parts);
+    expect((quarters[6] & 0x0f) == 0 && (quarters[7] & 0x01) == 0 && (quarters[2] & 0x0f) == 5, "MTC at 24:00:05 sends 00:00:05");
+    const auto packet = encodeArtNetTimeCode(parts);
+    expect(packet[17] == 0 && packet[15] == 5 && packet[14] == 7, "Art-Net TimeCode at 24:00:05 sends 00:00:05");
+    expect(encodeArtNetTimeCode(timecodePartsForFrame(frame - 6 * 30, SmpteRate::Rate_30))[17] == 23, "and 23 up to midnight");
+}
+
+// StageLinQ: BeatInfo keeps coming with the deck's beat and BPM while the deck is paused
+void testStageLinqPausedDeckStands() {
+    const auto beatInfo = [](double beat, double bpm) {
+        std::vector<uint8_t> payload, packet;
+        appendU32(payload, 2);
+        appendU64(payload, 1);
+        appendU32(payload, 1);
+        appendDouble(payload, beat);
+        appendDouble(payload, 400.0);
+        appendDouble(payload, bpm);
+        appendDouble(payload, 0.0);
+        appendU32(packet, static_cast<uint32_t>(payload.size()));
+        packet.insert(packet.end(), payload.begin(), payload.end());
+        return packet;
+    };
+    {
+        ChasedClock c;
+        c.configure("stagelinq", "30");
+        const double t0 = c.at;
+        const auto deck = [&](double at) {
+            const auto packet = beatInfo(65.0 + std::min(at - t0, 1000.0) / 500.0, 120.0);
+            c.manager.injectStageLinqBeatInfoPacket(packet.data(), packet.size(), at);
+        };
+        c.runTo(t0 + 1000.0, deck);
+        expect(std::abs(c.seconds() - 33.0) < 0.01, "StageLinQ: a playing deck's clock follows its beats");
+        c.runTo(t0 + 2200.0, deck);
+        c.stood = 0;
+        c.runTo(t0 + 4000.0, deck);
+        expect(c.stood >= 449 && std::abs(c.seconds() - 33.0) < 1.0e-6, "StageLinQ: a paused deck's clock stands");
+    }
+    {
+        // a player that reports whole beats only: the clock runs between them
+        ChasedClock c;
+        c.configure("stagelinq", "30");
+        const double t0 = c.at;
+        const auto deck = [&](double at) {
+            const auto packet = beatInfo(std::floor(65.0 + (at - t0) / 750.0), 80.0);
+            c.manager.injectStageLinqBeatInfoPacket(packet.data(), packet.size(), at);
+        };
+        c.runTo(t0 + 200.0, deck);
+        c.stood = 0;
+        c.runTo(t0 + 6000.0, deck);
+        expect(c.stood == 0, "StageLinQ: whole beats at 80 BPM are not a stop");
+    }
 }
 
 // TIMECODE OUT [0.38.0]: what a chasing app (LightAct) receives from the generator - MTC quarter frames on the clock,
@@ -869,6 +1158,12 @@ void testLtcThroughTcOut() {
 #endif
 
 int main() {
+    const KillWatch killWatch;
+    testTimecodePastMidnight();
+    testHeldInputStands();
+    testUnevenInputRuns();
+    testHeldInputKeepsStanding();
+    testStageLinqPausedDeckStands();
     testNativeLtcOutput();
     testManagerLtcClock();
     testNativeLtcHealth();

@@ -1,4 +1,5 @@
 #include "NativeStemSeparator.h"
+#include "AtomicFileWrite.h"
 
 #include "StemArtifactPostprocessor.h"
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -1488,10 +1489,7 @@ void NativeStemSeparator::runJob(Job& job, var options) {
             {"manifest", postprocess.manifest}
         });
         const auto trackIndex = job.trackDir.getChildFile("manifests").getChildFile(job.id + ".track.json");
-        const auto trackIndexTemporary = trackIndex.getSiblingFile(trackIndex.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
-        if (! trackIndexTemporary.replaceWithText(JSON::toString(var(metadata.get()), true) + "\n")
-            || ! trackIndexTemporary.replaceFileIn(trackIndex)) {
-            trackIndexTemporary.deleteFile();
+        if (strukture::fs::replaceFileWithText(trackIndex, JSON::toString(var(metadata.get()), true) + "\n").failed()) {
             setProgress(job, "error", 1.0, "Could not write atomic stem track index");
             return;
         }

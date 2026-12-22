@@ -1,6 +1,7 @@
 // WebBridge.cpp — see header for call contracts.
 
 #include "WebBridge.h"
+#include "AtomicFileWrite.h"
 #include "AudioFormatSupport.h"
 #include "LiveMixRender.h"
 #include "NativeFileStore.h"
@@ -215,8 +216,8 @@ void WebBridge::saveProject(const Array<var>& args,
             if (! chosen.hasFileExtension("struk"))
                 chosen = chosen.withFileExtension("struk");
 
-            if (! chosen.replaceWithText(json)) {
-                completionCb(var(Result::fail("Write failed: " + chosen.getFullPathName()).getErrorMessage()));
+            if (const auto written = strukture::fs::replaceFileWithText(chosen, json, nullptr, "\r\n", strukture::fs::kPatientTries); written.failed()) {
+                completionCb(var("Write failed: " + chosen.getFullPathName() + " - " + written.getErrorMessage()));
                 return;
             }
             stemSeparator.setProjectFile(chosen);
@@ -263,10 +264,10 @@ void WebBridge::saveTextFile(const Array<var>& args,
                 completionCb(var(makeObj({ {"ok", var(false)}, {"canceled", var(true)} }).get()));
                 return;
             }
-            if (! chosen.replaceWithText(text)) {
+            if (const auto written = strukture::fs::replaceFileWithText(chosen, text, nullptr, "\r\n", strukture::fs::kPatientTries); written.failed()) {
                 completionCb(var(makeObj({
                     {"ok", var(false)},
-                    {"error", var("Write failed: " + chosen.getFullPathName())}
+                    {"error", var("Write failed: " + chosen.getFullPathName() + " - " + written.getErrorMessage())}
                 }).get()));
                 return;
             }
@@ -311,10 +312,10 @@ void WebBridge::saveBinaryFile(const Array<var>& args,
                 completionCb(var(makeObj({ {"ok", var(false)}, {"canceled", var(true)} }).get()));
                 return;
             }
-            if (! chosen.replaceWithData(bytes->getData(), bytes->getSize())) {
+            if (const auto written = strukture::fs::replaceFileWithData(chosen, bytes->getData(), bytes->getSize(), strukture::fs::kPatientTries); written.failed()) {
                 completionCb(var(makeObj({
                     {"ok", var(false)},
-                    {"error", var("Write failed: " + chosen.getFullPathName())}
+                    {"error", var("Write failed: " + chosen.getFullPathName() + " - " + written.getErrorMessage())}
                 }).get()));
                 return;
             }
@@ -531,7 +532,7 @@ void WebBridge::writeStemSourceFile(const Array<var>& args,
         }).get()));
         return;
     }
-    if (! target.replaceWithData(decoded.getData(), decoded.getDataSize())) {
+    if (strukture::fs::replaceFileWithData(target, decoded.getData(), decoded.getDataSize()).failed()) {
         completion(var(makeObj({
             {"ok", var(false)},
             {"error", var("Could not write loaded audio to selected folder")}
@@ -2103,7 +2104,7 @@ void WebBridge::mcpStart(const Array<var>& args, WebBrowserComponent::NativeFunc
             auto status = mcpStatusVar();
             if (auto* o = status.getDynamicObject()) {
                 o->setProperty("running", false);
-                o->setProperty("error", "another StruKture window already serves MCP on 127.0.0.1:" + String(livePort) + " — this one stays off");
+                o->setProperty("error", "another StruKture window already serves MCP on 127.0.0.1:" + String(livePort) + String::fromUTF8(" \xE2\x80\x94 this one stays off"));
             }
             completion(status);
             return;
@@ -2378,6 +2379,12 @@ void WebBridge::artnetDmx(const Array<var>& args,
             if (firstError.isEmpty()) firstError = "Art-Net frame needs a host, a port, a universe 0-32767 and data";
             continue;
         }
+        String why;
+        const auto address = artnetDmxHosts.addressOf(host, &why);
+        if (address.isEmpty()) {
+            if (firstError.isEmpty()) firstError = "Art-Net: " + why;
+            continue;
+        }
         // the whole universe goes out: channels StruKture does not route are 0
         std::array<uint8_t, 512> dmx {};
         const int channels = jmin(512, data.size());
@@ -2386,10 +2393,10 @@ void WebBridge::artnetDmx(const Array<var>& args,
         auto& sequence = artnetDmxSequence[universe];
         sequence = static_cast<uint8_t>(sequence >= 255 ? 1 : sequence + 1);
         const auto packet = strukture::timecode::encodeArtNetDmx(static_cast<uint16_t>(universe), sequence, dmx.data(), dmx.size());
-        const int written = artnetDmxSocket.write(host, port, packet.data(), static_cast<int>(packet.size()));
+        const int written = artnetDmxSocket.write(address, port, packet.data(), static_cast<int>(packet.size()));
         if (written == static_cast<int>(packet.size())) {
             ++sent;
-            dmxRecent.note(host, port, universe, nowMono);   // what a demotion's zero frame clears [0.43.0]
+            dmxRecent.note(address, port, universe, nowMono);   // what a demotion's zero frame clears [0.43.0]
         }
         else if (firstError.isEmpty()) firstError = "Art-Net send to " + host + ":" + String(port) + " failed";
     }

@@ -137,7 +137,7 @@ public:
 
     ~BeatSession() override {
         signalThreadShouldExit();
-        stopThread(3000);
+        stopThread(-1);   // a connect gives up after 1.5 s
     }
 
     void begin() { startThread(Priority::normal); }
@@ -314,7 +314,7 @@ void StageLinqService::stop() {
         std::lock_guard<std::mutex> lock(mutex);
         if (discoverySocket) discoverySocket->shutdown();
     }
-    stopThread(2500);
+    stopThread(-1);
 
     std::vector<std::unique_ptr<BeatSession>> sessionsToStop;
     {

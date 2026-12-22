@@ -5,6 +5,7 @@
 
 #include "UnrealBridgeServer.h"
 #include "UnrealBridgeWire.h"
+#include "net/FnThread.h"
 #include "net/SocketIo.h"
 
 #include <juce_cryptography/juce_cryptography.h>
@@ -696,6 +697,22 @@ int main() {
         check(wire::peerAllowed("192.168.1.5", "10.8.0.4", list, true), "8: unless Allow routed computers");
         check(wire::peerAllowed("127.0.0.1", "127.0.0.1", list, false) && ! wire::peerAllowed("127.0.0.1", "192.168.1.20", list, true),
               "8: loopback takes only loopback");
+    }
+
+    // a busy computer: a thread that takes long to start or to end is waited for as it is, never taken apart under it
+    {
+        static std::atomic<bool> running { false }, gone { false }, goneWhileRunning { false };
+        struct Held { ~Held() { gone = true; } };
+        {
+            net::FnThread slow("StruKture test slow thread", [held = std::make_shared<Held>()](net::FnThread&) {
+                running = true;
+                juce::Thread::sleep(3500);
+                goneWhileRunning = gone.load();
+            });
+            slow.startThread();
+            waitFor([] { return running.load(); }, 5000);
+        }
+        check(gone.load() && ! goneWhileRunning.load(), "a thread that ends after 3.5 s keeps what it uses until then");
     }
 
     // 9. the golden sessions

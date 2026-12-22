@@ -8,6 +8,7 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 #include <deque>
+#include <functional>
 
 #include "WebBridge.h"
 #include "InboundOscBatch.h"
@@ -38,6 +39,12 @@ public:
     bool hasLiveOutputs() const { return bridge.hasLiveOutputs(); }
     // BACKUP [0.43.0]: the quit guard's words when BACKUP is on (asked before hasLiveOutputs)
     WebBridge::BackupQuitWarning backupQuitWarning() const { return bridge.backupQuitWarning(); }
+
+    // The window is closing [0.64.0], QuitHandshake.h: the page gets `app.quit` {token} and answers through appQuitAnswer.
+    // pageCanAnswer: it has started and is on screen (an event to a hidden view is dropped)
+    bool pageCanAnswer() const { return frontendBootReady && webView != nullptr && webView->isVisible(); }
+    void askPageToQuit(int token);
+    std::function<void(int token, const juce::String& state, const juce::var& info)> onQuitAnswer;
 
 private:
     // HTML file discovery. STRUKTURE_HTML may point to either a UI directory or a
@@ -83,6 +90,10 @@ private:
     juce::String                                  currentWorkspace;
     juce::var appInfoVar();
     void appendDiagnostic(const juce::String& line);
+    /** an error of a page that is up: one line a second at most, with the number left out since the last one [0.64.0] */
+    void noteFrontendError(const juce::String& line);
+    double                                        frontendErrorNotedAtMs = 0.0;
+    int                                           frontendErrorsLeftOut = 0;
     void updateDiagnosticOverlay(bool visible, const juce::String& title, const juce::String& status);
     void refreshDiagnosticText();
 

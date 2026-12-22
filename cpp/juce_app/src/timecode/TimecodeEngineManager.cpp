@@ -15,6 +15,8 @@ using namespace juce;
 
 namespace strukture::timecode {
 namespace {
+/** text written as UTF-8: a plain literal is read byte by byte, and a middle dot comes out as two characters [0.64.0] */
+String T(const char* utf8) { return String::fromUTF8(utf8); }
 DynamicObject::Ptr makeObj(std::initializer_list<std::pair<Identifier, var>> props) {
     auto obj = new DynamicObject();
     for (const auto& prop : props)
@@ -441,6 +443,7 @@ double TimecodeEngineManager::rawSeconds(const Engine& engine, double atMs) cons
         : (engine.source == "generator" ? engine.generatorSeconds : engine.inputSeconds);
 
     if (engine.source != "generator"
+        && !engine.inputStanding
         && (engine.inputAdvancing || engine.freewheel)
         && engine.lastPacketAtMs > 0.0)
         seconds += std::max(0.0, (atMs - engine.lastPacketAtMs) / 1000.0);
@@ -648,6 +651,14 @@ var TimecodeEngineManager::configure(const var& config) {
                 // 00:00:00:00 when the playhead is elsewhere)
                 engine.generatorSeconds = rawSecondsForShowSeconds(engine, numberProperty(*engineObj, "startSeconds", 0.0));
                 engine.generatorStartedAtMs = nowMs();
+            } else if (was.enabled && engine.enabled && was.source == engine.source && was.inputStanding) {
+                // a chased source held on its frame stays held: read afresh, the clock would run for a moment and TC
+                // FOLLOW would start the song [0.64.0]
+                engine.hasReportedInputSeconds = was.hasReportedInputSeconds;
+                engine.reportedInputSeconds = was.reportedInputSeconds;
+                engine.reportedSinceMs = was.reportedSinceMs;
+                engine.heldSinceMs = was.heldSinceMs;
+                engine.inputStanding = true;
             }
         }
     }
@@ -936,9 +947,7 @@ juce::StringArray TimecodeEngineManager::sendingOutputs() const {
     juce::StringArray names;
     if (gate != nullptr && gate->holds(backup::OutPath::timecode)) return names;   // held: nothing goes out
     for (const auto& engine : engines) {
-        // the rule sendOutputIfDueLocked runs by: a generator stands still while stopped, an input engine runs while locked
-        const bool running = engine.source == "generator" ? engine.generatorRunning : engine.inputLocked;
-        if (!engine.enabled || !running) continue;
+        if (!engine.enabled || !clockRuns(engine)) continue;   // the rule sendOutputIfDueLocked runs by
         const auto& out = engine.outputs;
         if (out.mtc) names.addIfNotAlreadyThere("MTC out");
         if (out.artnetTimecode) names.addIfNotAlreadyThere("Art-Net timecode out");
@@ -1020,6 +1029,12 @@ void TimecodeEngineManager::flushRuntimeForTest(double atMs, bool sendOutputs) {
 void TimecodeEngineManager::tickForTest(double atMs) {
     std::lock_guard<std::mutex> lock(mutex);
     updateRuntimeLocked(atMs, true, false);
+}
+
+var TimecodeEngineManager::snapshotForTest(double atMs) {
+    std::lock_guard<std::mutex> lock(mutex);
+    updateRuntimeLocked(atMs, false, false);
+    return snapshotUnlocked(atMs);
 }
 
 void TimecodeEngineManager::hiResTimerCallback() {
@@ -1132,6 +1147,8 @@ void TimecodeEngineManager::updateInputSourceLocked(Engine& engine,
                                                     double inputSeconds,
                                                     bool hasFrame,
                                                     bool inputAdvancing,
+                                                    double heldAfterMs,
+                                                    double heldSeconds,
                                                     double atMs) {
     const double maxSeconds = std::max(0.001, engine.durationSec);
     const bool receivedNewFrame = hasFrame
@@ -1142,13 +1159,21 @@ void TimecodeEngineManager::updateInputSourceLocked(Engine& engine,
     if (receivedNewFrame) {
         const double reportedSeconds = std::clamp(inputSeconds, 0.0, maxSeconds);
         double anchorSeconds = reportedSeconds;
+        const bool repeated = engine.hasReportedInputSeconds
+            && std::abs(reportedSeconds - engine.reportedInputSeconds) <= 1.0e-9;
+        if (!repeated) {
+            engine.reportedSinceMs = lastPacketAtMs;
+            engine.heldSinceMs = 0.0;
+        } else if (engine.heldSinceMs <= 0.0 && lastPacketAtMs - engine.reportedSinceMs > heldAfterMs) {
+            engine.heldSinceMs = lastPacketAtMs;
+        }
 
         // PRO DJ LINK reports an integer beat counter rather than a fractional
-        // playhead. Repeated packets within the same beat must advance the
-        // prior anchor instead of snapping the show clock back to that beat.
-        if (engine.inputAdvancing
-            && engine.hasReportedInputSeconds
-            && std::abs(reportedSeconds - engine.reportedInputSeconds) <= 1.0e-9
+        // playhead, and an Art-Net sender may send each frame twice. Repeated
+        // packets within the same beat or frame must advance the prior anchor
+        // instead of snapping the show clock back to it.
+        if (repeated
+            && engine.inputAdvancing
             && engine.lastPacketAtMs > 0.0) {
             anchorSeconds = std::clamp(
                 engine.inputSeconds + std::max(0.0, (lastPacketAtMs - engine.lastPacketAtMs) / 1000.0),
@@ -1162,7 +1187,12 @@ void TimecodeEngineManager::updateInputSourceLocked(Engine& engine,
     }
     engine.inputPacketCount = packetCount;
     engine.lastPacketAtMs = lastPacketAtMs;
-    engine.inputAdvancing = hasFrame && inputAdvancing;
+    // The source stands once the repeat has lasted: a lump of late packets can start with a repeat of the frame before
+    // the gap, and its next packet, a moment later, is a new one.
+    constexpr double kHeldConfirmMs = 40.0;
+    engine.inputStanding = hasFrame && heldAfterMs > 0.0 && engine.heldSinceMs > 0.0 && atMs - engine.heldSinceMs >= kHeldConfirmMs;
+    if (engine.inputStanding) engine.inputSeconds = std::clamp(heldSeconds, 0.0, maxSeconds);
+    engine.inputAdvancing = hasFrame && inputAdvancing && !engine.inputStanding;
     engine.sourceError = error;
 
     if (serviceState == "error") {
@@ -1216,8 +1246,7 @@ void TimecodeEngineManager::sendOutputIfDueLocked(Engine& engine,
         return;
     }
 
-    // a generator stands still while the transport is stopped; an input engine's clock runs while it is locked
-    const bool running = engine.source == "generator" ? engine.generatorRunning : engine.inputLocked;
+    const bool running = clockRuns(engine);
 
     // OUTPUT-GATE: G3 - a STANDBY computer sends no MTC, Art-Net timecode or trigger, running or under HOLD [0.43.0]. The
     // runtime is kept (lastIndex, nextDueAtMs): the first send after the release is a locate - one Full Frame of the frame
@@ -1343,7 +1372,14 @@ void TimecodeEngineManager::markUnsupportedOutputsLocked(Engine& engine) {
         : "Audio Thru is only available on Engine 1");
 }
 
+bool TimecodeEngineManager::clockRuns(const Engine& engine) {
+    return engine.source == "generator" ? engine.generatorRunning : engine.inputLocked && !engine.inputStanding;
+}
+
 void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, bool forceOutputs) {
+    // MTC, Art-Net and LTC carry a new value every frame (MTC every second one): the same one for more than three frames
+    // is a stopped master repeating its frame
+    const auto threeFramesMs = [](SmpteRate rate) { return 3000.0 / std::max(1.0, trueFps(rate)); };
     const auto mtcFrame = mtcService ? mtcService->latestFrame() : std::optional<MtcTimecodeService::Frame> {};
     const auto mtcStatus = mtcService ? mtcService->status() : MtcTimecodeService::Status {};
     const auto artFrame = artnetService ? artnetService->latestFrame() : std::optional<ArtnetTimecodeService::Frame> {};
@@ -1374,6 +1410,8 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
                                     mtcFrame ? mtcFrame->seconds : engine.inputSeconds,
                                     mtcFrame.has_value(),
                                     mtcFrame.has_value(),
+                                    threeFramesMs(mtcFrame ? mtcFrame->parts.rate : engine.rate),
+                                    mtcFrame ? mtcFrame->seconds : engine.inputSeconds,
                                     atMs);
             engine.vu01 = engine.inputLocked ? 0.78 : (engine.freewheel ? 0.38 : 0.0);
         } else if (engine.source == "artnet") {
@@ -1385,6 +1423,8 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
                                     artFrame ? artFrame->seconds : engine.inputSeconds,
                                     artFrame.has_value(),
                                     artFrame.has_value(),
+                                    threeFramesMs(artFrame ? artFrame->parts.rate : engine.rate),
+                                    artFrame ? artFrame->seconds : engine.inputSeconds,
                                     atMs);
             engine.vu01 = engine.inputLocked ? 0.72 : (engine.freewheel ? 0.34 : 0.0);
         } else if (engine.source == "pdj_link") {
@@ -1403,6 +1443,8 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
                                     frame ? frame->seconds : engine.inputSeconds,
                                     frame.has_value(),
                                     frame && frame->playing,
+                                    0.0,   // the player says whether it plays
+                                    0.0,
                                     atMs);
             engine.vu01 = engine.inputLocked ? (frame && frame->playing ? 0.82 : 0.48)
                                              : (engine.freewheel ? 0.34 : 0.0);
@@ -1418,6 +1460,10 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
                                     frame ? frame->seconds : engine.inputSeconds,
                                     frame.has_value(),
                                     frame && frame->playing,
+                                    // BeatInfo has no play state: a paused deck repeats its beat, its BPM still up. A beat
+                                    // and a half, so a player that sends whole beats never reads as paused between two
+                                    frame && frame->bpm > 0.0 ? 90000.0 / frame->bpm : 0.0,
+                                    frame ? frame->seconds : engine.inputSeconds,
                                     atMs);
             engine.vu01 = engine.inputLocked ? (frame && frame->playing ? 0.80 : 0.46)
                                              : (engine.freewheel ? 0.34 : 0.0);
@@ -1431,13 +1477,15 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
                                     ltc.hasFrame ? ltc.seconds : engine.inputSeconds,
                                     ltc.hasFrame && !ltc.starved,
                                     ltc.hasFrame && !ltc.stopped && !ltc.starved,
+                                    threeFramesMs(ltc.rate),
+                                    ltc.frameSeconds,   // as the flat stop below: what the generator shows
                                     atMs);
             if (ltc.hasFrame && !ltc.stopped && !ltc.starved && engine.lastPacketAtMs > 0.0) {
                 // sporadic frames on a weak feed: the wall-clock age would freewheel / time out between
                 // them; the signal is there and the last frame is plausible, so the lock holds
                 engine.inputLocked = true;
                 engine.freewheel = false;
-                engine.inputAdvancing = true;
+                engine.inputAdvancing = !engine.inputStanding;
                 engine.sourceState = "online";
                 if (engine.sourceError.startsWith("input")) engine.sourceError.clear();
             }
@@ -1498,11 +1546,11 @@ void TimecodeEngineManager::updateRuntimeLocked(double atMs, bool sendOutputs, b
     }));
     const auto mtcLabel = mtcStatus.inputState == "online" || mtcStatus.outputState == "online" ? "MTC online" : "MTC " + mtcStatus.inputState;
     const auto artLabel = artStatus.inputState == "online" || artStatus.outputState == "online" ? "Art-Net online" : "Art-Net " + artStatus.inputState;
-    lastProtocolMessage = mtcLabel + " · " + artLabel
-        + " · Pro DJ Link " + proStatus.state
-        + " · StageLinQ " + stageStatus.state
-        + " · LTC " + ltcStateLabel
-        + " · " + String(lockedInputs) + " locked";
+    lastProtocolMessage = mtcLabel + T(" \xC2\xB7 ") + artLabel
+        + T(" \xC2\xB7 Pro DJ Link ") + proStatus.state
+        + T(" \xC2\xB7 StageLinQ ") + stageStatus.state
+        + T(" \xC2\xB7 LTC ") + ltcStateLabel
+        + T(" \xC2\xB7 ") + String(lockedInputs) + " locked";
 }
 
 var TimecodeEngineManager::scanProDJLink() {
@@ -1520,7 +1568,7 @@ var TimecodeEngineManager::scanProDJLink() {
         }).get()));
     }
     lastProtocolMessage = status.error.isNotEmpty() ? status.error
-        : "Pro DJ Link " + status.state + " · " + String(players.size()) + " players";
+        : "Pro DJ Link " + status.state + T(" \xC2\xB7 ") + String(players.size()) + " players";
     return var(makeObj({
         {"ok", status.state != "error"},
         {"protocol", "prodjlink"},
@@ -1549,7 +1597,7 @@ var TimecodeEngineManager::scanStageLinQ() {
         }).get()));
     }
     lastProtocolMessage = status.error.isNotEmpty() ? status.error
-        : "StageLinQ " + status.state + " · " + String(decks.size()) + " devices";
+        : "StageLinQ " + status.state + T(" \xC2\xB7 ") + String(decks.size()) + " devices";
     return var(makeObj({
         {"ok", status.state != "error"},
         {"protocol", "stagelinq"},

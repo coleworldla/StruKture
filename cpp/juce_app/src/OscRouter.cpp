@@ -19,6 +19,7 @@
 #endif
 
 #include "OscRouter.h"
+#include "HostResolver.h"
 
 #include <atomic>
 #include <chrono>
@@ -74,7 +75,7 @@ public:
         *alive = false;                     // pending callAsync deliveries find the receiver gone
         signalThreadShouldExit();
         if (socket) socket->shutdown();     // wakes waitUntilReady
-        stopThread(2000);
+        stopThread(-1);
     }
 
     bool bind(juce::String* errorOut) {
@@ -170,22 +171,7 @@ void OscRouter::resolveAsync(std::weak_ptr<SenderEntry> weak, juce::String host,
         }).detach();
 }
 
-bool OscRouter::isNumericHost(const String& hostIn) {
-    const auto host = hostIn.trim();
-    if (host.isEmpty()) return false;
-    if (host.containsChar(':')) {
-        // IPv6 literal (a zone index or a dotted IPv4 tail are fine)
-        return host.containsOnly("0123456789abcdefABCDEF:.%");
-    }
-    juce::StringArray parts;
-    parts.addTokens(host, ".", "");
-    if (parts.size() != 4) return false;
-    for (const auto& p : parts) {
-        if (p.isEmpty() || p.length() > 3 || ! p.containsOnly("0123456789")) return false;
-        if (p.getIntValue() > 255) return false;
-    }
-    return true;
-}
+bool OscRouter::isNumericHost(const String& host) { return strukture::isNumericHost(host); }
 
 // ─── Construction ───────────────────────────────────────────────────────────
 
@@ -234,7 +220,7 @@ OscRouter::getOrCreateSender(const String& host, int port, String* errorOut) {
         // a hostname, or an address still being typed: resolve off-thread, send nothing until it is known
         entry->resolve = SenderEntry::Resolve::pending;
         entry->lastAttemptMs = nowMs();
-        entry->lastError = "resolving host " + host + "…";
+        entry->lastError = "resolving host " + host + String::fromUTF8("\xE2\x80\xA6");
         resolveAsync(entry, host, port);
     }
     senders.emplace(key, entry);
@@ -356,7 +342,7 @@ bool OscRouter::writeRaw(SenderEntry& entry, const juce::MemoryBlock& block, int
     {
         std::lock_guard<std::mutex> lock(entry.m);
         if (entry.rawSocket == nullptr) {
-            entry.rawSocket = std::make_unique<juce::DatagramSocket>();
+            entry.rawSocket = std::make_unique<juce::DatagramSocket>(true);   // a destination may be a broadcast address
             entry.rawSocket->bindToPort(0);
         }
         raw = entry.rawSocket.get();

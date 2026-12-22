@@ -37,6 +37,7 @@
 #include "backup/BackupLiveness.h"
 #include "backup/BackupWire.h"
 #include "UnrealBridgeWire.h"
+#include "net/FnThread.h"
 #include "net/SocketIo.h"
 
 #include <algorithm>
@@ -98,14 +99,7 @@ namespace {
 
     String hostPortText(const String& host, int port) { return host + ":" + String(port); }
 
-    class FnThread : public juce::Thread {
-    public:
-        FnThread(const String& name, std::function<void(FnThread&)> body) : juce::Thread(name), fn(std::move(body)) {}
-        ~FnThread() override { signalThreadShouldExit(); waitForThreadToExit(3000); }
-        void run() override { fn(*this); }
-    private:
-        std::function<void(FnThread&)> fn;
-    };
+    using net::FnThread;
 
     /** [49] whether another socket holds the UDP port: JUCE's DatagramSocket binds with SO_REUSEADDR, which Windows lets
      *  share a port another program holds (the unicast heartbeats would reach only one of the two). An exclusive test
@@ -428,7 +422,8 @@ struct BackupPeer::State {
     // the copy: STANDBY side
     struct Inbound { String hash, show; int64 rev = 0; int n = 0, got = 0; bool full = false; std::string text; };
     std::map<String, Inbound> inbound;
-    std::map<String, File> servedParts;            // key -> the part file the page reads
+    struct Served { File file; String hash; };
+    std::map<String, Served> servedParts;          // key -> the part file the page reads
     std::map<String, String> applied;              // key -> hash applied (this STANDBY's page)
     std::map<String, String> peerApplied;          // key -> hash the STANDBY applied (the LIVE side)
     int64 appliedRev = 0, partCounter = 0;
@@ -455,7 +450,8 @@ struct BackupPeer::State {
     std::deque<Fetch> fetchQueue;
     std::unique_ptr<Fetch> fetching;
     bool fetchChecked = false, fetchAsked = false;
-    double fetchAskedAt = 0.0;
+    double fetchHeardAt = 0.0;                     // asked for, or its last bytes
+    int64 fetchBytes = 0;
     int64 fetchCounter = 0;
     Array<var> filesDone, filesFailed;
     int64 doneFiles = 0, totalFiles = 0, rateBytes = 0;
@@ -2264,8 +2260,8 @@ void BackupPeer::State::onSessionLine(const std::shared_ptr<Conn>& c, const var&
         lastPartAt = now;
         const File dir = S().tempDir != File() ? S().tempDir.getChildFile("parts") : File::getSpecialLocation(File::tempDirectory).getChildFile("StruKture-backup").getChildFile("parts");
         const File f = dir.getChildFile(String(++partCounter) + ".json");
-        const File old = servedParts.count(key) != 0 ? servedParts[key] : File();
-        servedParts[key] = f;
+        const File old = servedParts.count(key) != 0 ? servedParts[key].file : File();
+        servedParts[key] = { f, ib.hash };
         after.push_back([this, f, old, key, ib = std::move(ib)] {
             f.getParentDirectory().createDirectory();
             if (old != File()) old.deleteFile();
@@ -2590,7 +2586,9 @@ void BackupPeer::State::stepFiles(double now) {
             fetchChecked = fetchAsked = false;
         }
         if (fetching != nullptr && ! fetchChecked) { check = std::make_unique<Fetch>(*fetching); homeNow = home; }
-        if (fetching != nullptr && fetchAsked && now - fetchAskedAt > 120.0) recordIncoming(fetching->id, "timeout", 0, now);
+        // two minutes with nothing coming, however long the file takes (a big one over a slow link) [0.64.0]
+        if (const int64 b = bytesIn.load(); b != fetchBytes) { fetchBytes = b; fetchHeardAt = now; }
+        if (fetching != nullptr && fetchAsked && now - fetchHeardAt > 120.0) recordIncoming(fetching->id, "timeout", 0, now);
     }
     if (check != nullptr) {
         const String verdict = files::checkDestination(File(check->dst), File(homeNow), check->sha256);
@@ -2603,7 +2601,7 @@ void BackupPeer::State::stepFiles(double now) {
         put(get, "id", check->id); put(get, "songId", check->songId); put(get, "rel", check->rel); put(get, "sha256", check->sha256);
         sess->enqueue(1, { line(get) });
         fetchAsked = true;
-        fetchAskedAt = now;
+        fetchHeardAt = now;
     }
 }
 
@@ -3708,7 +3706,11 @@ void BackupPeer::pageMessage(const var& msg) {
                     const String key = str(p, "key");
                     if (flag(p, "ok")) s.applied[key] = str(p, "hash");
                     s.appliedRev = juce::jmax(s.appliedRev, whole(p, "rev", 0));
-                    if (const auto it = s.servedParts.find(key); it != s.servedParts.end()) { done.push_back(it->second); s.servedParts.erase(it); }
+                    // the word on an older part leaves a newer one's file, which the page has yet to read [0.64.0]
+                    if (const auto it = s.servedParts.find(key); it != s.servedParts.end() && it->second.hash == str(p, "hash")) {
+                        done.push_back(it->second.file);
+                        s.servedParts.erase(it);
+                    }
                     parts.add(p);
                 }
             if (s.sess != nullptr && s.sessionUp) { auto body = msgOf("applied"); put(body, "parts", parts); s.sess->enqueue(1, { line(body) }); }

@@ -10,6 +10,7 @@
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
+#include "HostResolver.h"
 #include "EngineRuntimeOsc.h"
 #include "NativeEngineRuntime.h"
 #include "NativeAudioAnalyzer.h"
@@ -757,6 +758,7 @@ private:
     strukture::backup::BackupRoles backupRoles;                          // G5, after every service it drives
     // ROUTING's DMX routes as ArtDmx: one broadcast-capable socket, a sequence per Port-Address
     juce::DatagramSocket artnetDmxSocket { true };
+    strukture::HostResolver artnetDmxHosts;
     std::map<int, uint8_t> artnetDmxSequence;
     // the DMX targets of the last seconds (G2): what a demoted computer's zero frame clears, the peer's show adapters
     strukture::backup::DmxRecent dmxRecent;

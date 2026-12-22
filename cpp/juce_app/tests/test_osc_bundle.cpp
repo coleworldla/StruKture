@@ -72,6 +72,15 @@ int main() {
         }
     }
 
+    // [0.64.0] a destination may be a broadcast address: bundles (and messages with a T / F) go out on a socket of their own,
+    // which the system refuses to broadcast from until it is asked to
+    {
+        OscRouter router;
+        juce::String error;
+        check(router.sendBundle("255.255.255.255", 9, { { "/strukture/time", stamp(1.0, 1) } }, &error) == 1 && error.isEmpty(), "a bundle goes out to a broadcast address");
+        check(router.send("255.255.255.255", 9, "/strukture/on", { juce::var(true) }, &error), "and so does a message with a true");
+    }
+
     // 2. too big for one datagram: parts, each starting with the stamp, every route once and in order
     {
         std::vector<juce::MemoryBlock> elements = { OscRouter::encodeMessage("/strukture/time", stamp(3.0, 1)) };

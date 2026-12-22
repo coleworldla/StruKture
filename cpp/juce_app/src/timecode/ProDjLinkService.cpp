@@ -99,7 +99,7 @@ uint8_t ProDjLinkService::CueTiers::silent() const {
 
 ProDjLinkService::~ProDjLinkService() {
     stop();
-    for (auto& thread : retiredThreads) thread->stopThread(8000);
+    for (auto& thread : retiredThreads) thread->stopThread(-1);
 }
 
 void ProDjLinkService::configure(const Config& config) {
@@ -192,7 +192,7 @@ void ProDjLinkService::stop() {
         for (auto* socket : { announceSocket.get(), beatSocket.get(), statusSocket.get() })
             if (socket) socket->shutdown();
     }
-    stopThread(2500);
+    stopThread(-1);   // its loop never blocks
     // a worker inside a fetch can take up to its timeout to come back: retire it instead of waiting,
     // so whoever stops the service (the timecode manager, under its lock) never stalls the generator
     if (metadataThread) {

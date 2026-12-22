@@ -1,4 +1,5 @@
 #include "NativeHelperJobService.h"
+#include "AtomicFileWrite.h"
 
 #include <juce_cryptography/juce_cryptography.h>
 
@@ -145,15 +146,7 @@ bool NativeHelperJobService::writeJsonAtomic(const File& file, const var& value)
 {
     if (! file.getParentDirectory().createDirectory())
         return false;
-    const auto temporary = file.getSiblingFile(file.getFileName() + ".tmp-" + Uuid().toString().removeCharacters("-"));
-    if (! temporary.replaceWithText(JSON::toString(value, true) + "\n"))
-        return false;
-    if (! temporary.replaceFileIn(file))
-    {
-        temporary.deleteFile();
-        return false;
-    }
-    return true;
+    return strukture::fs::replaceFileWithText(file, JSON::toString(value, true) + "\n").wasOk();
 }
 
 String NativeHelperJobService::createJob(const String& rawType,

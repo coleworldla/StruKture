@@ -1,6 +1,9 @@
 #pragma once
 
+#include "HelperProcess.h"
+
 #include <juce_core/juce_core.h>
+#include <atomic>
 #include <memory>
 
 // Managed stem-separation engine: a private Python virtual environment with
@@ -12,6 +15,7 @@
 //
 // State machine: idle → checking → ready | missing | error
 //                idle → installing → checking → ready | error
+// A cancelled install is followed by a check (what is there may still work); a cancelled check goes back to the state before.
 class StemEngine : private juce::Thread {
 public:
     /** "::progress 42 downloading the large-v3 model" → 0.42 + stage; false for any other line. */
@@ -20,7 +24,8 @@ public:
         false for any other line. The device is "cuda", "mps" or "cpu" (anything else reads as "cpu"). */
     static bool parseStemsProbeLine(const juce::String& line, juce::String& device, juce::String& gpu,
                                     juce::String& cudaBuild, juce::String& note);
-    StemEngine();
+    /** `engineRoot`: a test's own folder; File() is the app's (root()) */
+    explicit StemEngine(const juce::File& engineRoot = {});
     ~StemEngine() override;
 
     juce::File root() const;
@@ -50,6 +55,8 @@ public:
     bool startInstall(const juce::File& helpersDir);
     // Runs Helpers/install_earshot.ps1 / .sh into the ready environment, then probes it. False when a job is running.
     bool startEarshotInstall(const juce::File& helpersDir);
+    // Ends the running program with everything it started (the installer's pip) - once pip is done, when it is exchanging a
+    // package: the old one is gone by then and the new one not there. False when no job runs.
     bool cancel();
 
     bool isReady() const;
@@ -57,14 +64,18 @@ public:
 private:
     void run() override;
     int runCommand(const juce::StringArray& command, juce::String& lastLine);
+    /** the job was cancelled, or the app is closing */
+    bool stopped() const { return cancelRequested.load() || threadShouldExit(); }
     void setState(const juce::String& state, const juce::String& message);
     void appendLog(const juce::String& text);
+    void notePip(const juce::String& line);
     juce::StringArray checkCommand() const;
     juce::StringArray lyricsProbeCommand() const;
     void probeLyrics();
     void probeEarshot();
     void setEarshot(const juce::String& newState, const juce::String& newMessage);
 
+    const juce::File ownRoot;
     mutable juce::CriticalSection lock;
     juce::String state { "idle" };
     juce::String message;
@@ -87,7 +98,15 @@ private:
     juce::StringArray logLines;
     juce::String pendingKind;
     juce::StringArray pendingCommand;
-    std::unique_ptr<juce::ChildProcess> process;
+    /** made and dropped by the job's thread alone (runCommand); cancel() only ends it, both under `lock` */
+    std::unique_ptr<strukture::HelperProcess> process;
+    std::atomic<bool> cancelRequested { false };
+    /** pip took an installed package away and has not put the new one in place, or the script holds several such steps
+     *  together ("::swap begin" ... "::swap end": PyTorch and torchaudio). Under `lock` */
+    bool exchanging = false, swapping = false;
+    /** where a cancelled check goes back to */
+    juce::String stateBefore { "idle" };
+    juce::String messageBefore;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(StemEngine)
 };

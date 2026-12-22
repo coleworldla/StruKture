@@ -1513,6 +1513,74 @@ int main() {
         check(b.countEvents("public-network") == 1, "37: [R3-N3] public-network once, for the Public adapter that passes nothing");
     }
 
+    // 38. a file that takes long arrives; a part that a newer one replaced takes only its own file with it [0.64.0]
+    if (want(38)) {
+        Pair p;
+        const File src = p.a->dir.getChildFile("long.wav");
+        juce::MemoryBlock bytes(480u << 10);
+        for (size_t i = 0; i < bytes.getSize(); ++i) static_cast<uint8_t*>(bytes.getData())[i] = static_cast<uint8_t>(i * 31);
+        src.replaceWithData(bytes.getData(), bytes.getSize());
+        const String sha = juce::SHA256(src).toHexString();
+        p.a->playing = true;
+        p.a->peer->limits.filePlayingBps = 3072.0;   // 160 s
+        p.a->peer->pageMessage(obj({ { "kind", "offer" }, { "show", "show-1" }, { "files", juce::Array<var> {
+            obj({ { "songId", "song_a" }, { "sha", "abc123" }, { "kind", "audio" }, { "rel", "Source/long.wav" }, { "path", src.getFullPathName() },
+                  { "size", src.getSize() }, { "title", "Song A" } }) } } }));
+        p.rig.until([&] { return p.b->lastOf("manifest").isObject(); }, 5.0);
+        const File dst = p.b->home.getChildFile("Backup").getChildFile("long.wav");
+        p.b->peer->pageMessage(obj({ { "kind", "fetch" }, { "files", juce::Array<var> {
+            obj({ { "songId", "song_a" }, { "kind", "audio" }, { "rel", "Source/long.wav" }, { "size", src.getSize() }, { "sha256", sha },
+                  { "dst", dst.getFullPathName() }, { "replace", false } }) } } }));
+        const double started = p.rig.clock;
+        String reasons;
+        int done = 0;
+        p.rig.until([&] {
+            done = 0;
+            reasons.clear();
+            for (const auto& m : p.b->inbox) {
+                if (m["kind"].toString() != "files") continue;
+                done += m["done"].size();
+                for (const auto& f : *m["failed"].getArray()) reasons << f["reason"].toString() << " ";
+            }
+            return done > 0 || reasons.isNotEmpty();
+        }, 250.0, 0.05);
+        check(done == 1 && reasons.isEmpty() && p.rig.clock - started > 125.0,
+              "38: a file that takes over two minutes is copied, not given up while it still comes in (" + reasons.trim() + " after " + String(p.rig.clock - started, 0) + " s)");
+        // the link stays up and nothing comes: given up after the same two minutes
+        p.a->peer->limits.filePlayingBps = 1.0e-6;
+        const File dst2 = p.b->home.getChildFile("Backup").getChildFile("long-2.wav");
+        p.b->peer->pageMessage(obj({ { "kind", "fetch" }, { "files", juce::Array<var> {
+            obj({ { "songId", "song_a" }, { "kind", "audio" }, { "rel", "Source/long.wav" }, { "size", src.getSize() }, { "sha256", sha },
+                  { "dst", dst2.getFullPathName() }, { "replace", false } }) } } }));
+        const bool gaveUp = p.rig.until([&] {
+            const auto* list = p.b->lastOf("files")["failed"].getArray();
+            return list != nullptr && list->getFirst()["reason"].toString() == "timeout";
+        }, 140.0, 0.05);
+        check(gaveUp, "38: one that stops coming is given up after two minutes");
+
+        const auto publish = [&](int rev, const String& hash) {
+            p.a->peer->pageMessage(obj({ { "kind", "publish" }, { "show", "show-1" }, { "rev", rev }, { "full", false },
+                                         { "parts", juce::Array<var> { obj({ { "key", "project" }, { "hash", hash }, { "text", "{\"rev\":" + String(rev) + "}" } }) } },
+                                         { "table", obj({ { "project", hash } }) } }));
+            var part;
+            const bool came = p.rig.until([&] {
+                if (const auto* list = p.b->lastOf("parts")["parts"].getArray()) part = list->getFirst();
+                return part["hash"].toString() == hash;
+            }, 5.0);
+            check(came, "38: part " + hash + " arrives");
+            return File(part["url"].toString());
+        };
+        publish(3, "h3");
+        const File newer = publish(4, "h4");
+        const auto applied = [&](const String& hash, bool ok) {
+            p.b->peer->pageMessage(obj({ { "kind", "applied" }, { "parts", juce::Array<var> { obj({ { "key", "project" }, { "hash", hash }, { "rev", 4 }, { "ok", ok } }) } } }));
+        };
+        applied("h3", false);
+        check(newer.existsAsFile(), "38: the page's word on the older part leaves the newer one's file for it to read");
+        applied("h4", true);
+        check(! newer.exists(), "38: its own word takes it away");
+    }
+
     // 14. scripts/backup_fake.py as the MAIN: pair, heartbeat, die -> takeover; then as a returning MAIN: reclaim
     if (want(14)) {
         const File fake(STRUKTURE_BACKUP_FAKE);

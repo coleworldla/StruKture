@@ -100,7 +100,9 @@ int main() {
     check(head.contains("Access-Control-Allow-Origin: *"), "CORS header for the page's fetch");
     const auto statusHead = httpGet(s.port, "/status.json");
     check(statusHead.startsWith("HTTP/1.1 200") && statusHead.contains("application/json"), "/status.json is JSON");
-    const auto page = httpGet(s.port, "/");
+    MemoryBlock pageBody;
+    const auto page = httpGet(s.port, "/", &pageBody);
+    check(pageBody.toString().contains(String::fromUTF8("StruKture \xC2\xB7 NDI")), "the viewer page reads as written [0.64.0]");
     check(page.startsWith("HTTP/1.1 200") && page.contains("text/html"), "/ serves the viewer page");
 
     // scan: whatever the network offers within ~3 s

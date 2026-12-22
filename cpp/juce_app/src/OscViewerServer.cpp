@@ -9,6 +9,7 @@
 #endif
 
 #include "OscViewerServer.h"
+#include "net/NextConnection.h"
 
 #include <algorithm>
 #include <vector>
@@ -26,7 +27,7 @@ using juce::Thread;
 class OscViewerServer::Listener : public Thread {
 public:
     Listener(OscViewerServer& s, int port) : Thread("StruKture OSC viewer"), server(s), wantPort(port) {}
-    ~Listener() override { close(); stopThread(3000); }
+    ~Listener() override { close(); stopThread(-1); }
 
     bool open() {
         if (! socket.createListener(wantPort, String())) return false;   // every interface
@@ -38,12 +39,8 @@ public:
 
     void run() override {
         while (! threadShouldExit()) {
-            std::unique_ptr<StreamingSocket> c(socket.waitForNextConnection());
-            if (c == nullptr) {
-                if (threadShouldExit()) break;
-                Thread::sleep(50);
-                continue;
-            }
+            const auto c = strukture::net::nextConnection(socket);
+            if (c == nullptr) continue;
             server.serve(*c);
             c->close();
         }
@@ -223,12 +220,12 @@ MemoryBlock OscViewerServer::respond(const String& requestHead) const {
     if (method != "GET" && method != "HEAD")
         return httpResponse("405 Method Not Allowed", "text/plain; charset=utf-8", "GET only");
     if (path == "/" || path == "/index.html")
-        return httpResponse("200 OK", "text/html; charset=utf-8", String(pageHtml()));
+        return httpResponse("200 OK", "text/html; charset=utf-8", String::fromUTF8(pageHtml()));
     if (path == "/snapshot.json") {
         const auto s = snapshot();
         return httpResponse("200 OK", "application/json; charset=utf-8", s.isNotEmpty() ? s : String("{}"));
     }
-    return httpResponse("404 Not Found", "text/plain; charset=utf-8", "not here — try / or /snapshot.json");
+    return httpResponse("404 Not Found", "text/plain; charset=utf-8", String::fromUTF8("not here \xE2\x80\x94 try / or /snapshot.json"));
 }
 
 void OscViewerServer::serve(StreamingSocket& connection) {

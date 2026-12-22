@@ -8,6 +8,7 @@
 
 #include "MainComponent.h"
 #include "PulseNetAppSmoke.h"
+#include "QuitHandshake.h"
 #include "backup/BackupConfig.h"
 #include "backup/HostSupport.h"
 #include "boot/SplashWindow.h"
@@ -16,7 +17,8 @@
  #include <csignal>
 #endif
 
-class StruKtureApplication : public juce::JUCEApplication {
+class StruKtureApplication : public juce::JUCEApplication,
+                             private juce::Timer {
 public:
     StruKtureApplication() = default;
 
@@ -60,6 +62,10 @@ public:
         splash->setVisible(true);
         if (auto* peer = splash->getPeer()) peer->performAnyPendingRepaintsNow();
         mainWindow = std::make_unique<MainWindow>(getApplicationName(), splash.get());
+        mainWindow->onClose = [this] { requestQuit(true); };
+        mainWindow->onQuitAnswer([this](int token, const juce::String& state, const juce::var& info) {
+            quitStep(quitHandshake.answered(token, state, info, juce::Time::getMillisecondCounterHiRes()));
+        });
         splash->setAlwaysOnTop(true);
         splash->toFront(false);
         splash->bootStep("webview");
@@ -68,11 +74,19 @@ public:
     }
 
     void shutdown() override {
+        stopTimer();
         mainWindow = nullptr;
         splash = nullptr;
     }
 
-    void systemRequestedQuit() override {
+    // the system asks (a log-off, a shutdown) or the splash's QUIT: Windows takes the app for one that blocks the shutdown
+    // unless it quits within this call, so the page is not asked here
+    void systemRequestedQuit() override { requestQuit(false); }
+
+private:
+    /** the window's close button, and the system: the questions about a running show first, then - `askPage` - the page [0.64.0] */
+    void requestQuit(bool askPage) {
+        if (askPage && quitHandshake.busy()) return;
         // BACKUP on [0.43.0]: the quit says what happens to the show - a LIVE computer with an ARMED STANDBY hands it
         // over (bye), a STANDBY leaves the show without one
         using Kind = WebBridge::BackupQuitWarning::Kind;
@@ -80,7 +94,7 @@ public:
             const auto w = mainWindow->backupQuitWarning();
             if (w.kind == Kind::liveArmed || w.kind == Kind::standby
                 || (w.kind == Kind::liveUnarmed && mainWindow->hasLiveOutputs())) {
-                confirmQuit(w.title, w.text, w.quitLabel, w.keepLabel);
+                confirmQuit(w.title, w.text, w.quitLabel, w.keepLabel, [this] { askPageThenQuit(); });
                 return;
             }
         }
@@ -90,22 +104,41 @@ public:
             confirmQuit("Live outputs are armed",
                         "StruKture is currently streaming OSC or timecode output.\n"
                         "Quitting will stop all routes immediately.",
-                        "Quit Anyway", "Keep Running");
+                        "Quit Anyway", "Keep Running", [this] { askPageThenQuit(); });
             return;
         }
-        quit();
+        if (askPage) askPageThenQuit(); else quit();
     }
 
-    static void confirmQuit(const juce::String& title, const juce::String& text, const juce::String& quitLabel, const juce::String& keepLabel) {
+    void askPageThenQuit() {
+        quitStep(quitHandshake.requested(mainWindow != nullptr && mainWindow->pageCanAnswer(), juce::Time::getMillisecondCounterHiRes()));
+    }
+
+    void quitStep(strukture::QuitHandshake::Action action) {
+        using Action = strukture::QuitHandshake::Action;
+        if (action == Action::ask) { mainWindow->askPageToQuit(quitHandshake.token()); startTimer(100); }
+        if (! quitHandshake.waiting()) stopTimer();
+        if (action == Action::quit) quit();
+        if (action == Action::confirm)
+            confirmQuit(strukture::QuitHandshake::title, quitHandshake.text(), strukture::QuitHandshake::quitLabel,
+                        strukture::QuitHandshake::keepLabel, [this] { quit(); });
+    }
+
+    void timerCallback() override { quitStep(quitHandshake.tick(juce::Time::getMillisecondCounterHiRes())); }
+
+    void confirmQuit(const juce::String& title, const juce::String& text, const juce::String& quitLabel, const juce::String& keepLabel,
+                     std::function<void()> onQuit) {
+        if (! quitHandshake.openBox()) return;
         juce::AlertWindow::showOkCancelBox(
             juce::MessageBoxIconType::WarningIcon, title, text, quitLabel, keepLabel, nullptr,
-            juce::ModalCallbackFunction::create([](int result) {
-                if (result == 1)
-                    juce::JUCEApplication::getInstance()->quit();
+            juce::ModalCallbackFunction::create([this, onQuit = std::move(onQuit)](int result) {
+                quitHandshake.boxAnswered(result == 1);
+                if (result == 1) onQuit();
             }));
     }
 
-private:
+    strukture::QuitHandshake quitHandshake;
+
     // "0.62.0 · build 207", the splash's top right
     static juce::String splashVersionLine() {
         auto line = juce::String(JUCE_APPLICATION_VERSION_STRING);
@@ -139,10 +172,16 @@ private:
             return content != nullptr ? content->backupQuitWarning() : WebBridge::BackupQuitWarning {};
         }
 
+        std::function<void()> onClose;
         void closeButtonPressed() override {
             rememberBounds();
-            juce::JUCEApplication::getInstance()->systemRequestedQuit();
+            if (onClose) onClose();
         }
+
+        // the quit handshake with the page [0.64.0]
+        bool pageCanAnswer() const { return content != nullptr && content->pageCanAnswer(); }
+        void askPageToQuit(int token) { if (content != nullptr) content->askPageToQuit(token); }
+        void onQuitAnswer(std::function<void(int, const juce::String&, const juce::var&)> answer) { if (content != nullptr) content->onQuitAnswer = std::move(answer); }
 
         // the splash's RELOAD and COPY LOG
         void reloadHtml() { if (content != nullptr) content->reloadHtml(); }

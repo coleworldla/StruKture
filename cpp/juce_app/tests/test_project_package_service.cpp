@@ -5,6 +5,13 @@
 
 #include <iostream>
 
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+#endif
+
 using strukture::package::ProjectPackageService;
 using juce::File;
 using juce::String;
@@ -33,6 +40,24 @@ var waitFor(ProjectPackageService& service, const var& started) {
     check(false, "the job finishes");
     return var();
 }
+
+#if JUCE_WINDOWS
+/** holds byte `at` of the one *.tmp the running job writes in `folder`, so the write that reaches it fails: a disk that fills
+ *  up at the last bytes, which wait in the stream's buffer until its flush. Null when the job was faster */
+HANDLE lockStagedByte(const File& folder, juce::int64 at) {
+    for (const auto until = juce::Time::getMillisecondCounter() + 2000; juce::Time::getMillisecondCounter() < until;) {
+        for (const auto& f : folder.findChildFiles(File::findFiles, false, "*.tmp")) {
+            const auto h = CreateFileW(f.getFullPathName().toWideCharPointer(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                                       nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+            if (h == INVALID_HANDLE_VALUE) continue;
+            if (f.getSize() <= at && LockFile(h, (DWORD) (at & 0xffffffff), (DWORD) (at >> 32), 1, 0)) return h;
+            CloseHandle(h);
+            return nullptr;
+        }
+    }
+    return nullptr;
+}
+#endif
 }
 
 // A real package, by hand: STRUKTURE_PACKAGE_PROBE=<file.strukpkg> [STRUKTURE_PACKAGE_PROBE_OUT=<empty folder>] lists it, reads its
@@ -155,6 +180,40 @@ int main() {
         relative.add(object({ { "name", "package.json" }, { "dst", "relative/place.json" } }));
         check(! (bool) service.extractStart(packagePath.getFullPathName(), relative).getProperty("ok", true), "a destination is absolute");
     }
+
+   #if JUCE_WINDOWS
+    // 5. the disk fills up at the very end [0.64.0]: a package (or a file out of one) without its last bytes is never "done"
+    {
+        juce::MemoryBlock large(96 * 1024 * 1024 + 7, true);
+        const auto big = temp.getChildFile("big.wav"), folder = temp.getChildFile("full disk"), whole = folder.getChildFile("Whole.strukpkg");
+        check(folder.createDirectory().wasOk() && big.replaceWithData(large.getData(), large.getSize()), "a large file");
+        juce::Array<var> one;
+        one.add(object({ { "name", "big.wav" }, { "src", big.getFullPathName() } }));
+        check(waitFor(service, service.createStart(whole.getFullPathName(), one)).getProperty("state", var()).toString() == "done", "a large package is written");
+        const auto old = whole.getLastModificationTime();
+
+        const auto writing = service.createStart(whole.getFullPathName(), one);
+        const auto full = lockStagedByte(folder, whole.getSize() - 1);
+        check(full != nullptr, "the package being written can be held");
+        const auto failed = waitFor(service, writing);
+        if (full != nullptr) CloseHandle(full);
+        check(failed.getProperty("state", var()).toString() == "failed" && failed.getProperty("error", var()).toString().contains("disk full"), "a package whose last bytes were not written has failed");
+        check(whole.getLastModificationTime() == old && service.list(whole.getFullPathName()).getProperty("entries", var()).size() == 1, "and the package of before is still there");
+        check(folder.findChildFiles(File::findFiles, false, "*.tmp").isEmpty(), "with no staged file beside it");
+
+        const auto outFolder = temp.getChildFile("full disk out");
+        check(outFolder.createDirectory().wasOk(), "a folder to take it out to");
+        juce::Array<var> take;
+        take.add(object({ { "name", "big.wav" }, { "dst", outFolder.getChildFile("big.wav").getFullPathName() } }));
+        const auto reading = service.extractStart(whole.getFullPathName(), take);
+        const auto held = lockStagedByte(outFolder, (juce::int64) large.getSize() - 1);
+        check(held != nullptr, "the file being taken out can be held");
+        const auto lost = waitFor(service, reading);
+        if (held != nullptr) CloseHandle(held);
+        check(lost.getProperty("state", var()).toString() == "failed", "a file whose last bytes were not written has failed too");
+        check(outFolder.getNumberOfChildFiles(File::findFiles) == 0, "and is not left behind");
+    }
+   #endif
 
     temp.deleteRecursively();
     if (failures == 0) std::cout << "project package service: all checks passed\n";
