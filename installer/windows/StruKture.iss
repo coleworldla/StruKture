@@ -77,6 +77,10 @@ Type: filesandordirs; Name: "{app}\{#OldAppExe}.WebView2"
 ; StruKture Link, the Unreal Engine plugin in Helpers\unreal (from 0.41.1): each install brings the whole folder fresh,
 ; so a newer plugin never keeps a file an older one had
 Type: filesandordirs; Name: "{app}\Helpers\unreal\StruKtureLink"
+; the UI's scripts, styles and fonts carry a hash in their names: each version brings new names and would leave the
+; old ones behind. Only what the app's own build puts there
+Type: filesandordirs; Name: "{app}\UI\assets"
+Type: filesandordirs; Name: "{app}\UI\remote\assets"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -88,8 +92,9 @@ Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"
 Filename: "{tmp}\python-3.12-amd64.exe"; Parameters: "/quiet InstallAllUsers=0 PrependPath=1 Include_test=0 Include_launcher=1"; StatusMsg: "Installing Python 3.12…"; Tasks: python; Flags: waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; the network OSC viewer (Settings > OSC & NETWORK) and the UNREAL BRIDGE (TCP 47930 by default, Settings > UNREAL BRIDGE)
-; listen on the network: let StruKture through the firewall when installing as admin (one program-wide rule, every profile)
-Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""StruKture"" dir=in action=allow program=""{app}\{#AppExe}"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode
+; listen on the network: let StruKture through the firewall when installing as admin (one program-wide rule, every profile;
+; an upgrade keeps the one that is there)
+Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""StruKture"" dir=in action=allow program=""{app}\{#AppExe}"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode and FirewallRuleMissing
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}\{#AppExe}.WebView2"
@@ -110,6 +115,28 @@ begin
          or RegQueryStringValue(HKCU, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V)
          or RegQueryStringValue(HKLM, 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}', 'pv', V);
   if Result then Result := (V <> '') and (V <> '0.0.0.0');
+end;
+
+// Whether [Run] still has to add StruKture's firewall rule: netsh adds another one by the same name every time. Windows
+// keeps each rule as one registry value, in every language: v2.33|Action=Allow|Active=TRUE|Dir=In|App=<path>|Name=StruKture|
+// One the user switched off (Active=FALSE) counts too: it stays off.
+function FirewallRuleMissing: Boolean;
+var
+  Key, App, Rule: String;
+  Names: TArrayOfString;
+  I: Integer;
+begin
+  Result := True;
+  Key := 'SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules';
+  App := Lowercase(ExpandConstant('|App={app}\{#AppExe}|'));
+  if RegGetValueNames(HKLM, Key, Names) then
+    for I := 0 to GetArrayLength(Names) - 1 do
+      if RegQueryStringValue(HKLM, Key, Names[I], Rule) then begin
+        Rule := Lowercase(Rule);
+        if (Pos(App, Rule) > 0) and (Pos('|name=strukture|', Rule) > 0)
+           and (Pos('|action=allow|', Rule) > 0) and (Pos('|dir=in|', Rule) > 0) then
+          Result := False;
+      end;
 end;
 
 function PythonPresent: Boolean;

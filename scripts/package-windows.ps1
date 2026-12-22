@@ -53,6 +53,7 @@ if (-not $SkipBuild) {
         if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
     } else {
         & $cmake -S cpp -B $BuildDir -DSTRUKTURE_BUNDLE_MODELS=OFF "-DSTRUKTURE_APP_VERSION=$Version" "-DSTRUKTURE_APP_BUILD_VERSION=$Build" | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw "cmake configure failed" }
     }
     Write-Host "-- building StruKtureApp (Release)"
     & $cmake --build $BuildDir --target StruKtureApp --config Release -j 8
@@ -63,6 +64,7 @@ $release = Join-Path $repo "$BuildDir\juce_app\StruKtureApp_artefacts\Release"
 if (-not (Test-Path "$release\StruKture.exe")) { throw "built app not found in $release" }
 # always layer the freshest UI bundle over the build output
 & $cmake "-DSTRUKTURE_FRONTEND_DIST=$repo\frontend\dist" "-DSTRUKTURE_UI_OUT=$release\UI" -P cpp\juce_app\cmake\CopyFrontendDist.cmake
+if ($LASTEXITCODE -ne 0) { throw "copying the desktop UI into the app failed" }
 
 $out = Join-Path $repo "dist\installer"
 New-Item -ItemType Directory -Force $out | Out-Null

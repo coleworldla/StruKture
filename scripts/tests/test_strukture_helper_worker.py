@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
+import sys
 import time
 from pathlib import Path
 from types import SimpleNamespace
@@ -550,3 +553,17 @@ def test_two_words_at_one_entry_the_first_takes_it_never_the_second():
     words = [{"text": "I", "startSec": 11.003, "endSec": 11.03, "confidence": 0.9}, {"text": "love", "startSec": 11.04, "endSec": 11.4, "confidence": 0.9}]
     assert snap_voice_entries(audio, 10.0, words) == 0
     assert [w["startSec"] for w in words] == [11.003, 11.04]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows priority classes")
+def test_the_worker_runs_below_normal_priority() -> None:
+    """An untyped SetPriorityClass call gets half a handle and changes nothing: ask Windows what the class is after it."""
+    program = (
+        "import ctypes, sys; sys.path.insert(0, sys.argv[1]); import strukture_helper_worker as worker; "
+        "k32 = ctypes.WinDLL('kernel32'); k32.GetCurrentProcess.restype = ctypes.c_void_p; "
+        "k32.GetPriorityClass.argtypes = [ctypes.c_void_p]; "
+        "worker.lower_process_priority(); print(hex(k32.GetPriorityClass(k32.GetCurrentProcess())))"
+    )
+    scripts = Path(__file__).resolve().parents[1]
+    done = subprocess.run([sys.executable, "-c", program, str(scripts)], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=60)
+    assert done.stdout.strip() == "0x4000", done.stdout + done.stderr   # BELOW_NORMAL_PRIORITY_CLASS
