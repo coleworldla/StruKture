@@ -22,7 +22,7 @@ import type { Section } from './analysis';
 import { useApp, type FillerSpec, type Song } from '@/store/app';
 import { forgetFillerOrigin, normalizeFillerSpec } from './fillers';
 import { defaultSettings, useSettings, type Settings } from '@/settings/settings';
-import { flushLoadPins, type Mapping, type OscArgType } from './routing';
+import { DEFAULT_MAPPINGS, flushLoadPins, setMappings, type Mapping, type OscArgType } from './routing';
 import type { TcEngine } from './timecode';
 import { useCurvePresets, type CurvePreset } from './curves';
 import { bumpNotes, clearHistory } from './notes';
@@ -240,7 +240,7 @@ function asResult(r: ReattachResult | AudioBuffer | null): ReattachResult {
   return r as ReattachResult;
 }
 
-async function resetWorkspace() {
+async function resetWorkspace(routes: Mapping[] = DEFAULT_MAPPINGS()) {
   // BEAT GATES / LIVE OVERRIDE [0.42.0]: closing edges to their wires, every sounding note off, every OVERRIDE released —
   // before the next project's routes come in (their ids can repeat this one's)
   const { resetRouteRuntime } = await import('./gateRuntime');
@@ -275,6 +275,10 @@ async function resetWorkspace() {
   // show [0.23.1]; the device's ★ are the device's and stay
   useCurvePresets.getState().setProject([]);
   setProjectReuseLibrary(emptyReuseLibrary());
+  // the closed show's routes go with it: they stayed for the start screen and the next new project, where a route for
+  // every song went on sending to the closed show's receivers. A new project has the example routes; a show being opened
+  // has none until its own come in (loadProject), so no route sends while its audio decodes
+  setMappings(routes);
   // what the closed show's CREATE NOTCH PROJECT sent: a song in both shows would have its lanes left out of the next one
   useSettings.setState((s) => ({ set: { ...s.set, notchOsc: defaultSettings().notchOsc } }));
   useApp.setState({ songs: [], activeSong: 0, ready: true, snSel: null, snCards: [], cueCards: [], ntMenu: null, edMenu: null, kfMenu: null, songMenu: -1, tcEditSong: -1 });
@@ -344,7 +348,7 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
   const from = workspaceGeneration();
   try {
     await suppressDirty(async () => {
-      await resetWorkspace();
+      await resetWorkspace([]);
       const app = useApp.getState();
       // 1. audio + identity: only the active song is decoded before the workspace shows. Every other song
       //    (which already carries a fingerprint identity) stays on disk and decodes when it is activated —
