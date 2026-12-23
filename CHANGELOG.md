@@ -3,6 +3,19 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.65.2
+
+**TIMECODE OUT, CUE OUT, TRANSPORT**
+
+- **A new project starts with every output off.** Closing a show, or making a new project after having one open, left
+  its outputs on: LTC, MTC and Art-Net timecode, CUE OUT and its MIDI notes, and the transport apps went on sending to
+  that show's machines. They are off now until you switch them on. Where they go is kept: the devices, ports, hosts and
+  addresses you set, and your OSC destinations. MTC OUT comes back to the port it used last.
+- Your saved shows are untouched: each turns its own outputs on when it opens. One saved before StruKture had LTC out,
+  MTC out or transport apps opens with them off, not as the last show had them.
+- A project you made while another show's outputs were on was saved with them on, so check TIMECODE and Settings ›
+  TRANSPORT there once.
+
 ## 0.65.1
 
 **ROUTING**

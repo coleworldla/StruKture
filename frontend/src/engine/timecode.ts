@@ -390,6 +390,12 @@ export async function syncNativeSettled(): Promise<void> {
   await syncNative();
 }
 
+let lastMtc = '';
+/** The port MTC OUT comes back to after it was switched off, by its tile or by a new project (this run; '' = none yet). */
+export function lastMtcOut(): string { return lastMtc; }
+/** MTC OUT goes off: `port` is the one to come back to ('None' / '' = it was off, the kept one stays). */
+export function noteMtcOutOff(port: string): void { if (port && port !== 'None') lastMtc = port; }
+
 /**
  * RE-OPEN MTC PORT (SHOW CHECK) [0.39.0]: close the MTC output and open it again — what setting MTC output to None and
  * back does — without touching the setting. The host opens the port only when it is configured, so a port made (or

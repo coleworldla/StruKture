@@ -21,7 +21,7 @@ import type { LightActExportPreset } from './lightactTypes';
 import type { Section } from './analysis';
 import { useApp, type FillerSpec, type Song } from '@/store/app';
 import { forgetFillerOrigin, normalizeFillerSpec } from './fillers';
-import { defaultSettings, useSettings, type Settings } from '@/settings/settings';
+import { defaultSettings, outputsOff, useSettings, type Settings } from '@/settings/settings';
 import { DEFAULT_MAPPINGS, flushLoadPins, setMappings, type Mapping, type OscArgType } from './routing';
 import type { TcEngine } from './timecode';
 import { useCurvePresets, type CurvePreset } from './curves';
@@ -240,7 +240,8 @@ function asResult(r: ReattachResult | AudioBuffer | null): ReattachResult {
   return r as ReattachResult;
 }
 
-async function resetWorkspace(routes: Mapping[] = DEFAULT_MAPPINGS()) {
+/** The open show leaves the workspace. `opening`: another one comes in right after it (loadProject); else a new project or none. */
+async function resetWorkspace(opening = false) {
   // BEAT GATES / LIVE OVERRIDE [0.42.0]: closing edges to their wires, every sounding note off, every OVERRIDE released —
   // before the next project's routes come in (their ids can repeat this one's)
   const { resetRouteRuntime } = await import('./gateRuntime');
@@ -261,7 +262,8 @@ async function resetWorkspace(routes: Mapping[] = DEFAULT_MAPPINGS()) {
   setActiveSong(null);
   // FILLER [0.58.0]: the timecode hold of the closed show's filler (it lasts while a filler row is the active one), and
   // [0.58.1] the song its ↩ SONG would go back to
-  const { forgetFillerTimecodeHold } = await import('./timecode');
+  const { forgetFillerTimecodeHold, noteMtcOutOff, syncNative } = await import('./timecode');
+  const { whileApplying } = await import('./backupOverlay');
   forgetFillerTimecodeHold();
   forgetFillerOrigin();
   // (from here to the end nothing waits: a save asked for before this line holds the closed show, one after it the next)
@@ -278,9 +280,21 @@ async function resetWorkspace(routes: Mapping[] = DEFAULT_MAPPINGS()) {
   // the closed show's routes go with it: they stayed for the start screen and the next new project, where a route for
   // every song went on sending to the closed show's receivers. A new project has the example routes; a show being opened
   // has none until its own come in (loadProject), so no route sends while its audio decodes
-  setMappings(routes);
-  // what the closed show's CREATE NOTCH PROJECT sent: a song in both shows would have its lanes left out of the next one
-  useSettings.setState((s) => ({ set: { ...s.set, notchOsc: defaultSettings().notchOsc } }));
+  setMappings(opening ? [] : DEFAULT_MAPPINGS());
+  // the closed show's outputs go off for a new project. A show being opened brings its own switches: until they come in
+  // the outputs stay as they are, so timecode both shows send has no gap
+  const was = useSettings.getState().set;
+  const set = opening ? was : outputsOff(was);
+  // (not this computer's choice of an MTC port: BACKUP keeps the one it has)
+  void whileApplying(() => {
+    // what the closed show's CREATE NOTCH PROJECT sent: a song in both shows would have its lanes left out of the next one
+    useSettings.setState({ set: { ...set, notchOsc: defaultSettings().notchOsc } });
+  });
+  if (set !== was) {
+    noteMtcOutOff(was.mtcOut);
+    void syncNative();
+    log('info', 'project', 'timecode outputs, cue outputs and transport apps are off · a new project starts without them, a show turns its own on when it opens');
+  }
   useApp.setState({ songs: [], activeSong: 0, ready: true, snSel: null, snCards: [], cueCards: [], ntMenu: null, edMenu: null, kfMenu: null, songMenu: -1, tcEditSong: -1 });
 }
 
@@ -348,7 +362,7 @@ export async function loadProject(input: ProjectFile, reattach?: Reattach, opts:
   const from = workspaceGeneration();
   try {
     await suppressDirty(async () => {
-      await resetWorkspace([]);
+      await resetWorkspace(true);
       const app = useApp.getState();
       // 1. audio + identity: only the active song is decoded before the workspace shows. Every other song
       //    (which already carries a fingerprint identity) stays on disk and decodes when it is activated —

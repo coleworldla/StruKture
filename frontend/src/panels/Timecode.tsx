@@ -9,7 +9,7 @@
  * show clock runs (ensureShowClock), so "no Generator switched on" is one button here instead of a row to find.
  */
 import { useEffect, useRef, useState } from 'react';
-import { addInputEngine, engineStatus, ensureShowClock, inputTiles, isBeta, lastGeneratorSample, mtcOutName, openTcSetupGuide, outClockText, outputEngineIndex, OWN_MTC_PORT, removeInputEngine, TC_INPUT_SRCS, TC_RATE_OPTS, tcSrcName, updateEngine, useTimecode, type TcEngine } from '@/engine/timecode';
+import { addInputEngine, engineStatus, ensureShowClock, inputTiles, isBeta, lastGeneratorSample, lastMtcOut, mtcOutName, noteMtcOutOff, openTcSetupGuide, outClockText, outputEngineIndex, OWN_MTC_PORT, removeInputEngine, TC_INPUT_SRCS, TC_RATE_OPTS, tcSrcName, updateEngine, useTimecode, type TcEngine } from '@/engine/timecode';
 import { ltcHeardWarning, nativeLtcHeardWarning, settingsRows, tcSettingsSection, useSettings, type SettingsRow, type TcSection } from '@/settings/settings';
 import { Row as SettingsRowView } from '@/settings/SettingsOverlay';
 import { refreshDevices, useDevices } from '@/settings/devices';
@@ -137,9 +137,6 @@ function ClockTile({ open, onOpen }: { open: boolean; onOpen: () => void }) {
   );
 }
 
-/** the MTC port to come back to after the tile switched MTC off (this session; a new one starts on StruKture MTC) */
-let lastMtcOut = '';
-
 /** LTC OUT · MTC OUT · ART-NET OUT: what StruKture sends on one output, and its switch. */
 function OutTile({ id, open, onOpen, setOpen }: { id: TcOutId; open: boolean; onOpen: () => void; setOpen: (open: boolean) => void }) {
   const engines = useTimecode((s) => s.engines);
@@ -180,8 +177,8 @@ function OutTile({ id, open, onOpen, setOpen }: { id: TcOutId; open: boolean; on
     where = on ? mtcOutName(S.mtcOut) : 'no MIDI output picked';
     help = on ? `MTC (MIDI timecode) to ${mtcOutName(S.mtcOut)}.` : 'MTC out is off: MIDI timecode, for a MIDI input (LightAct: Devices › MIDI Receiver). Switching it on sends to the port it used last, or StruKture MTC.';
     toggle = () => {
-      if (on) { lastMtcOut = S.mtcOut; update('mtcOut', 'None', 'MTC output'); return; }
-      update('mtcOut', lastMtcOut || OWN_MTC_PORT, 'MTC output');
+      if (on) { noteMtcOutOff(S.mtcOut); update('mtcOut', 'None', 'MTC output'); return; }
+      update('mtcOut', lastMtcOut() || OWN_MTC_PORT, 'MTC output');
       ensureShowClock();
       setOpen(true); // the port is the one thing to check
     };
