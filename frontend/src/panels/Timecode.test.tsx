@@ -6,6 +6,9 @@ import { resetTcHealthForTest, useTcHealth, type TcOutHealth, type TcOutId } fro
 import type { TcDotState } from '@/engine/showChecks/types';
 import { DEFAULT_ENGINES, outputEngineIndex, useTimecode } from '@/engine/timecode';
 import { defaultSettings, useSettings } from '@/settings/settings';
+import { newProject } from '@/engine/project';
+import { setFileStore } from '@/persist/fs';
+import { MemoryFileStore } from '@/persist/fsMemory';
 import { auditHoverHelp, resolveHoverHelp } from '@/shell/hoverHelpContent';
 
 /**
@@ -69,6 +72,16 @@ describe('TIMECODE tiles', () => {
     // on, nothing sending yet (no host answers in a test): armed, never ON
     expect(tile('mtc').querySelector('.tc-chip')!.textContent).toBe('ARMED');
     expect(tile('clock').querySelector('.tc-chip')!.textContent).toBe('STOPPED');
+  });
+
+  it('a new project switches MTC off, and its tile still comes back to the port it used last', async () => {
+    setFileStore(new MemoryFileStore());
+    useSettings.setState((x) => ({ set: { ...x.set, mtcOut: 'Port B' } }));
+    await newProject();
+    expect(set().mtcOut).toBe('None');
+    act(() => root.render(<TimecodePanel />));
+    click(tile('mtc').querySelector('.mini-toggle')!);
+    expect(set().mtcOut).toBe('Port B');
   });
 
   it('an output\'s switch is on its tile: MTC off keeps its port for the way back', () => {

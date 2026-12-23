@@ -196,6 +196,17 @@ export function defaultSettings(): Settings {
   };
 }
 
+/**
+ * The settings with every output off, as a new project starts: timecode (LTC, MTC, Art-Net), CUE OUT and its MIDI notes,
+ * and the transport apps. Where they go stays: devices, ports, hosts and addresses are the rig's, not the show's. The
+ * same object back when nothing was on.
+ */
+export function outputsOff(s: Settings): Settings {
+  const mtc = !!s.mtcOut && s.mtcOut !== 'None', apps = s.transportApps || [];
+  if (!s.tcOutOn && !mtc && !s.anTcOut && !s.cueOutOn && !s.cueMidiOn && !apps.some((a) => a.on)) return s;
+  return { ...s, tcOutOn: false, mtcOut: 'None', anTcOut: false, cueOutOn: false, cueMidiOn: false, transportApps: apps.map((a) => (a.on ? { ...a, on: false } : a)) };
+}
+
 interface SettingsStore {
   set: Settings;
   update: <K extends keyof Settings>(key: K, value: Settings[K], label?: string) => void;
@@ -236,7 +247,9 @@ export function mergeSavedSettings(current: Settings, saved: Partial<Settings>):
   const fresh = defaultSettings();
   const since038: Partial<Settings> = { anTcOut: !!saved.tcGen && !!saved.anHost, tcOutSource: fresh.tcOutSource, tcOutLevelDb: fresh.tcOutLevelDb, tcOutCh: fresh.tcOutCh, tcHold: fresh.tcHold,
     // CUE OUT, the show's own cue types [0.59.0] and the MIDI notes [0.64.0]: an older show opens with none, never sending what the last one did
-    cueOutOn: fresh.cueOutOn, cueOutAddr: fresh.cueOutAddr, cueTypes: fresh.cueTypes, cueMidiOn: fresh.cueMidiOn, cueMidiCh: fresh.cueMidiCh, cueMidiNote: fresh.cueMidiNote };
+    cueOutOn: fresh.cueOutOn, cueOutAddr: fresh.cueOutAddr, cueTypes: fresh.cueTypes, cueMidiOn: fresh.cueMidiOn, cueMidiCh: fresh.cueMidiCh, cueMidiNote: fresh.cueMidiNote,
+    // LTC, MTC and the transport apps the same way [0.65.2]
+    tcOutOn: fresh.tcOutOn, mtcOut: fresh.mtcOut, transportApps: outputsOff(current).transportApps };
   const missing = Object.fromEntries(Object.entries(since038).filter(([k]) => !(k in saved)));
   // the native LTC device is this machine's: a project that names none (older, or saved on Windows) keeps it
   // TOUCHDESIGNER PROJECT and CREATE NOTCH PROJECT's are the project's own: a project saved without them opens without them

@@ -1200,7 +1200,7 @@ A cue's length is shown in CUE LANES only for now: CUE SHEET, the CSV and CUE CA
 
 #### CUE OUT — a cue sends when it is called [0.59.0]
 
-Until 0.59.0 cues sent nothing: CUE CALLER showed them and the LOG recorded them. With **CUE OUT** on — the chip in CUE LANES' header, or **Settings › OSC & NETWORK › CUE OUT › Cue out** — the moment CUE CALLER calls a cue **GO**, one OSC message goes to every destination of Settings › OSC & NETWORK that is switched on:
+Until 0.59.0 cues sent nothing: CUE CALLER showed them and the LOG recorded them. With **CUE OUT** on — the chip in CUE LANES' header, or **Settings › OSC & NETWORK › CUE OUT › Cue out** — the moment CUE CALLER calls a cue **GO**, one OSC message goes to every destination of Settings › OSC & NETWORK that is switched on (a new project starts with CUE OUT off [0.65.2]):
 
 ```
 /strukture/cue/<type>   <the cue's number in the song: int>   <its name: string>
@@ -1350,7 +1350,7 @@ Each duplicate is a LOG line. Over MCP, `duplicate_route` does the same, and `ge
 **The tiles [0.59.0].** The TIMECODE panel (REALTIME and PERFORM workspaces) shows every timecode stream as a tile, each with its timecode running in big digits:
 
 - **SHOW CLOCK** — the clock StruKture sends: the transport's SMPTE readout (the song position plus the song's TC offset) at the project frame rate. RUNNING while the song plays, STOPPED while it stands. If it ever reads **OFF** — an older project, or a Generator a model switched off — the outputs read *NO CLOCK* and send nothing: **SWITCH ON** brings it back, and so does switching an output on from its tile.
-- **LTC OUT · MTC OUT · ART-NET OUT** — one tile an output: **ON** while it sends (ARMED = waiting for play, NO CLOCK = the show clock is off, ERROR = hover it for why), the timecode it carries, where it goes (the device, channel and level; the MIDI port; the address), the two dots (IN SYNC and 100 % SPEED) and its own switch. MTC switched on from its tile goes to the port it used last, or to StruKture MTC.
+- **LTC OUT · MTC OUT · ART-NET OUT** — one tile an output: **ON** while it sends (ARMED = waiting for play, NO CLOCK = the show clock is off, ERROR = hover it for why), the timecode it carries, where it goes (the device, channel and level; the MIDI port; the address), the two dots (IN SYNC and 100 % SPEED) and its own switch. MTC switched on from its tile goes to the port it used last, or to StruKture MTC. The three switches belong to the project: a new one starts with all of them off, whatever the show open before it sent, and keeps the devices, ports and addresses you set [0.65.2].
 - **an input tile** for each clock StruKture reads. **+ ADD INPUT** offers LTC (audio in), MTC (MIDI device), Art-Net, Pro DJ Link and StageLinQ (the last two BETA), each once. The tile shows the incoming timecode, LOCKED / WAITING / STOPPED / NO SIGNAL, **FOLLOW**, the frame rate it is expected at, the LTC LEVEL meter on LTC, and **✕** to remove it — the input is switched off and stops being chased; its frame rate is kept for the next time. A new input never chases at once: FOLLOW starts off.
 
 Click a tile and its settings open under the tiles — the same rows as Settings › TIMECODE, so a change in one place is the change in the other; click the tile again, or ✕, to close them. **ALL TIMECODE SETTINGS…** opens Settings › TIMECODE with the notes that explain each row, **SETUP GUIDE…** the step-by-step setup. The digits on an output's tile are what the wire carries — the music as heard, plus the Timecode lead — so they sit a frame or two off SHOW CLOCK, which is the playhead (behind by the output latency, ahead by the lead).
@@ -3498,7 +3498,7 @@ To repeat a dimmer across fixtures, press **⧉** on its route. **COPIES** is th
 
 ### Have another application's transport follow StruKture
 
-**Settings › TRANSPORT** handles play, pause, stop, seeks, song name, tempo and optional streamed position over OSC. It controls an application's transport independently of the value routes in ROUTING. A new project's transport apps are off until you enable the ones in your rig.
+**Settings › TRANSPORT** handles play, pause, stop, seeks, song name, tempo and optional streamed position over OSC. It controls an application's transport independently of the value routes in ROUTING. A new project's transport apps are off until you enable the ones in your rig, also when the show open before it had them on [0.65.2]: their hosts, ports and addresses stay filled in.
 
 #### First transport follower
 
