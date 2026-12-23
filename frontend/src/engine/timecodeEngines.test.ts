@@ -140,6 +140,7 @@ describe('TIMECODE engine slots', () => {
 
   it('a configure the host refuses is tried again once for a change made meanwhile, never in a loop [0.64.0]', async () => {
     const configures = () => native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure').length;
+    await new Promise((r) => setTimeout(r, 20));   // the settings of the setup above reach the host first
     setEngines(engines({ 0: { on: true, src: 'Generator' } }));
     await syncNative();
     native.invoke.mockReset();

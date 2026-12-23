@@ -271,6 +271,10 @@ function withoutRetired(s: Settings): Settings {
 
 /** keys the native timecode manager consumes — a change re-sends the protocol settings */
 const TIMECODE_KEYS = new Set<keyof Settings>(['mtcIn', 'mtcOut', 'anIn', 'anHost', 'anPort', 'anBc', 'ltcCh', 'fps', 'anTcOut', 'tcHold']);
+/** All settings changed at once (a show opened, RESET DEFAULTS): the native timecode manager hears of it when one of its own did. */
+function tellTimecode(was: Settings, now: Settings): void {
+  for (const k of TIMECODE_KEYS) if (was[k] !== now[k]) { void import('@/engine/timecode').then((m) => m.syncNative()); return; }
+}
 
 export const useSettings = create<SettingsStore>((setState, get) => ({
   set: defaultSettings(),
@@ -295,12 +299,15 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     markProjectDirty('project');
   },
   reset: () => {
+    const was = get().set;
     setState({ set: defaultSettings() });
+    tellTimecode(was, get().set);
     log('warn', 'settings', 'reset to defaults');
     markProjectDirty('project');
   },
   // older projects have no transportApps block → the defaults (all off)
   replace: (s) => {
+    const was = get().set;
     // the factory Unreal rows of a project made before 0.41.0 move off port 8000 (Unreal Editor's own MCP server) — untouched rows only
     const dests = migrateUnrealDests(Array.isArray(s.dests) ? s.dests : defaultSettings().dests);
     const apps = migrateUnrealApps((Array.isArray(s.transportApps) ? s.transportApps : defaultTransportApps()).map(migrateTransportApp));
@@ -338,6 +345,7 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     tdProject: typeof s.tdProject === 'string' ? s.tdProject : '',
     notchOsc: normalizeNotchOsc(s.notchOsc),
   } });
+    tellTimecode(was, get().set);
   },
   updateTransportApp: (id, patch) => {
     setState({ set: { ...get().set, transportApps: (get().set.transportApps || []).map((a) => (a.id === id ? { ...a, ...patch, addr: { ...a.addr, ...(patch.addr || {}) } } : a)) } });

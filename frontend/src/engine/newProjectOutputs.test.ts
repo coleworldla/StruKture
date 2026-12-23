@@ -84,6 +84,29 @@ describe('a new project starts with every output off', () => {
     expect(sent().some((o) => o.mtc || o.artnetTimecode)).toBe(false);
   });
 
+  it('opening a show turns MTC and Art-Net timecode on in the native side too, with no song loaded', async () => {
+    const { path } = await showThatSends();
+    await syncNativeSettled();
+    await newProject();
+    await settle();
+    const sent = () => (native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure').at(-1)![1] as [{ engines: { outputs: { mtc: boolean; artnetTimecode: boolean } }[]; protocolSettings: { mtc: { outputDevice: string }; artnet: { host: string } } }])[0];
+    expect(sent().engines[0].outputs).toEqual({ mtc: false, artnetTimecode: false });
+    expect(await openProjectPath(path)).toBe(true);
+    await settle();
+    expect(sent().engines[0].outputs).toEqual({ mtc: true, artnetTimecode: true });
+    expect(sent().protocolSettings).toMatchObject({ mtc: { outputDevice: 'Port A' }, artnet: { host: '2.0.0.7' } });
+  });
+
+  it('RESET DEFAULTS stops them in the native side too', async () => {
+    await showThatSends();
+    await syncNativeSettled();
+    useSettings.getState().reset();
+    await settle();
+    expect(outputs()).toEqual(OFF);
+    const last = native.invoke.mock.calls.filter((c) => c[0] === 'timecodeConfigure').at(-1)![1] as [{ engines: { outputs: { mtc: boolean; artnetTimecode: boolean } }[] }];
+    expect(last[0].engines.some((e) => e.outputs.mtc || e.outputs.artnetTimecode)).toBe(false);
+  });
+
   it('BACKUP keeps this computer\'s MTC port: nobody picked None here', async () => {
     await showThatSends();
     setBackupMachine(captureOverlay(S()));

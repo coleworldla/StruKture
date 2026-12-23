@@ -15,6 +15,9 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
   MTC out or transport apps opens with them off, not as the last show had them.
 - A project you made while another show's outputs were on was saved with them on, so check TIMECODE and Settings ›
   TRANSPORT there once.
+- **MTC and Art-Net timecode go out as soon as a show opens.** With no song's audio loaded yet, or missing, they read ON
+  and sent nothing until a song loaded.
+- **RESET DEFAULTS stops them.** It switched MTC and Art-Net timecode off in the panel, but they went on sending.
 
 ## 0.65.1
 
