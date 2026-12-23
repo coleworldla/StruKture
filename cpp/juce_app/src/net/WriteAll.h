@@ -1,4 +1,4 @@
-// net/WriteAll.h - a whole reply down one juce::StreamingSocket, however the socket takes it [0.65.0].
+// net/WriteAll.h - a whole reply down one juce::StreamingSocket, however the socket takes it [0.66.0].
 //
 // juce::StreamingSocket::read(..., false) leaves a socket non-blocking, and write() is one send(). Windows takes a reply of
 // any size in it; a Mac takes what fits its buffer and says how much, so a big reply written once arrived cut short (NDI

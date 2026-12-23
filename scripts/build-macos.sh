@@ -51,10 +51,15 @@ if [ "$check" = 1 ]; then say "the interface's tests"; with_node npx vitest run 
 cd "$repo"
 
 say "the app"
+# CMake keeps the version of the first build in this folder: say it every time, as package-windows.ps1 does
+number() { sed -n "s/^set($1 \"\([0-9.]*\)\".*/\1/p" "$repo/cpp/juce_app/CMakeLists.txt"; }
+version="$(number STRUKTURE_APP_VERSION)"; build_number="$(number STRUKTURE_APP_BUILD_VERSION)"
+[ -n "$version" ] && [ -n "$build_number" ] || { echo "could not read the version from cpp/juce_app/CMakeLists.txt" >&2; exit 1; }
 generator=()
 if [ ! -f "$build/CMakeCache.txt" ] && command -v ninja >/dev/null 2>&1; then generator=(-G Ninja); fi
 cmake -S cpp -B "$build" ${generator[@]+"${generator[@]}"} -DCMAKE_BUILD_TYPE=Release -DCMAKE_OSX_ARCHITECTURES=arm64 \
-  -DBUILD_JUCE_APP=ON -DBUILD_TD_PLUGIN=OFF -DSTRUKTURE_ENABLE_TORCH_ANALYZER=OFF -DSTRUKTURE_ENABLE_ONNX_RUNTIME=OFF
+  -DBUILD_JUCE_APP=ON -DBUILD_TD_PLUGIN=OFF -DSTRUKTURE_ENABLE_TORCH_ANALYZER=OFF -DSTRUKTURE_ENABLE_ONNX_RUNTIME=OFF \
+  -DSTRUKTURE_APP_VERSION="$version" -DSTRUKTURE_APP_BUILD_VERSION="$build_number"
 cmake --build "$build" --target StruKtureApp -j "$jobs"
 if [ "$check" = 1 ]; then
   say "the native tests"
@@ -65,7 +70,6 @@ fi
 
 say "the disk image"
 bash "$repo/scripts/package-macos.sh" "$build"
-version="$(sed -n 's/^set(STRUKTURE_APP_VERSION "\([0-9.]*\)".*/\1/p' "$repo/cpp/juce_app/CMakeLists.txt")"
 dmg="$repo/dist/mac/StruKture-$version-macOS-arm64.dmg"
 if [ -n "$out" ]; then cp -X "$dmg" "$out/"; dmg="$out/$(basename "$dmg")"; fi
 say "done in $((SECONDS - started)) s: $dmg"

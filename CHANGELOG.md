@@ -22,6 +22,24 @@ StruKture on a Mac again (Apple Silicon, macOS 14.2 or newer).
   Python from Homebrew when StruKture was opened from the Finder, and StruKture finds a stem engine in
   `~/Library/Application Support/StruKture`, where the installer puts it.
 
+## 0.65.0
+
+Key a color as a color.
+
+**KEYFRAMES › COLOR STRIP**
+
+- **A second way to key color.** Click **color** on a parameter's header, or press **+ COLOR**, and its lanes get a strip
+  that shows the color they play along the song. Each color key is one swatch: click it, drag it, double-click for a new
+  one. The red, green and blue lanes stay under it with the same keys, so keying them by hand works as it did and
+  nothing you have changes.
+- **A color picker** opens over the lanes: saturation and brightness, hue, alpha, or a hex color typed in. With the song
+  stopped it changes the selected color key, or sets one at the playhead.
+- **REC records your color live.** Turn it on, play, hold the mouse down in the picker and move: the color is keyed at
+  the playhead and goes out through your live routes as you pick it. Let go and the take is tidied into fewer keys, one
+  undo step. With REC off, a drag in the picker writes nothing to a playing song.
+- **BLEND or HOLD** for each color key, and **F** keys the whole color when only the strip is showing.
+- Colors recorded or picked this way are ordinary keys: ROUTING, the bridges, the exports and MCP read them as before.
+
 ## 0.64.2
 
 **SET LIST**

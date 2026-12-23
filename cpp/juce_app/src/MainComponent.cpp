@@ -326,7 +326,7 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
         .withEventListener("strukture_backup_out", [this](var payload) {
             bridge.backupPageMessage(std::move(payload));
         })
-        // MIDI out for a page without Web MIDI (a Mac) [0.65.0]
+        // MIDI out for a page without Web MIDI (a Mac) [0.66.0]
         .withEventListener("strukture_midi_out", [this](var messages) { bridge.midiSend(messages); })
         .withResourceProvider(
             [this, root = htmlDir, entry = htmlEntryFile](const String& url) {
@@ -1226,7 +1226,7 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
         webView->emitEventIfBrowserIsVisible("strukture_timecode", payload);
     });
 
-    // MIDI for a page without Web MIDI (a Mac) [0.65.0]: what arrived, a batch at a time; the ports changed
+    // MIDI for a page without Web MIDI (a Mac) [0.66.0]: what arrived, a batch at a time; the ports changed
     bridge.setMidiEmitters([this](const var& messages) { if (webView) webView->emitEventIfBrowserIsVisible("strukture_midi", messages); },
                            [this] { if (webView) webView->emitEventIfBrowserIsVisible("strukture_midi_ports", var()); });
 
@@ -1562,7 +1562,7 @@ void MainComponent::handleFrontendDiagnostic(var payload) {
         frontendBootReadyOnce = true;
         if (webView) webView->setVisible(true);
        #if JUCE_MAC
-        // [0.65.0] the show goes on behind Resolume: a covered window's page keeps its frames and timers
+        // [0.66.0] the show goes on behind Resolume: a covered window's page keeps its frames and timers
         if (auto* peer = getPeer(); peer == nullptr || ! strukture::mac::keepPageRunning(peer->getNativeHandle()))
             appendDiagnostic("the page may slow down while other windows cover StruKture");
        #endif

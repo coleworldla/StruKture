@@ -1,5 +1,5 @@
 // test_system_audio_output.cpp - the Mac's sound output as Settings › AUDIO › Output device moves it, and puts it back
-// [0.65.0]. Against a stand-in: this computer's own output is only read, never changed.
+// [0.66.0]. Against a stand-in: this computer's own output is only read, never changed.
 
 #include "SystemAudioOutput.h"
 

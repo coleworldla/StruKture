@@ -166,7 +166,8 @@ const visual = (key: string): DeckVisual => {
 describe('PLAYER FALLBACK: a track ESSENTIA has no audio of', () => {
   const play = (o: Partial<DjDeck> = {}) => {
     rememberVisualForTest(visual('t1'));
-    at([deck({ player: 1, positionSec: 2, track: { trackKey: 't1', waveform: '3band', key: '8A', title: 'Not In The Set' } as DjDeck['track'], ...o })], { 1: null });
+    // a fixed start, not the clock's: at some readings (now + 1000) − now is a hair under 1000, and a hit at 3 s is not there yet
+    at([deck({ player: 1, positionSec: 2, track: { trackKey: 't1', waveform: '3band', key: '8A', title: 'Not In The Set' } as DjDeck['track'], ...o })], { 1: null }, 10000);
     return useDeckSync.getState().snapAt;
   };
 

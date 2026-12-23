@@ -1,5 +1,5 @@
 /**
- * MIDI on a page without Web MIDI (a Mac) [0.65.0]: the host's ports behind the object Web MIDI would give, used by the
+ * MIDI on a page without Web MIDI (a Mac) [0.66.0]: the host's ports behind the object Web MIDI would give, used by the
  * same learn and routing code. Where there is Web MIDI the host is never asked.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

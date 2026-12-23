@@ -44,7 +44,7 @@ public:
             return;
         }
        #if JUCE_MAC
-        strukture::mac::keepRunning();   // [0.65.0] never slowed behind another program, no sleep in the middle of a show
+        strukture::mac::keepRunning();   // [0.66.0] never slowed behind another program, no sleep in the middle of a show
        #endif
         // BACKUP [0.43.0]: a computer that may have to take over keeps its page at full speed while hidden - set before
         // the first WebView exists (it applies to WebViews made after it)

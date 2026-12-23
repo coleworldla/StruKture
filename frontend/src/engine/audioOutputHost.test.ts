@@ -1,5 +1,5 @@
 /**
- * Settings › AUDIO › Output device on a Mac [0.65.0]: the page cannot move its sound (no AudioContext.setSinkId), so the
+ * Settings › AUDIO › Output device on a Mac [0.66.0]: the page cannot move its sound (no AudioContext.setSinkId), so the
  * host sets the Mac's own output. A page that can is never asked to.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

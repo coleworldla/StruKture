@@ -1,8 +1,8 @@
 import { secondsToBeat, beatToSeconds, tempoGridLines } from '@/engine/tempoMap';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { E, type KfPoint, type KfTrack } from '@/engine/state';
-import { activeKfRange, drawKf, drawKfHover, expandLane, keySelResolved, keysInRect, kfB2x, kfBandAt, kfBarThumb, kfBendHandleAt, kfTangentHandleAt, kfClamp, kfDenseRun, KF_DENSE_PX, kfGeom, kfHeader, kfHit, kfHoverView, kfPick, kfRangeValid, keysFrom, kfScrollRows, kfSegmentAt, kfSelectionChanged, kfSetZoom, kfTempoViewport, kfUi, kfX2b, kfYToValue, pruneKfSelection, rangeLabelOf, requestKfHoverFrame, selectKey, selectKeys, selectWrittenKeys, setKfCanvas, setKfHoverCanvas, setKfRange, selectedKeys, useKfSelection, type KfBox, type KfBoxHandle, type KfCancelNote, type KfDragState, type KfGeom, type KfHit, type KfHover, type KfPick, type KfRange } from '@/engine/drawKf';
+import { E, type KfPoint, type KfTrack, type ParameterGroup } from '@/engine/state';
+import { activeKfRange, drawKf, drawKfHover, expandLane, keySelResolved, keysInRect, kfB2x, kfBandAt, kfBarThumb, kfBendHandleAt, kfTangentHandleAt, kfClamp, kfDenseRun, KF_DENSE_PX, kfGeom, kfHeader, kfHit, kfHoverView, kfPick, kfRangeValid, keysFrom, kfScrollRows, kfSegmentAt, kfSelectionChanged, kfSetZoom, kfTempoViewport, kfRevealParameter, kfUi, kfX2b, kfYToValue, pruneKfSelection, rangeLabelOf, requestKfHoverFrame, selectKey, selectKeys, selectWrittenKeys, setKfCanvas, setKfHoverCanvas, setKfRange, selectedKeys, useKfSelection, type KfBox, type KfBoxHandle, type KfCancelNote, type KfDragState, type KfGeom, type KfHit, type KfHover, type KfPick, type KfRange } from '@/engine/drawKf';
 import { bendThrough, canBend, CUT_UNIT_BEATS, hitSegment, keyMode, keyOrder, keyStarts, modeForNewKey, segmentTau, setKeyValue, sortKeepingOrder, strokeKeys, thirdOnBeat, transformKeys, type KeyBox, type KeyOrder, type KeyStart } from '@/engine/kfEdit';
 import { KfInspector } from './KfInspector';
 import { keysOnBeat, openPanelBeside } from '@/shell/KfMenus';
@@ -24,7 +24,7 @@ import { kfLaneWeight, kfRows, kfWeightForHeight, KF_MIN_LANE_PX } from '@/engin
 import { discardLastUndo, markUnsavedSince, pushUndo, totalBeats, undoTop, useNotes } from '@/engine/notes';
 import { duration, isScrubbing, scrubStart, useTransport } from '@/engine/clock';
 // the playhead — a running FILLER's place in its loop [0.58.0]: KEY, PASTE and the zooms act where KEYFRAMES draws it
-import { engineNow as now } from '@/engine/fillers';
+import { engineNow as now, fillerRunning } from '@/engine/fillers';
 import { markDirty, redrawSoon, registerDrawer, registerRef } from '@/engine/tick';
 import { useApp } from '@/store/app';
 import { wsSize, wsX, wsY } from '@/shell/wsRef';
@@ -52,6 +52,10 @@ import { groupFlaggedBy, groupPath, groupTree, laneLocked } from '@/engine/kfGro
 import { createGroup, findKfGroup, renameGroup, setGroupCollapsed, setGroupFlag, setGroupParent, setLanesGroup } from '@/engine/kfGroupEdits';
 import { selectGroupKeys, showOnlyGroup } from '@/engine/kfGroupView';
 import { focusGroupName } from '@/shell/KfGroupBody';
+// the COLOR STRIP [0.65.0]: a color, keyed as one on its R, G and B lanes
+import { addColorKey, addColorParameter, canStrip, colorAt, colorKeyMode, colorKeys, colorLanes, hasStrip, keysOfColors, rgbToHex, setColorStrip, type ColorKey } from '@/engine/kfColor';
+import { cancelColor, releaseColor } from '@/engine/kfColorHand';
+import { KfColorPicker, STRIP_ICON, usePickerGroup } from './KfColorPicker';
 
 /** How far the list indents a row per KEYFRAMES group it sits in (px). */
 const KF_INDENT_PX = 8;
@@ -230,6 +234,31 @@ function dblTarget(hit: KfHit, px: number, py: number): { beat: number; value: n
   return { beat: sp.beat, value, there };
 }
 
+/**
+ * Where a double-click on a COLOR STRIP's empty space puts a color key: SNAP's grid line, or a SNAP TO target nearer than
+ * it, as dblTarget has it for a lane; `cut` — two keys sit there already, and it adds nothing.
+ */
+function stripTarget(pk: KfPick & { kind: 'strip' }, px: number): { beat: number; cut: boolean } {
+  const group = pk.row.group, raw = kfX2b(px, pk.g);
+  const kinds = dblKinds();
+  const magnets = magnetsWanted(kinds) ? magnetsFor(null, () => magnetScope([], colorLanes(group).map((t) => t.id), pk.g.w)) : null;
+  const cutAt = (b: number) => colorKeys(group, b - CUT_UNIT_BEATS, b + CUT_UNIT_BEATS).length > 1;
+  let sp = pointerSnap(raw, pk.g.w, magnets, false, kinds);
+  if (magnetOf(sp) && cutAt(sp.beat)) sp = pointerSnap(raw, pk.g.w, null, false, kinds);
+  return { beat: sp.beat, cut: cutAt(sp.beat) };
+}
+
+/** A color key in words: when, which color, and how it goes on — or which channels it has when it has not all three. */
+function colorKeyText(g: ParameterGroup, k: ColorKey): string {
+  const at = readTime(k.beat);
+  if (!k.full) {
+    const has = k.keys.flatMap((x, i) => (x ? [g.components[i].label.trim() || String(i + 1)] : []));
+    return `${at} · only ${has.join(' and ')} keyed here · KEY in the picker keys the rest`;
+  }
+  const mode = colorKeyMode(g, k);
+  return `${at} · ${rgbToHex(k.rgb)} · ${mode === 'hold' ? 'holds' : mode === 'mixed' ? 'some channels hold' : 'blends on'}`;
+}
+
 // ---------- the KEYFRAMES range on the canvas: the band's double-click, the paint ----------
 
 /** Whether canvas y `py` is in the section band: the 16 px strip under the BPM strip, above the music strip (kfHeader). */
@@ -262,6 +291,8 @@ function tcLockedNow(): boolean {
  * moved it, and the hover said 'playing' with nothing playing). PgUp / PgDn keep their own, stricter rule (tcChasing).
  */
 const showMoving = (): boolean => useTransport.getState().playing || tcLockedNow();
+/** What is on these lanes goes out by itself now: the show moves, or a FILLER runs its loops with the transport stopped. */
+const showOut = (): boolean => showMoving() || fillerRunning();
 
 /** A range as the range operations take it: its label (a painted one's: its bars) and whether it is a whole section (SAME PLACE). */
 function rangeSpanOf(r: KfRange): RangeSpan {
@@ -401,6 +432,14 @@ function hoverOf(pk: KfPick, px: number, py: number, canvas?: HTMLCanvasElement 
       if (t.there && 'cut' in t.there) return { hover: { kind: 'lane', trId: pk.hit.tr.id }, text: `a cut sits at ${readTime(t.beat)} — a double-click here adds nothing`, cursor: 'crosshair' };
       return { hover: { kind: 'lane', trId: pk.hit.tr.id, ghost: { beat: t.beat, value: t.value } }, text: `double-click: key at ${readTime(t.beat)} · ${t.value.toFixed(2)}`, cursor: 'crosshair' };
     }
+    case 'strip': {
+      const group = pk.row.group, on = { kind: 'strip' as const, groupId: group.id };
+      if (pk.dense) return { hover: on, text: `${group.label || 'color'} · more color keys here than fit — zoom in to pick one`, cursor: 'crosshair' };
+      if (pk.key) return { hover: { ...on, beat: pk.key.beat, rank: pk.key.rank }, text: colorKeyText(group, pk.key), cursor: 'grab' };
+      const t = stripTarget(pk, px);
+      if (t.cut) return { hover: on, text: `a cut sits at ${readTime(t.beat)} — a double-click here adds nothing`, cursor: 'crosshair' };
+      return { hover: { ...on, ghost: { beat: t.beat, value: 0 } }, text: `double-click: color key at ${readTime(t.beat)} · ${rgbToHex(colorAt(group, t.beat))}`, cursor: 'crosshair' };
+    }
     // the scroll bar: its thumb drags along it, a click beside it pages there — no ghost and no readout (a double-click
     // there writes no key)
     case 'bar': return { hover: { kind: 'bar' }, text: null, cursor: pk.thumb ? 'ew-resize' : 'default' };
@@ -421,6 +460,7 @@ function hoverOf(pk: KfPick, px: number, py: number, canvas?: HTMLCanvasElement 
 function sameHover(a: KfHover | null, b: KfHover | null): boolean {
   if (!a || !b) return a === b;
   return a.kind === b.kind && a.trId === b.trId && a.key === b.key && a.si === b.si && a.handle === b.handle && a.end === b.end
+    && a.groupId === b.groupId && a.beat === b.beat && a.rank === b.rank
     && a.ghost?.beat === b.ghost?.beat && a.ghost?.value.toFixed(2) === b.ghost?.value.toFixed(2);
 }
 
@@ -597,9 +637,10 @@ export function KeyframesPanel() {
    * locks an axis; `delta` is the last move in time that stacked no third key on a beat (the drag holds there); `prev`
    * is the selection the press cleared (a key outside it becomes the selection), kept aside as a marquee's is; `order`
    * is every key's index in its lane at the press, on each lane the drag moves keys on (sortKeepingOrder); `step` is
-   * the drag's undo step, taken at its first real move (pushGestureStep)
+   * the drag's undo step, taken at its first real move (pushGestureStep); `color` — pressed on a COLOR STRIP — is the
+   * color key's own keys: the drag moves in time only, whatever the pointer does up and down
    */
-  const press = useRef<{ moved: boolean; alt: boolean; axis: 'x' | 'y' | null; delta: number; prev?: { multi: KfPoint[]; keySel: typeof kfUi.keySel }; order?: KeyOrder; magnets?: MagnetCache; step?: object | null } | null>(null);
+  const press = useRef<{ moved: boolean; alt: boolean; axis: 'x' | 'y' | null; delta: number; prev?: { multi: KfPoint[]; keySel: typeof kfUi.keySel }; order?: KeyOrder; magnets?: MagnetCache; step?: object | null; color?: KfPoint[] } | null>(null);
   /** the transform box being stretched by one of its handles */
   const boxDrag = useRef<{ handle: KfBoxHandle; box: KfBox; g: KfGeom; starts: KeyStart[]; from: KeyBox; px0: number; py0: number; pushed: boolean; changed: boolean; moved: boolean; magnets?: MagnetCache; step?: object | null } | null>(null);
   /**
@@ -999,6 +1040,9 @@ export function KeyframesPanel() {
       try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
       markDirty(); return;
     }
+    // a COLOR STRIP [0.65.0]: its parameter is the one selected, on the lane it already has selected when there is one
+    if (pk.kind === 'strip' && (pk.key || !(e.shiftKey || e.ctrlKey || e.metaKey))) selectParameter(pk.row.group);
+    if (pk.kind === 'strip' && pk.key) { pressColorKey(e, pk.row.group, pk.key, pk, px, py); return; }
     const hit = pk.kind === 'key' || pk.kind === 'segment' || pk.kind === 'lane' ? pk.hit : null;
     // Alt-drag on a segment: bend it (drag up bulges the curve up)
     if (e.altKey && hit && hit.bi < 0 && py >= hit.g.TY) {
@@ -1033,6 +1077,7 @@ export function KeyframesPanel() {
       markDirty();
       return;
     }
+    if (pk.kind === 'strip' && (kfUi.keySel || kfUi.multi.size)) { kfUi.keySel = null; kfUi.multi = new Set(); kfSelectionChanged(); }
     if (!hit || (hit.bi < 0 && py < hit.g.TY)) { if (g) scrubStart(e, (x) => E.A ? beatToSeconds(E.A, kfX2b(x, g)) : kfX2b(x, g) * duration() / totalBeats()); return; }
     setKfSel(hit.tr.id);
     if (hit.bi >= 0) {
@@ -1063,6 +1108,37 @@ export function KeyframesPanel() {
       if (kfUi.keySel || kfUi.multi.size) { kfUi.keySel = null; kfUi.multi = new Set(); kfSelectionChanged(); }
       scrubStart(e, (x) => E.A ? beatToSeconds(E.A, kfX2b(x, hit.g)) : kfX2b(x, hit.g) * duration() / totalBeats());
     }
+    markDirty();
+  };
+
+  /** Select a parameter — its first lane, unless one of its lanes is the selected one. */
+  const selectParameter = (g: ParameterGroup) => {
+    const cur = useApp.getState().kfSel;
+    if (!g.components.some((c) => c.scalarTrackId === cur)) setKfSel(g.components[0].scalarTrackId);
+  };
+  /**
+   * A press on a color key [0.65.0]: Shift / Ctrl toggles it in the selection; else its keys become the selection (kept
+   * aside first, as a key's press does) unless they are in it, and a drag moves everything selected — in time only.
+   */
+  const pressColorKey = (e: ReactPointerEvent<HTMLCanvasElement>, group: ParameterGroup, color: ColorKey, pk: KfPick & { kind: 'strip' }, px: number, py: number) => {
+    const keys = keysOfColors([color]);
+    const all = keys.every((k) => kfUi.multi.has(k));
+    if (e.shiftKey || e.ctrlKey || e.metaKey) {
+      for (const k of keys) if (all) kfUi.multi.delete(k); else kfUi.multi.add(k);
+      kfUi.keySel = null;
+      kfSelectionChanged();
+      return;
+    }
+    const prev = all ? undefined : { multi: [...kfUi.multi], keySel: keySelResolved() ? kfUi.keySel : null };
+    if (prev) { kfUi.multi = new Set(keys); kfUi.keySel = null; kfSelectionChanged(); }
+    setCursor('grabbing');
+    press.current = { moved: false, alt: e.altKey, axis: null, delta: 0, prev, color: keys };
+    const { group: moving, span } = dragGroup(kfUi.multi);
+    linked.current = linkedKeysOf(kfUi.multi).map((l) => ({ ...l, b0: l.key[0] }));
+    const key = keys[0], tr = colorLanes(group).find((t) => t.keys.includes(key))!;
+    kfUi.drag = { tr, key, y0: pk.row.top, rowH: pk.row.h, g: pk.g, group: moving, span, b0: key[0], v0: key[1], px0: px, py0: py };
+    press.current.order = keyOrder(dragLanes(kfUi.drag));
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* synthetic */ }
     markDirty();
   };
 
@@ -1286,6 +1362,8 @@ export function KeyframesPanel() {
     let changed = false, restored = false;
     /** the steps the gestures under way took (pushGestureStep) — each given back only while it is on top */
     const own: (object | null | undefined)[] = [];
+    // the color picker held [0.65.0]: an undo takes its color, or its take, back — anything else lets go of it and keeps it
+    if (note) changed = cancelColor(); else releaseColor();
     // a range being painted takes no step and makes no range until its release: let go, it is what the undo was — true,
     // so Ctrl+Z pops nothing older. A Shift press still inside its dead zone (pending) painted nothing: let go all the
     // same, with no line (false — the undo goes on to the step before, as under a key pressed and not yet dragged). The
@@ -1434,12 +1512,14 @@ export function KeyframesPanel() {
       if (Math.hypot(px - d.px0, py - d.py0) < 3) return;
       pr.moved = true;
       if (pr.alt) return;                                             // Alt on a key is delete-on-release; moving cancels it
-      pr.step = pushGestureStep(`drag ${plural(n, 'key')} · ${laneName(d.tr)}`);
+      const own = pr.color && ownerOfTrack(d.tr.id)?.group;
+      pr.step = pushGestureStep(own ? `drag color key${n > pr.color!.length ? 's' : ''} · ${own.label || 'color'}` : `drag ${plural(n, 'key')} · ${laneName(d.tr)}`);
     }
     if (pr?.alt) return;
     // Shift held: the drag stays on the axis it started along
     let mx = px, my = py;
-    if (pr && e.shiftKey) {
+    if (pr?.color) my = d.py0;                                        // (a color key moves in time; its color is the picker's)
+    else if (pr && e.shiftKey) {
       pr.axis ??= Math.abs(px - d.px0) >= Math.abs(py - d.py0) ? 'x' : 'y';
       if (pr.axis === 'x') my = d.py0; else mx = d.px0;
     } else if (pr) pr.axis = null;
@@ -1485,7 +1565,7 @@ export function KeyframesPanel() {
     for (const l of linked.current) { l.key[0] = onKeyGrid(l.b0 + placedDelta, tb); tracks.add(l.tr); }
     sortKeepingOrder(tracks, pr?.order);
     if (kfUi.keySel) kfUi.keySel.i = d.tr.keys.indexOf(d.key);
-    kfUi.readout = { x: px, y: py, text: `${readTime(d.key[0])} · ${d.key[1].toFixed(3)}${n > 1 ? ` · ${n} keys` : ''}` };
+    kfUi.readout = { x: px, y: py, text: pr?.color ? `${readTime(d.key[0])} · ${plural(new Set(moving().map((m) => m.key[0])).size, 'color key')}` : `${readTime(d.key[0])} · ${d.key[1].toFixed(3)}${n > 1 ? ` · ${n} keys` : ''}` };
     markDirty();
   };
 
@@ -1508,7 +1588,11 @@ export function KeyframesPanel() {
       kfUi.drag = null;
       kfUi.readout = null;
       setCursor('grab');                                              // (the pointer is over the key it let go of)
-      if (pr?.alt && !pr.moved) {
+      if (pr?.alt && !pr.moved && pr.color) {
+        deleteKeys(pr.color);
+        for (const k of pr.color) kfUi.multi.delete(k);
+        pruneKfSelection();
+      } else if (pr?.alt && !pr.moved) {
         // Alt-click on a key: delete it (on release, and only if it did not move — an Alt-drag is never a delete)
         const i = d.tr.keys.indexOf(d.key);
         if (i >= 0) { pushUndo({ label: `delete key · ${laneName(d.tr)}` }); d.tr.keys.splice(i, 1); kfUi.multi.delete(d.key); log('info', 'keyframes', `key deleted · ${d.tr.name.trim() || 'track'}`); bumpKeyframes(); pruneKfSelection(); }
@@ -1551,7 +1635,16 @@ export function KeyframesPanel() {
     // says in the view it paged (a key it brought within reach, or none); the double-click's two presses are the last two
     // on the canvas (a browser counts them apart by the system's own interval: CLICK_OWNED_MS is only a bound on stale ones)
     if (clicks.current.some((c) => c.bar && clickAgain(c, e.timeStamp, px, py, CLICK_OWNED_MS))) return;
-    if (kfPick(px, py, e.currentTarget).kind === 'bar') return;
+    const pk = kfPick(px, py, e.currentTarget);
+    if (pk.kind === 'bar') return;
+    // a COLOR STRIP [0.65.0]: a color key at the color playing there (on one already there: nothing — Delete removes it)
+    if (pk.kind === 'strip') {
+      if (pk.key || pk.dense) return;
+      if (clearHover()) kfHoverChanged();
+      const made = addColorKey(pk.row.group.id, stripTarget(pk, px).beat);
+      if (made) { selectParameter(pk.row.group); selectKeys(made); }
+      return;
+    }
     const tangentHit = kfTangentHandleAt(px, py, e.currentTarget);
     if (tangentHit) {
       const ends = tangentEnds(tangentHit.tr, tangentHit.key);
@@ -1644,6 +1737,16 @@ export function KeyframesPanel() {
     if (g0 && E.A && py >= kfHeader().tempoH && py < g0.TY && px >= 0 && px <= g0.w) {
       if (inBand(py) && !sectionsShown()) return;
       setKfMenu({ x: wsX(e.clientX), y: wsY(e.clientY), trId: '', beat: kfX2b(px, g0), target: 'range', from: 'canvas' });
+      return;
+    }
+    // a color key on a COLOR STRIP [0.65.0]: the KEY dialog, for its keys or for the selection they are in
+    const strip = kfPick(px, py, e.currentTarget);
+    if (strip.kind === 'strip' && strip.key) {
+      const keys = keysOfColors([strip.key]);
+      selectParameter(strip.row.group);
+      if (!keys.every((k) => kfUi.multi.has(k))) selectKeys(keys);
+      const tr = colorLanes(strip.row.group).find((t) => t.keys.includes(keys[0]))!;
+      setKfMenu({ x: wsX(e.clientX), y: wsY(e.clientY), trId: tr.id, beat: strip.key.beat, target: 'key', key: keys[0], from: 'canvas' });
       return;
     }
     const hit = kfHit(px, py, e.currentTarget);
@@ -1740,6 +1843,7 @@ export function KeyframesPanel() {
   const livePicked = picked.filter((id) => E.kfTracks.some((t) => t.id === id) && !ownerOfTrack(id) && !laneLocked(id));
   const groupKinds = (['float', 'vec2', 'vec3', 'vec4'] as ParameterKind[]).filter((k) => PARAMETER_ARITY[k] === livePicked.length);
   const selOwner = sel ? ownerOfTrack(sel.id) : undefined;
+  const pickerGroup = usePickerGroup(kfSel);
   const multiN = kfUi.multi.size;
   const zoomTxt = `×${E.kfZoom.toFixed(1)}`;
   const grid = kfGridOf(kfGrid);
@@ -1759,6 +1863,7 @@ export function KeyframesPanel() {
 
   return (
     <>
+      {pickerGroup && <KfColorPicker group={pickerGroup} moving={showOut} />}
       <div className="kf-body">
         <div className="kf-tracks" onWheel={(e) => { if (kfScrollRows(e.deltaY)) refreshKeyframes(); }}>
           <div aria-hidden="true" className="kf-tracks-head" style={{ height: kfHeader().TY / uiScale, flex: 'none' }} />
@@ -1809,17 +1914,25 @@ export function KeyframesPanel() {
                 const A = E.A;
                 const tuple = groupTuple(g, A ? secondsToBeat(A, now()) : 0);
                 return (
-                  <div key={g.id} className={`kf-group${row.collapsed ? ' closed' : ''}${row.locked ? ' locked' : ''}`} style={{ height: row.h / uiScale, ...(row.depth ? { paddingLeft: 6 + row.depth * KF_INDENT_PX } : {}) }}
+                  <div key={g.id} className={`kf-group${row.collapsed ? ' closed' : ''}${row.locked ? ' locked' : ''}${hasStrip(g) ? ' strip' : ''}`} style={{ height: row.h / uiScale, ...(row.depth ? { paddingLeft: 6 + row.depth * KF_INDENT_PX } : {}) }}
                     onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (row.tracks[0]) setKfMenu({ x: wsX(e.clientX), y: wsY(e.clientY), trId: row.tracks[0].id, groupId: g.id, target: 'parameter', from: 'list' }); }}>
                     <div className="kf-gtoggle" data-help-title={row.collapsed ? 'Open parameter' : 'Collapse parameter'} title={row.collapsed ? 'open: edit the lanes' : 'collapse: the lanes overlaid in one row'} onClick={() => { patchGroup(g.id, { collapsed: !row.collapsed }, false); pruneKfSelection(); }}>{row.collapsed ? '▸' : '▾'}</div>
                     <input className="kf-gname" value={g.label} readOnly={!!row.locked} spellCheck={false} title={`${g.kind} · ${g.components.map((c) => c.label || '·').join(' ')}${g.notchBinding ? ' · one Notch property' : ''}${row.locked ? ' · LOCKED' : ''}`} onChange={(e) => { if (!row.locked) patchGroup(g.id, { label: e.target.value }, false); }} />
-                    <span className="kf-gkind">{g.kind}</span>
+                    {/* the COLOR STRIP [0.65.0]: off, the kind badge turns it on — the narrow row has no room for a button more */}
+                    {canStrip(g) && !hasStrip(g)
+                      ? <span className="kf-gkind strip" data-strip="" role="button" data-help-title="Show as a color strip"
+                        data-help={`Show ${g.label.trim() || 'this parameter'} as a strip of the color it plays, and key it with a color picker: ${colorLanes(g).map((t, i) => t.name.trim() || 'RGB'[i]).join(', ')} are read as red, green and blue. Its lanes stay under it, with the same keys. View only — no key changes, and what it sends stays the same.`}
+                        onClick={() => { setColorStrip(g.id, true); selectParameter(g); pruneKfSelection(); }}>{g.kind}<i style={{ background: STRIP_ICON }} /></span>
+                      : <span className="kf-gkind">{g.kind}</span>}
                     {/* EXPORT COST: the parameter's densest component (a click previews every component) — its lanes, when
                         open, carry their own chips; folded, this is the only one */}
                     {costChips && <KfGroupCostChip trackIds={row.tracks.map((t) => t.id)} />}
                     <span className="kf-gtuple" title="the value now, per component (keys or the explicit constant), before moods">{tuple.map((v) => v.toFixed(2)).join(' ')}</span>
-                    <span className="kf-gbtn" title="a key on every component at the playhead, each at its own value there — keys elsewhere are untouched" onClick={() => { const keys = keyAllComponents(g.id, now(), kfSnap); if (keys.length) { if (row.collapsed) patchGroup(g.id, { collapsed: false }, false); selectKeys(keys); } }}>KEY</span>
+                    <span className="kf-gbtn" title="a key on every component at the playhead, each at its own value there — keys elsewhere are untouched" onClick={() => { const keys = keyAllComponents(g.id, now(), kfSnap); if (keys.length) { if (row.collapsed && !hasStrip(g)) patchGroup(g.id, { collapsed: false }, false); selectKeys(keys); } }}>KEY</span>
                     <span className={`kf-gbtn${g.linkKeyEdits ? ' on' : ''}${row.locked ? ' off' : ''}`} title={g.linkKeyEdits ? 'LINK on: dragging a key in time takes the other components\' keys at that beat along (values stay) · click: independent' : 'click: link time edits across the components'} onClick={() => patchGroup(g.id, { linkKeyEdits: !g.linkKeyEdits })}>LINK</span>
+                    {hasStrip(g) && <span className="kf-gbtn strip on" data-strip="" data-help-title="Hide the color strip"
+                      data-help="This parameter is shown as a strip of the color it plays, keyed as one with the color picker. Click to go back to its lanes alone. View only: every key stays as it is."
+                      onClick={() => { setColorStrip(g.id, false); pruneKfSelection(); }}><i style={{ background: STRIP_ICON }} />STRIP</span>}
                     <span className={`kf-gbtn${row.locked ? ' off' : ''}`} data-help-title="Ungroup parameter" title="ungroup the parameter: the header goes, the lanes stay with everything on them (Notch bindings live on the components and go with the group)" onClick={() => ungroup(g.id)}>✕</span>
                   </div>
                 );
@@ -1980,6 +2093,12 @@ export function KeyframesPanel() {
             const tr = addTrack(into);
             setKfSel(tr.id);
           }}>+ TRACK</div>
+        <div className="sn-fbtn" data-help-title="Add a color"
+          data-help={`Add a color parameter${soloGroup ? ` to ${groupPath(soloGroup.id)} (the group shown alone)` : ''} — red, green, blue and alpha lanes under a color strip — and select it, so the color picker opens. Route it like any parameter. One undo step.`}
+          onClick={() => {
+            const made = addColorParameter(soloGroup && !groupFlaggedBy(soloGroup.id, 'locked') ? soloGroup.id : undefined);
+            if (made) { setKfSel(made.components[0].scalarTrackId); pruneKfSelection(); if (kfRevealParameter(made.id)) refreshKeyframes(); }
+          }}>+ COLOR</div>
         <div className="sn-fbtn" style={{ color: '#7dd8ff' }} data-help-title={groupPicked.length ? `New group of ${plural(groupPicked.length, 'lane')}` : 'New group'}
           data-help={groupPicked.length
             ? `Put the ${plural(groupPicked.length, 'ticked lane')} (each with the rest of its parameter) in a new group, where the first of them is — inside the group they all share, if any — and put the cursor in its name. Names, addresses, routes and exports stay as they are. One undo step.`

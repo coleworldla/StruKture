@@ -1,4 +1,4 @@
-// MacHost.mm - see the header. [0.65.0]
+// MacHost.mm - see the header. [0.66.0]
 
 #include "MacHost.h"
 

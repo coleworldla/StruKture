@@ -177,7 +177,7 @@ void WebBridge::prepareForShutdown() {
     setTimecodeEventEmitter({});
     setMidiEmitters({}, {});
     midi.stop();
-    systemOutput.release();           // the Mac's sound output as it was before StruKture [0.65.0]
+    systemOutput.release();           // the Mac's sound output as it was before StruKture [0.66.0]
     timecodeManager.setLtcInput(nullptr);
     // WEB REMOTE [0.44.0]: no phone's call reaches a page that is going away
     *webRemoteAlive = false;
@@ -1643,7 +1643,7 @@ void WebBridge::lightactOpenProject(const Array<var>& args, WebBrowserComponent:
 namespace {
     /** TouchDesigner's program: the one Windows opens a .toe with (HKCR\.toe -> its ProgID -> shell\open\command), else
      *  the default install folder; an empty File when neither is there. On a Mac the same: the program that opens this
-     *  .toe, else the one in Applications [0.65.0]. */
+     *  .toe, else the one in Applications [0.66.0]. */
     File findTouchDesigner([[maybe_unused]] const File& project) {
        #if JUCE_WINDOWS
         const String progId = WindowsRegistry::getValue("HKEY_CLASSES_ROOT\\.toe\\").trim();
@@ -2855,7 +2855,7 @@ void WebBridge::midiSend(const var& messages) {
         if (m == nullptr || m->size() < 2) continue;
         std::vector<uint8> bytes;
         for (int i = 1; i < m->size(); ++i) bytes.push_back(static_cast<uint8>(static_cast<int>((*m)[i]) & 0xff));
-        // OUTPUT-GATE: G5 [0.65.0] - as the page's own hold (H1): a STANDBY computer ends the notes it left sounding and sends no more
+        // OUTPUT-GATE: G5 [0.66.0] - as the page's own hold (H1): a STANDBY computer ends the notes it left sounding and sends no more
         midi.send((*m)[0].toString(), bytes, outputGate.held());
     }
 }

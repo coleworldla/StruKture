@@ -1,4 +1,4 @@
-// SystemAudioOutput.h - the music's output device where the page cannot pick one [0.65.0].
+// SystemAudioOutput.h - the music's output device where the page cannot pick one [0.66.0].
 //
 // Settings › AUDIO › Output device moves the page's AudioContext to a device (setSinkId). WebKit, the Mac's WebView, has
 // no setSinkId and lists no outputs: its sound always goes to the Mac's own sound output. So there StruKture sets that,

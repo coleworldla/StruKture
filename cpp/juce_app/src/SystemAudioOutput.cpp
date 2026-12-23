@@ -1,4 +1,4 @@
-// SystemAudioOutput.cpp - see the header. [0.65.0]
+// SystemAudioOutput.cpp - see the header. [0.66.0]
 
 #include "SystemAudioOutput.h"
 

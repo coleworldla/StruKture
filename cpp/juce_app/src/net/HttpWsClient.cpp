@@ -1,4 +1,4 @@
-// net/HttpWsClient.cpp - see the header. [0.65.0]
+// net/HttpWsClient.cpp - see the header. [0.66.0]
 
 #include "net/HttpWsClient.h"
 

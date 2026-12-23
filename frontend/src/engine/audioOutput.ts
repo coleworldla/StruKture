@@ -3,7 +3,7 @@
  * Web Audio transport. Devices come from navigator.mediaDevices (the host grants
  * the media permission for its own origin, so labels and output ids are exposed
  * after one silent getUserMedia); the device is applied with AudioContext.setSinkId.
- * A Mac's WebView has neither [0.65.0]: there the host lists the outputs and sets the Mac's own sound output, where the
+ * A Mac's WebView has neither [0.66.0]: there the host lists the outputs and sets the Mac's own sound output, where the
  * page's sound goes, and puts it back on quit (cpp/juce_app/src/SystemAudioOutput).
  */
 import { create } from 'zustand';
@@ -67,7 +67,7 @@ export function normalizeSink(v: string | undefined): string {
   return !v || v === 'System default output' ? 'default' : v;
 }
 
-/** The music's device is the system's sound output, set by the host: a page that cannot move its own AudioContext (a Mac) [0.65.0]. */
+/** The music's device is the system's sound output, set by the host: a page that cannot move its own AudioContext (a Mac) [0.66.0]. */
 export function hostOutputMode(): boolean {
   if (!isNative() || typeof window === 'undefined' || !hasNativeFunction('audioOutputStatus')) return false;
   const AC = (window as unknown as { AudioContext?: { prototype?: { setSinkId?: unknown } } }).AudioContext;

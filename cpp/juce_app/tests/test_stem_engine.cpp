@@ -104,7 +104,7 @@ int main(int argc, char** argv) {
     }
 
     {
-        // where a Mac keeps it: the folder the guide and the installer name; an engine the app put in ~/Library before 0.65 is still found
+        // where a Mac keeps it: the folder the guide and the installer name; an engine the app put in ~/Library before 0.66 is still found
         const auto library = folder.getChildFile("Library");
         const auto documented = library.getChildFile("Application Support/StruKture/stem-engine"), older = library.getChildFile("StruKture/stem-engine");
         check(StemEngine::macRoot(library) == documented, "a Mac's engine goes to Application Support");

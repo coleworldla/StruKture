@@ -460,7 +460,7 @@ describe('what SHOW CHECK may ask the host', () => {
     await runShowCheck({ reason: 'check-now', deep: true, operator: true });
     expect(calls(bridge).filter((n) => !TIMER.has(n) && !READ_FS.test(n))).toEqual([]);
   });
-  it('a Mac, where the host lists the outputs: it reads the list too, and never sets the output [0.65.0]', async () => {
+  it('a Mac, where the host lists the outputs: it reads the list too, and never sets the output [0.66.0]', async () => {
     const w = window as unknown as { AudioContext?: unknown };
     const had = w.AudioContext;
     w.AudioContext = class { /* WebKit: no setSinkId */ };

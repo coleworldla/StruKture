@@ -197,7 +197,7 @@ function hook() {
 export function initMidi(): void {
   if (midiInit) return;
   midiInit = true;
-  const request = midiRequest<MidiAccess>();   // Web MIDI, or the host's ports on a Mac [0.65.0]
+  const request = midiRequest<MidiAccess>();   // Web MIDI, or the host's ports on a Mac [0.66.0]
   if (!request) {
     useMidi.setState({ status: 'Web MIDI unavailable in this browser' });
     log('warn', 'midi', 'Web MIDI unavailable in this browser');

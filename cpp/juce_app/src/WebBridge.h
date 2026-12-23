@@ -621,7 +621,7 @@ public:
     /** "StruKture TC Out" on a Mac [0.38.1]: {installed, bundled, path}; install with an administrator prompt */
     void tcDeviceStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void tcDeviceInstall(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    // The page's MIDI and its music output where the WebView has neither Web MIDI nor AudioContext.setSinkId (a Mac) [0.65.0]
+    // The page's MIDI and its music output where the WebView has neither Web MIDI nor AudioContext.setSinkId (a Mac) [0.66.0]
     // JS: invoke("midiPorts") -> { supported, inputs: [{id, name}], outputs }; ("midiListen", [[ids]]) -> { missing: [ids] };
     // page -> native: the event strukture_midi_out [[id, byte, byte, ...], ...], in order (nothing waits for an answer)
     // native -> page: strukture_midi [[id, ageMs, status, d1, d2], ...]; strukture_midi_ports when a port came or went

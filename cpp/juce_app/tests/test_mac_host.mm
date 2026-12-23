@@ -1,4 +1,4 @@
-// test_mac_host.mm - what MacHost asks of macOS is still there [0.65.0]: the switch that keeps a covered page at full
+// test_mac_host.mm - what MacHost asks of macOS is still there [0.66.0]: the switch that keeps a covered page at full
 // speed is WebKit's own, so a macOS that drops it must fail here and not in a show.
 
 #include "MacHost.h"

@@ -1,5 +1,5 @@
 /**
- * MIDI where the page has no Web MIDI [0.65.0]: WebKit, the Mac's WebView, never had navigator.requestMIDIAccess. The host
+ * MIDI where the page has no Web MIDI [0.66.0]: WebKit, the Mac's WebView, never had navigator.requestMIDIAccess. The host
  * opens the ports there (cpp/juce_app/src/MidiPortService) and this gives the page the object Web MIDI would — ports in
  * maps by id, `onmidimessage`, `send`, `onstatechange` — so learn, the CC and NOTE routes and the cue notes are the same
  * code on both. Where there is Web MIDI (Windows, a browser), Web MIDI it is.

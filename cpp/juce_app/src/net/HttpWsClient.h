@@ -1,5 +1,5 @@
 // net/HttpWsClient.h - a plain HTTP/1.1 and WebSocket client for a program on the show network (Resolume Arena's web
-// server), where WinHTTP does not exist [0.65.0]. It speaks to the socket itself (net/SocketIo.h), so a send stuck on an
+// server), where WinHTTP does not exist [0.66.0]. It speaks to the socket itself (net/SocketIo.h), so a send stuck on an
 // Arena that stopped reading can be cut from another thread, as WinHTTP's can. Not compiled on Windows.
 
 #pragma once

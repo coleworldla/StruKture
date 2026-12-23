@@ -45,7 +45,7 @@ int main() {
         check(text(server.respond(get("/notch/lanes?v=v6"))).find("\"bindings\"") != std::string::npos, "an older version gets the whole body");
     }
     // 1b. over the wire, more than a socket takes in one go, to a reader that is slow to start: every byte arrives. A Mac's
-    //     socket takes part of such a write and says how much; written once, the rest was lost [0.65.0]
+    //     socket takes part of such a write and says how much; written once, the rest was lost [0.66.0]
     {
         NotchLinkServer wire;
         const auto big = "{\"lanes\":\"" + juce::String::repeatedString("0123456789", 300000) + "\"}";

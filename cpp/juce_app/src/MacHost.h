@@ -1,4 +1,4 @@
-// MacHost.h - what a show program needs from macOS that JUCE leaves out [0.65.0]. macOS only.
+// MacHost.h - what a show program needs from macOS that JUCE leaves out [0.66.0]. macOS only.
 
 #pragma once
 

@@ -1,4 +1,4 @@
-// test_midi_port_service.cpp - the page's MIDI ports where the WebView has no Web MIDI [0.65.0]: which are open, a port
+// test_midi_port_service.cpp - the page's MIDI ports where the WebView has no Web MIDI [0.66.0]: which are open, a port
 // taken away and plugged in again, two of the same name, what a held computer still sends. No MIDI device is needed.
 
 #include "MidiPortService.h"

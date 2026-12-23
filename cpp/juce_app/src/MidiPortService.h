@@ -1,4 +1,4 @@
-// MidiPortService.h - the computer's MIDI ports for a page whose WebView has no Web MIDI (WebKit, the Mac's) [0.65.0].
+// MidiPortService.h - the computer's MIDI ports for a page whose WebView has no Web MIDI (WebKit, the Mac's) [0.66.0].
 //
 // The page keeps its own MIDI code (learn, CC and NOTE routes, cue notes): frontend/src/engine/nativeMidi.ts gives it the
 // same object navigator.requestMIDIAccess would, over ports(), listen() and send(). In Chromium (Windows) nothing here
