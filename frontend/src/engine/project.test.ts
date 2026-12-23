@@ -281,6 +281,50 @@ describe('project folder system', () => {
     expect(await openProjectPath('/Users/test/Documents/StruKture/Projects/missing/missing.struk')).toBe(false);
   });
 
+  /** Routes as a person reads them: the ids are new on every list made. */
+  const rows = () => useRouting.getState().mappings.map(({ id: _id, ...m }) => m);
+  const exampleRows = () => DEFAULT_MAPPINGS().map(({ id: _id, ...m }) => m);
+  /** A saved show with two routes of its own: one for every song, one pinned to its song. */
+  const showWithRoutes = async (): Promise<string> => {
+    const r = await createProject('Northline Tour');
+    useApp.getState().addSong({ name: 'Glass Harbor', dur: 5, bpm: 90, nEv: 0, source: 'y.wav', id: 'song_ba7816bf8f01', fingerprint: { sha256: SHA, size: 1, durationSec: 5 } });
+    const [a, b] = DEFAULT_MAPPINGS();
+    setMappings([{ ...a, songId: null, addr: '/show/every', addrAuto: false }, { ...b, songId: 'song_ba7816bf8f01', addr: '/show/one', addrAuto: false }]);
+    expect(await saveProject()).toBe(true);
+    return r.path!;
+  };
+
+  it('a new project starts with the example routes, not the closed show\'s — an every-song route went on sending in it', async () => {
+    const path = await showWithRoutes();
+    await newProject();
+    // the start screen: no show is open, so none of its routes is
+    expect(rows()).toEqual(exampleRows());
+    const made = await createProject('Night Signal');
+    expect(rows()).toEqual(exampleRows());
+    expect(useProject.getState()).toMatchObject({ name: 'Night Signal', dirty: false });
+    const saved = JSON.parse(await fs().readText(made.path!)) as ProjectFile;
+    // (a save writes every route's FLOAT / INT)
+    expect(saved.strukture.mappings.map(({ id: _id, ...m }) => m)).toEqual(exampleRows().map((m) => ({ ...m, argType: 'f' })));
+    // the show's own file keeps its routes
+    expect(await openProjectPath(path)).toBe(true);
+    expect(useRouting.getState().mappings.map((m) => [m.addr, m.songId])).toEqual([['/show/every', null], ['/show/one', 'song_ba7816bf8f01']]);
+  });
+
+  it('CREATE with a show still open starts with the example routes too', async () => {
+    await showWithRoutes();
+    expect((await createProject('Low Tide')).ok).toBe(true);
+    expect(rows()).toEqual(exampleRows());
+  });
+
+  it('while a show opens no route sends: not the closed show\'s, and not the examples', async () => {
+    const path = await showWithRoutes();
+    const file = JSON.parse(await fs().readText(path)) as ProjectFile;
+    let during: unknown = 'the audio was never asked for';
+    await loadProject(file, async () => { during = useRouting.getState().mappings; return { buffer: null }; });
+    expect(during).toEqual([]);
+    expect(useRouting.getState().mappings.map((m) => m.addr)).toEqual(['/show/every', '/show/one']);
+  });
+
   it('a save that fails is kept in the project store until a good save — LOG › CLEAR does not lose it (SHOW CHECK reads it there)', async () => {
     const r = await createProject('Readonly');
     expect(useProject.getState()).toMatchObject({ lastSaveError: '', lastSaveErrorAt: 0 });

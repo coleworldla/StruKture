@@ -70,6 +70,7 @@ const { FPS } = await import('./analysis');
 const { registerAnalyzer, resetAnalyzers } = await import('./analyzers');
 const { injectOscIn } = await import('./oscIn');
 const { useTransport } = await import('./clock');
+const { pinUnsetRoutes } = await import('./routing');
 const { createProject, openProjectPath, saveProject, useProject } = await import('./project');
 const { noteWorkspaceReset } = await import('./projectStore');
 const { ensureEssSong, resetEssentiaForTest } = await import('./essentia');
@@ -131,6 +132,9 @@ function songInSet(id: string, sha: string, opts: { name?: string; source?: stri
   const d = songDataFor(id);
   d.notes = [note(opts.label ?? 'Kept')];
   d.seeded = true;
+  // the first song of a show is activated as it is added, and the new project's example routes pin to it: a show saved
+  // with them unpinned pins them at its next open, a change worth saving
+  pinUnsetRoutes(id);
 }
 
 /** An AS capture of `n` kick hits (the first at `t0` s). */

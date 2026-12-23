@@ -3,6 +3,15 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.65.1
+
+**ROUTING**
+
+- **A new project no longer keeps the last show's routes.** Closing a show, or making a new project after having one
+  open, left its routes in ROUTING, and a route set to ALL (every song) went on sending to that show's receivers. A new
+  project starts with the example routes, and while a show opens no route sends until its own are in. The routes saved
+  in your shows are untouched.
+
 ## 0.65.0
 
 Key a color as a color.
