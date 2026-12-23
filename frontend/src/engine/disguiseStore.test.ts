@@ -482,7 +482,11 @@ describe('DISGUISE BRIDGE store — answers of a connection that ended [0.64.0]'
 });
 
 describe('DISGUISE BRIDGE store — LIVE goes with the song in view [0.64.0]', () => {
-  const settle = async () => { for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 1)); };
+  // on the fake clock: 40 real 1 ms timers take 0.3 s and more on a busy runner, and one test here settles 18 times
+  const pass = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); };
+  const settle = () => pass(40);
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
   const liveLog = () => dg().filter((m) => /^LIVE (on|off|waits)/.test(m));
   const expr = () => host.tracks.find((t) => t.path === 'objects/track/fathom.apx')!.layers[0].fields[0].expression;
   const openSong = async (id: string | null) => { setActiveSong(id); await settle(); };
@@ -564,9 +568,9 @@ describe('DISGUISE BRIDGE store — LIVE goes with the song in view [0.64.0]', (
     await startDisguiseLive();
     setDisguiseHttp(async (req) => { await new Promise((r) => setTimeout(r, 3)); return host.http(req); });
     setActiveSong(encore);
-    await new Promise((r) => setTimeout(r, 12));
+    await pass(12);
     setActiveSong(songId);
-    await new Promise((r) => setTimeout(r, 12));
+    await pass(12);
     setActiveSong(encore);
     await vi.waitFor(() => expect(useDisguise.getState()).toMatchObject({ live: true, liveSongId: encore, busy: null }), { timeout: 2000 });
     await settle();
