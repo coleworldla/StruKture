@@ -1,6 +1,9 @@
 // MainComponent.cpp — see header for architecture notes.
 
 #include "MainComponent.h"
+#if JUCE_MAC
+ #include "MacHost.h"
+#endif
 
 #include "SmpteEngine.h"
 #include "backup/WebView2Mute.h"
@@ -323,6 +326,8 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
         .withEventListener("strukture_backup_out", [this](var payload) {
             bridge.backupPageMessage(std::move(payload));
         })
+        // MIDI out for a page without Web MIDI (a Mac) [0.66.0]
+        .withEventListener("strukture_midi_out", [this](var messages) { bridge.midiSend(messages); })
         .withResourceProvider(
             [this, root = htmlDir, entry = htmlEntryFile](const String& url) {
                 if (auto nativeAudio = bridge.serveNativeAudio(url))
@@ -1092,6 +1097,22 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.timecodeLtcOutDevices(args, std::move(done));
             })
+        .withNativeFunction("midiPorts",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.midiPorts(args, std::move(done));
+            })
+        .withNativeFunction("midiListen",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.midiListen(args, std::move(done));
+            })
+        .withNativeFunction("audioOutputStatus",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.audioOutputStatus(args, std::move(done));
+            })
+        .withNativeFunction("audioOutputSelect",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.audioOutputSelect(args, std::move(done));
+            })
         .withNativeFunction("tcDeviceStatus",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.tcDeviceStatus(args, std::move(done));
@@ -1204,6 +1225,10 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
         if (! webView) return;
         webView->emitEventIfBrowserIsVisible("strukture_timecode", payload);
     });
+
+    // MIDI for a page without Web MIDI (a Mac) [0.66.0]: what arrived, a batch at a time; the ports changed
+    bridge.setMidiEmitters([this](const var& messages) { if (webView) webView->emitEventIfBrowserIsVisible("strukture_midi", messages); },
+                           [this] { if (webView) webView->emitEventIfBrowserIsVisible("strukture_midi_ports", var()); });
 
     // BACKUP [0.43.0]: native -> page through evaluateJavascript, which JUCE does not gate on visibility (its events and
     // completions are dropped while the view is hidden after a js-error); `done` lets the inbox send the next batch
@@ -1536,6 +1561,11 @@ void MainComponent::handleFrontendDiagnostic(var payload) {
         frontendBootReady = true;
         frontendBootReadyOnce = true;
         if (webView) webView->setVisible(true);
+       #if JUCE_MAC
+        // [0.66.0] the show goes on behind Resolume: a covered window's page keeps its frames and timers
+        if (auto* peer = getPeer(); peer == nullptr || ! strukture::mac::keepPageRunning(peer->getNativeHandle()))
+            appendDiagnostic("the page may slow down while other windows cover StruKture");
+       #endif
         updateDiagnosticOverlay(false, "StruKture Diagnostics", "UI booted successfully.");
         appendDiagnostic("frontend boot-ready: " + obj->getProperty("note").toString());
         return;

@@ -7,7 +7,10 @@ ROOT="${1:-$HOME/Library/Application Support/StruKture/stem-engine}"
 echo "== StruKture stem engine =="
 echo "target: $ROOT"
 PY=""
-for c in python3.12 python3.11 python3.10 /Library/Frameworks/Python.framework/Versions/3.12/bin/python3 /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
+# an app opened from the Finder gets a PATH without Homebrew's folders and python.org's
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
+FW=/Library/Frameworks/Python.framework/Versions
+for c in python3.12 python3.11 python3.10 "$FW/3.12/bin/python3" "$FW/3.11/bin/python3" "$FW/3.10/bin/python3" python3; do
   if command -v "$c" >/dev/null 2>&1; then
     v=$("$c" -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null) || continue
     case "$v" in 3.10|3.11|3.12) PY="$c"; break;; esac

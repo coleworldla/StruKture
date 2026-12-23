@@ -1,6 +1,6 @@
 // HelperProcess.h — a helper program and everything it starts, ended as one [0.64.0]: a PowerShell installer's pip goes with
-// it, and nothing stays behind when StruKture itself ends. On Windows that is a job object; elsewhere it is JUCE's
-// ChildProcess, whose kill() ends the program alone.
+// it, and nothing stays behind when StruKture itself ends. On Windows that is a job object, on a Mac a process group of its
+// own. (juce::ChildProcess ends the program alone, and its read waits for output: a cancelled install hung on its pip.)
 
 #pragma once
 
@@ -9,10 +9,6 @@
 #include <memory>
 
 namespace strukture {
-
-#if ! JUCE_WINDOWS
-using HelperProcess = juce::ChildProcess;
-#else
 
 /** as juce::ChildProcess (its output and errors on one pipe, no window) */
 class HelperProcess {
@@ -37,7 +33,5 @@ private:
 
     JUCE_DECLARE_NON_COPYABLE(HelperProcess)
 };
-
-#endif
 
 } // namespace strukture

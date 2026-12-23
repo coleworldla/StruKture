@@ -1,6 +1,9 @@
 // WebBridge.cpp — see header for call contracts.
 
 #include "WebBridge.h"
+#if JUCE_MAC
+ #include "MacHost.h"
+#endif
 #include "AtomicFileWrite.h"
 #include "AudioFormatSupport.h"
 #include "LiveMixRender.h"
@@ -172,6 +175,9 @@ void WebBridge::prepareForShutdown() {
     setNativeAudioTransportEmitter({});
     setNativeRealtimeAudioEmitter({});
     setTimecodeEventEmitter({});
+    setMidiEmitters({}, {});
+    midi.stop();
+    systemOutput.release();           // the Mac's sound output as it was before StruKture [0.66.0]
     timecodeManager.setLtcInput(nullptr);
     // WEB REMOTE [0.44.0]: no phone's call reaches a page that is going away
     *webRemoteAlive = false;
@@ -1636,8 +1642,9 @@ void WebBridge::lightactOpenProject(const Array<var>& args, WebBrowserComponent:
 // ─── TOUCHDESIGNER BRIDGE: OPEN IN TOUCHDESIGNER ───
 namespace {
     /** TouchDesigner's program: the one Windows opens a .toe with (HKCR\.toe -> its ProgID -> shell\open\command), else
-     *  the default install folder; an empty File when neither is there. */
-    File findTouchDesigner() {
+     *  the default install folder; an empty File when neither is there. On a Mac the same: the program that opens this
+     *  .toe, else the one in Applications [0.66.0]. */
+    File findTouchDesigner([[maybe_unused]] const File& project) {
        #if JUCE_WINDOWS
         const String progId = WindowsRegistry::getValue("HKEY_CLASSES_ROOT\\.toe\\").trim();
         if (progId.isNotEmpty()) {
@@ -1649,6 +1656,8 @@ namespace {
         }
         const File standard("C:\\Program Files\\Derivative\\TouchDesigner\\bin\\TouchDesigner.exe");
         if (standard.existsAsFile()) return standard;
+       #elif JUCE_MAC
+        return strukture::mac::appFor(project, "TouchDesigner");
        #endif
         return {};
     }
@@ -1663,18 +1672,27 @@ void WebBridge::tdOpenProject(const Array<var>& args, WebBrowserComponent::Nativ
     if (! File::isAbsolutePath(projectPath) || ! File(projectPath).hasFileExtension("toe")) { fail("BAD_PATH", "Choose a TouchDesigner project (.toe) by its full path"); return; }
     const File project(projectPath);
     if (! project.existsAsFile()) { fail("NOT_FOUND", "There is no " + project.getFileName() + " in " + project.getParentDirectory().getFullPathName()); return; }
-    const File exe = findTouchDesigner();
+    const File exe = findTouchDesigner(project);
     if (exe == File()) {
        #if JUCE_WINDOWS
         fail("NOT_INSTALLED", "TouchDesigner is not installed on this computer: no program opens .toe files and there is no C:\\Program Files\\Derivative\\TouchDesigner\\bin\\TouchDesigner.exe. Install TouchDesigner, or open the project in it yourself");
+       #elif JUCE_MAC
+        fail("NOT_INSTALLED", "TouchDesigner is not installed on this Mac: no TouchDesigner opens .toe files and there is none in Applications. Install TouchDesigner, or open the project in it yourself");
        #else
-        fail("NOT_SUPPORTED", "StruKture starts TouchDesigner on Windows only: open the project in TouchDesigner yourself");
+        fail("NOT_SUPPORTED", "StruKture starts TouchDesigner on Windows and macOS only: open the project in TouchDesigner yourself");
        #endif
         return;
     }
+   #if JUCE_MAC
+    strukture::mac::openWith(exe, project, [exe, project, completion = std::move(completion)](const String& error) {
+        if (error.isNotEmpty()) completion(var(makeObj({ { "ok", false }, { "code", "START_FAILED" }, { "error", "Could not start " + exe.getFullPathName() + ": " + error } }).get()));
+        else completion(var(makeObj({ { "ok", true }, { "program", exe.getFullPathName() }, { "project", project.getFullPathName() } }).get()));
+    });
+   #else
     // ShellExecute, not ChildProcess: TouchDesigner outlives StruKture and must not inherit its handles (its listening sockets)
     if (! exe.startAsProcess(project.getFullPathName().quoted())) { fail("START_FAILED", "Could not start " + exe.getFullPathName()); return; }
     completion(var(makeObj({ { "ok", true }, { "program", exe.getFullPathName() }, { "project", project.getFullPathName() } }).get()));
+   #endif
 }
 
 // ─── NOTCH BRIDGE: the live link (NotchLinkServer) and the helper jobs (NotchBridgeService) ───
@@ -2815,6 +2833,39 @@ void WebBridge::tcDeviceInstall(const Array<var>&, WebBrowserComponent::NativeFu
    #else
     completion(tcDeviceStatusVar("StruKture TC Out is the Mac's device; on Windows use VB-CABLE renamed \"Strukture TC Out\""));
    #endif
+}
+
+void WebBridge::midiPorts(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(midi.ports());
+}
+
+void WebBridge::midiListen(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    StringArray ids;
+    if (args.size() > 0) if (const auto* list = args[0].getArray()) for (const auto& id : *list) ids.add(id.toString());
+    Array<var> missing;
+    for (const auto& id : midi.listen(ids)) missing.add(id);
+    completion(var(makeObj({ { "missing", missing } }).get()));
+}
+
+void WebBridge::midiSend(const var& messages) {
+    const auto* list = messages.getArray();
+    if (list == nullptr) return;
+    for (const auto& message : *list) {
+        const auto* m = message.getArray();
+        if (m == nullptr || m->size() < 2) continue;
+        std::vector<uint8> bytes;
+        for (int i = 1; i < m->size(); ++i) bytes.push_back(static_cast<uint8>(static_cast<int>((*m)[i]) & 0xff));
+        // OUTPUT-GATE: G5 [0.66.0] - as the page's own hold (H1): a STANDBY computer ends the notes it left sounding and sends no more
+        midi.send((*m)[0].toString(), bytes, outputGate.held());
+    }
+}
+
+void WebBridge::audioOutputStatus(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(systemOutput.status());
+}
+
+void WebBridge::audioOutputSelect(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(systemOutput.select(args.size() > 0 ? args[0].toString() : String()));
 }
 
 void WebBridge::timecodeListMtcDevices(const Array<var>&,

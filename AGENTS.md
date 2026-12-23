@@ -2,8 +2,10 @@
 
 Live-show control for production teams and artists: a JUCE desktop host (C++) rendering a React/TypeScript UI in a
 WebView, a Rust core for SMPTE/lane/sync, and a private Python environment for stem separation (Demucs) and lyrics
-(faster-whisper + a forced aligner). It ships as a Windows installer on GitHub Releases. A macOS (Apple Silicon)
-build exists in CI (`.github/workflows/macos.yml`, run on a push to a `mac/<version>` branch) but is on hold.
+(faster-whisper + a forced aligner). It ships as a Windows installer on GitHub Releases. `scripts/build-macos.sh`
+makes the macOS (Apple Silicon) disk image on a Mac; `.github/workflows/macos.yml` makes it in CI on a push to a
+`mac/<version>` branch. The Mac's WebView is WebKit: no Web MIDI and no `AudioContext.setSinkId`, so MIDI and the music's
+output device go through the host there (`MidiPortService`, `SystemAudioOutput`), and `MacHost.mm` holds the rest.
 
 This file is for coding agents working on StruKture. People start with [CONTRIBUTING.md](CONTRIBUTING.md); both
 say the same things.

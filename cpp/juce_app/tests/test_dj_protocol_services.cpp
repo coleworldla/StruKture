@@ -1,3 +1,4 @@
+#include "net/WriteAll.h"
 #include "timecode/DjLinkFileSaver.h"
 #include "timecode/ProDjLinkNfs.h"
 #include "timecode/ProDjLinkService.h"
@@ -9,6 +10,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <csignal>
 #include <cstring>
 #include <iostream>
 #include <limits>
@@ -687,7 +689,7 @@ public:
             } else if (request.type == 0x0100) {
                 return;
             }
-            if (!out.empty()) s->write(out.data(), static_cast<int>(out.size()));
+            if (!out.empty()) strukture::net::writeAll(*s, MemoryBlock(out.data(), out.size()), 5000);
         }
     }
 
@@ -1812,6 +1814,9 @@ void testMixerPacketCapture() {
 }
 
 int main() {
+   #ifdef SIGPIPE
+    std::signal(SIGPIPE, SIG_IGN);   // as Main.cpp: a write to a player that hung up fails, it does not end the program
+   #endif
     testMixerPacketCapture();
     testPacketBuilders();
     testLiveSockets();

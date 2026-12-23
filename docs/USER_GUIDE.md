@@ -85,13 +85,20 @@ While StruKture starts, a small window shows a song's waveform with a playhead m
 
 ### Install on a Mac (Apple Silicon) [0.34.1]
 
-1. Get `StruKture-<version>-macOS-arm64.dmg` from the same [releases page](https://github.com/coleworldla/StruKture/releases). It runs on Apple Silicon Macs (M1 and later) with macOS 14.2 Sonoma or newer.
+1. Get `StruKture-<version>-macOS-arm64.dmg`: from the same [releases page](https://github.com/coleworldla/StruKture/releases) when a release carries one, or made on a Mac from the source with `scripts/build-macos.sh`. It runs on Apple Silicon Macs (M1 and later) with macOS 14.2 Sonoma or newer.
 2. Open the disk image and drag **StruKture** onto **Applications**.
 3. The first time you open it, macOS says it cannot check StruKture for malicious software — the app is not notarized by Apple yet. Click **Done**, open **System Settings › Privacy & Security**, scroll to the line about StruKture and click **Open Anyway**, then confirm. (On macOS 14 you can instead right-click the app › **Open**.) From then on it opens like any other app.
 4. Allow microphone access when StruKture asks, if you use live audio (REALTIME, LIVE ANALYSIS, DECK SYNC › MIX); capturing the computer's own sound asks for its own permission.
 5. Stems and lyrics: **INSTALL STEM ENGINE** needs Python 3.10, 3.11 or 3.12 on the Mac first — from [python.org](https://www.python.org/downloads/) or `brew install python@3.12`.
 
 Shortcuts use **⌘** where the guide says **Ctrl**. Notch and LightAct are Windows programs: on a Mac you can still PREPARE and BAKE a Notch project and export a LightAct project copy, then open them on the Windows machine — NOTCH BRIDGE's TEST LIVE and RENDER need Notch on the same computer.
+
+**What a Mac does its own way** [0.66.0]:
+
+- **Output device** (Settings › AUDIO) sets the Mac's own sound output, as the Sound menu does, and puts it back when you choose the system default or quit StruKture. Other programs' sound moves with it; the Mac's alert sounds stay where they are. If StruKture did not get to quit, its next start puts it back.
+- **MIDI** goes through StruKture itself, so controllers, MIDI CC and MIDI NOTE routes and cue notes work as on Windows, and a controller plugged in again mid-show is heard again.
+- **StruKture keeps its full speed behind other windows**, and the Mac does not fall asleep by itself while StruKture is open. The display may still go dark, and closing a laptop's lid still puts it to sleep.
+- **UNREAL BRIDGE** and **BACKUP** are on hold on the Mac.
 
 ### Download the models in Settings
 
@@ -106,7 +113,7 @@ Shortcuts use **⌘** where the guide says **Ctrl**. Notch and LightAct are Wind
 7. Wait through **CHECKING…** after the installation phase. The app verifies the stem environment and reads the available lyrics components.
 8. Complete the readiness checks below before going offline or preparing a large set.
 
-The installer creates an environment specifically for StruKture under `%LOCALAPPDATA%\StruKture\stem-engine`. You do not need to activate it in a terminal or install Demucs by hand. **Engine folder › REVEAL** opens that folder. This location is separate from **StruKture home**, which contains your projects and song library.
+The installer creates an environment specifically for StruKture under `%LOCALAPPDATA%\StruKture\stem-engine` (on a Mac `~/Library/Application Support/StruKture/stem-engine`). You do not need to activate it in a terminal or install Demucs by hand. **Engine folder › REVEAL** opens that folder. This location is separate from **StruKture home**, which contains your projects and song library.
 
 The progress percentage marks setup stages. A large model can take a long time within one stage, so a stationary percentage by itself does not establish that setup has failed. Read the phase and the output beneath it. **CANCEL** stops the operation and its downloads, then checks what is there: an engine that worked before stays READY. While a package is being exchanged it first waits for the new one, up to a minute or two for PyTorch, and the progress line says so [0.64.0]. Use **INSTALL STEM ENGINE** again when you are ready to continue.
 
@@ -2055,7 +2062,7 @@ When TouchDesigner's **Show Rate** is not the set list's timecode rate, a line u
 
 **AUTO CONNECT** (ticked by a CONNECT that worked) connects by itself when StruKture starts, quietly until TouchDesigner answers. **DISCONNECT** stops talking to TouchDesigner; its scenes keep playing from timecode. HOST, PORT and PIN belong to this computer, not to the project.
 
-**TOUCHDESIGNER PROJECT** (in ⚙ CONNECTION) opens the show's TouchDesigner project from StruKture. **CHOOSE…** picks its `.toe`; it is kept with the StruKture project, so each show opens its own. **OPEN IN TOUCHDESIGNER** starts TouchDesigner on this computer with it — the TouchDesigner that Windows opens a `.toe` with, else `C:\Program Files\Derivative\TouchDesigner\bin\TouchDesigner.exe`; StruKture says so when TouchDesigner is not installed. When the component already answers from that project, nothing starts and the row says it is open. After a start AUTO CONNECT is on, and StruKture keeps asking until the component answers; until then the panel says *Load strukture_timeline.tox (GET COMPONENT) into the project if it isn't there yet*. It works on a STANDBY computer too: it writes nothing to TouchDesigner. An older StruKture build than this guide's cannot start TouchDesigner and says so.
+**TOUCHDESIGNER PROJECT** (in ⚙ CONNECTION) opens the show's TouchDesigner project from StruKture. **CHOOSE…** picks its `.toe`; it is kept with the StruKture project, so each show opens its own. **OPEN IN TOUCHDESIGNER** starts TouchDesigner on this computer with it — the TouchDesigner that Windows opens a `.toe` with, else `C:\Program Files\Derivative\TouchDesigner\bin\TouchDesigner.exe`; on a Mac the TouchDesigner that opens `.toe` files, else the one in Applications [0.66.0]; StruKture says so when TouchDesigner is not installed. When the component already answers from that project, nothing starts and the row says it is open. After a start AUTO CONNECT is on, and StruKture keeps asking until the component answers; until then the panel says *Load strukture_timeline.tox (GET COMPONENT) into the project if it isn't there yet*. It works on a STANDBY computer too: it writes nothing to TouchDesigner. An older StruKture build than this guide's cannot start TouchDesigner and says so.
 
 **With BACKUP:** only the LIVE computer writes to TouchDesigner. A STANDBY computer connects and shows what TouchDesigner holds; its BAKE, BAKE ALL, SEND TIMES, LINK and the other buttons that change the show are greyed out and say why.
 
@@ -3588,7 +3595,7 @@ The computer needs an available player number for track details, particularly 1�
 For normal listening:
 
 1. Open **Settings › AUDIO › PLAYBACK**.
-2. Set **Output device** to your speakers/headphones or interface. **System default output** follows Windows Sound's default output.
+2. Set **Output device** to your speakers/headphones or interface. **System default output** follows Windows Sound's default output (on a Mac, System Settings › Sound).
 3. Choose **Output channels › MUSIC** to honor the song's L/ST/R music choice. **STEREO** sends both original file sides, including a timecode side if present. **LEFT** or **RIGHT** duplicates that original side onto both playback outputs.
 4. Use **REFRESH DEVICES** after connecting or disconnecting hardware. A saved device absent from this machine is shown as **saved device (not found now)**.
 5. Play a linked song and check that audio reaches the expected output. Device-selection errors are shown beside the setting and in LOG.
@@ -4084,7 +4091,7 @@ Each song, route or engine a finding names is a button of its own — it opens t
 
 **In the LOG.** When what counts changes, SHOW CHECK writes one line under `show check` — a warning when something new needs you, an info line when things clear (a first OK after StruKture starts writes nothing). It is never an error, so the ERR pill does not count it. Every fix button, ACKNOWLEDGE and UNDO writes a line too.
 
-**What it cannot see.** A receiver that is switched off (OSC and Art-Net get no answer back), the speakers themselves, an MTC port error while the transport is stopped with SILENT, an analysis that a music-channel change made stale on a song you have not played since, dropouts in the music's own audio output (its audio engine reports none — a busy computer and StruKture's pauses are the signs), whether a receiver reads StruKture's timecode at the same frame rate and offset; on a Mac, a StruKture window behind other apps may be slowed by macOS (App Nap) — keep it in front during the show. It does not replace a rehearsal on the real rig.
+**What it cannot see.** A receiver that is switched off (OSC and Art-Net get no answer back), the speakers themselves, an MTC port error while the transport is stopped with SILENT, an analysis that a music-channel change made stale on a song you have not played since, dropouts in the music's own audio output (its audio engine reports none — a busy computer and StruKture's pauses are the signs), whether a receiver reads StruKture's timecode at the same frame rate and offset. It does not replace a rehearsal on the real rig.
 
 | Area | What SHOW CHECK looks for |
 |---|---|
@@ -4122,7 +4129,7 @@ From 0.40.0 SHOW CHECK also watches this computer. Its findings live in PROJECT,
 - **The engine** is StruKture's desktop side, which sends every OSC packet and reads the timecode. Late answers make OSC leave late and in bunches, and the timecode readouts lag; the finding says how many of the timecode answers were too slow for timecode out's drift correction (the TIMECODE panel's IN SYNC dot shows it). Answers StruKture's own window held up — while it drew slowly, or was frozen — never count against the engine. While the window draws fewer than 10 frames a second the engine is not measured at all, and that is a WARNING of its own, **StruKture draws slowly while the show runs**: routes without their own RATE then send only once a frame, so the lights and video that follow them step. It and the pauses' warning are acknowledged apart — leaving one for tonight never silences the other.
 - **The fix buttons**: **SHOW FOLDER** on a full drive (the show's folder on it in File Explorer / Finder — the home folder's Songs folder holds the stems and caches that take the most room), **SAVE AS…** when the drive of the show is gone, **OPEN SETTINGS › MODELS & PROJECT** to move the StruKture home, **WHY (LOG)** for the pauses, **OPEN OSC COMMANDS** for dropped incoming OSC, **OPEN REALTIME** and **OPEN SETTINGS › AUDIO** for the capture, **OPEN SETTINGS › TIMECODE** for LTC OUT, **OPEN ESSENTIA** / **LISTEN OFF**, and **GUIDE**, which opens this section. The cure is almost always the same: close the programs the show does not need, and leave big edits for between songs.
 - **A minimised window** reads these findings NOT CHECKED — the readings pause while it is — and starts over when it comes back. The drives are read in the background at every check, so a sleeping or network disk never holds the show up.
-- **What it cannot see**: dropouts in the music's own audio output, other computers, the gaps of macOS's own system-audio capture, and macOS slowing a StruKture window that sits behind other apps (App Nap) — keep it in front during the show.
+- **What it cannot see**: dropouts in the music's own audio output, other computers, and the gaps of macOS's own system-audio capture.
 - **Models** read the numbers behind these findings in `get_show_check`'s `machine` block — CPU, each drive with its free space, the pauses (and how many came from your edits, a song loading or SHOW CHECK, and how long StruKture drew slowly), the engine's answer times, the capture's gaps, LTC OUT's and ESSENTIA's load. Before you trust the limits on a new rig, read it once during a real DJ set.
 
 ### Before programming the show

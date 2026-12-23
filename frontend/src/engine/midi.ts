@@ -19,6 +19,7 @@ import { log, logOnce } from '@/log/log';
 import { markProjectDirty } from './projectStore';
 import { setMoodWeight, useMoods } from './moods';
 import { isStandbyNow } from './backupGate';
+import { midiRequest } from './nativeMidi';
 
 export type MidiBinding = { type: 'cc'; ch: number; cc: number } | { type: 'note'; ch: number; note: number };
 
@@ -196,14 +197,14 @@ function hook() {
 export function initMidi(): void {
   if (midiInit) return;
   midiInit = true;
-  const nav = navigator as Navigator & { requestMIDIAccess?: (o?: { sysex: boolean }) => Promise<MidiAccess> };
-  if (!nav.requestMIDIAccess) {
+  const request = midiRequest<MidiAccess>();   // Web MIDI, or the host's ports on a Mac [0.66.0]
+  if (!request) {
     useMidi.setState({ status: 'Web MIDI unavailable in this browser' });
     log('warn', 'midi', 'Web MIDI unavailable in this browser');
     return;
   }
-  nav.requestMIDIAccess({ sysex: false }).then((acc) => {
-    access = acc as unknown as MidiAccess;
+  request({ sysex: false }).then((acc) => {
+    access = acc;
     hook();
     acc.onstatechange = hook;
     log('info', 'midi', 'Web MIDI ready');

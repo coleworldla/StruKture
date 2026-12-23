@@ -2,6 +2,7 @@
 // plain C exports are used (GetProcAddress by symbol), so no SDK header or import library is needed.
 
 #include "NdiReceiver.h"
+#include "net/WriteAll.h"
 #include "net/NextConnection.h"
 
 #include <juce_events/juce_events.h>
@@ -255,7 +256,7 @@ void NdiReceiver::serve(StreamingSocket& connection) {
     }
     if (head.isEmpty()) return;
     const auto response = respond(head);
-    connection.write(response.getData(), static_cast<int>(response.getSize()));
+    strukture::net::writeAll(connection, response, 5000);
 }
 
 // ─── lifecycle ─────────────────────────────────────────────────────

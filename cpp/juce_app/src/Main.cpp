@@ -14,6 +14,7 @@
 #include "boot/SplashWindow.h"
 
 #if JUCE_MAC
+ #include "MacHost.h"
  #include <csignal>
 #endif
 
@@ -42,6 +43,9 @@ public:
             quit();
             return;
         }
+       #if JUCE_MAC
+        strukture::mac::keepRunning();   // [0.66.0] never slowed behind another program, no sleep in the middle of a show
+       #endif
         // BACKUP [0.43.0]: a computer that may have to take over keeps its page at full speed while hidden - set before
         // the first WebView exists (it applies to WebViews made after it)
         if (strukture::backup::BackupConfig::bootHeldNow())

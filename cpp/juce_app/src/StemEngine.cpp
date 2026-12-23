@@ -18,13 +18,11 @@ StemEngine::StemEngine(const File& engineRoot) : Thread("StruKture stem engine")
 
 StemEngine::~StemEngine() {
     signalThreadShouldExit();   // first: a cancelled install is checked, one that ends with the app is not
-   #if JUCE_WINDOWS
     {
         // pip exchanging a package is left to finish, or to put the old one back: it does either without StruKture
         const ScopedLock sl(lock);
         if (process != nullptr && exchanging) process->leaveChildren();
     }
-   #endif
     cancel();
     stopThread(-1);   // its loop asks stopped() every 60 ms
 }
@@ -33,9 +31,18 @@ File StemEngine::root() const {
     if (ownRoot != File()) return ownRoot;
 #if JUCE_WINDOWS
     return File::getSpecialLocation(File::windowsLocalAppData).getChildFile("StruKture").getChildFile("stem-engine");
+#elif JUCE_MAC
+    return macRoot(File::getSpecialLocation(File::userApplicationDataDirectory));
 #else
     return File::getSpecialLocation(File::userApplicationDataDirectory).getChildFile("StruKture").getChildFile("stem-engine");
 #endif
+}
+
+File StemEngine::macRoot(const File& library) {
+    const auto documented = library.getChildFile("Application Support/StruKture/stem-engine");
+    const auto older = library.getChildFile("StruKture/stem-engine");
+    const auto works = [](const File& engine) { return engine.getChildFile("bin/python3").existsAsFile(); };
+    return works(older) && ! works(documented) ? older : documented;
 }
 
 File StemEngine::pythonPath() const {

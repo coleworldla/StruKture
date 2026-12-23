@@ -45,8 +45,9 @@ Installed for all users (the installer asks; that choice needs administrator rig
 Windows Firewall rule so the NETWORK VIEWER and UNREAL BRIDGE can listen on the network; uninstalling
 removes it. A per-user install gets no rule: allow StruKture when Windows asks.
 
-**macOS:** the Apple Silicon version is on hold. Releases are Windows only since 0.40.0; the last
-Mac disk image is the one attached to 0.39.0.
+**macOS** (Apple Silicon, macOS 14.2 or newer): one command on a Mac makes the disk image — see
+[Build from source](#build-from-source). The UNREAL BRIDGE and BACKUP are still on hold there, and Notch and
+LightAct are Windows programs; the guide's [Install on a Mac](docs/USER_GUIDE.md) says what else differs.
 
 ## What's inside
 
@@ -436,6 +437,15 @@ The app is `cpp\build-redesign\juce_app\StruKtureApp_artefacts\Release\StruKture
 build bundles `frontend/dist`, so run `npm run build` before it after any UI change; `npm run dev`
 serves the UI on its own while you work on it.
 
+On an Apple Silicon Mac you need the Xcode command line tools, CMake, Rust and Node.js (or mise):
+
+```bash
+scripts/build-macos.sh
+```
+
+It leaves `dist/mac/StruKture-<version>-macOS-arm64.dmg`; `--check` runs the interface's and the native tests
+first. The app is signed ad hoc and not notarized, so the first start needs **Open Anyway**.
+
 The trained PulseNet and SectionNet weights are not in this repository, and neither the build nor the official
 installer needs them: PulseNet's BUNDLED choice says there is no bundled model and FILE loads your own, and the
 SectionNet diagnostic reports itself missing. `STRUKTURE_BUNDLE_MODELS` (OFF) exists for builds that have them.
@@ -481,7 +491,7 @@ lets you run, change and share it, as long as you share your changes the same wa
 | [cpp/src/](cpp/src/) | The SMPTE engine the host shares, and the experimental TouchDesigner Timecode CHOP. |
 | [cpp/StruKtureCustomOps/](cpp/StruKtureCustomOps/) | StruKtureSyncCHOP, an experimental TouchDesigner Custom CHOP. |
 | [cpp/third_party/essentia/](cpp/third_party/essentia/) | How Essentia is fetched and built into the app. |
-| [cpp/macos_tc_device/](cpp/macos_tc_device/) | The Mac's own Strukture TC Out audio device, for the Mac build on hold. |
+| [cpp/macos_tc_device/](cpp/macos_tc_device/) | The Mac's own Strukture TC Out audio device. |
 | [rust/](rust/) | The shared SMPTE, lane and sync core and its FFI. |
 | [scripts/](scripts/) | The MCP helper, the stem-engine and EARSHOT installers, the helper worker, the LightAct and Notch helpers, bridge simulators, packaging and release scripts, and their tests. |
 | [installer/windows/](installer/windows/) | The Inno Setup script — `StruKture.iss` builds the app installer. |
@@ -491,7 +501,7 @@ lets you run, change and share it, as long as you share your changes the same wa
 | [unreal/](unreal/) | StruKture Link for Unreal Engine 5.8, as the zip the build unpacks (pinned by SHA-256). |
 | [docs/](docs/) | The user guide, MCP setup, the plugin layer, the BACKUP, UNREAL BRIDGE and SHOTZ BRIDGE protocols, the LightAct and Notch notes, and the third-party notices. |
 | [schemas/](schemas/) | The `.struk` JSON Schema, examples and contract tests. |
-| [.github/](.github/) | The pull-request checks, the weekly fork watch, the issue and pull-request templates, and the two Mac builds — idle while the Mac version is on hold. |
+| [.github/](.github/) | The pull-request checks, the weekly fork watch, the issue and pull-request templates, and the two Mac builds, which run on a push to a `mac/` or `mac-tcdev/` branch. |
 
 ## Licence
 

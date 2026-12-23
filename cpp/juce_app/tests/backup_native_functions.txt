@@ -179,6 +179,11 @@ timecodeSeekEngine	output-held	G3 / G4
 timecodeLtcOut	output-held	G4
 timecodeLtcOutStatus	read	status
 timecodeLtcOutDevices	read	this computer's devices
+midiPorts	read	this computer's ports
+midiListen	local	receive only; a STANDBY's page does nothing with a learned control
+strukture_midi_out	output-held	event: the page's MIDI where it has no Web MIDI (a Mac): note-offs only while held
+audioOutputStatus	read	this computer's sound outputs
+audioOutputSelect	local	this computer's own sound output
 tcDeviceStatus	read	status
 tcDeviceInstall	local	the Mac's TC Out device
 timecodeListMtcDevices	read	this computer's devices

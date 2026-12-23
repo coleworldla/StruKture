@@ -23,7 +23,7 @@ import { markProjectDirty, useProject } from '@/engine/projectStore';
 import { migrateTransportApp, migrateUnrealApps, migrateUnrealDests } from './transportPresets';
 import { setLyricsModel, setStemsOn, usePrefs } from '@/persist/prefs';
 import { useLibrary } from '@/engine/libraryStore';
-import { isTcCable, normalizeSink, OUTPUT_MODES, refreshOutputDevices, tcCableDevice, useAudioOutput } from '@/engine/audioOutput';
+import { hostOutputMode, isTcCable, normalizeSink, OUTPUT_MODES, refreshOutputDevices, tcCableDevice, useAudioOutput } from '@/engine/audioOutput';
 import { timecodeOutputState, useTransport, type OutputMode } from '@/engine/clock';
 import { installTcDevice, nativeLtcLive, nativeLtcMode, nativeTcOut, rescanNativeLtc, TC_OUT_NAME, useNativeLtc } from '@/engine/nativeLtc';
 import { audioSliceLanes, audioSliceManualSetup, audioSliceSettings, audioSliceStatusLine, configureAudioSlice, refreshAudioSliceStatus, setAudioSlice, useAudioSlice } from '@/engine/plugins/audioslice';
@@ -719,7 +719,7 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
         stat('Capture backend', snap ? `${snap.captureBackend || 'native'} · ${snap.active ? 'running' : snap.status || 'stopped'}${snap.error ? ' · ' + snap.error : ''}` : isNative() ? 'not started · arm capture in the REALTIME panel' : 'browser · lanes follow the loaded song', snap?.active ? '#6ee7b7' : '#8a90a0'),
         head('PLAYBACK'),
         { kind: 'select', label: 'Output device',
-          desc: useAudioOutput.getState().error ? `⚠ ${useAudioOutput.getState().error}` : musicIntoCable(C) ? `⚠ ${musicIntoCable(C)}` : normalizeSink(C.outDev) === 'default' ? `the system default output (Windows › Sound)${useAudioOutput.getState().defaultName ? `, now ${useAudioOutput.getState().defaultName}` : ''}; pick an interface output here` : 'playback goes to this device',
+          desc: useAudioOutput.getState().error ? `⚠ ${useAudioOutput.getState().error}` : musicIntoCable(C) ? `⚠ ${musicIntoCable(C)}` : normalizeSink(C.outDev) === 'default' ? `the system default output (${isMac() ? 'System Settings' : 'Windows'} › Sound)${useAudioOutput.getState().defaultName ? `, now ${useAudioOutput.getState().defaultName}` : ''}; pick an interface output here` : hostOutputMode() ? 'StruKture sets this Mac\'s sound output to this device and puts it back when it quits; other programs\' sound moves with it, alert sounds do not' : 'playback goes to this device',
           opts: [...useAudioOutput.getState().devices.map((d) => ({ v: d.id, name: d.name })), ...(normalizeSink(C.outDev) !== 'default' && !useAudioOutput.getState().devices.some((d) => d.id === normalizeSink(C.outDev)) ? [{ v: normalizeSink(C.outDev), name: 'saved device (not found now)' }] : [])],
           val: normalizeSink(C.outDev), set: (v) => store.update('outDev', v, 'Output device') },
         { kind: 'action', label: '↻ REFRESH DEVICES', help: 'Read the available audio devices again after connecting or disconnecting hardware.', act: () => { void refreshOutputDevices(); } },

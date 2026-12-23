@@ -3,8 +3,11 @@
  * Web Audio transport. Devices come from navigator.mediaDevices (the host grants
  * the media permission for its own origin, so labels and output ids are exposed
  * after one silent getUserMedia); the device is applied with AudioContext.setSinkId.
+ * A Mac's WebView has neither [0.66.0]: there the host lists the outputs and sets the Mac's own sound output, where the
+ * page's sound goes, and puts it back on quit (cpp/juce_app/src/SystemAudioOutput).
  */
 import { create } from 'zustand';
+import { hasNativeFunction, invoke, isNative } from '@/bridge/juce';
 import { log } from '@/log/log';
 import { setOutputDevice, setOutputMode, setTimecodeOutput, setTimecodeOutputDevice, type OutputMode, type TimecodeOutConfig } from './clock';
 import { useSettings } from '@/settings/settings';
@@ -64,6 +67,20 @@ export function normalizeSink(v: string | undefined): string {
   return !v || v === 'System default output' ? 'default' : v;
 }
 
+/** The music's device is the system's sound output, set by the host: a page that cannot move its own AudioContext (a Mac) [0.66.0]. */
+export function hostOutputMode(): boolean {
+  if (!isNative() || typeof window === 'undefined' || !hasNativeFunction('audioOutputStatus')) return false;
+  const AC = (window as unknown as { AudioContext?: { prototype?: { setSinkId?: unknown } } }).AudioContext;
+  return typeof AC === 'function' && typeof (AC as { prototype?: { setSinkId?: unknown } }).prototype?.setSinkId !== 'function';
+}
+
+interface HostOutputs { supported: boolean; devices?: OutDevice[]; current?: string; currentName?: string; chosen?: string; error?: string }
+
+/** the host's list as the page's: the system default first, and its name while nothing was moved */
+function hostDevices(r: HostOutputs): { devices: OutDevice[]; defaultName: string } {
+  return { devices: [DEFAULT_OUT, ...(r.devices ?? []).map(({ id, name }) => ({ id, name }))], defaultName: r.chosen ? '' : r.currentName ?? '' };
+}
+
 const withTimeout = <T,>(p: Promise<T>, ms: number): Promise<T> => new Promise((res, rej) => {
   const t = setTimeout(() => rej(new Error(`timed out after ${ms} ms`)), ms);
   p.then((v) => { clearTimeout(t); res(v); }, (e) => { clearTimeout(t); rej(e); });
@@ -73,6 +90,16 @@ let warnedLabels = false;
 
 /** List the output devices (labels need one media permission; the host grants it silently). */
 export async function refreshOutputDevices(): Promise<OutDevice[]> {
+  if (hostOutputMode()) {
+    try {
+      const { devices, defaultName } = hostDevices(await invoke<HostOutputs>('audioOutputStatus'));
+      useAudioOutput.setState((s) => ({ devices, defaultName, labelsUnlocked: true, rev: s.rev + 1 }));
+      return devices;
+    } catch (e) {
+      log('warn', 'audio', `output device list · ${(e as Error).message}`);
+      return useAudioOutput.getState().devices;
+    }
+  }
   const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
   if (!md || typeof md.enumerateDevices !== 'function') {
     useAudioOutput.setState((s) => ({ devices: [DEFAULT_OUT], rev: s.rev + 1 }));
@@ -110,6 +137,7 @@ export async function refreshOutputDevices(): Promise<OutDevice[]> {
  * the permission they come back blank). null where the page has no device list [0.39.0].
  */
 export async function peekOutputDevices(): Promise<{ devices: OutDevice[]; defaultName: string; named: boolean } | null> {
+  if (hostOutputMode()) return { ...hostDevices(await invoke<HostOutputs>('audioOutputStatus')), named: true };
   const md = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
   if (!md || typeof md.enumerateDevices !== 'function') return null;
   const list = await md.enumerateDevices();
@@ -124,7 +152,11 @@ export async function applyOutputDevice(id: string): Promise<void> {
   const cur = useAudioOutput.getState();
   if (want === 'default' && !cur.sink) return; // nothing was ever set: leave the default alone (no context yet)
   try {
-    await setOutputDevice(want);
+    if (hostOutputMode()) {
+      const r = await invoke<HostOutputs>('audioOutputSelect', [want]);
+      if (r?.error) throw new Error(r.error);
+      useAudioOutput.setState({ defaultName: hostDevices(r).defaultName });
+    } else await setOutputDevice(want);
     useAudioOutput.setState((s) => ({ sink: want, error: '', rev: s.rev + 1 }));
     const name = cur.devices.find((d) => d.id === want)?.name || (want === 'default' ? DEFAULT_OUT.name : want);
     log('info', 'audio', `playback → ${name}`);

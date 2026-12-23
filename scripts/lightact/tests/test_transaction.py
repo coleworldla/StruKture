@@ -30,7 +30,7 @@ def sha(data: bytes) -> str:
 class Workspace:
     def __init__(self, data: dict | None = None):
         self._tmp = tempfile.TemporaryDirectory()
-        self.root = Path(self._tmp.name)
+        self.root = Path(self._tmp.name).resolve()   # GitHub's Windows runner names it RUNNER~1; the export reports the full name
         self.show = self.root / "Show"
         self.show.mkdir()
         self.project_path, self.source = write_project(self.show, data)

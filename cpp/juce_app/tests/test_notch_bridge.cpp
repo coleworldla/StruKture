@@ -44,6 +44,29 @@ int main() {
         check(static_cast<bool>(same["unchanged"]) && same["version"].toString() == "v7", "?v=<current version> answers {version, unchanged: true}");
         check(text(server.respond(get("/notch/lanes?v=v6"))).find("\"bindings\"") != std::string::npos, "an older version gets the whole body");
     }
+    // 1b. over the wire, more than a socket takes in one go, to a reader that is slow to start: every byte arrives. A Mac's
+    //     socket takes part of such a write and says how much; written once, the rest was lost [0.66.0]
+    {
+        NotchLinkServer wire;
+        const auto big = "{\"lanes\":\"" + juce::String::repeatedString("0123456789", 300000) + "\"}";
+        wire.setLanes(big, "big");
+        juce::String error;
+        int port = 0;
+        for (int p = 47931; p < 47951 && port == 0; ++p) if (wire.start(p, error)) port = p;
+        check(port != 0, "the link listens on a free port");
+        juce::StreamingSocket client;
+        const auto ask = get("/notch/lanes");
+        check(client.connect("127.0.0.1", port, 2000) && client.write(ask.toRawUTF8(), static_cast<int>(ask.getNumBytesAsUTF8())) > 0, "a node asks for the lanes");
+        juce::Thread::sleep(300);
+        juce::MemoryBlock got;
+        char chunk[65536];
+        while (client.waitUntilReady(true, 2000) == 1) {
+            const int n = client.read(chunk, sizeof(chunk), false);
+            if (n <= 0) break;
+            got.append(chunk, static_cast<size_t>(n));
+        }
+        check(text(got).find(big.toStdString()) != std::string::npos, "three megabytes of lanes arrive whole");
+    }
     // 2. the live code
     {
         check(text(server.respond(get("/notch/link.js"))).rfind("HTTP/1.1 503", 0) == 0, "no code yet: 503");
