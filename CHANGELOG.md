@@ -3,6 +3,14 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.65.3
+
+**SETTINGS › PLUGINS**
+
+- **Open your own programs from StruKture.** Put a shortcut to a program into `Documents\StruKture\Plugins`, and
+  Settings › PLUGINS lists it under YOUR PROGRAMS with an OPEN button. OPEN PLUGINS FOLDER shows the folder, and makes it
+  the first time. The list belongs to your computer: no project carries it.
+
 ## 0.65.2
 
 **TIMECODE OUT, CUE OUT, TRANSPORT**

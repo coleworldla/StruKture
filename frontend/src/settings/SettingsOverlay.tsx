@@ -11,6 +11,7 @@ import { refreshStemEngine, useStemEngine } from '@/engine/stemEngine';
 import { useAudioSlice } from '@/engine/plugins/audioslice';
 import { useShotz } from '@/engine/plugins/shotz';
 import { useAnalyzers } from '@/engine/analyzers';
+import { refreshOwnPrograms, useOwnPrograms } from '@/engine/ownPrograms';
 import { useMcp } from '@/engine/mcpStore';
 import { refreshWebRemote, useWebRemote } from '@/engine/webRemote';
 import { detectNetworks, useOscViewer } from '@/engine/oscViewerStore';
@@ -379,7 +380,7 @@ export function Row({ r }: { r: SettingsRow }) {
       {r.kind === 'path' && (
         <>
           <div className="st-path">{r.val}</div>
-          <div className="st-act" data-help-title={r.actName} data-help={desc || `Choose ${r.label}.`} onClick={r.act}>{r.actName}</div>
+          <div className="st-act" data-help-title={r.actName} data-help={r.help || desc || `Choose ${r.label}.`} onClick={r.act}>{r.actName}</div>
         </>
       )}
     </>
@@ -430,6 +431,15 @@ export function SettingsOverlay() {
   useAnalyzers((s) => s.rev);
   // [0.52.0] the SHOTZ plugin's status row: LISTENING, live, the red refusal
   useShotz((s) => (open && tab === 'plugins' ? s.rev : 0));
+  // YOUR PROGRAMS: the Plugins folder is read when the tab opens, and again when the window comes back from Explorer
+  useOwnPrograms((s) => (open && tab === 'plugins' ? s.items : null));
+  useEffect(() => {
+    if (!open || tab !== 'plugins') return;
+    const look = () => { void refreshOwnPrograms(); };
+    look();
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [open, tab]);
   useUiScale((s) => s.pct);
   useSkin((s) => s.skin);
   const full = usePrefs((s) => s.settingsFull);

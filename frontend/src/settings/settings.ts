@@ -28,6 +28,7 @@ import { timecodeOutputState, useTransport, type OutputMode } from '@/engine/clo
 import { installTcDevice, nativeLtcLive, nativeLtcMode, nativeTcOut, rescanNativeLtc, TC_OUT_NAME, useNativeLtc } from '@/engine/nativeLtc';
 import { audioSliceLanes, audioSliceManualSetup, audioSliceSettings, audioSliceStatusLine, configureAudioSlice, refreshAudioSliceStatus, setAudioSlice, useAudioSlice } from '@/engine/plugins/audioslice';
 import { oscInRate, oscInStats } from '@/engine/oscIn';
+import { openOwnProgram, openProgramsFolder, useOwnPrograms } from '@/engine/ownPrograms';
 import { detectNetworks, networkLines, setOscViewerOn, setOscViewerPort, useOscViewer } from '@/engine/oscViewerStore';
 import { openAbout, useAppInfo, versionLine } from '@/engine/appInfo';
 import { ARTNET_MAX_UNIVERSES, artnetRangeText, artnetStatusLine, artnetUniverseCount } from '@/engine/artnet';
@@ -391,7 +392,7 @@ export const SETTINGS_TITLES: Record<SettingsTab, [string, string]> = {
   shotz: ['SHOTZ Bridge', 'SHOTZ on this or another computer follows the playhead and the BACKUP role, and sends its camera cuts back'],
   backup: ['Backup', 'A second computer stands by with the show and takes over if this one goes quiet'],
   remote: ['Web Remote', 'A phone or tablet shows the show and presses the big buttons; alerts to your phone'],
-  plugins: ['Plugins', 'Optional add-ons — external analyzers over OSC; StruKture runs the same without them'],
+  plugins: ['Plugins', 'Optional add-ons — your own programs, and external analyzers over OSC; StruKture runs the same without them'],
   models: ['Models & Project', 'Analysis engines, gates and project storage'],
 };
 
@@ -980,7 +981,17 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
       const fresh = oscInStats.total > 0 && performance.now() - oscInStats.lastAt < 2000;
       const sz = shotzSettings();
       const szLine = shotzStatusLine();
+      const programs = useOwnPrograms.getState();
       return [
+        // YOUR PROGRAMS: the shortcuts in Documents\StruKture\Plugins, a row each — nothing is listed when the folder is not there
+        head('YOUR PROGRAMS'),
+        note(programs.items.length
+          ? 'Every shortcut in the Plugins folder of your StruKture folder is a program you can open from here. The list belongs to this computer: no project carries it.'
+          : 'Open your own tools from here: put a shortcut to a program into the Plugins folder of your StruKture folder, and it gets a row with an OPEN button. The list belongs to this computer: no project carries it.'),
+        ...programs.items.map((p): SettingsRow => ({ kind: 'path', label: p.name, val: p.file, actName: 'OPEN', machine: true,
+          help: `Open ${p.name}, as a double-click on its shortcut would. It runs on its own: closing StruKture does not close it.`, act: () => { void openOwnProgram(p); } })),
+        { kind: 'action', label: '📁 OPEN PLUGINS FOLDER', machine: true, act: () => { void openProgramsFolder(); },
+          help: `Show ${programs.dir || 'the Plugins folder of your StruKture folder'} in Explorer (made when it is not there yet). Add or remove shortcuts there; the list follows when you come back to StruKture.` },
         head('EXTERNAL ANALYZERS'),
         note('A plugin is another program\'s analysis arriving over OSC. StruKture never bundles, launches or reads a plugin\'s model — it opens a UDP port and listens. Switch a plugin off, or close the program, and its lanes read 0 while the native analysis, REALTIME, PulseNet and ROUTING carry on unchanged.'),
         head('AUDIOSLICE'),

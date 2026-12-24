@@ -1677,6 +1677,27 @@ void WebBridge::tdOpenProject(const Array<var>& args, WebBrowserComponent::Nativ
     completion(var(makeObj({ { "ok", true }, { "program", exe.getFullPathName() }, { "project", project.getFullPathName() } }).get()));
 }
 
+// ─── Settings › PLUGINS › YOUR PROGRAMS: OPEN ───
+void WebBridge::openProgram(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    // allowed on a STANDBY computer: it is this computer's own program, and nothing is sent to it
+    const String path = args.size() > 0 ? args[0].toString().trim() : String();
+    const auto fail = [&completion](const char* code, const String& error) {
+        completion(var(makeObj({ { "ok", false }, { "code", String(code) }, { "error", error } }).get()));
+    };
+    if (! File::isAbsolutePath(path) || ! File(path).hasFileExtension("lnk") || ! File(path).getParentDirectory().getFileName().equalsIgnoreCase("Plugins")) {
+        fail("BAD_PATH", "Only a shortcut in the Plugins folder of your StruKture folder can be opened"); return;
+    }
+    const File link(path);
+    if (! link.existsAsFile()) { fail("NOT_FOUND", link.getFileName() + " is not in " + link.getParentDirectory().getFullPathName() + " any more"); return; }
+   #if JUCE_WINDOWS
+    // ShellExecute, not ChildProcess: the program outlives StruKture and must not inherit its handles (its listening sockets)
+    if (! link.startAsProcess()) { fail("START_FAILED", "Windows could not open " + link.getFileName() + " (is the program it points to still there?)"); return; }
+    completion(var(makeObj({ { "ok", true }, { "path", link.getFullPathName() } }).get()));
+   #else
+    fail("NOT_SUPPORTED", "StruKture opens your own programs on Windows only");
+   #endif
+}
+
 // ─── NOTCH BRIDGE: the live link (NotchLinkServer) and the helper jobs (NotchBridgeService) ───
 namespace {
     var notchLinkStatusVar(const strukture::notch::NotchLinkServer& link, const String& startError) {

@@ -205,6 +205,9 @@ public:
     // TOUCHDESIGNER BRIDGE › OPEN IN TOUCHDESIGNER: TouchDesigner (what opens a .toe, else Program Files\Derivative) with the project
     // JS: const { ok, program, project, code, error } = await invoke("tdOpenProject", [toePath])   // code: BAD_PATH NOT_FOUND NOT_INSTALLED START_FAILED
     void tdOpenProject(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // Settings > PLUGINS > YOUR PROGRAMS: a shortcut of the user's own, opened as a double-click would. Only a .lnk that lies in a folder named Plugins.
+    // JS: const { ok, path, code, error } = await invoke("openProgram", [lnkPath])   // code: BAD_PATH NOT_FOUND NOT_SUPPORTED START_FAILED
+    void openProgram(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
 
     // NOTCH BRIDGE: the live link on 127.0.0.1:47910 (NotchLinkServer.h) and the bundled helper (Helpers/notch) as jobs
     // (NotchBridgeService.h).

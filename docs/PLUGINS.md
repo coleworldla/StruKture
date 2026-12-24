@@ -13,7 +13,7 @@ watch its lanes arrive in the running app — see [Build your own tools](../READ
 
 StruKture stays complete without any plugin.
 
-- Nothing of a plugin's program is bundled, launched, linked or read. No model
+- Nothing of an analyzer's program is bundled, launched, linked or read. No model
   weights, no executable, no SDK. What is shared is a UDP port and a list of
   OSC addresses. The same address list may also arrive over the SHOTZ BRIDGE
   (TCP 47970, its feeder's status lines), delivered into the same inbound
@@ -25,6 +25,19 @@ StruKture stays complete without any plugin.
   A show file opens on a rig without the plugin's program installed.
 - Plugin lanes are additional sources (`ext:<plugin>.<lane>`). They never
   replace a native lane or change how one is computed.
+
+## Your own programs
+
+Settings › PLUGINS › **YOUR PROGRAMS** opens any program of yours [0.65.3]. The list is a folder: every shortcut
+(`.lnk`) in `Documents\StruKture\Plugins` is a row with an **OPEN** button, named like its file. No code, no settings,
+nothing in a `.struk`.
+
+This is separate from the analyzers and from the rule above. StruKture opens the shortcut as a double-click would
+(`openProgram` in WebBridge: only a `.lnk`, only from a folder named `Plugins`) and knows nothing else about the
+program. A tool that wants the running show asks for it through the MCP gateway or listens to StruKture's OSC, as any
+other program does; see [Build your own tools](../README.md#build-your-own-tools).
+
+The code is `engine/ownPrograms.ts`.
 
 ## Architecture
 

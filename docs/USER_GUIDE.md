@@ -3910,7 +3910,7 @@ Many audio, network, transport and timing choices are saved with the project. Ch
 | **MCP** | Local connection for an AI assistant and its activity display | Enable the server and copy the configuration shown by this installation. |
 | **UNREAL BRIDGE** | The network bridge StruKture Link in Unreal Engine connects to; **📁 REVEAL TEST KIT** opens the plugin and the test kit | Install StruKture Link in the Unreal project, pick the show network, switch it on, copy the bridge token. |
 | **BACKUP** | A second StruKture that copies the show and takes over when this one goes quiet [0.43.0] | On the MAIN switch Backup on and COPY the pair token; on the other computer switch it on and SET TOKEN. |
-| **PLUGINS** | AudioSlice's external analysis lanes | Run AudioSlice, enable its HTTP API and configure the output group. |
+| **PLUGINS** | Your own programs, and external analysis lanes (AudioSlice, SHOTZ) | Put a shortcut into the Plugins folder; or run AudioSlice, enable its HTTP API and configure the output group. |
 | **MODELS & PROJECT** | Stem/lyrics installation, PulseNet, project saving and song library | Complete **INSTALL STEM ENGINE** and verify lyrics models. |
 
 ### LOOK
@@ -4031,6 +4031,8 @@ The external analyzer integrations are **AudioSlice** and the **SHOTZ plugin** [
 AudioSlice has its own installation and models. StruKture does not download or start that external program through the stem-engine button. Its incoming lanes can be routed beside StruKture's own realtime lanes; they do not replace them.
 
 **SHOTZ lanes** listens for SHOTZ's status on **Listen port** (UDP 9120 by default, applied on Enter; a port another part of StruKture uses is refused) and over the SHOTZ BRIDGE [0.52.0]. **Camera lanes up to CAM**, **Preview lanes**, **Same song only**, **Live cuts only**, **Ramp before a cut (s)** and **Keep routes running while paused** shape the lanes; the **SHOTZ** line says what arrives and by which path. See [SHOTZ plugin](#shotz-plugin--camera-cuts-drive-your-looks-0520).
+
+**YOUR PROGRAMS**, at the top of the page, opens tools of your own from StruKture [0.65.3]. Press **OPEN PLUGINS FOLDER** (`Documents\StruKture\Plugins`, made the first time), put a shortcut to a program into it, and come back: the program has a row, named like the shortcut, and **OPEN** starts it as a double-click would. To take one off the list, delete its shortcut. StruKture only opens these programs: it sends them nothing, and they stay open when you close it. The list belongs to this computer, so no project carries it. Windows only.
 
 ### WEB REMOTE
 
