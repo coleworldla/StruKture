@@ -463,6 +463,7 @@ describe('what SHOW CHECK may ask the host', () => {
   it('a show with everything on: a timer run still asks only for the MTC ports, OSC senders, networks, drives and load; CHECK NOW adds only the song files, the library and the ESSENTIA analyses', async () => {
     freshShow({ songs: 2 });
     const undo = busyShow();
+    await new Promise((r) => setTimeout(r, 20));   // the settings of the setup above reach the host first
     try {
       const bridge = nativeStub(BUSY_HOST);
       setShowChecksForTest(null);
