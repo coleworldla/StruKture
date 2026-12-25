@@ -917,11 +917,21 @@ Stems are stored under the song's **Stems** folder and their references survive 
 7. Watch the progress bar and phase message. Once complete, the panel shows word chips grouped into lines, a word/line count, language and model information. With the aligner installed, a second short phase — *timing every word to the vocal stem* — follows on its own [0.37.1].
 8. Play the song. The current word highlights and scrolls into view. Listen through uncertain words and important cue points before programming them.
 
+### Several listeners, one vote (NVIDIA GPU)
+
+A transcription model hears a song a little differently every time: one reading misses a line another one catches, and each gets different words wrong. So with an NVIDIA GPU, **GET LYRICS** listens five times in different ways and keeps, word by word, what enough of the readings agree on [0.66.0]. A word only some of them heard shows as unsure, so the marked words are the ones to check first.
+
+When a second large model is installed (`large-v2`, `large-v3`, `distil-large-v3` or `medium`), it listens four more times: two models mishear different words, so the vote is right more often. `large-v2` is the best partner for `large-v3`. The LOG names both models and says how many readings the lyrics were put together from. This takes longer than before, usually one to four minutes a song. If the card has no room for one of the readings, that one is left out and the LOG says so. `distil-large-v3` knows English only, so it does not listen to a song in another language.
+
+The language is now found from the whole song. Before, it came from the first half minute, and an intro of held vowels or chopped samples could turn an English song into another language. If the words still come back in the wrong language, pick the right one in **language** beside the hint field and choose **RE-SCAN**. The choice stays with the song's lyrics [0.66.0]. Lyrics in scripts other than Latin (Russian, Greek, Arabic, Japanese) are transcribed and can be pasted too, but keep the transcript's own word times: the aligner only knows A to Z.
+
+On the CPU, GET LYRICS works as it did, and only finds the language the new way, from three places in the song, which takes some seconds more. A sung word that every reading mishears stays wrong: use PASTE LYRICS when you have the words.
+
 ### Words that land on the voice
 
 The transcription model hears *which* words are sung well, but its word times run early: a word after a breath starts the moment the word before it ended, up to two or three seconds before it is sung. So from 0.37.1 every transcript also goes through the aligner, which finds where each word really starts in the vocal stem — a line's first word on the singer's first breath of sound — and keeps the word lit while the voice holds it, dark through a breath. The meta line then reads **N/M timed by the aligner**.
 
-Lyrics transcribed before 0.37.1 keep their old timing until you choose **♪ TIME TO VOICE** in LYRICS (TIMELINE's reader offers the same button, in pink, while a song's lyrics are untimed). It works on the lyrics as they stand — transcribed, pasted or corrected by hand — takes a few seconds and needs the vocal stem and the aligner. Run it again after correcting words. Where a section repeats a chopped vocal more often than the transcript has words for, the aligner's unsure guesses that land far from the transcript are dropped and those words keep the transcript's time.
+Lyrics transcribed before 0.37.1 keep their old timing until you choose **♪ TIME TO VOICE** in LYRICS (TIMELINE's reader offers the same button, in pink, while a song's lyrics are untimed). It works on the lyrics as they stand — transcribed, pasted or corrected by hand — takes a few seconds and needs the vocal stem and the aligner. Run it again after correcting words. Each word is looked for near the time the transcript heard it at [0.66.0], so running it again gives the same times. A word stays lit for three seconds at most after its last letter: singing that goes on longer than that is usually something the text does not have.
 
 **After a pause, to the millisecond** [0.48.2]. The aligner works in 20 ms steps and marks a word by its vowel, so a word sung after a pause could start up to half a second off — and a lyric line shows on its first word. Now, where the vocal stem rises out of a pause into singing near a word's start, the word starts at that rise, to the millisecond. A word the voice runs into without a pause keeps the aligner's start. The LOG says how many words started where the voice comes in. On the songs checked with earshot, those starts landed within 10–20 ms of the voice.
 
@@ -946,10 +956,11 @@ Use the search box to find words. **Enter** goes to the next match, **Shift+Ente
 ### Paste the lyrics you know
 
 1. Choose **PASTE LYRICS** and paste one line for each sung phrase, following the performed order and repeated lines.
-2. The paste box ignores structural annotations such as `[Chorus]` and `(x2)`. Provide the actual repeated words where you want them timed in the arrangement.
+2. The paste box ignores structural annotations such as `[Chorus]`, `(Bridge)`, `(Guitar solo)` and `(x2)`. Provide the actual repeated words where you want them timed in the arrangement. A sung line in brackets, such as a backing vocal or an echo, is a line like any other [0.66.0].
 3. Choose **ALIGN TO AUDIO**. If no transcript exists, the app first attempts to create one. It matches your words to recognized words for timing, then uses the installed acoustic aligner against the vocal stem when available.
 4. Read the alignment summary: how many words were timed by the aligner, matched to the transcript or remained unsure/estimated. Play difficult entries to check them.
 5. Dashed timing is an estimate, not proof that the exact word was heard there. If transcription/aligner is unavailable, the app can still place pasted words approximately; install/repair the engine and retry before treating those timings as exact.
+   The aligner looks at the whole song at once and starts from where the transcript heard each word [0.66.0], so a line the transcript missed, or a long run of one repeated word, no longer pushes the lines after it out of place.
 6. Choose **PASTED** to edit the supplied text and realign. **REMOVE PASTED** restores the engine's words. **CLOSE** leaves the currently saved lyrics unchanged and discards unsubmitted paste-box edits.
 
 **RE-SCAN** runs the selected transcription model again. It rebuilds stems when the music channel changed, and rematches previously pasted lyrics against the new transcript before attempting alignment again. Use it after adding spelling hints or trying another installed model.

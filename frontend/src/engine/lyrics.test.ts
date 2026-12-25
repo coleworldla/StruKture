@@ -202,6 +202,13 @@ describe('decoding loops', () => {
     expect(l.lines[0].e).toBeCloseTo(101.9, 2);
     expect(l.lines[0].text).toBe('a problem a problem');
   });
+
+  it('keeps every repeat of a line several listeners agreed on [0.66.0]', () => {
+    const words = Array.from({ length: 24 }, (_, k) => ({ text: 'na', startSec: 10 + k * 0.4, endSec: 10.3 + k * 0.4, confidence: 0.3 }));
+    const seg = { startSec: 10, endSec: 20, text: words.map((w) => w.text).join(' '), words, noSpeechProb: 0 };
+    expect(normalizeTranscript({ segments: [seg] } as never).lines).toHaveLength(0);      // one listener: a decoding loop
+    expect(normalizeTranscript({ segments: [{ ...seg, agreed: true }] } as never).lines[0].words).toHaveLength(24);
+  });
 });
 
 describe('hallucination judge and worker extras', () => {
@@ -217,6 +224,11 @@ describe('hallucination judge and worker extras', () => {
     expect(judgeSegment('[Music]', p(0.9), 0.1)[0]).toBe(false);
     expect(judgeSegment('Oh!', p(0.19), 0.85)[0]).toBe(false);
     expect(judgeSegment('For your unquiet love', p(0.7, 0.75, 0.7, 0.77), 0.76)[0]).toBe(true);
+    // [0.66.0] a line in another script is a line (until then it counted as "no letters" and was dropped) …
+    for (const line of ['Тихое море зовёт', 'ήσυχη θάλασσα απόψε', '静かな 海 が', '고요한 바다 위에', 'البحر هادئ الليلة']) expect(judgeSegment(line, p(0.9, 0.9, 0.9), 0)[0]).toBe(true);
+    expect(judgeSegment('… — !', p(0.9, 0.9, 0.9), 0)[0]).toBe(false);
+    // … and the subtitle credits of other languages are none
+    for (const line of ["Sous-titrage ST' 501", 'Untertitelung des ZDF, 2020', 'Gracias por ver el video.', 'Продолжение следует...', 'ご視聴ありがとうございました']) expect(judgeSegment(line, p(0.95, 0.95, 0.95), 0)[0]).toBe(false);
     expect(judgeSegment('Got it right.', p(0.36, 0.36, 0.36), 0.44)[0]).toBe(true);
     expect(judgeSegment('I know you runnin, but you fuckin got it', p(...Array(9).fill(0.77)), 0.62)[0]).toBe(true);
     // a hint echo: mostly hint words at low confidence

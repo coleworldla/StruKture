@@ -10,7 +10,7 @@ import { secondsToBeat } from './tempoMap';
 import { create } from 'zustand';
 import { E, songDataFor, type KfTrack } from './state';
 import { lyricsTimed, lyricsVoiceTiming, sameLines, wordsSignature, type Lyrics, type LyricLine, type LyricWord } from './lyricsTypes';
-import { pickAligner, pickLyricsModel, useStemEngine } from './stemEngine';
+import { pickAligner, pickLyricsModel, pickSecondLyricsModel, useStemEngine } from './stemEngine';
 import { markDirty } from './tick';
 import { markProjectDirty } from './projectStore';
 import { jobSong, keepInLibrary, recordFor, rowOfJob, songDirFor, writeSongRecord, type JobSong } from './libraryStore';
@@ -19,7 +19,7 @@ import { heardStampAt, now, seekTo, useTransport } from './clock';
 import { addCue } from './cues';
 import { addNote, bumpNotes } from './notes';
 import { applyKeys, updateGenerator, useGenerator, wordKeys } from './generator';
-import { alignLyricsToText, alignSpans, applyAlignedWords, type AlignedWord } from './lyricsAlign';
+import { WHOLE_SONG, alignLyricsToText, alignSpans, applyAlignedWords, type AlignedWord } from './lyricsAlign';
 import { fs, join, safeFileName } from '@/persist/fs';
 import { usePrefs } from '@/persist/prefs';
 import { invoke, isNative } from '@/bridge/juce';
@@ -43,9 +43,11 @@ interface LyricsState {
   sel: [number, number] | null;
   /** per-song decoding hint (title · artist · known words) fed to the engine as a prompt */
   hints: Record<string, string>;
+  /** per-song language the user picked ('' = find it from the song) */
+  langs: Record<string, string>;
   rev: number;
 }
-export const useLyrics = create<LyricsState>(() => ({ busy: false, progress: 0, message: '', jobId: '', query: '', sel: null, hints: {}, rev: 0 }));
+export const useLyrics = create<LyricsState>(() => ({ busy: false, progress: 0, message: '', jobId: '', query: '', sel: null, hints: {}, langs: {}, rev: 0 }));
 const bump = () => useLyrics.setState((s) => ({ rev: s.rev + 1 }));
 
 export function songLyrics(id: string | null = E.songId): Lyrics | undefined {
@@ -68,6 +70,30 @@ export function lyricsHint(songId: string | null = E.songId): string {
 
 export function setLyricsHint(songId: string, hint: string): void {
   useLyrics.setState((s) => ({ hints: { ...s.hints, [songId]: hint }, rev: s.rev + 1 }));
+}
+
+/** The languages the LYRICS panel offers, by whisper's code. */
+export const LYRICS_LANGUAGES: readonly (readonly [string, string])[] = [
+  ['en', 'English'], ['es', 'Spanish'], ['fr', 'French'], ['pt', 'Portuguese'], ['de', 'German'], ['it', 'Italian'], ['nl', 'Dutch'],
+  ['ar', 'Arabic'], ['zh', 'Chinese'], ['hr', 'Croatian'], ['cs', 'Czech'], ['da', 'Danish'], ['fi', 'Finnish'], ['el', 'Greek'],
+  ['he', 'Hebrew'], ['hi', 'Hindi'], ['hu', 'Hungarian'], ['is', 'Icelandic'], ['id', 'Indonesian'], ['ja', 'Japanese'], ['ko', 'Korean'],
+  ['no', 'Norwegian'], ['fa', 'Persian'], ['pl', 'Polish'], ['pa', 'Punjabi'], ['ro', 'Romanian'], ['ru', 'Russian'], ['sr', 'Serbian'],
+  ['sw', 'Swahili'], ['sv', 'Swedish'], ['tl', 'Tagalog'], ['ta', 'Tamil'], ['th', 'Thai'], ['tr', 'Turkish'], ['uk', 'Ukrainian'],
+  ['ur', 'Urdu'], ['vi', 'Vietnamese'], ['yo', 'Yoruba'],
+];
+
+/**
+ * The language the user says this song is sung in; '' = GET LYRICS finds it. A French song whose first half minute alone
+ * sounds French to the model came back as English words [0.66.0]. Kept with the lyrics, so a RE-SCAN uses it again.
+ */
+export function lyricsLanguage(songId: string | null = E.songId): string {
+  if (!songId) return '';
+  const l = songLyrics(songId);
+  return useLyrics.getState().langs[songId] ?? (l?.langSet ? l.lang : '');
+}
+
+export function setLyricsLanguage(songId: string, code: string): void {
+  useLyrics.setState((s) => ({ langs: { ...s.langs, [songId]: code }, rev: s.rev + 1 }));
 }
 
 // ---------- selection · fast travel · quick mapping ----------
@@ -179,6 +205,8 @@ export function rangeToGenerator(r: WordRange): void {
 interface TranscriptWord { text?: string; word?: string; startSec?: number; endSec?: number; start?: number; end?: number; confidence?: number | null; probability?: number | null }
 interface TranscriptSegment { startSec?: number; endSec?: number; start?: number; end?: number; text?: string; words?: TranscriptWord[]
   avgLogprob?: number; noSpeechProb?: number; compressionRatio?: number; temperature?: number;
+  /** [0.66.0] put together from several listeners that agreed on it (the worker's vote) */
+  agreed?: boolean;
 }
 export interface Transcript {
   language?: string; languageProbability?: number | null; engine?: string; engineVersion?: string; createdAt?: string;
@@ -186,14 +214,24 @@ export interface Transcript {
   segments?: TranscriptSegment[];
   /** worker extras: how the stem was segmented, which passes ran, the vocal energy gate, the hint used, a note ("no vocals detected") */
   segmentation?: string; passes?: string[]; hint?: string; note?: string;
+  /** [0.66.0] how many readings were put together, the second model, and passes that could not run (card too small) */
+  listeners?: number; secondModel?: string; skippedPasses?: string[];
   vocal?: { durationSec?: number; activeSec?: number; keptSec?: number; regions?: number; peakDb?: number } | null;
 }
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000;
 const num = (...vals: unknown[]): number | null => { for (const v of vals) { const n = Number(v); if (v != null && v !== '' && Number.isFinite(n)) return n; } return null; };
 
-const HALLUCINATION = /^(thank(s| you)( (so much )?for watching)?[.!]?|subtitles? by .*|closed captioning .*|see you (in the )?next (time|video)[.!]?|we'll see you next time[.!]?|bye[.!]?|the end[.!]?|i'm sorry[.!]?|.*amara\.org.*|.*transcript.*|\W*)$/i;
-const norm = (v: string) => v.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(Boolean);
+// subtitle credits and sign-offs whisper learned from videos, in the languages it says them in; the worker has the same list
+const HALLUCINATION = new RegExp(`^(${[
+  "thank(s| you)( (so much )?for watching)?[.!]?", 'subtitles? by .*', 'closed captioning .*', 'see you (in the )?next (time|video)[.!]?',
+  "we'll see you next time[.!]?", 'bye[.!]?', 'the end[.!]?', "i'm sorry[.!]?", '.*amara\\.org.*', '.*transcript.*',
+  "sous-titrage\\b.*", "sous-titres (r[ée]alis[ée]s|par|fait).*", "merci d['’]avoir regard[ée].*", 'untertitel(ung)?\\b.*', 'vielen dank f[üu]rs zuschauen.*',
+  'subt[íi]tulos (por|realizados|creados).*', 'gracias por ver.*', 'legendas (por|pela|pelo).*', 'obrigad[oa] por assistir.*', 'sottotitoli .*',
+  'ondertitel(s|d|ing)\\b.*', 'субтитры .*', 'редактор субтитров.*', 'продолжение следует.*', 'спасибо за просмотр.*', 'дякую за перегляд.*',
+  'ご視聴ありがとうございました.*', '(시청해|봐)\\s?주셔서 감사합니다.*', '字幕.*', '请不吝点赞.*', '[^\\p{L}\\p{N}]*',
+].join('|')})$`, 'iu');
+const norm = (v: string) => v.toLowerCase().replace(/[^\p{L}\p{N}\p{M} ]+/gu, ' ').split(/\s+/).filter(Boolean);
 
 /**
  * Whisper's fillers ("Thank you for watching", subtitle credits), prompt echoes,
@@ -256,7 +294,9 @@ export function normalizeTranscript(t: Transcript, opts: { hint?: string; judge?
   let cursor = 0;
   const hint = opts.hint ?? t.hint ?? '';
   for (const seg of t.segments || []) {
-    if (opts.judge !== false) {
+    // [0.66.0] a line several listeners agreed on is not judged again: "do do do do" they all heard is the song's
+    const agreed = seg.agreed === true;
+    if (opts.judge !== false && !agreed) {
       const probs = (seg.words || []).map((w) => num(w.confidence, w.probability));
       const text = String(seg.text ?? '').trim() || (seg.words || []).map((w) => String(w.text ?? w.word ?? '').trim()).join(' ');
       if (!judgeSegment(text, probs, seg.noSpeechProb ?? 0, hint)[0]) continue;
@@ -275,7 +315,7 @@ export function normalizeTranscript(t: Transcript, opts: { hint?: string; judge?
     }
     // a decoded loop keeps two cycles of its hook (the worker trims too; older transcripts get it here)
     const before = words.length;
-    const keep = opts.judge !== false ? loopKeep(words) : before;
+    const keep = opts.judge !== false && !agreed ? loopKeep(words) : before;
     if (keep < before) { words.length = keep; cursor = words[keep - 1].s; }
     const text = keep < before ? words.map((w) => w.w).join(' ') : (String(seg.text ?? '').trim() || words.map((w) => w.w).join(' '));
     if (!words.length && text) words.push({ w: text, s: r3(s0), e: r3(Math.max(s0 + 0.02, e0)) });
@@ -361,7 +401,8 @@ export function lyricsEngineLine(): string {
   const se = useStemEngine.getState();
   const m = pickLyricsModel(usePrefs.getState().lyricsModel);
   if (!se.lyricsVersion) return 'lyrics engine not installed';
-  return `${m ? m.name.replace(/^faster-whisper-/, '') : 'no model'} · ${se.lyricsCuda > 0 ? 'GPU' : 'CPU'}${pickAligner() ? ' · aligner' : ' · no aligner (REINSTALL STEM ENGINE adds it)'}`;
+  const second = pickSecondLyricsModel(m);
+  return `${[m, second].flatMap((x) => (x ? [x.name.replace(/^faster-whisper-/, '')] : [])).join(' + ') || 'no model'} · ${se.lyricsCuda > 0 ? 'GPU' : 'CPU'}${pickAligner() ? ' · aligner' : ' · no aligner (REINSTALL STEM ENGINE adds it)'}`;
 }
 
 interface JobStatus {
@@ -440,18 +481,23 @@ export async function transcribeLyrics(i: number): Promise<boolean> {
   const mine = jobSong(song);
   const se = useStemEngine.getState();
   const model = pickLyricsModel(usePrefs.getState().lyricsModel)!;
+  const second = pickSecondLyricsModel(model);
   const hint = lyricsHint(song.id).trim();
+  const sungIn = lyricsLanguage(song.id);
   const opts = {
     pythonPath: se.pythonPath, modelPath: model.path, modelSha256: model.sha256, engineVersion: se.lyricsVersion,
-    sourceStem: 'vocals', parentTrackId: song.id, language: '',
+    sourceStem: 'vocals', parentTrackId: song.id, language: sungIn,
     // GPU when CUDA is present (large-v3 in seconds), CPU otherwise; 'auto' lets ctranslate2 pick the fastest type
     device: se.lyricsCuda > 0 ? 'cuda' : 'cpu', computeType: 'auto', vadFilter: true, beamSize: 5,
     // song lyrics repeat — no context between windows stops whisper looping; the (optional) hint biases spelling and names
     conditionOnPreviousText: false, hotwords: hint,
     // the worker gates the stem by energy (speech VAD drops most singing), runs a VAD pass too and unions them
     segmentation: 'energy', noSpeechThreshold: 0.95, minRegionSec: 1.2,
+    // [0.66.0] on the GPU the song is listened to several times, by another large model too when there is one, and every
+    // word is put to the vote
+    ...(second ? { secondModelPath: second.path, secondModelSha256: second.sha256 } : {}),
   };
-  log('info', 'lyrics', `"${song.name}" · model ${model.name} · ${opts.device}${hint ? ` · hint "${hint}"` : ''}`);
+  log('info', 'lyrics', `"${song.name}" · model ${model.name}${second ? ` + ${second.name}` : ''} · ${opts.device}${sungIn ? ` · sung in ${sungIn}` : ''}${hint ? ` · hint "${hint}"` : ''}`);
   useLyrics.setState({ busy: true, progress: 0, message: 'starting…', jobId: '', sel: null });
   bump();
   try {
@@ -471,6 +517,7 @@ export async function transcribeLyrics(i: number): Promise<boolean> {
         const text = await fs().readText(path);
         const raw = JSON.parse(text) as Transcript;
         let lyrics = normalizeTranscript(raw, { hint });
+        if (sungIn) { lyrics.lang = sungIn; lyrics.langSet = 1; }
         const nWords = allWords(lyrics).length;
         if (!nWords) {
           const v = raw.vocal;
@@ -488,7 +535,8 @@ export async function transcribeLyrics(i: number): Promise<boolean> {
           log('info', 'lyrics', `"${song.name}" · pasted lyrics re-matched · ${a.report.matched}/${a.report.total} words have an engine twin`);
         }
         await setLyricsOfJob(mine, lyrics);
-        log('info', 'lyrics', `"${song.name}" · ${lyricsSummary(lyrics)}${raw.passes ? ` · passes ${raw.passes.join('+')}` : ''}`);
+        log('info', 'lyrics', `"${song.name}" · ${lyricsSummary(lyrics)}${raw.listeners ? ` · put together from ${raw.listeners} readings` : raw.passes ? ` · passes ${raw.passes.join('+')}` : ''}${raw.language ? ` · language ${raw.language}` : ''}`);
+        if (raw.skippedPasses?.length) log('warn', 'lyrics', `"${song.name}" · ${raw.skippedPasses.length} reading${raw.skippedPasses.length === 1 ? '' : 's'} left out · ${raw.skippedPasses[0]}`);
         useLyrics.setState({ busy: false, progress: 1, message: 'done' });
         bump();
         // whisper's word starts run early (a word after a breath swallows the breath): the aligner times every word
@@ -606,8 +654,8 @@ export async function timeLyricsToVoice(songId: string | null = E.songId): Promi
 
 /**
  * Forced alignment of the words against the vocal stem (wav2vec2 CTC in the stem
- * engine, offline): each passage — the lines sung without a long gap — is timed
- * inside the window its engine words gave it. Returns the number of words timed,
+ * engine, offline), over the whole song at once, each word near where the
+ * transcript heard it. Returns the number of words timed,
  * or null when the aligner is unavailable. Keeps the timing it had when anything fails.
  */
 export async function acousticAlign(songId: string, aligned: Lyrics): Promise<number | null> {
@@ -618,7 +666,7 @@ export async function acousticAlign(songId: string, aligned: Lyrics): Promise<nu
   const aligner = pickAligner();
   if (!avail.vocalsPath || !aligner) return null;
   if (useLyrics.getState().busy) { log('warn', 'lyrics', 'a transcription is already running'); return null; }
-  const spans = alignSpans(aligned, song.dur ?? Infinity);
+  const spans = alignSpans(aligned, song.dur ?? Infinity, WHOLE_SONG);
   if (!spans.length) return null;
   const mine = jobSong(song);
   const se = useStemEngine.getState();
@@ -626,7 +674,7 @@ export async function acousticAlign(songId: string, aligned: Lyrics): Promise<nu
   bump();
   log('info', 'lyrics', `"${song.name}" · timing ${allWords(aligned).length} words to the vocal stem · ${spans.length} passage${spans.length === 1 ? '' : 's'}`);
   try {
-    const opts = { pythonPath: se.pythonPath, modelPath: aligner.path, modelSha256: aligner.sha256, engineVersion: se.lyricsVersion, mode: 'align', sourceStem: 'vocals', parentTrackId: song.id, device: 'cpu', spans: spans.map((s) => ({ text: s.text, start: s.start, end: s.end })) };
+    const opts = { pythonPath: se.pythonPath, modelPath: aligner.path, modelSha256: aligner.sha256, engineVersion: se.lyricsVersion, mode: 'align', sourceStem: 'vocals', parentTrackId: song.id, device: 'cpu', spans: spans.map((s) => ({ text: s.text, start: s.start, end: s.end, hold: s.hold })) };
     const job = await invoke<{ jobId?: string; error?: string }>('startTimedTranscript', [avail.vocalsPath, opts]);
     if (!job?.jobId) throw new Error(job?.error || 'could not start the alignment job');
     useLyrics.setState({ jobId: job.jobId });

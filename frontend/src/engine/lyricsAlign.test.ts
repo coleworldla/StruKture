@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignLyricsToText, alignTokens, normToken, pasteLines, tokenSim } from './lyricsAlign';
+import { applyAlignedWords, alignLines, alignLyricsToText, alignTokens, normToken, pasteLines, tokenSim } from './lyricsAlign';
 import type { Lyrics } from './lyricsTypes';
 
 const W = (w: string, s: number, e: number, p = 0.9) => ({ w, s, e, p });
@@ -21,6 +21,40 @@ describe('lyrics alignment', () => {
     expect(pasteLines('[Chorus]\n\nI\'m so Paper Boy\n(x2)\nVerse 2\nwe think we goin\' wild\n')).toEqual([["I'm", 'so', 'Paper', 'Boy'], ['we', 'think', 'we', "goin'", 'wild']]);
   });
 
+  it('reads pasted lyrics in any script', () => {
+    // only a-z counted as letters until 0.66.0: a Russian or Japanese paste came out empty
+    expect(normToken('Привет,')).toBe('привет');
+    expect(normToken('«Море»')).toBe('море');
+    expect(pasteLines('Тихое море\n(тихое море)\n[Припев]\n静かな 海')).toEqual([['Тихое', 'море'], ['(тихое', 'море)'], ['静かな', '海']]);
+    const heard: Lyrics = { ...transcript, lang: 'ru', lines: [{ s: 5, e: 8, text: '', words: [W('тихое', 5, 6), W('море', 6, 7), W('зовёт', 7, 8)] }] };
+    const { lyrics, report } = alignLyricsToText('Тихое море зовёт', heard, 30);
+    expect(report).toMatchObject({ matched: 3, total: 3 });
+    expect(lyrics.lines[0].words.map((w) => w.s)).toEqual([5, 6, 7]);
+  });
+
+  it('a word the aligner cannot spell keeps its place', () => {
+    const heard: Lyrics = { ...transcript, lang: 'ru', lines: [{ s: 5, e: 8, text: '', words: [W('тихое', 5, 6), W('зовёт', 7, 8)] }] };
+    const pasted = alignLyricsToText('Тихое море зовёт', heard, 200).lyrics;
+    const place = pasted.lines[0].words.map((w) => w.s);
+    // the aligner knows A-Z only: it spreads what it cannot spell evenly over the whole song, sure of none of it
+    const even = pasted.lines[0].words.map((w, i) => ({ span: 0, text: w.w, startSec: i * 66, endSec: i * 66 + 60, confidence: 0 }));
+    const out = applyAlignedWords(pasted, [{ start: 0, end: 200, text: 'Тихое море зовёт', lines: [0] } as never], even as never);
+    expect(out).toMatchObject({ timed: 0 });
+    expect(out.lyrics.lines[0].words.map((w) => w.s)).toEqual(place);
+  });
+
+  it('keeps a sung line written in brackets and drops headings in any brackets', () => {
+    // a backing vocal or an echo is sung like any other line (dropped whole until 0.66.0)
+    expect(pasteLines('Hold the lantern low\n(Hold it low)\n(oh, oh)').map((l) => l.join(' '))).toEqual(['Hold the lantern low', '(Hold it low)', '(oh, oh)']);
+    const headings = ['(Chorus)', '(Verse 2)', '(Pre-Chorus)', '(Drop)', '(x2)', '(2x)', '(Repeat x2)', '(Chorus x2)', '(Bass Solo)', '(Drum break)', '(Guitar solo)', '(Repeat the chorus)', '(Fade out)', '(Verse 1: Mara Vell)',
+      '(Beat drop)', '(Spoken)', '(2 times)', '(×2)', '[Anything at all]', 'Bridge:', '()', '...'];
+    expect(pasteLines(headings.join('\n'))).toEqual([]);
+    // but a bracketed line with one word that is no such note is sung
+    expect(pasteLines('(Repeat after me)\n(in the)\n(Drop it low)\n(again and again)\n(one more time)\n(2 hearts)')).toHaveLength(6);
+    // the same words without brackets may be the lyric
+    expect(pasteLines('Drop\nBreak\nrepeat').map((l) => l.join(' '))).toEqual(['Drop', 'Break', 'repeat']);
+  });
+
   it('token similarity tolerates spellings on longer words only', () => {
     expect(tokenSim('runnin', 'running')).toBeGreaterThan(0.8);
     expect(tokenSim('paper', 'prostrate')).toBeLessThan(0.62);
@@ -31,6 +65,17 @@ describe('lyrics alignment', () => {
   it('aligns pasted tokens to the transcript with gaps on both sides', () => {
     const map = alignTokens(['im', 'so', 'paper', 'boy', 'i', 'know', 'you', 'running'], ['im', 'so', 'prostrate', 'boy', 'i', 'know', 'you', 'runnin', 'thanks', 'for', 'watching']);
     expect(map).toEqual([0, 1, -1, 3, 4, 5, 6, 7]);
+  });
+
+  it('an unheard stretch falls on whole lines when its words could go either way', () => {
+    const lines = (...l: string[]) => l.map((x) => x.split(' '));
+    // heard once, written twice: the echo is the one nobody heard, whichever way round the shared words sit
+    expect(alignLines(lines('hold the lantern low', 'hold it low', 'paper moons'), 'hold the lantern low paper moons'.split(' '))).toEqual([0, 1, 2, 3, -1, -1, -1, 4, 5]);
+    expect(alignLines(lines('low tide', 'low tide', 'come in'), 'low tide come in'.split(' ')).filter((k) => k >= 0)).toEqual([0, 1, 2, 3]);
+    expect(alignLines(lines('come in', 'low tide', 'low lights'), 'come in low lights'.split(' '))).toEqual([0, 1, -1, -1, 2, 3]);
+    // nothing repeats: nothing slides
+    expect(alignLines(lines('one two', 'three four'), 'one four'.split(' '))).toEqual([0, -1, -1, 1]);
+    expect(alignLines([], ['a'])).toEqual([]);
   });
 
   it('builds lines from the pasted text with engine timing, interpolating the unmatched words', () => {
@@ -167,5 +212,74 @@ describe('acoustic aligner spans', () => {
     ];
     const ws = applyAlignedWords(l, alignSpans(l, 60), got).lyrics.lines[0].words;
     expect(ws.map((w) => [w.s, w.e])).toEqual([[10, 10.42], [10.42, 10.6], [11.4, 11.6]]);
+  });
+
+  it('one window over the whole song, each word with the time it was heard at [0.66.0]', async () => {
+    const { WHOLE_SONG, alignSpans } = await import('./lyricsAlign');
+    // the engine missed the pasted last line of the first verse: its passage used to close 3 s after "low"
+    const heard: Lyrics = song([
+      line([W('Hold', 10, 10.4), W('the', 10.4, 10.6), W('lantern', 10.6, 11.2), W('low', 11.2, 11.8)]),
+      line([W('Paper', 40, 40.5), W('moons', 40.5, 41)]),
+    ]);
+    const { lyrics } = alignLyricsToText('Hold the lantern low\n(Hold it low)\nPaper moons', heard, 60);
+    const spans = alignSpans(lyrics, 60, WHOLE_SONG);
+    expect(spans).toHaveLength(1);
+    expect([spans[0].start, spans[0].end]).toEqual([0, 60]);
+    expect(spans[0].text).toBe('Hold the lantern low\n(Hold it low)\nPaper moons');
+    expect(spans[0].hold).toEqual([10, 10.4, 10.6, 11.2, -1, -1, -1, 40, 40.5]);
+    // transcribed lyrics: every word where it was heard; a segment without word times is one word of several
+    const plain = alignSpans(song([line([W('Hold', 10, 10.4), W('the lantern low', 10.4, 11.8)])]), 60, WHOLE_SONG);
+    expect(plain[0].hold).toEqual([10, 10.4, -1, -1]);
+    expect(plain[0].hold).toHaveLength(plain[0].text.split(/\s+/).length);
+  });
+
+  it('trusts no twin that stands alone, and no run of one word heard longer or shorter', async () => {
+    const { heardTimes } = await import('./lyricsAlign');
+    const heard: Lyrics = song([line([W('low', 5, 5.3), W('low', 5.4, 5.7), W('low', 5.8, 6.1), W('tide', 6.2, 7), W('again', 20, 21), W('out', 30, 31), W('there', 31, 32)])]);
+    const { lyrics } = alignLyricsToText('low low tide\ncome home again tonight\nout there', heard, 60);
+    const times = heardTimes(lyrics);
+    expect(times.slice(0, 2)).toEqual([null, null]);          // three "low" heard, two in the text: which two?
+    expect(times[2]).toBe(6.2);                               // "tide" follows a match
+    expect(times.slice(3, 7)).toEqual([null, null, null, null]); // "again" matched all by itself
+    expect(times.slice(7)).toEqual([30, 31]);
+  });
+
+  it('cuts a text too long for one job at its longest rest', async () => {
+    const { WHOLE_SONG, alignSpans } = await import('./lyricsAlign');
+    const at = [0, 2, 4, 6, 20, 22, 24, 26];                  // a rest of 13 s before the fifth line
+    const l = song(at.map((t) => line([W('paper', t, t + 0.5), W('moons', t + 0.5, t + 1)])));
+    const spans = alignSpans(l, 30, { ...WHOLE_SONG, maxChars: 75 });
+    expect(spans.map((s) => s.lines)).toEqual([[0, 1, 2, 3], [4, 5, 6, 7]]);
+    expect(spans[0].end).toBe(spans[1].start);
+    expect(spans[0].end).toBeGreaterThan(7); expect(spans[1].start).toBeLessThan(20);
+    expect(spans.map((s) => s.hold?.length)).toEqual([8, 8]);
+  });
+
+  it('cuts an hour-long mix by time, and does not send its silence along', async () => {
+    const { WHOLE_SONG, alignSpans } = await import('./lyricsAlign');
+    const at = [300, 600, 900, 1500, 1800, 2100];             // the longest rest is before 1500 s
+    const l = song(at.map((t) => line([W('paper', t, t + 0.5), W('moons', t + 0.5, t + 1)])));
+    const spans = alignSpans(l, 3600, WHOLE_SONG);
+    expect(spans.map((s) => s.lines)).toEqual([[0, 1, 2], [3, 4, 5]]);
+    expect(spans.map((s) => [s.start, s.end])).toEqual([[240, 961], [1440, 2161]]);
+    expect(alignSpans(l, 1100, WHOLE_SONG)[0].start).toBe(0);  // a song of normal length is one window over all of it
+  });
+
+  it('takes a held time as it is, and leaves only a word nobody heard or found an estimate', async () => {
+    const { WHOLE_SONG, alignSpans, applyAlignedWords } = await import('./lyricsAlign');
+    const heard: Lyrics = song([line([W('Paper', 10, 10.5), W('moons', 10.5, 11)]), line([W('all of it', 20, 22)])]);
+    const { lyrics } = alignLyricsToText('Paper moons lantern', heard, 60);
+    const held = (text: string, startSec: number, confidence: number) => ({ text, startSec, endSec: startSec + 0.1, confidence, span: 0, held: true });
+    const res = applyAlignedWords(lyrics, alignSpans(lyrics, 60, WHOLE_SONG), [held('Paper', 9.2, 0.05), held('moons', 10.6, 0.9), held('lantern', 12, 0.05)]);
+    const [paper, , lantern] = res.lyrics.lines[0].words;
+    expect(paper.s).toBe(9.2);                                // 0.8 s before its twin, which fitsTwin would have refused
+    expect(paper.x).toBeUndefined();
+    expect(lantern).toMatchObject({ s: 12, x: 1 });
+    expect([res.timed, res.engine, res.unsure]).toEqual([2, 0, 1]);
+    // a word of several words takes the first one's start and the last one's end, and the words after it stay in step
+    const l = song([line([W('all of it', 20, 22), W('now', 22, 23)])]);
+    const more = applyAlignedWords(l, alignSpans(l, 60, WHOLE_SONG), [held('all', 20.2, 0.9), held('of', 20.6, 0.9), held('it', 21, 0.9), held('now', 22.4, 0.9)]);
+    expect(more.lyrics.lines[0].words.map((w) => w.s)).toEqual([20.2, 22.4]);
+    expect(more.lyrics.lines[0].words[0].e).toBeCloseTo(21.1, 5);
   });
 });

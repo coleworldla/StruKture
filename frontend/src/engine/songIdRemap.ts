@@ -92,6 +92,8 @@ function renameSessionState(ids: ReadonlyMap<string, string>): void {
   renameLaneCaptures(ids);
   const hints = remapKeys(useLyrics.getState().hints, ids);
   if (hints) useLyrics.setState((s) => ({ hints, rev: s.rev + 1 }));
+  const langs = remapKeys(useLyrics.getState().langs, ids);
+  if (langs) useLyrics.setState((s) => ({ langs, rev: s.rev + 1 }));
   const la = useLightAct.getState();
   const sessions = remapKeys(la.sessions, ids);
   if (sessions || id(la.songId) !== la.songId || la.skipped.some((x) => ids.has(x))) {

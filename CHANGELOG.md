@@ -3,6 +3,33 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.66.0
+
+Lyrics that hear more and land better.
+
+**LYRICS**
+
+- **GET LYRICS listens to the song several times and takes a vote** (NVIDIA GPU). Every reading of a song gets different
+  words wrong, so it now keeps, word by word, what enough of the readings agree on. On a chopped, sample-heavy song
+  checked by hand it got about half as many words wrong as before. It takes longer: up to a few minutes a song.
+- **Two models are better than one.** With a second large model installed, both listen. large-v2 beside large-v3 is the
+  best pair. The panel and the LOG show which models did it.
+- **The language comes from the whole song**, not from the first half minute, so an intro of chopped vowels no longer
+  turns an English song into another language. This one works on the CPU too.
+- **Pick the language yourself** when it still guesses wrong. The new **language** picker in the LYRICS panel is kept with
+  the song, so RE-SCAN uses it again.
+- **Pasted lyrics hold their place.** ALIGN TO AUDIO and TIME TO VOICE look at the whole song at once and start from where
+  each word was heard. A line the transcript missed, or a long run of one repeated word, no longer drags the lines after
+  it out of time. Words later in a song had also drifted a little early, and that is gone.
+- **Lines in brackets are kept.** PASTE LYRICS threw away a sung line written in brackets, like an echo or a backing
+  vocal. It still leaves out headings such as [Chorus] and notes such as (x2).
+- **Words whisper splits in two are one word again**: "y'all", "good-night", "qu'on". Subtitle credits in other
+  languages ("Sous-titrage ...") are no longer taken for lyrics.
+- **Lyrics in other scripts work.** On the CPU a line in Russian, Greek, Arabic or Japanese was dropped, and PASTE LYRICS
+  came out empty. Word times for them come from the transcript: the aligner only knows A to Z.
+- **A song no longer fails at its very end.** Now and then a transcription stopped with an error on the last moment of
+  the audio, and worked when you tried again.
+
 ## 0.65.3
 
 **SETTINGS › PLUGINS**
