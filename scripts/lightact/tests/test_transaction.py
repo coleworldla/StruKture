@@ -257,7 +257,7 @@ class Export(unittest.TestCase):
             "Curve Imports/Targets/job_0000001.targets.json", "Show.la", "Show__curves_job_0000001.la"])
         self.assertEqual(Path(report["backup_path"]).read_bytes(), self.ws.source)                   # byte-identical
         self.assertEqual(report["backup_sha256"], self.ws.digest)
-        self.assertEqual(Path(report["output_path"]).parent, self.ws.project_path.parent)            # beside the source: relative media paths resolve
+        self.assertEqual(Path(report["output_path"]).parent, self.ws.project_path.resolve().parent)  # beside the source: relative media paths resolve
         journal = read_journal(Path(report["journal_path"]))
         self.assertEqual([r["artifact"] for r in journal if r["stage"] == "published"], ARTIFACT_ORDER)
         self.assertEqual(journal[-1]["stage"], "complete")
