@@ -5,7 +5,8 @@
  * decoded audio is released again (lazy audio: only the active song stays in
  * memory). The first song into an empty set becomes the active one; the
  * workspace is not switched for the others. The queue belongs to the show it
- * was filled for: it stops when that show closes (dropImports) [0.64.0].
+ * was filled for: it stops when that show closes (dropImports) [0.64.0]. Then
+ * the song library copies the originals (sourceCopy.ts) [0.66.1].
  */
 import { create } from 'zustand';
 import { useApp } from '@/store/app';
@@ -15,6 +16,7 @@ import { songIdFor } from './songIdentity';
 import { isNative } from '@/bridge/juce';
 import { libraryIndex, restoreFromLibrary, writeAnalysisCache, writeSongRecord } from './libraryStore';
 import { recordSummary, type Fingerprint } from './library';
+import { keepSetCopies, keepSourceCopy } from './sourceCopy';
 import { applySongChannel, setDecoded, songChannel } from './channel';
 import { activateSong, autoDetectLtc, decodePath, decodeSong, fileIdHeldBack, fingerprintBytes, fingerprintPath, noteAddedUnread } from './songs';
 import { markProjectDirty } from './projectStore';
@@ -147,10 +149,6 @@ async function run(deps: ImportDeps, own: number): Promise<void> {
       }
       const app = useApp.getState();
       const id = fp ? songIdFor(fp.sha256, app.songs.map((s) => s.id)) : undefined;
-      if (!source && isNative() && !pathlessWarned) {
-        pathlessWarned = true;
-        log('warn', 'set list', 'dropped files carry no disk path inside the desktop app — they play now, but reopen as NO AUDIO until relinked; use + ADD FOLDER or + Add songs for a linked import');
-      }
       const first = !app.songs.length;
       const i = useApp.getState().addSong({ name: item.name, dur: buffer.duration, bpm: null, nEv: null, source, id, fingerprint: fp ? { ...fp, durationSec: fp.durationSec ?? buffer.duration } : undefined }, { activate: false });
       added = true;
@@ -194,6 +192,13 @@ async function run(deps: ImportDeps, own: number): Promise<void> {
       if (fp) {
         if (analysed) await writeAnalysisCache(song.id).catch(() => false);
         await writeSongRecord(song.id).catch(() => null);
+        // a dropped file has no path: it is kept in the song library now, and plays from there (the others: after the import)
+        const kept = !!source || await keepSourceCopy(song.id, item.file);
+        if (closed()) break;
+        if (!kept && isNative() && !pathlessWarned) {
+          pathlessWarned = true;
+          log('warn', 'set list', 'dropped files carry no disk path inside the desktop app — without a copy in the song library they play now, but reopen as NO AUDIO until relinked; use + ADD FOLDER or + Add songs for a linked import');
+        }
       }
       if (closed()) break;
       markProjectDirty('project');
@@ -204,7 +209,7 @@ async function run(deps: ImportDeps, own: number): Promise<void> {
         await deps.activate(row());
         if (drawer) useApp.setState({ drawer: true });
       }
-      else if (source && useApp.getState().songs[useApp.getState().activeSong]?.id !== song.id) {
+      else if (useApp.getState().songs[row()]?.source && useApp.getState().songs[useApp.getState().activeSong]?.id !== song.id) {
         // lazy audio: the file is on disk, so release the float audio until the song is activated
         d.buffer = null; d.stereo = undefined; d.channelApplied = undefined;
       }
@@ -222,4 +227,5 @@ async function run(deps: ImportDeps, own: number): Promise<void> {
   const n = st.done - st.failed.length - st.skipped;
   log(st.failed.length ? 'warn' : 'info', 'set list', `import finished · ${n} added${st.skipped ? ` · ${st.skipped} already in the set` : ''}${st.failed.length ? ` · ${st.failed.length} failed` : ''}${cancelled ? ' · cancelled' : ''}`);
   bump({ running: false, current: '' });
+  if (n > 0) void keepSetCopies();
 }

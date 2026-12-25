@@ -12,7 +12,7 @@ import { useApp } from '@/store/app';
 import { log } from '@/log/log';
 import { fetchAppInfo, useAppInfo, versionLine } from './appInfo';
 import { findBySha, flushSongRecords, libraryIndex, songEntry, unreadableRecords } from './libraryStore';
-import type { SongRecord } from './library';
+import { audioPathsOf, copyPathOf, type SongRecord } from './library';
 import { openProjectPath, serializeProject, type ProjectFile } from './project';
 import { useProject } from './projectStore';
 import { fmtBytes, PACKAGE_EXT, PACKAGE_MANIFEST, parseManifest, planImport, planPackage, rewriteProject, stemTail, type ImportPlan, type PackageManifest, type PackageOptions, type PackagePlan, type PackSong } from './projectPackage';
@@ -148,6 +148,11 @@ async function gatherStems(file: ProjectFile, songId: string): Promise<NonNullab
 
 // ---------- export ----------
 
+/** A file's size; null when there is no such file (or it cannot be looked at). */
+async function fileSize(path: string): Promise<number | null> {
+  try { const st = await fs().stat(path); return st.exists && st.isFile ? st.size : null; } catch { return null; }
+}
+
 export async function openPackageExport(): Promise<void> {
   set({ ...INITIAL, options: usePackage.getState().options, open: 'export', phase: 'gathering', message: 'reading the set list' });
   if (!isNative()) { set({ phase: 'error', error: 'Packages are made by the desktop app: a browser session has no files to pack.' }); return; }
@@ -162,9 +167,11 @@ export async function openPackageExport(): Promise<void> {
       if (s.filler) continue;
       const sha = s.fingerprint?.sha256 ?? null;
       const entry = songEntry(s.id) ?? (sha ? findBySha(sha) : null);
-      let stat = { exists: false, isFile: false, size: 0 };
-      try { stat = await fs().stat(s.source); } catch { /* reported as missing */ }
-      songs.push({ id: s.id, title: s.name, sha256: sha, audioPath: s.source, audioExists: stat.exists && stat.isFile, audioSize: stat.size, dir: entry?.dir ?? null, files: entry ? await listSongFolder(entry.dir) : [], stems: await gatherStems(fileCache, s.id) });
+      // its file, else the song library's copy of the same audio [0.66.1]
+      const copy = entry && sha && entry.record.fingerprint?.sha256 === sha ? copyPathOf(entry) : null;
+      const size = await fileSize(s.source);
+      const copySize = size === null && copy ? await fileSize(copy) : null;
+      songs.push({ id: s.id, title: s.name, sha256: sha, audioPath: copySize === null ? s.source : copy!, audioExists: (size ?? copySize) !== null, audioSize: size ?? copySize ?? 0, dir: entry?.dir ?? null, files: entry ? await listSongFolder(entry.dir) : [], stems: await gatherStems(fileCache, s.id) });
     }
     songsCache = songs;
     replan();
@@ -237,9 +244,9 @@ export async function openPackageImport(path?: string): Promise<void> {
       for (const e of await libraryIndex(true)) {
         const sha = e.record.fingerprint?.sha256;
         if (!sha) continue;
-        let ok = false;
-        try { const st = await fs().stat(e.record.audio.path); ok = st.exists && st.isFile; } catch { /* not there */ }
-        library.push({ sha256: sha, dir: e.dir, audioPath: e.record.audio.path, audioExists: ok });
+        let here: string | null = null;
+        for (const p of audioPathsOf(e)) if (here === null && (await fileSize(p)) !== null) here = p;
+        library.push({ sha256: sha, dir: e.dir, audioPath: here ?? e.record.audio.path, audioExists: here !== null });
       }
       const plan = planImport(manifest, entries, { home, projectNames: await names(projectsDir(home)), songFolders: await names(songsDir(home)), library });
       // a song.json this computer's library cannot read may be one of the package's songs: it is planned as new, beside it

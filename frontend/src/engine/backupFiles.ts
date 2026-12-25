@@ -30,7 +30,7 @@
  * spectro.bin (a view cache).
  */
 import type { Analysis } from './analysis';
-import { decodeAnalysis, ANALYSIS_CACHE_FILE, type AnalysisCache } from './library';
+import { audioPathsOf, decodeAnalysis, ANALYSIS_CACHE_FILE, type AnalysisCache } from './library';
 import {
   findBySha, flushQueuedLibraryWrites, libraryEntries, libraryIndex, onSongFolderMade, queuedLibraryWrites, readJsonFast, recordFor, songFolderForCopy,
   type LibraryEntry,
@@ -448,15 +448,16 @@ export function offerSoon(force = false, delayMs = 1000): void {
 
 // ---------- the STANDBY's plan ----------
 
-/** the library as the plan reads it: a record whose audio is not on this computer is marked so */
+/** the library as the plan reads it: a record whose file is gone plays the library's copy of it [0.66.1]; one with neither here is marked so */
 async function libraryHere(shas: ReadonlySet<string>): Promise<LibraryEntry[]> {
   await libraryIndex().catch(() => undefined);
   const out: LibraryEntry[] = [];
   for (const e of libraryEntries()) {
     const sha = e.record.fingerprint?.sha256;
     if (!sha || !shas.has(sha)) { out.push(e); continue; }
-    const p = e.record.audio?.path || '';
-    out.push({ ...e, audioMissing: !p || !(await exists(p).catch(() => false)) });
+    let here = '';
+    for (const p of audioPathsOf(e)) if (!here && (await exists(p).catch(() => false))) here = p;
+    out.push({ ...e, record: here && here !== e.record.audio?.path ? { ...e.record, audio: { ...e.record.audio, path: here } } : e.record, audioMissing: !here });
   }
   return out;
 }

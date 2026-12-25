@@ -233,6 +233,17 @@ describe('a manifest on the STANDBY', () => {
     expect((await computeReadiness()).missing).toEqual([]);
   });
 
+  it('a song whose own file is gone plays the song library\'s copy of it: its audio is not fetched again [0.66.1]', async () => {
+    await record(1, 'Song 1', { audio: { path: 'E:/unplugged/s1.wav', name: 's1.wav' }, audioCopy: { file: 'Source/s1.wav', sha256: sha(1) } });
+    await fs().writeText(`${SONGS}/Song 1/Source/s1.wav`, 'audio');
+    await libraryIndex(true);
+    stops.push(startBackupFiles());
+    addSongs(1);
+    const p = await onManifest({ show: 'show-A', songs: [manifest().songs[0]] });
+    expect(p.places.get(idOf(1))!.audioPath).toBe(`${SONGS}/Song 1/Source/s1.wav`);
+    expect(host.out('fetch').flatMap((x) => (x as unknown as { files: { kind: string }[] }).files).some((f) => f.kind === 'audio')).toBe(false);
+  });
+
   it('an analysis that arrives is indexed, played by the song, and the readiness says what is still missing', async () => {
     await record(1, 'Song 1', { analysisCache: { v: 1, file: 'analysis.json' } });
     await fs().writeText(`${SONGS}/Song 1/analysis.json`, JSON.stringify(AN(100, sha(1))));

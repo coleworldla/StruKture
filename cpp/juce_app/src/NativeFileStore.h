@@ -33,6 +33,15 @@ public:
     // { ok, path, bytes } or { ok: false, error }
     static juce::var writeBinary(const juce::String& path, const juce::String& base64);
 
+    // The song library's copy of a song's audio [0.66.1]: `src` copied to `dst` (with its parents), which takes its name only
+    // once its bytes have `sha256`. Never over a file that is there; refused when the drive would be left with less than
+    // 1 GB. With `moveSrc` the source is a ".partial" file written by appendPartial, which is renamed instead of copied.
+    // Slow for a long file: call it off the message thread. { ok, path, bytes } or { ok: false, error } — nothing left behind.
+    static juce::var copyFile(const juce::String& src, const juce::String& dst, const juce::String& sha256, bool moveSrc);
+
+    // One piece of a file the page sends in pieces, at `offset` of "<file>.partial" (0 starts it anew). { ok, path, bytes }
+    static juce::var appendPartial(const juce::String& path, const juce::String& base64, juce::int64 offset);
+
     // { ok, path, entries: [{ name, path, isDir, size, mtimeMs }] } — entries sorted by name.
     static juce::var list(const juce::String& dir);
 

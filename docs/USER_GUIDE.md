@@ -281,7 +281,7 @@ Open **SET LIST** in the top bar. Start with one song so you can verify its play
 
 1. Choose **+ Add songs to set** and select one or more audio files from disk. This is the recommended desktop route because it remembers the full path to each file.
 2. To import a delivery folder, choose **+ ADD FOLDER**. StruKture adds the supported audio files in that folder in name order.
-3. Keep the drawer open while the **IMPORTING n / N** line works through the delivery. Each file is fingerprinted, decoded, restored from the song library if known, analysed if needed, and cached.
+3. Keep the drawer open while the **IMPORTING n / N** line works through the delivery. Each file is fingerprinted, decoded, restored from the song library if known, analysed if needed and cached. When the import is done, the song library makes its own copies of the files, in the background [0.66.1].
 4. The first song added to an empty set becomes the active song. Subsequent imports work in the background without switching the workspace to each song.
 5. Wait for **ANALYZING…** to clear, then click the song row to load it. The active row shows **LOADED**, and the waveform, section strip, analysis lanes and BPM appear in the workspace.
 6. Press play and check that the music you hear is the intended channel. If the file has music on one side and LTC on the other, set the row's **L · ST · R** chips before making stems.
@@ -296,7 +296,7 @@ The **✕** beside the importing line stops after the song currently being proce
 
 ### Desktop drag and drop
 
-You can drop audio on the drawer, but Explorer drops do not provide a reusable absolute path through this WebView. The audio works in the current session, but the source link can be unavailable after reopening, and native stem separation needs a file path. Use **+ Add songs to set** or **+ ADD FOLDER** for a show you will reopen. If you already dropped a file, open its **⋯ › Relink audio…**, select that audio on disk, and let it load again.
+You can drop audio on the drawer. Explorer drops do not give StruKture the file's path, so the song plays the copy the song library makes of it as it is added [0.66.1]: it reopens with its audio, and stems can be made. If the copy could not be made (the LOG says why), the audio works in this session only — open the song's **⋯ › Relink audio…** and select that audio on disk. For a large delivery use **+ Add songs to set** or **+ ADD FOLDER**: a file with a path is copied faster, and the song remembers where it came from.
 
 A REAPER project (.rpp), marker / region CSV or .mid dropped on a song's row goes into that song ([REAPER round trip](#reaper-round-trip--markers-and-regions-in-and-out)), and so does an Ableton Live Set (.als) — it opens IMPORT FROM ABLETON LIVE for that song ([Ableton Live Sets](#ableton-live-sets--a-songs-tempo-sections-cues-notes-and-automation-0530)) [0.53.0]; dropped between rows it goes nowhere, and the LOG says so.
 
@@ -386,7 +386,17 @@ Every fingerprinted audio file gets a folder beneath **StruKture home › Songs*
 
 A `song.json` that cannot be read — locked by a sync or a virus scan, an online-only file while the computer is offline, empty or damaged — holds back only the songs it may be the record of: one named like its folder, or one whose id or audio the folder's other files (`song.json.bak`, `analysis.json`) name. Until it reads, such a song gets no song folder (its analysis, AS capture and lyrics are kept for that session only), Relink audio… that would move its record is refused, and a song added meanwhile starts without its work — once the file reads, with that show still open, the two are merged and the record as it was is kept as `song.json.bak` (another show opened first keeps its own work for that song, as always). Every other song works as usual. The LOG names the file once, with the reason, and SHOW CHECK lists it under SONGS with **SHOW FOLDER**. Opening a show only ever rewrites the id inside a song's own `song.json` (an older show's song whose id named other audio); when that write cannot go through, the song keeps its old id for the session and the next open tries again.
 
-Choose **SET LIST › + FROM LIBRARY** to list songs not already in this set. Click a song to restore its work and cached analysis. The list includes summaries of existing notes, cues and stems. If its original audio moved, it can appear as **NO AUDIO**; use the row's **⋯ › Relink audio…**.
+Choose **SET LIST › + FROM LIBRARY** to list songs not already in this set. Click a song to restore its work and cached analysis. The list includes summaries of existing notes, cues and stems. If its original audio moved, the song plays the library's copy of it; only a song with no copy appears as **NO AUDIO** — use the row's **⋯ › Relink audio…**.
+
+### The library keeps your audio [0.66.1]
+
+Every song you add gets a copy of its original audio file in its own folder, `Songs\<song>\Source`, under the name the file had. The song goes on playing the file you picked. If that file is moved, renamed or deleted, or its drive is not there when the show opens, the song plays the copy instead of showing **NO AUDIO**, and the LOG says so; from then on the copy is the song's file. To go back to a file of your own, use **⋯ › Relink audio…**.
+
+- **Songs you already had** get their copy the next time their show opens: one after another in the background. No copy is begun while the show plays, a filler runs, or timecode or DECK SYNC drives the show; one already under way is finished. A song whose file is already gone plays from the copy **Create stems** made of it, if its stems were ever made.
+- **A relinked file** is copied too. The old copy stays beside it; a new file of the same name is kept as `<name> (2)`. StruKture never writes over a copy or deletes one.
+- **Room on the drive.** A copy is as large as its file, about 50 MB for a four-minute WAV. With less than 1 GB left on the drive after it, the copy is not made and the LOG says so; the song is added all the same.
+- **A new bounce saved over the old file** is not copied as that song's audio: the library keeps the audio the song was added with, and that older audio is what would play if your file went. The LOG warns about it when the show opens. Use **⋯ › Relink audio…** to take the new bounce into the song: its copy is made then.
+- On a **STANDBY** computer (BACKUP) nothing is copied into song folders it already had.
 
 Song-library work is reused across projects on this machine. When making a materially different edit for a new arrangement, verify whether you intend to reuse the same audio identity and shared work. A `.struk` project references its songs; moving the project file alone does not collect the audio and song folders. Use the package workflow when transferring a full show.
 
@@ -396,7 +406,7 @@ Use a larger budget when the show jumps frequently among songs and memory is ava
 
 ### Moving a show to another computer — packages [0.22.0]
 
-A project file (`.struk`) only POINTS at its songs: the audio stays wherever you picked it, the work on each song lives in this computer's song library. Copying the project folder to another machine therefore brings nothing but ⚠ NO AUDIO. A **package** is the whole show in one file, `<Show>.strukpkg`:
+A project file (`.struk`) only POINTS at its songs: the audio is wherever you picked it, and its copy and the work on each song live in this computer's song library. Copying the project folder to another machine therefore brings nothing but ⚠ NO AUDIO. A **package** is the whole show in one file, `<Show>.strukpkg`:
 
 - **File › Export Package…** lists the set list with sizes. It always carries the project, every song's original audio, and the song's work that cannot be made again (`song.json`, lyrics, captured performance data). **The analysis** (on by default, about 5 MB a song) saves the other computer the ANALYZING pass; **the stems** (off by default, 150–250 MB a song) travel only if you tick them — the line says how much they add and for how many songs. What travels is the separation each song USES NOW (the stem files the project points at), not every separation ever run on it: a song folder keeps the older ones, which on a real show is several times the size. A song whose stem files are no longer on the disk is named and travels without stems (separate it again to send them).
 
@@ -2449,7 +2459,7 @@ Hover over a button to show a help card explaining its action and any available 
 
 | Symptom | What it means · what to do |
 |---|---|
-| ⚠ NO AUDIO on a row | The file is not at its path. ⋯ › Relink audio…, or put the file back. Dropped-from-Explorer files need relinking after a reopen; use + Add songs next time. |
+| ⚠ NO AUDIO on a row | The file is not at its path, and the song library has no copy of it (a song last opened before 0.66.1, or no room on the drive). ⋯ › Relink audio…, or put the file back. |
 | A song reads as one section named DROP | Analysis can be affected by the LTC side of a stereo delivery. Check the music channel (L / R) and listen. If the music channel is correct, edit or split the section structure to match the arrangement. |
 | Lyrics missing or nonsense, chorus absent | Audition the real VOCALS stem and check REDO · CHANNEL. Use RE-SCAN after correcting the channel or choosing an appropriate installed language model; paste the performed lyrics and align when exact text is available. |
 | REDO · CHANNEL on Create stems | The stems predate the channel choice. Create stems again (GET LYRICS does it for you). |
@@ -3341,7 +3351,7 @@ SET TRACKER compares each song's timecode range with incoming timecode. It is mo
 | QUEUED | An upcoming song with an offset. |
 | DONE | The incoming clock has passed its range. |
 | NO TC | No nonzero offset has been supplied. |
-| NO AUDIO | The audio file is missing and needs relinking. |
+| NO AUDIO | The audio file is missing, the song library has no copy of it, and it needs relinking. |
 
 A song's range ends at its duration or at the next greater song offset, whichever is earlier. NEXT therefore follows timecode starts, not just which row is immediately below the current song. Click a tracker row to make it active manually; the running FOLLOW source can subsequently select the song its clock identifies. **TIMECODE STOPPED** retains the last incoming clock reading; **NO INCOMING TIMECODE** means there is no followed locked/stopped source for that readout.
 

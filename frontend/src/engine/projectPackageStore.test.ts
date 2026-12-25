@@ -15,7 +15,7 @@ const state = vi.hoisted(() => ({
   calls: [] as string[],
   home: '/home/a/StruKture',
   pick: '',
-  library: [] as { record: { fingerprint: { sha256: string }; audio: { path: string; name: string } }; dir: string; recordPath: string }[],
+  library: [] as { record: { fingerprint: { sha256: string }; audio: { path: string; name: string }; audioCopy?: { file: string; sha256: string } }; dir: string; recordPath: string }[],
   unreadable: [] as { recordPath: string; reason: string }[],
   project: null as unknown,
   opened: [] as string[],
@@ -169,6 +169,26 @@ describe('a show packaged on one computer and imported on another', () => {
       await openPackageImport();
       expect(usePackage.getState().steps.find((x) => x.key === 'library')!.detail).toMatch(/a song\.json here cannot be read \(\/Users\/b\/Documents\/StruKture\/Songs\/Other\/song\.json: locked by another program/);
     } finally { state.unreadable = []; }
+  });
+
+  it('a song whose own file is gone travels as the song library\'s copy of it, and is known as here by that copy [0.66.1]', async () => {
+    const a = new MemoryFileStore();
+    setFileStore(a); state.disk = a; state.home = '/home/a/StruKture';
+    const dir = '/home/a/StruKture/Songs/STRATA';
+    await a.writeText(`${dir}/song.json`, '{}');
+    await a.writeText(`${dir}/Source/STRATA (Master).wav`, 'RIFF-strata-audio');
+    state.library = [{ record: { fingerprint: { sha256: SHA }, audio: { path: '/media/show/STRATA (Master).wav', name: 'STRATA (Master).wav' }, audioCopy: { file: 'Source/STRATA (Master).wav', sha256: SHA } }, dir, recordPath: `${dir}/song.json` }];
+    state.project = project('/media/show/STRATA (Master).wav', dir);
+    useApp.setState({ songs: [{ id: 'song_c', name: 'STRATA', source: '/media/show/STRATA (Master).wav', fingerprint: { sha256: SHA, size: 17, durationSec: 119 } }] as never });
+    await openPackageExport();
+    expect(usePackage.getState().plan!.problems).toEqual([]);
+    expect(usePackage.getState().plan!.entries.filter((e) => e.name.includes('/Source/'))).toEqual([{ name: 'Songs/STRATA_cccccccc/Source/STRATA (Master).wav', src: `${dir}/Source/STRATA (Master).wav` }]);
+    state.pick = '/usb/Northline Tour';
+    await runPackageExport();
+    // imported where the song is, its own file still gone: no second folder of the same audio
+    state.pick = '/usb/Northline Tour.strukpkg';
+    await openPackageImport();
+    expect(usePackage.getState().importPlan!.songs).toEqual([{ id: 'song_c', title: 'STRATA', dir, audioPath: `${dir}/Source/STRATA (Master).wav`, reused: true }]);
   });
 
   it('says what stops it: a song whose audio is gone, and a file that is not a package', async () => {
