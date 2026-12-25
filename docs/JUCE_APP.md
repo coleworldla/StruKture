@@ -141,7 +141,25 @@ word confidence < 0.3, and short unsure lines inside windows whisper called sile
 (`strukture.timed_transcript.v1`) carries rows with `startSec` / `endSec` / `text` / `confidence` plus
 `avgLogprob` / `noSpeechProb` / `compressionRatio`, and `segmentation`, `passes`, `vocal`
 (`{durationSec, activeSec, keptSec, regions, peakDb}`, also the "no vocals detected" short-circuit that
-skips the model when the stem holds < 1 s of voice) and `hint`. Pasted lyrics are aligned in the frontend
+skips the model when the stem holds < 1 s of voice) and `hint`.
+
+On CUDA the worker listens more often and votes instead of merging two passes [0.66.0]: the energy and VAD
+passes (with `repetition_penalty=1.0`), then the sung regions cut into pieces of up to 28, 20 and 14 s and
+decoded eight at a time (`BatchedInferencePipeline`, no timestamps, temperature 0). With `secondModelPath` /
+`secondModelSha256` (`pickSecondLyricsModel`) another large model does the same without the VAD pass (its energy
+pass keeps `repetition_penalty=1.1`); one whose files are gone or changed, or that knows English only in a song
+in another language, is left out and named in `skippedPasses`.
+`vote_words` lays every listener's words on one timeline and keeps a word that a third of them heard (three
+of nine, two of five), spelled as most of them did; words only some of them heard go in by time. Word times come
+from large-v2 when it listened (large-v3 starts words about 0.2 s early).
+`voted_segments` cuts the words into lines and marks them `agreed`, which both judges and the loop rules leave
+alone: a run of repeats that several listeners heard is sung. A line under 0.2 on average is dropped. With fewer
+than four listeners there is no vote: the energy and VAD passes are merged and judged as on the CPU. A hinted
+reading may change the vote only where it heard a word of the hint. The language is the one with the highest chance
+summed over up to eight half minutes (three on the CPU). Only the first pass has to succeed; one that fails (out of memory) is
+listed in `skippedPasses`. The CPU keeps the one or two passes described above.
+
+Pasted lyrics are aligned in the frontend
 (`engine/lyricsAlign.ts`: Needleman–Wunsch over normalised tokens with fuzzy matches; unmatched words are
 interpolated and flagged `x: 1`), keeping the engine's lines in `Lyrics.raw` for re-alignment. The text
 match only decides *windows*: `alignSpans` gives every pasted line the time range of its engine twins
@@ -159,6 +177,21 @@ spoken track with exact word onsets: whisper's own word times land 79 % within 2
 confident on roughly two thirds of the words of a clean vocal and a third of a heavily processed one,
 hence the hybrid. The installers fetch the aligner (360 MB) after the whisper models; MMS_FA was measured
 (a little better on speech, less sure on singing, 3x slower) and not adopted.
+
+From 0.66.0 the frontend sends one span over the whole song (`WHOLE_SONG`; a text over 3900 characters is cut
+at its longest rest) with `hold`: per word the second the transcript heard it at, or -1 (`heardTimes`: a pasted
+word needs a matching neighbour, and a run of one word must be as long as the engine heard it). The worker's
+`held_path` is a CTC path of its own: a word start costs 4 per second beyond 0.3 s from its held time and gains
+up to 2.5 on an attack of the voice (`voice_attacks`), so a text that misses sung repeats, or has more of them
+than the transcript, no longer drags the lines after it along. Its words come back `held` and are taken as they
+are; without `hold`, or when the words do not fit the audio, torchaudio's `forced_align` places them in the whole
+span. The path also pays for time between two letters of one word (`STRETCH_COST`): without that a word's last
+letter could be found a line later. `sung_emissions` lets the model read only the stretches with a voice in them,
+1.5 s around each: in the middle of a long silence it loses the letters. `ctc_emissions` reads long stretches in
+overlapping pieces: edge to edge, each 30 s piece came out one frame short and words drifted 20 ms early at every
+join. A word's end is held while the voice goes on, for 3 s at most, measured against the singing within 10 s
+(`loud_near`). A song over 20 minutes is cut into passages at its longest rests, since the path over all of it
+would not fit in memory.
 
 WebView2 permissions: JUCE never answers `PermissionRequested`, and WebView2 has no prompt UI, so
 `cmake/PatchJuceWebView2Midi.cmake` (FetchContent `PATCH_COMMAND`) inserts a handler that allows MIDI

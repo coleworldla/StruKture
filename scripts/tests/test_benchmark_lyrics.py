@@ -93,11 +93,15 @@ def test_pipeline_replays_raw_passes_with_current_merge_without_inference(tmp_pa
             text = "take me home" if options["vad_filter"] else "take me on"
             return iter([segment(text)]), SimpleNamespace(language="en", language_probability=0.99)
 
+        def song_language(self, _source):
+            return "en", 0.9
+
     output = tmp_path / "tmp" / "bench"
     report = benchmark.run_benchmark(manifest, model, output, provider_factory=lambda *_: Provider())
     assert len(calls) == 2
     assert report["tracks"][0]["passes"] == ["energy", "vad"]
-    assert report["tracks"][0]["inferencePasses"] == 2
+    assert {options["language"] for options in calls} == {"en"}         # the song's language is found first, on the CPU too
+    assert report["tracks"][0]["inferencePasses"] == 3
     assert "verifiedReferenceSummary" not in report
     assert report["tracks"][0]["referenceScores"] == []
     # A changed merge is exercised again using cached model responses, rather
@@ -105,13 +109,71 @@ def test_pipeline_replays_raw_passes_with_current_merge_without_inference(tmp_pa
     monkeypatch.setattr(benchmark.worker, "merge_passes", lambda _primary, secondary, *_args, **_kwargs: secondary)
     replay = benchmark.run_benchmark(manifest, model, output, cache_only=True,
                                      provider_factory=lambda *_: pytest.fail("loaded model"))
-    assert replay["tracks"][0]["cacheHits"] == 2
+    assert replay["tracks"][0]["cacheHits"] == 3
     assert replay["tracks"][0]["inferencePasses"] == 0
     artifacts = Path(replay["tracks"][0]["jobDirectory"]) / "merge-variants.json"
     current = json.loads(artifacts.read_text())["variants"]["currentMerge"]
     assert [word["token"] for word in benchmark.timed_tokens(current)] == ["take", "me", "home"]
     assert source.read_bytes() == b"read-only audio"
     assert (model / "model.bin").read_bytes() == b"read-only model"
+
+
+def test_two_models_listen_on_the_gpu_and_replay_from_the_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(benchmark, "REPO_ROOT", tmp_path)
+    source = tmp_path / "vocals.wav"
+    source.write_bytes(b"read-only audio")
+    models = []
+    for name in ("faster-whisper-large-v3", "faster-whisper-large-v2"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "model.bin").write_bytes(name.encode())
+        models.append(tmp_path / name)
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps({"tracks": [{"id": "low tide", "path": str(source), "references": [
+        {"start": 0, "end": 8, "text": "take me home", "verified": True}]}]}))
+
+    class DecodedAudio:
+        shape = (16000 * 8,)
+        dtype = "float32"
+
+        def tobytes(self):
+            return b"decoded vocal samples"
+
+    audio_module = ModuleType("faster_whisper.audio")
+    audio_module.decode_audio = lambda *_args, **_kwargs: DecodedAudio()
+    package = ModuleType("faster_whisper")
+    package.__path__ = []
+    monkeypatch.setitem(sys.modules, "faster_whisper", package)
+    monkeypatch.setitem(sys.modules, "faster_whisper.audio", audio_module)
+    monkeypatch.setattr(benchmark.worker, "energy_regions", lambda *_args, **_kwargs: ([(0, 8)], {"activeSec": 8, "keptSec": 8}))
+    monkeypatch.setattr(benchmark.worker, "concat_regions", lambda audio, *_args: (audio, [(0, 8, 0)]))
+    loaded = []
+
+    class Listener:
+        def __init__(self, path):
+            loaded.append(path.name)
+            self.second = path.name.endswith("large-v2")
+
+        def transcribe(self, _source, **options):
+            return iter([segment("take me on" if options["vad_filter"] else "take me home")]), SimpleNamespace(language="en", language_probability=0.99)
+
+        def transcribe_pieces(self, _source, _pieces, **_options):
+            return iter([segment("take me home")]), SimpleNamespace(language="en", language_probability=0.99)
+
+        def song_language(self, _source):
+            return "en", 0.9
+
+    output = tmp_path / "tmp" / "bench"
+    report = benchmark.run_benchmark(manifest, models[0], output, device="cuda", second_model_path=models[1],
+                                     provider_factory=lambda path, _options: Listener(path))["tracks"][0]
+    assert loaded == ["faster-whisper-large-v3", "faster-whisper-large-v2"]      # one after the other, each once
+    assert report["passes"] == ["energy", "vad", "pieces1", "pieces2", "pieces3",
+                                "large-v2 energy", "large-v2 pieces1", "large-v2 pieces2", "large-v2 pieces3"]
+    # every listener is scored on its own beside the vote, which the one that misheard does not win
+    scores = {name: row["wordErrorRate"] for name, row in report["referenceScores"][0]["variants"].items()}
+    assert scores["currentMerge"] == 0 and scores["vad"] > 0 and scores["large-v2 pieces3"] == 0
+    replay = benchmark.run_benchmark(manifest, models[0], output, device="cuda", second_model_path=models[1], cache_only=True,
+                                     provider_factory=lambda *_: pytest.fail("loaded model"))["tracks"][0]
+    assert replay["inferencePasses"] == 0 and replay["passes"] == report["passes"]
 
 
 def test_output_must_stay_in_ignored_subdirectory(tmp_path, monkeypatch):

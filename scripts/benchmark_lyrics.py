@@ -209,13 +209,29 @@ def output_directory(path: Path) -> Path:
 
 
 class CachedProvider:
-    def __init__(self, cache_dir: Path, identity: dict[str, Any], factory: Callable[[], Any], cache_only: bool):
+    def __init__(self, cache_dir: Path, identity: dict[str, Any], factory: Callable[[], Any], cache_only: bool, listening: bool = False):
         self.cache_dir, self.identity, self.factory, self.cache_only = cache_dir, identity, factory, cache_only
-        self.provider = None
         self.hits = 0
         self.misses = 0
+        if listening:                                                   # what the worker looks for before it lets many listen
+            self.transcribe_pieces = self._transcribe_pieces
+
+    def _transcribe_pieces(self, audio: Any, pieces: list[tuple[float, float]], *, batch_size: int = 8, **options: Any) -> tuple[Any, Any]:
+        return self._cached(audio, {**options, "pieces": [[round(s, 3), round(e, 3)] for s, e in pieces]},
+                            lambda provider: provider.transcribe_pieces(audio, pieces, batch_size=batch_size, **options))
+
+    def song_language(self, audio: Any) -> tuple[str, float]:
+        def ask(provider: Any) -> tuple[Any, Any]:
+            code, chance = provider.song_language(audio)
+            return iter(()), {"language": code, "language_probability": chance}
+
+        info = self._cached(audio, {"song_language": True}, ask)[1]
+        return info["language"], info["language_probability"]
 
     def transcribe(self, source: Any, **options: Any) -> tuple[Any, Any]:
+        return self._cached(source, options, lambda provider: provider.transcribe(source, **options))
+
+    def _cached(self, source: Any, options: dict[str, Any], run: Callable[[Any], tuple[Any, Any]]) -> tuple[Any, Any]:
         if isinstance(source, str):
             input_identity = {"kind": "source-file"}
         else:
@@ -232,10 +248,8 @@ class CachedProvider:
         else:
             if self.cache_only:
                 raise RuntimeError("raw-pass cache missing; omit --cache-only to run local inference: " + str(cache_file))
-            if self.provider is None:
-                self.provider = self.factory()
             print("  Transcribing " + input_identity["kind"] + " (VAD " + str(bool(options.get("vad_filter"))) + ")", flush=True)
-            raw, info = self.provider.transcribe(source, **options)
+            raw, info = run(self.factory())                             # never kept here: the caller holds one model at a time
             # These are exactly the fields consumed by the production worker;
             # empty offsets preserve the model's original pass timeline.
             cached = {"schema": CACHE_SCHEMA, "key": key_data,
@@ -248,12 +262,16 @@ class CachedProvider:
 
 
 def run_benchmark(manifest_path: Path, model_path: Path, output: Path, *, device: str = "cpu",
-                  compute_type: str = "default", cache_only: bool = False,
+                  compute_type: str = "default", cache_only: bool = False, second_model_path: Path | None = None,
                   provider_factory: Callable[[Path, dict[str, Any]], Any] = worker.faster_whisper_provider) -> dict[str, Any]:
     manifest_path = manifest_path.expanduser().resolve(strict=True)
     manifest = load_manifest(manifest_path)
     model_path = model_path.expanduser().resolve(strict=True)
     model_hash = worker.tree_sha256(model_path)
+    second_hash = ""
+    if second_model_path is not None:
+        second_model_path = second_model_path.expanduser().resolve(strict=True)
+        second_hash = worker.tree_sha256(second_model_path)
     output = output_directory(output)
     if device not in {"auto", "cpu", "cuda"}:
         raise ValueError("device must be auto, cpu, or cuda")
@@ -267,26 +285,30 @@ def run_benchmark(manifest_path: Path, model_path: Path, output: Path, *, device
                "modelPath": str(model_path), "modelSha256": model_hash, "engineVersion": engine_version,
                "segmentation": "energy", "twoPass": "always", "sourceStem": "vocals",
                "allowModelDownload": False, "cloud": False}
+    if second_model_path is not None:
+        options |= {"secondModelPath": str(second_model_path), "secondModelSha256": second_hash}
     report: dict[str, Any] = {"schema": REPORT_SCHEMA, "createdAt": worker.utc_now(),
         "workerSha256": worker.file_sha256(Path(worker.__file__)), "manifestPath": str(manifest_path),
         "modelPath": str(model_path), "modelSha256": model_hash, "options": options, "tracks": [],
         "accuracyNote": "Word error rate is reported only for hand-verified references. Model agreement is not accuracy.",
         "legacyNote": "Legacy comparison restores the old global word-count merge choice and overlap rule; both variants use current segment filtering and normalization."}
-    # Reuse one loaded model across tracks while each track has its own raw-pass cache.
-    shared_provider = []
+    # One model loaded at a time, reused across tracks while each track has its own raw-pass cache.
+    shared_provider: list[Any] = []
 
-    def load_provider() -> Any:
-        if not shared_provider:
-            shared_provider.append(provider_factory(model_path, options))
-        return shared_provider[0]
+    def load_provider(path: Path) -> Any:
+        if not shared_provider or shared_provider[0] != path:
+            shared_provider.clear()
+            shared_provider.extend([path, provider_factory(path, options)])
+        return shared_provider[1]
 
     for track in manifest["tracks"]:
         print("Analyzing " + track["id"], flush=True)
         source = Path(track["path"])
         source_hash = worker.file_sha256(source)
-        identity = {"sourceSha256": source_hash, "modelSha256": model_hash,
-                    "engineVersion": engine_version, "device": device, "computeType": compute_type}
-        provider = CachedProvider(output / "cache", identity, load_provider, cache_only)
+        providers = {path: CachedProvider(output / "cache", {"sourceSha256": source_hash, "modelSha256": sha,
+                        "engineVersion": engine_version, "device": device, "computeType": compute_type},
+                        lambda path=path: load_provider(path), cache_only, listening=device == "cuda")
+                     for path, sha in ((model_path, model_hash), (second_model_path, second_hash)) if path is not None}
         slug = re.sub(r"[^A-Za-z0-9_.-]+", "-", track["id"]).strip("-.")[:60]
         suffix = hashlib.sha256(track["id"].encode("utf-8")).hexdigest()[:8]
         job = run_dir / ("benchmark-" + slug + "-" + suffix)
@@ -300,7 +322,7 @@ def run_benchmark(manifest_path: Path, model_path: Path, output: Path, *, device
             passes[name] = json.loads(json.dumps(segments))
             worker.write_json_atomic(job / "restored-passes.json", {"passes": passes})
 
-        result = worker.run_job(job, provider_factory=lambda _path, _options: provider, pass_observer=observe)
+        result = worker.run_job(job, provider_factory=lambda path, _options: providers[path], pass_observer=observe)
         if result.get("state") != "complete":
             raise RuntimeError("benchmark worker did not complete: " + str(result.get("state")))
         transcript = json.loads(Path(result["result"]["transcriptPath"]).read_text(encoding="utf-8"))
@@ -312,7 +334,7 @@ def run_benchmark(manifest_path: Path, model_path: Path, output: Path, *, device
             variants[name] = normalized([seg for seg in segments if worker.judge_segment(seg, hint)[0]])
         track_report = {"id": track["id"], "sourcePath": str(source), "sourceSha256": source_hash,
             "jobDirectory": str(job), "passes": list(passes), "vocal": transcript.get("vocal"),
-            "cacheHits": provider.hits, "inferencePasses": provider.misses,
+            "cacheHits": sum(p.hits for p in providers.values()), "inferencePasses": sum(p.misses for p in providers.values()),
             "wordCounts": {name: len(timed_tokens(segments)) for name, segments in variants.items()},
             "legacyVsCurrent": compare_passes(legacy, current),
             "referenceScores": reference_scores(track.get("references", []), variants),
@@ -324,7 +346,7 @@ def run_benchmark(manifest_path: Path, model_path: Path, output: Path, *, device
         report["tracks"].append(track_report)
         worker.write_json_atomic(run_dir / "report.json", report)
         worker.write_json_atomic(output / "report.json", report)
-        print("  " + str(track_report["wordCounts"]) + "; cache hits " + str(provider.hits), flush=True)
+        print("  " + str(track_report["wordCounts"]) + "; cache hits " + str(track_report["cacheHits"]), flush=True)
     aggregates: dict[str, dict[str, Any]] = {}
     for track in report["tracks"]:
         for score in track["referenceScores"]:
@@ -349,11 +371,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--output", required=True, type=Path, help="explicit ignored tmp/ or dist/ subdirectory")
     parser.add_argument("--device", choices=("cpu", "cuda", "auto"), default="cpu")
     parser.add_argument("--compute-type", default="default")
+    parser.add_argument("--second-model-path", type=Path, help="another installed model that listens too (GPU)")
     parser.add_argument("--cache-only", action="store_true", help="fail on any cache miss; never load the model")
     args = parser.parse_args(argv)
     try:
         run_benchmark(args.manifest, args.model_path, args.output, device=args.device,
-                      compute_type=args.compute_type, cache_only=args.cache_only)
+                      compute_type=args.compute_type, cache_only=args.cache_only, second_model_path=args.second_model_path)
     except (ValueError, OSError, RuntimeError) as exc:
         print("Benchmark failed: " + str(exc), file=sys.stderr)
         return 1

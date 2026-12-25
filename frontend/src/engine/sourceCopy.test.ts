@@ -1,6 +1,6 @@
 /**
  * The song library keeps a copy of every song's original audio, under its own file name, and the song plays from it
- * when the original is gone (sourceCopy.ts) [0.65.4].
+ * when the original is gone (sourceCopy.ts) [0.66.1].
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Analysis } from './analysis';

@@ -27,7 +27,15 @@ Run with the managed environment and a local CTranslate2 model directory:
 & "$env:LOCALAPPDATA\StruKture\stem-engine\Scripts\python.exe" scripts\benchmark_lyrics.py --manifest tmp\lyrics-benchmark\manifest.json --model-path "$env:LOCALAPPDATA\StruKture\stem-engine\models\faster-whisper-large-v3" --device cuda --output tmp\lyrics-benchmark\output
 ```
 
-An explicit `--output` subdirectory inside this checkout's ignored `tmp/` or `dist/` is required. CPU is the default device; use `--device cuda` for the GPU. Each track runs both passes, except when the worker detects no vocals or cannot decode the energy view. Optional hints produce the worker's additional hinted pass.
+On the GPU the worker lets the model listen several times and puts every word to the vote [0.66.0]. Add a second installed model to the vote with `--second-model-path`, as the app does by itself when there is one:
+
+```powershell
+& "$env:LOCALAPPDATA\StruKture\stem-engine\Scripts\python.exe" scripts\benchmark_lyrics.py --manifest tmp\lyrics-benchmark\manifest.json --model-path "$env:LOCALAPPDATA\StruKture\stem-engine\models\faster-whisper-large-v3" --second-model-path "$env:LOCALAPPDATA\StruKture\stem-engine\models\faster-whisper-large-v2" --device cuda --output tmp\lyrics-benchmark\output
+```
+
+The report scores each listener on its own (`energy`, `vad`, `pieces1` … `large-v2 pieces3`) next to `currentMerge`, the vote.
+
+An explicit `--output` subdirectory inside this checkout's ignored `tmp/` or `dist/` is required. CPU is the default device; use `--device cuda` for the GPU. On the CPU each track runs both passes, except when the worker detects no vocals or cannot decode the energy view. Optional hints produce the worker's additional hinted pass.
 
 The report includes word counts, differing spans between passes, and the changes caused by merging. Word counts and agreement **do not measure accuracy**. Word error rate appears only when verified references are present; lower is better, and insertions can make it exceed 100%. The old-policy comparison uses current filtering and normalization in both variants to isolate the merge change.
 

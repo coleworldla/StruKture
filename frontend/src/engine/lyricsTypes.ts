@@ -23,6 +23,8 @@ export interface Lyrics {
   v: 1;
   lang: string;
   langProb?: number | null;
+  /** [0.66.0] 1 = the user said which language is sung (LYRICS panel), so a RE-SCAN keeps it */
+  langSet?: 1;
   engine: string;
   model: string;
   createdAt: string;

@@ -71,7 +71,7 @@ export interface SongRecord {
   ableton?: AbletonOrigin;
   /** analysis.json present, written with this AN_CACHE_V */
   analysisCache?: { v: number; file: string };
-  /** Source/<file name>: the original audio file, kept here in case the one it was added from goes (sourceCopy.ts) [0.65.4] */
+  /** Source/<file name>: the original audio file, kept here in case the one it was added from goes (sourceCopy.ts) [0.66.1] */
   audioCopy?: { file: string; sha256: string };
   /** the music channel as a mono WAV in the song folder (instant loads); dropped when the channel changes */
   audioCache?: { file: string; channel: 'left' | 'right'; bits: number; sha256: string };
@@ -225,7 +225,7 @@ export function copyPathOf(entry: { dir: string; record: SongRecord }): string |
   return c?.file && c.sha256 === entry.record.fingerprint?.sha256 ? join(entry.dir, ...c.file.split('/')) : null;
 }
 
-/** Every place the record knows the song's audio at: the file it was added from, then the library's copy of it [0.65.4]. */
+/** Every place the record knows the song's audio at: the file it was added from, then the library's copy of it [0.66.1]. */
 export function audioPathsOf(entry: { dir: string; record: SongRecord }): string[] {
   return [entry.record.audio?.path, copyPathOf(entry)].filter((p): p is string => !!p);
 }

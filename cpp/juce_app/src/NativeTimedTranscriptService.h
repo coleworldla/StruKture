@@ -25,6 +25,8 @@ public:
                                                    const juce::File& workerFile,
                                                    const juce::File& jobDirectory);
     static bool shouldInterruptForCancellation(bool durableCancellationAccepted);
+    /** The page's options, checked and bounded: what the worker is asked. Void, with `error` set, when they are refused. */
+    static juce::var sanitizedOptions(const juce::var& options, juce::String& error);
 
 private:
     struct Job
@@ -45,7 +47,6 @@ private:
 
     Job* findJob(const juce::String& jobId) const;
     void pruneFinishedJobs();
-    static juce::var sanitizedOptions(const juce::var& options, juce::String& error);
     static juce::File resolveWorkerFile();
     static juce::String resolvePythonCommand(const juce::var& options, juce::String& error);
     bool validateTranscriptResult(const juce::String& jobId, juce::String& error) const;

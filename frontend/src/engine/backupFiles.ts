@@ -448,7 +448,7 @@ export function offerSoon(force = false, delayMs = 1000): void {
 
 // ---------- the STANDBY's plan ----------
 
-/** the library as the plan reads it: a record whose file is gone plays the library's copy of it [0.65.4]; one with neither here is marked so */
+/** the library as the plan reads it: a record whose file is gone plays the library's copy of it [0.66.1]; one with neither here is marked so */
 async function libraryHere(shas: ReadonlySet<string>): Promise<LibraryEntry[]> {
   await libraryIndex().catch(() => undefined);
   const out: LibraryEntry[] = [];

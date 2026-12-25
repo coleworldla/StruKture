@@ -438,7 +438,7 @@ public:
     void fsSha256(const juce::Array<juce::var>& args,
                   juce::WebBrowserComponent::NativeFunctionCompletion completion);
     // JS: const { ok, path, bytes } = await invoke("fsCopyFile", [src, dst, sha256, moveSrc?])  → checked against the hash before
-    //     it takes its name, never over a file that is there; on a background thread [0.65.4]
+    //     it takes its name, never over a file that is there; on a background thread [0.66.1]
     void fsCopyFile(const juce::Array<juce::var>& args,
                     juce::WebBrowserComponent::NativeFunctionCompletion completion);
     // JS: const { ok, bytes } = await invoke("fsAppendPartial", ["<file>.partial", base64, offset])  → one piece of a file the page

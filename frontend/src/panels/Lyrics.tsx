@@ -11,7 +11,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { E, trackLabel } from '@/engine/state';
-import { LINE_PREROLL, alignPastedLyrics, allWords, cancelTranscription, editWord, exportLyricsCsv, getLyrics, heardNow, jumpWord, lyricsAvailability, lyricsEngineLine, lyricsHint, lyricsSummary, rangeToCue, rangeToGenerator, rangeToKeys, rangeToNote, selectedRange, selectWord, setLyrics, setLyricsHint, setQuery, setSelection, songLyrics, timeLyricsToVoice, useLyrics, voiceTimingAvailability, wordIndexAt } from '@/engine/lyrics';
+import { LINE_PREROLL, LYRICS_LANGUAGES, alignPastedLyrics, allWords, cancelTranscription, editWord, exportLyricsCsv, getLyrics, heardNow, jumpWord, lyricsAvailability, lyricsEngineLine, lyricsHint, lyricsLanguage, lyricsSummary, rangeToCue, rangeToGenerator, rangeToKeys, rangeToNote, selectedRange, selectWord, setLyrics, setLyricsHint, setLyricsLanguage, setQuery, setSelection, songLyrics, timeLyricsToVoice, useLyrics, voiceTimingAvailability, wordIndexAt } from '@/engine/lyrics';
 import { now, play, seekTo, setLoopRange, useTransport } from '@/engine/clock';
 import { registerDrawer } from '@/engine/tick';
 import { pickLyricsModel, useStemEngine } from '@/engine/stemEngine';
@@ -167,6 +167,11 @@ export function LyricsPanel() {
       <div className="ly-tools">
         <input className="ly-hint" placeholder="optional: words you KNOW are sung (names, spellings) — helps re-check uncertain words" value={lyricsHint(song.id)} spellCheck={false}
           onChange={(e) => setLyricsHint(song.id, e.target.value)} onKeyDown={(e) => e.stopPropagation()} title="known sung words guide an extra pass; it can correct uncertain words when the surrounding phrase agrees, or add missed lines. Use PASTE LYRICS for exact text." />
+        <select className="sn-select ly-mini" value={lyricsLanguage(song.id)} onChange={(e) => setLyricsLanguage(song.id, e.target.value)} title="the language this song is sung in"
+          data-help-title="Language" data-help="The language this song is sung in. Leave it on auto and GET LYRICS finds it from the whole song; pick it when the words come back in the wrong language, then RE-SCAN. The choice stays with this song's lyrics.">
+          <option value="">language: auto</option>
+          {LYRICS_LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
         {transcriptionModels.length > 0 && (
           <select className="sn-select ly-model" value={transcriptionModels.some((m) => m.name === prefModel) ? prefModel : 'auto'} onChange={(e) => setLyricsModel(e.target.value)} title={`model · ${se.lyricsCuda > 0 ? 'GPU' : 'CPU only'}`}>
             <option value="auto">auto ({pickLyricsModel('auto')?.name.replace(/^faster-whisper-/, '') || '—'})</option>

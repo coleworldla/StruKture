@@ -210,6 +210,7 @@ bool NativeTimedTranscriptService::shouldInterruptForCancellation(bool durableCa
 
 // Forced-alignment spans from the LYRICS panel: the pasted words of one or more lines plus the audio
 // window they belong to. Bounded (500 spans, 4000 chars each) and numeric-clamped before the worker sees them.
+// "hold" [0.66.0]: per word the time the transcript heard it at, -1 when it did not (at most one per character pair).
 static var sanitizedSpans(const var& spans)
 {
     Array<var> out;
@@ -224,7 +225,17 @@ static var sanitizedSpans(const var& spans)
             if (text.trim().isEmpty()) continue;
             const double start = jmax(0.0, static_cast<double>(o->getProperty("start")));
             const double end = jmax(start, static_cast<double>(o->getProperty("end")));
-            out.add(var(object({ { "text", text }, { "start", start }, { "end", end } }).get()));
+            Array<var> hold;
+            if (auto* held = o->getProperty("hold").getArray())
+                for (const auto& at : *held)
+                {
+                    if (hold.size() >= 2000) break;
+                    const double seconds = static_cast<double>(at);
+                    hold.add(std::isfinite(seconds) && seconds >= 0.0 ? seconds : -1.0);
+                }
+            auto span = object({ { "text", text }, { "start", start }, { "end", end } });
+            if (! hold.isEmpty()) span->setProperty("hold", var(hold));
+            out.add(var(span.get()));
         }
     }
     return var(out);
@@ -252,6 +263,17 @@ var NativeTimedTranscriptService::sanitizedOptions(const var& options, String& e
         return {};
     }
 
+    // [0.66.0] a second local model that listens to the song as well. When its folder is gone or damaged the worker leaves it
+    // out and says so (skippedPasses): the first model is enough for the song.
+    const auto secondPath = options.getProperty("secondModelPath", {}).toString().trim();
+    const auto secondHash = options.getProperty("secondModelSha256", {}).toString().trim().toLowerCase();
+    const File second(secondPath.isEmpty() ? modelPath : secondPath);
+    if (secondPath.isNotEmpty() && ! isSha256(secondHash))
+    {
+        error = "secondModelSha256 must be the reviewed local model's SHA-256";
+        return {};
+    }
+
     const auto device = options.getProperty("device", "auto").toString().toLowerCase();
     if (! StringArray { "auto", "cpu", "cuda" }.contains(device))
     {
@@ -262,6 +284,8 @@ var NativeTimedTranscriptService::sanitizedOptions(const var& options, String& e
     return var(object({
         { "modelPath", model.getFullPathName() },
         { "modelSha256", modelHash },
+        { "secondModelPath", secondPath.isEmpty() ? String() : second.getFullPathName() },
+        { "secondModelSha256", secondPath.isEmpty() ? String() : secondHash },
         { "engineVersion", options.getProperty("engineVersion", "unknown").toString().substring(0, 120) },
         { "sourceStem", options.getProperty("sourceStem", "vocals").toString().substring(0, 80) },
         { "parentTrackId", options.getProperty("parentTrackId", {}).toString().substring(0, 160) },

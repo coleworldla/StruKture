@@ -1,5 +1,5 @@
 /**
- * The song library's own copy of a song's original audio [0.65.4]: `Songs\<slug>\Source\<file name>`, under the name the
+ * The song library's own copy of a song's original audio [0.66.1]: `Songs\<slug>\Source\<file name>`, under the name the
  * file had, named in song.json as `audioCopy`.
  *
  * The song goes on playing the file it was added from; the copy is there for when that file is moved, renamed or

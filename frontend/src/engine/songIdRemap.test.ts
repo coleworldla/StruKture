@@ -44,7 +44,7 @@ const { songIdFromSha256 } = await import('@/persist/hash');
 const { resolveSongAddress, songActionAddr } = await import('@/settings/transportPresets');
 const { transportAddress } = await import('./transportOut');
 const { clearHistory, pushUndo, redo, undo } = await import('./notes');
-const { lyricsHint, setLyricsHint } = await import('./lyrics');
+const { lyricsHint, lyricsLanguage, setLyricsHint, setLyricsLanguage } = await import('./lyrics');
 const { useLaneCapture } = await import('./laneCapture');
 const { useLightAct } = await import('./lightactStore');
 const { useTempo } = await import('./tempo');
@@ -167,6 +167,7 @@ describe('Relink audio… keeps what this session holds about the song', () => {
     pushUndo({ label: 'add note' });
     d.notes.push({ id: 'n2', lane: 0, start: 2, dur: 1, label: 'Second', velocity: 1, curve: 'pluck' });
     setLyricsHint(OLD, 'words we know');
+    setLyricsLanguage(OLD, 'fr');
     useLaneCapture.setState({ captures: { [OLD]: { songId: OLD, pluginId: 'as', pluginName: 'AudioSlice', lanes: {}, events: [], counts: {}, firstT: 0, lastT: 0, lastWall: 0, dropped: 0 } } });
     useLightAct.setState({ songId: OLD, sessions: { [OLD]: { preset: null, parked: [], reports: {}, hints: [], healed: [], carried: null, check: null } }, skipped: [OLD, OTHER] });
     useTempo.setState({ open: true, songId: OLD });
@@ -174,6 +175,7 @@ describe('Relink audio… keeps what this session holds about the song', () => {
     expect(await relinkSong(0, path)).toBe(true);
     expect(useApp.getState().songs[0].id).toBe(newId);
     expect(lyricsHint(newId)).toBe('words we know');
+    expect(lyricsLanguage(newId)).toBe('fr');
     expect(useLaneCapture.getState().captures[newId]?.songId).toBe(newId);
     expect(useLaneCapture.getState().captures[OLD]).toBeUndefined();
     expect(useLightAct.getState()).toMatchObject({ songId: newId, skipped: [newId, OTHER] });

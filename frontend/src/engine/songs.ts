@@ -650,7 +650,7 @@ export function prepareRemainingAudio(reattach: Reattach = reattachFromLibrary):
     for (const song of [...useApp.getState().songs]) {
       if (gen !== loadGen) return;
       if (songDataFor(song.id).buffer || song.missing || isFillerEntry(song)) continue;
-      // (no path at all: dropped from Explorer before the library kept such a file, 0.65.4)
+      // (no path at all: dropped from Explorer before the library kept such a file, 0.66.1)
       const ok = !!song.source && (await exists(song.source).catch(() => false));
       if (gen !== loadGen) return;
       if (ok) continue;

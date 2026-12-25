@@ -233,7 +233,7 @@ describe('a manifest on the STANDBY', () => {
     expect((await computeReadiness()).missing).toEqual([]);
   });
 
-  it('a song whose own file is gone plays the song library\'s copy of it: its audio is not fetched again [0.65.4]', async () => {
+  it('a song whose own file is gone plays the song library\'s copy of it: its audio is not fetched again [0.66.1]', async () => {
     await record(1, 'Song 1', { audio: { path: 'E:/unplugged/s1.wav', name: 's1.wav' }, audioCopy: { file: 'Source/s1.wav', sha256: sha(1) } });
     await fs().writeText(`${SONGS}/Song 1/Source/s1.wav`, 'audio');
     await libraryIndex(true);

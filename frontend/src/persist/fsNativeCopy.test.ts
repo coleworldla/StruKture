@@ -1,4 +1,4 @@
-/** Song audio into the song library over the host's bridge [0.65.4]: a copy is one call, a dropped file goes in pieces. */
+/** Song audio into the song library over the host's bridge [0.66.1]: a copy is one call, a dropped file goes in pieces. */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { registerMock } from '@/bridge/juce';
 import { b64ToBytes } from './b64';

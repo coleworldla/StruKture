@@ -241,6 +241,20 @@ export function pickAligner(s: StemEngineStatus = useStemEngine.getState()): Lyr
   return (s.lyricsModels || []).find((m) => /^wav2vec2/.test(m.name)) || null;
 }
 
+/** The models good enough to be heard beside the first one, best partner first. */
+const SECOND_RANK = ['faster-whisper-large-v2', 'faster-whisper-large-v3', 'faster-whisper-distil-large-v3', 'faster-whisper-medium'];
+
+/**
+ * [0.66.0] A second model that listens to the song as well, on an NVIDIA card: two models mishear different words, so the
+ * vote between their readings is right more often than either. Null on the CPU, beside a small model someone chose for
+ * its speed, or when no other large one is installed.
+ */
+export function pickSecondLyricsModel(first: LyricsModel | null, s: StemEngineStatus = useStemEngine.getState()): LyricsModel | null {
+  if (!first || !(s.lyricsCuda > 0) || !SECOND_RANK.includes(first.name)) return null;
+  for (const name of SECOND_RANK) { const m = (s.lyricsModels || []).find((x) => x.name === name && x.name !== first.name && !!x.sha256); if (m) return m; }
+  return null;
+}
+
 export function pickLyricsModel(choice = 'auto', s: StemEngineStatus = useStemEngine.getState()): LyricsModel | null {
   const models = (s.lyricsModels || []).filter((m) => !/^wav2vec2/.test(m.name));
   if (!models.length) {

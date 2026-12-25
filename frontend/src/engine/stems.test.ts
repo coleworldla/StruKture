@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { stemCurves } from './stems';
-import { stemEngineLine, stemJobOptions, stemsDeviceText, lastLogLine, type StemEngineStatus } from './stemEngine';
+import { pickLyricsModel, pickSecondLyricsModel, stemEngineLine, stemJobOptions, stemsDeviceText, lastLogLine, type StemEngineStatus } from './stemEngine';
 import { encodeWav } from './jobs';
 
 const READY: StemEngineStatus = { state: 'ready', message: '', version: '', pythonPath: '', root: '', log: '', busy: false, exists: true, stemsDevice: '', stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], progress: 1, stage: '', earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '' };
@@ -60,6 +60,22 @@ describe('real stems', () => {
     expect(wav.getUint32(24, true)).toBe(8000);
     expect(wav.getInt16(44 + 2, true)).toBe(Math.round(0.5 * 0x7fff));
     expect(wav.getInt16(44 + 6, true)).toBe(0x7fff);
+  });
+});
+
+describe('the models that listen to the lyrics', () => {
+  const m = (name: string) => ({ name: `faster-whisper-${name}`, path: `/models/${name}`, sha256: 'a'.repeat(64) });
+  const on = (cuda: number, ...names: string[]): StemEngineStatus => ({ ...READY, lyricsCuda: cuda, lyricsModels: [{ name: 'wav2vec2-asr-base-960h', path: '/models/w', sha256: 'b'.repeat(64) }, ...names.map(m)] });
+  const second = (s: StemEngineStatus, choice = 'auto') => pickSecondLyricsModel(pickLyricsModel(choice, s), s)?.name ?? null;
+
+  it('a second large model listens beside the first on a GPU, and only there [0.66.0]', () => {
+    expect(second(on(1, 'base', 'small', 'large-v2', 'large-v3'))).toBe('faster-whisper-large-v2');
+    expect(second(on(1, 'base', 'small', 'large-v2', 'large-v3'), 'faster-whisper-large-v2')).toBe('faster-whisper-large-v3');
+    expect(second(on(1, 'large-v3', 'distil-large-v3'))).toBe('faster-whisper-distil-large-v3');
+    expect(second(on(1, 'base', 'small', 'large-v3'))).toBeNull();             // what the installer puts in: one large model
+    expect(second(on(0, 'large-v2', 'large-v3', 'distil-large-v3'))).toBeNull(); // minutes a pass on the CPU
+    expect(second(on(1, 'small', 'large-v2', 'large-v3'), 'faster-whisper-small')).toBeNull(); // chosen for its speed
+    expect(pickSecondLyricsModel(null, on(1, 'large-v2'))).toBeNull();
   });
 });
 

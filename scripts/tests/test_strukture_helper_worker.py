@@ -491,6 +491,18 @@ def test_sung_word_ends_hold_while_the_voice_does():
     assert words[4]["endSec"] == pytest.approx(12.9, abs=0.02)
 
 
+def test_a_word_does_not_stay_lit_through_singing_the_text_does_not_have():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import ALIGN_SR, LONGEST_HOLD, hold_sung_ends
+
+    # two short lines in five minutes that are almost silent: "loud" is the singing's, not the silence's
+    audio = _voiced(np, ALIGN_SR, [(20.0, 20.6), (100.0, 112.0)], dur=300.0)
+    words = [{"text": "low", "startSec": 20.0, "endSec": 20.04, "confidence": 0.9}, {"text": "tide", "startSec": 100.0, "endSec": 100.04, "confidence": 0.9}]
+    hold_sung_ends(audio, 0.0, words)
+    assert words[0]["endSec"] == pytest.approx(20.6, abs=0.03)
+    assert words[1]["endSec"] == pytest.approx(100.04 + LONGEST_HOLD, abs=0.03)
+
+
 def _voiced(np, sr, spans, dur=3.0, bleed=0.0):
     """A 220 Hz voice sounding in each (start, end) of `spans` seconds, over faint noise (`bleed` = a tick every 125 ms)."""
     t = np.arange(int(dur * sr)) / sr
@@ -553,6 +565,465 @@ def test_two_words_at_one_entry_the_first_takes_it_never_the_second():
     words = [{"text": "I", "startSec": 11.003, "endSec": 11.03, "confidence": 0.9}, {"text": "love", "startSec": 11.04, "endSec": 11.4, "confidence": 0.9}]
     assert snap_voice_entries(audio, 10.0, words) == 0
     assert [w["startSec"] for w in words] == [11.003, 11.04]
+
+
+# --- [0.66.0] many listeners, one vote -------------------------------------------------------------------------------
+
+def heard(text: str, start: float = 1.0, step: float = 0.4, p: float = 0.9, opens: bool = True) -> list[dict]:
+    from scripts.strukture_helper_worker import vote_token
+
+    return [{"token": vote_token(w), "text": w, "start": start + i * step, "end": start + (i + 0.9) * step, "p": p, "opens": opens and i == 0}
+            for i, w in enumerate(text.split())]
+
+
+def said(words: list[dict]) -> str:
+    return " ".join(w["text"] for w in words)
+
+
+def test_the_language_is_the_one_heard_over_the_whole_song():
+    from scripts.strukture_helper_worker import summed_language
+
+    # an intro of held vowels sounds like Latin; the verses after it do not
+    code, chance = summed_language([{"la": 0.6, "en": 0.3}, {"en": 0.95, "la": 0.01}, {"en": 0.9, "cy": 0.05}])
+    assert code == "en" and chance == pytest.approx((0.3 + 0.95 + 0.9) / 3)
+    assert summed_language([]) == ("", 0.0)
+
+
+def test_runaway_repeats_go_and_sung_repeats_stay():
+    from scripts.strukture_helper_worker import drop_runaway
+
+    sung = heard("no no no no no no no no", step=0.43)
+    assert drop_runaway(sung) == sung
+    wall = heard("no " * 40, start=10, step=0.02)
+    kept = drop_runaway(heard("we can make it", start=1) + wall + heard("come home", start=20))
+    assert said(kept).startswith("we can make it") and said(kept).endswith("come home")
+    assert len(kept) < 12
+
+
+def test_the_vote_repairs_each_listeners_own_mistakes():
+    from scripts.strukture_helper_worker import vote_words
+
+    listeners = [heard("the lanterns on the water"), heard("the lantern on the water"), heard("the lanterns on a water"),
+                 heard("the lanterns on the water") + heard("thank you", start=9), heard("the lanterns on the water", step=0.41)]
+    voted = vote_words(listeners)
+    assert said(voted) == "the lanterns on the water"
+    assert [w["votes"] for w in voted] == [5, 4, 5, 4, 5]
+    assert voted[1]["p"] == pytest.approx(0.9 * 4 / 5)                # one of five heard something else: less sure
+    assert vote_words([]) == []
+
+
+def test_the_vote_keeps_a_phrase_most_listeners_skipped_only_when_enough_heard_it():
+    from scripts.strukture_helper_worker import vote_words
+
+    verse = heard("hold the line"); echo = heard("hold the line", start=3)
+    assert said(vote_words([verse + echo, verse + echo, verse, verse, verse])) == "hold the line hold the line"  # two of five
+    assert said(vote_words([verse + echo, verse, verse, verse, verse])) == "hold the line"
+
+
+def test_repeated_words_are_counted_not_merged_and_never_swap_places():
+    from scripts.strukture_helper_worker import vote_words
+
+    five = heard("so low low low low low down", step=0.3)
+    assert said(vote_words([five, five, heard("so low low low down", step=0.3)])) == "so low low low low low down"
+    # the two middles come out a hair the wrong way round: the words stay in the order they were heard in
+    a = heard("paper moons"); b = heard("paper moons"); c = heard("paper moons")
+    a[0]["start"] = b[0]["start"] = 1.42
+    voted = vote_words([a, b, c])
+    assert said(voted) == "paper moons"
+    assert voted[0]["start"] <= voted[1]["start"]
+
+
+def test_words_only_some_listeners_heard_go_in_by_time():
+    from scripts.strukture_helper_worker import vote_words
+
+    # three heard the vowels of the intro, three others one late word: nothing they share says which comes first
+    intro = heard("da da da da", start=1.0); late = heard("tide", start=41.5); verse = heard("low tide again", start=60.0)
+    for listeners in ([late + verse] * 3 + [intro + verse] * 3, [intro + verse] * 3 + [late + verse] * 3):
+        voted = vote_words(listeners)
+        assert said(voted) == "da da da da tide low tide again"
+        assert [w["start"] for w in voted] == pytest.approx([1.0, 1.4, 1.8, 2.2, 41.5, 60.0, 60.4, 60.8])
+
+
+def test_a_word_whisper_split_in_two_is_one_word_again():
+    from scripts.strukture_helper_worker import whole_words
+
+    def joined(*texts: str) -> list[str]:
+        words = whole_words([{"word": t, "start": float(i), "end": i + 0.9, "probability": 0.5 + 0.1 * i} for i, t in enumerate(texts)])
+        return [w["word"].strip() for w in words]
+
+    assert joined(" Y", "'all", " come", " good", "-night") == ["Y'all", "come", "good-night"]
+    assert joined(" lorsqu", "'on", " es", "-tu", " R", "&B", " 10", ",000") == ["lorsqu'on", "es-tu", "R&B", "10,000"]
+    assert joined(" La", "-la", "-la", "-la") == ["La", "la", "la", "la"]                  # each sung by itself
+    assert joined(" run", " 'cause", " -", " tide") == ["run", "'cause", "-", "tide"]     # written apart: words of their own
+    assert joined("'cause", " I", "'m") == ["'cause", "I'm"]
+    one = whole_words([{"word": " we", "start": 1.0, "end": 1.2, "probability": 0.9}, {"word": "'re", "start": 1.2, "end": 1.5, "probability": 0.7}])[0]
+    assert (one["start"], one["end"]) == (1.0, 1.5) and one["probability"] == pytest.approx(0.8)
+
+
+@pytest.mark.parametrize("credit", ["Sous-titrage ST' 501", "Sous-titres r\u00e9alis\u00e9s par la communaut\u00e9", "Merci d'avoir regard\u00e9 cette vid\u00e9o !",
+                                    "Untertitelung des ZDF, 2020", "Gracias por ver el video.", "\u041f\u0440\u043e\u0434\u043e\u043b\u0436\u0435\u043d\u0438\u0435 \u0441\u043b\u0435\u0434\u0443\u0435\u0442..."])
+def test_subtitle_credits_in_other_languages_are_no_lyrics(credit):
+    from scripts.strukture_helper_worker import judge_segment
+
+    def line(text): return {"text": text, "words": [{"word": f" {w}", "start": 0, "end": 1, "probability": 0.95} for w in text.split()]}
+    assert judge_segment(line(credit))[0] is False
+    assert judge_segment(line("Sous le pont la mer est calme"))[0] is True
+
+
+def test_an_endless_syllable_is_no_word():
+    from scripts.strukture_helper_worker import heard_words
+
+    rows = [{"words": [{"word": w, "start": i, "end": i + 0.5, "probability": 0.9} for i, w in enumerate(["B" + "o" * 80, "Mississippi", "he" * 30])]}]
+    assert said(heard_words(rows)) == "Mississippi"
+
+
+def test_the_better_timekeepers_give_a_word_its_time():
+    from scripts.strukture_helper_worker import vote_words
+
+    early = heard("night signal", start=0.8); right = heard("night signal", start=1.0)
+    assert [w["start"] for w in vote_words([early, early, early, right], timekeepers={3})] == pytest.approx([1.0, 1.4])
+    assert [w["start"] for w in vote_words([early, early, early], timekeepers={3})] == pytest.approx([0.8, 1.2])
+
+
+def test_voted_words_become_lines():
+    from scripts.strukture_helper_worker import vote_words, voted_segments
+
+    first = heard("we can make it"); second = heard("come home tonight", start=2.6); third = heard("after the rest", start=9)
+    listeners = [first + second + third, first + second + third, first + heard("come home tonight", start=2.6, opens=False) + third]
+    lines = voted_segments(vote_words(listeners))
+    assert [l["text"] for l in lines] == ["we can make it", "come home tonight", "after the rest"]  # two of three opened a line there
+    assert all(l["agreed"] is True for l in lines)
+    long = voted_segments(vote_words([heard("one two three four five six seven eight nine ten eleven twelve thirteen fourteen", opens=False)]))
+    assert [len(l["words"]) for l in long] == [7, 7]
+
+
+def test_a_line_starts_once_where_the_listeners_disagree_by_a_word():
+    from scripts.strukture_helper_worker import vote_words, voted_segments
+
+    def reading(text: str, starts: set[int]) -> list[dict]:
+        words = heard(text)
+        for k, word in enumerate(words):
+            word["opens"] = k in starts
+        return words
+
+    text = "now the tide is low Come home tonight"
+    # most start the line on "Come", two of five a word later: one line there, not a lone "Come"
+    votes = [reading(text, {0, 5}), reading(text, {0, 5}), reading(text, {0, 5}), reading(text, {0, 6}), reading(text, {0, 6})]
+    assert [l["text"] for l in voted_segments(vote_words(votes))] == ["now the tide is low", "Come home tonight"]
+    # "I" is always a capital: on its own it is no sign of a line
+    assert len(voted_segments(vote_words([reading("so tonight I come home", {0, 2}), reading("so tonight I come home", {0}), reading("so tonight I come home", {0})]))) == 1
+
+
+def test_scraps_a_few_listeners_made_of_noise_are_left_out():
+    from scripts.strukture_helper_worker import vote_words, voted_segments
+
+    line = heard("we can make it", p=0.9); scrap = heard("legend", start=8, p=0.3); unsure = heard("come home", start=14, p=0.5)
+    voted = vote_words([line + scrap + unsure, line + scrap + unsure, line, line])
+    assert [w["text"] for w in voted] == ["we", "can", "make", "it", "legend", "come", "home"]
+    assert [l["text"] for l in voted_segments(voted)] == ["we can make it", "come home"]          # 0.15 goes, 0.25 stays and shows as unsure
+
+
+class ManyEars:
+    """A model that also listens piece by piece: what it hears depends on how it is asked."""
+
+    def __init__(self, answers: dict, calls: list, name: str = "first"):
+        self.answers, self.calls, self.name = answers, calls, name
+
+    def _hear(self, how: str, options: dict):
+        self.calls.append((self.name, how, options.get("language")))
+        answer = self.answers.get(how, "we can make it")
+        if isinstance(answer, Exception):
+            raise answer
+        return iter([lyric_segment(answer)]), SimpleNamespace(language="la", language_probability=0.4)
+
+    def transcribe(self, _source, **options):
+        return self._hear("vad" if options.get("vad_filter") else "energy", options)
+
+    def transcribe_pieces(self, _audio, pieces, *, batch_size=8, **options):
+        assert pieces == [(0, 30)] and batch_size in (2, 8)
+        return self._hear("pieces", options)
+
+    def song_language(self, _audio):
+        return "en", 0.9
+
+
+def with_second_model(job: Path, tmp_path: Path) -> Path:
+    second = tmp_path / "faster-whisper-large-v2"
+    second.mkdir()
+    (second / "model.bin").write_bytes(b"another local model")
+    request = json.loads((job / "request.json").read_text(encoding="utf-8"))
+    request["options"] |= {"secondModelPath": str(second.resolve()), "secondModelSha256": tree_sha256(second), "language": ""}
+    (job / "request.json").write_text(json.dumps(request), encoding="utf-8")
+    return second
+
+
+def transcript_of(job: Path) -> dict:
+    return json.loads((job / "artifacts" / "timed-transcript.json").read_text(encoding="utf-8"))
+
+
+def test_on_the_gpu_two_models_listen_and_vote(tmp_path: Path, monkeypatch):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cuda")
+    second = with_second_model(job, tmp_path)
+    calls: list = []
+    heard_by_first = {"energy": "we can bake it", "vad": "we can bake it"}
+    run_job(job, lambda path, _options: ManyEars(heard_by_first if path != second else {}, calls, path.name))
+    transcript = transcript_of(job)
+    assert [s["text"] for s in transcript["segments"]] == ["we can make it"]
+    assert transcript["segments"][0]["agreed"] is True
+    assert transcript["listeners"] == 9 and transcript["secondModel"] == "faster-whisper-large-v2"
+    assert transcript["language"] == "en" and transcript["languageProbability"] == pytest.approx(0.9)
+    assert {language for _, _, language in calls} == {"en"}           # every listener is told the song's language
+    assert [name for name, _, _ in calls] == ["model"] * 5 + ["faster-whisper-large-v2"] * 4
+
+
+def test_a_listener_the_card_has_no_room_for_is_left_out(tmp_path: Path, monkeypatch):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cuda")
+    calls: list = []
+    run_job(job, lambda *_: ManyEars({"pieces": RuntimeError("CUDA failed with error out of memory")}, calls))
+    transcript = transcript_of(job)
+    assert [s["text"] for s in transcript["segments"]] == ["we can make it"]
+    assert len(transcript["skippedPasses"]) == 3
+    # two are too few for a vote: they are merged and judged as before 0.66.0
+    assert "listeners" not in transcript and "agreed" not in transcript["segments"][0]
+    assert len(calls) == 2 + 3 * 2                                    # each piece run was tried again with a smaller batch
+
+
+def test_the_first_listener_has_to_succeed(tmp_path: Path, monkeypatch):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cuda")
+    with pytest.raises(RuntimeError, match="no kernel"):
+        run_job(job, lambda *_: ManyEars({"energy": RuntimeError("no kernel")}, []))
+
+
+def test_the_cpu_keeps_its_two_passes(tmp_path: Path, monkeypatch):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cpu")
+    calls: list = []
+    run_job(job, lambda *_: ManyEars({}, calls))
+    assert [how for _, how, _ in calls] == ["energy", "vad"]
+    assert "listeners" not in transcript_of(job)
+
+
+@pytest.mark.parametrize("damage", ["changed", "gone"])
+def test_a_second_model_that_is_not_the_reviewed_one_is_never_loaded(tmp_path: Path, monkeypatch, damage: str):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cuda")
+    second = with_second_model(job, tmp_path)
+    if damage == "changed":
+        (second / "model.bin").write_bytes(b"mutated")
+    else:
+        (second / "model.bin").unlink(); second.rmdir()
+    loaded: list = []
+    run_job(job, lambda path, _options: loaded.append(path.name) or ManyEars({}, []))
+    transcript = transcript_of(job)
+    assert loaded == ["model"]                                          # the song still gets its lyrics, from the first model
+    assert transcript["listeners"] == 5 and transcript["secondModel"] == ""
+    assert transcript["skippedPasses"] == ["second model: the files of faster-whisper-large-v2 are missing or changed"]
+
+
+def test_an_english_only_model_has_no_vote_in_another_language(tmp_path: Path, monkeypatch):
+    job = prepare_energy_job(tmp_path, monkeypatch, device="cuda")
+    second = with_second_model(job, tmp_path)
+    distil = second.rename(tmp_path / "faster-whisper-distil-large-v3")
+    request = json.loads((job / "request.json").read_text(encoding="utf-8"))
+    request["options"]["secondModelPath"] = str(distil.resolve())
+    (job / "request.json").write_text(json.dumps(request), encoding="utf-8")
+    loaded: list = []
+
+    class Spanish(ManyEars):
+        def song_language(self, _audio):
+            return "es", 0.9
+
+    run_job(job, lambda path, _options: loaded.append(path.name) or Spanish({"energy": "luna de papel"}, []))
+    assert loaded == ["model"]
+    assert "knows English only" in transcript_of(job)["skippedPasses"][0]
+
+
+def test_a_hinted_reading_mends_the_vote_only_where_it_heard_the_hint(tmp_path: Path, monkeypatch):
+    def transcribed(folder: str, hinted: list[dict]) -> str:
+        home = tmp_path / folder
+        home.mkdir()
+        job = prepare_energy_job(home, monkeypatch, device="cuda", hotwords="Vell")
+
+        class Hinted(ManyEars):
+            def transcribe(self, source, **options):
+                if "hotwords" in options:
+                    return iter(hinted), SimpleNamespace(language="en")
+                return super().transcribe(source, **options)
+
+            def _hear(self, how, options):
+                sure = [0.95, 0.4, 0.95, 0.95]                          # everybody heard the second word, nobody clearly
+                return iter([lyric_segment("Mara Bell sings tonight", sure)]), SimpleNamespace(language="en")
+
+        run_job(job, lambda *_: Hinted({}, []))
+        return " / ".join(segment["text"] for segment in transcript_of(job)["segments"])
+
+    assert transcribed("mended", [lyric_segment("Mara Vell sings tonight")]) == "Mara Vell sings tonight"
+    # without a word of the hint in it, it is one more reading: no say over the vote, no lines the vote left out
+    assert transcribed("other", [lyric_segment("Mara fell sings tonight"), lyric_segment("thanks everyone", start=20)]) == "Mara Bell sings tonight"
+
+
+def test_words_most_heard_clearly_are_not_weak_for_a_hinted_reading():
+    from scripts.strukture_helper_worker import merge_passes, vote_words, voted_segments
+
+    most = heard("the lantern burns low", p=0.95); few = heard("the burns low", p=0.95)
+    few[1]["start"], few[1]["end"], few[2]["start"], few[2]["end"] = 1.8, 2.16, 2.2, 2.56
+    voted = voted_segments(vote_words([most] * 6 + [few] * 3))
+    assert voted[0]["words"][1]["probability"] < 0.65                   # shows as unsure: three of nine did not hear it
+    hinted = [{"start": 1.0, "end": 2.56, "text": "the mantra burns low", "words": [{"word": w["text"], "start": w["start"], "end": w["end"], "probability": 0.96} for w in heard("the mantra burns low")]}]
+    assert merge_passes(voted, hinted, "mantra", hinted=True)[0]["text"] == "the lantern burns low"
+
+
+def test_a_last_window_of_one_frame_does_not_crash_the_song(monkeypatch, tmp_path: Path):
+    from scripts.strukture_helper_worker import faster_whisper_provider
+
+    class LibraryModel:
+        """faster-whisper 1.2.1: find_alignment raises when a window has no time to give its words."""
+
+        def __init__(self, *_args, **_kwargs):
+            pass
+
+        def find_alignment(self, _tokenizer, text_tokens, _encoded, num_frames):
+            if num_frames <= 1:
+                raise IndexError("boolean index did not match indexed array along axis 0")
+            return [["word"] for _ in text_tokens]
+
+        def transcribe(self, _audio, **_options):
+            windows = [(3000, "we can make it"), (1, "Thank you.")]
+            rows = (SimpleNamespace(text=text, words=self.find_alignment(None, [[1]], None, frames)[0]) for frames, text in windows)
+            return rows, SimpleNamespace(language="en")
+
+    monkeypatch.setitem(sys.modules, "faster_whisper", SimpleNamespace(WhisperModel=LibraryModel, __version__="1.2.1"))
+    model = faster_whisper_provider(tmp_path, {"device": "cpu"})
+    rows, info = model.transcribe(None, word_timestamps=True)
+    assert [row.text for row in rows] == ["we can make it"] and info.language == "en"
+    model.model = SimpleNamespace(is_multilingual=False)               # an English-only model cannot tell languages apart
+    assert model.song_language(None) == ("en", 1.0)
+    with pytest.raises(IndexError):                                    # a batch of pieces: never lose all of them quietly
+        model.find_alignment(None, [[1], [2]], None, 1)
+
+
+# --- [0.66.0] the aligner, held by what was heard --------------------------------------------------------------------
+
+LETTERS = ("-", "|", "A", "B", "N", "O")
+
+
+def _letters(np, frames: int, spoken: list[tuple[int, str]]):
+    """Log-probabilities in which each word's letters light up from its frame on, two frames a letter."""
+    chance = np.full((frames, len(LETTERS)), 0.01)
+    chance[:, 0] = 0.95
+    for at, word in spoken:
+        for k, letter in enumerate(word):
+            chance[at + 2 * k:at + 2 * k + 2] = 0.01
+            chance[at + 2 * k:at + 2 * k + 2, LETTERS.index(letter)] = 0.95
+    return np.log(chance / chance.sum(axis=1, keepdims=True))
+
+
+def test_held_words_stay_in_place_when_the_text_misses_repeats():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import held_path, tokenize_for_ctc
+
+    # "NO" is sung ten times, half a second apart; the text has two of them: the ones heard at 3 s and 3.5 s
+    em = _letters(np, 400, [(25 * k, "NO") for k in range(2, 12)] + [(350, "BAN")])
+    ids, slices, words = tokenize_for_ctc("NO NO BAN", LETTERS)
+    attacks = np.zeros(400)
+    held = held_path(em, ids, slices, 1, [3.0, 3.5, None], attacks)
+    assert [round(w[0] * 0.02, 2) for w in held] == [3.0, 3.5, 7.0]
+    assert all(w[2] > 0.8 for w in held)
+    # a word nobody can find goes near its time and says so
+    lost = held_path(_letters(np, 400, [(150, "NO")]), *tokenize_for_ctc("NO BAN", LETTERS)[:2], 1, [3.0, 5.0], attacks)
+    assert abs(lost[1][0] * 0.02 - 5.0) <= 0.35 and lost[1][2] < 0.2
+
+
+def test_a_word_is_not_stretched_to_a_letter_of_a_later_line():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import held_path, tokenize_for_ctc
+
+    # the end of "BANANA" is swallowed; an "A" that would do sounds a minute later
+    em = _letters(np, 3200, [(100, "BANAN"), (3000, "A")])
+    ids, slices, _ = tokenize_for_ctc("BANANA", LETTERS)
+    first, last, _ = held_path(em, ids, slices, 1, [2.0], np.zeros(3200))[0]
+    assert first == 100 and last < 200
+
+
+def test_only_what_the_page_counts_as_a_word_is_one():
+    from scripts.strukture_helper_worker import tokenize_for_ctc
+
+    # the held times come one per word of the page's count: a next-line sign is no space there, a byte-order mark is
+    assert tokenize_for_ctc("low\ufefftide\u00a0come\u0085in\n home", LETTERS)[2] == ["low", "tide", "come\u0085in", "home"]
+
+
+def test_the_aligner_hears_the_sung_stretches_and_not_the_silence():
+    np = pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    from scripts.strukture_helper_worker import ALIGN_SR, sung_emissions
+
+    heard_seconds = []
+
+    def model(wav):
+        heard_seconds.append((round(wav.shape[1] / ALIGN_SR, 1), float(wav.pow(2).mean().sqrt())))
+        return torch.zeros(1, wav.shape[1] // 320 - 1, 4), None
+
+    audio = 0.05 * _voiced(np, ALIGN_SR, [(30.0, 32.0), (90.0, 92.0), (94.0, 95.0)], dur=120.0)
+    em = sung_emissions(model, audio)
+    assert em.shape == (6000, 4)
+    assert [seconds for seconds, _ in heard_seconds] == [5.0, 8.0]      # each stretch with 1.5 s around it; a short rest joins two
+    assert all(rms == pytest.approx(0.1, rel=0.05) for _, rms in heard_seconds)   # quiet stems reach it as loud as speech
+    chance = em.exp()
+    assert float(chance[3000, 0]) == 1.0 and float(chance[3000, 1:].max()) < 1e-4  # silence for certain between them
+    assert float(chance[1550, 1]) == pytest.approx(0.25)
+    assert sung_emissions(model, np.zeros(ALIGN_SR * 5, dtype=np.float32)) is None
+
+
+def test_a_word_starts_on_the_attack_of_the_voice():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import held_path, tokenize_for_ctc
+
+    # the letters are vague from 1.00 s to 1.20 s: the voice's attack at 1.06 s decides
+    em = np.log(np.full((100, len(LETTERS)), 1 / len(LETTERS)))
+    attacks = np.zeros(100); attacks[53] = 1.0
+    ids, slices, _ = tokenize_for_ctc("NO", LETTERS)
+    assert held_path(em, ids, slices, 1, [1.1], attacks)[0][0] == 53
+
+
+def test_words_that_do_not_fit_the_audio_and_words_without_letters():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import held_path, tokenize_for_ctc
+
+    ids, slices, _ = tokenize_for_ctc("BANANA BANANA", LETTERS)
+    assert held_path(_letters(np, 8, []), ids, slices, 1, [None, None], np.zeros(8)) is None
+    ids, slices, _ = tokenize_for_ctc("NO & BAN", LETTERS)
+    path = held_path(_letters(np, 100, [(10, "NO"), (50, "BAN")]), ids, slices, 1, [None, None, None], np.zeros(100))
+    assert path[1] is None and path[0][0] == 10 and path[2][0] == 50
+
+
+def test_attacks_mark_where_the_voice_comes_in():
+    np = pytest.importorskip("numpy")
+    from scripts.strukture_helper_worker import ALIGN_SR, voice_attacks
+
+    t = np.arange(3 * ALIGN_SR) / ALIGN_SR
+    voice = sum(np.sin(2 * np.pi * 220 * k * t) / k for k in range(1, 20)) * ((t >= 1.0) & (t < 2.0)) * 0.2
+    audio = (voice + 0.0005 * np.random.default_rng(1).standard_normal(len(t))).astype(np.float32)
+    attacks = voice_attacks(audio, len(audio) // 320)
+    assert abs(int(np.argmax(attacks)) * 0.02 - 1.0) <= 0.06
+    assert attacks[:45].max() < 0.35                                   # the noise before it is no attack
+    assert attacks.min() >= 0 and attacks.max() <= 1
+
+
+def test_a_long_passage_is_read_without_drifting():
+    pytest.importorskip("numpy")
+    torch = pytest.importorskip("torch")
+    from scripts.strukture_helper_worker import ALIGN_SR, ctc_emissions
+
+    def model(wav):
+        # like the real one: a frame every 320 samples, one fewer than fit; each frame knows which sample it stands on
+        frames = wav.shape[1] // 320 - 1
+        out = torch.zeros(1, frames, 2)
+        out[0, :, 1] = wav[0, ::320][:frames]
+        return out, None
+
+    audio = torch.arange(ALIGN_SR * 95).numpy().astype("float32") / (ALIGN_SR * 95)
+    em = ctc_emissions(model, audio)
+    place = (em[:, 1] - em[:, 0]) * (ALIGN_SR * 95) / 320              # the frame each row was read at
+    assert abs(em.shape[0] - len(audio) // 320) <= 1
+    assert float((place - torch.arange(em.shape[0])).abs().max()) < 0.6
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows priority classes")

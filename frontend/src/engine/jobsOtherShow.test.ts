@@ -6,12 +6,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Analysis } from './analysis';
 
-const host = vi.hoisted(() => ({ stems: { state: 'running' } as Record<string, unknown>, text: { state: 'running' } as Record<string, unknown>, jobs: 0 }));
+const host = vi.hoisted(() => ({ stems: { state: 'running' } as Record<string, unknown>, text: { state: 'running' } as Record<string, unknown>, jobs: 0, options: {} as Record<string, unknown> }));
 vi.mock('@/bridge/juce', async (orig) => ({
   ...await orig<typeof import('@/bridge/juce')>(),
   isNative: () => true,
   invoke: async (name: string, args: unknown[] = []) => {
     if (name === 'registerAudioFile') return { ok: true, url: String(args[0]) };
+    if (name === 'startTimedTranscript') host.options = args[1] as Record<string, unknown>;
     if (name === 'startStemSeparation' || name === 'startTimedTranscript') return { jobId: `job_${++host.jobs}` };
     if (name === 'getStemSeparationStatus') return host.stems;
     if (name === 'getTimedTranscriptStatus') return host.text;
@@ -27,7 +28,7 @@ vi.mock('./clock', async (orig) => ({ ...await orig<typeof import('./clock')>(),
 vi.mock('./analysis', async (orig) => ({ ...await orig<typeof import('./analysis')>(), analyzeBuffer: async () => analysis() }));
 
 const { createStems } = await import('./jobs');
-const { alignPastedLyrics, transcribeLyrics, useLyrics } = await import('./lyrics');
+const { alignPastedLyrics, lyricsLanguage, setLyricsLanguage, transcribeLyrics, useLyrics } = await import('./lyrics');
 const { createProject, openProjectPath, saveProject, useProject } = await import('./project');
 const { activateSong, setWarmOnOpen } = await import('./songs');
 const { allSongData, setActiveSong, songDataFor } = await import('./state');
@@ -194,6 +195,23 @@ describe('lyrics that are ready once another show is open', () => {
     expect(await job).toBe(true);
     expect(songDataFor(ID).lyrics!.lines).toHaveLength(2);
     expect(useProject.getState().dirty).toBe(true);
+  });
+
+  it('the language the user picked goes to the job and stays with the lyrics for a RE-SCAN', async () => {
+    const scan = async () => { const job = transcribeLyrics(0); await polls(); await textReady(['bonjour', 'maman']); await polls(); expect(await job).toBe(true); };
+    await scan();
+    expect(host.options.language).toBe('');
+    expect(songDataFor(ID).lyrics!.langSet).toBeUndefined();
+    setLyricsLanguage(ID, 'fr');
+    await scan();
+    expect(host.options.language).toBe('fr');
+    expect(songDataFor(ID).lyrics).toMatchObject({ lang: 'fr', langSet: 1 });
+    useLyrics.setState({ langs: {} });                               // the app was closed and opened again
+    expect(lyricsLanguage(ID)).toBe('fr');
+    setLyricsLanguage(ID, '');                                       // back to auto
+    await scan();
+    expect(host.options.language).toBe('');
+    expect(songDataFor(ID).lyrics!.langSet).toBeUndefined();
   });
 
   it('words timed to the voice after the show closed are kept with the same words only', async () => {
