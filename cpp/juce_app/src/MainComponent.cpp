@@ -837,6 +837,14 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.fsSha256(args, std::move(done));
             })
+        .withNativeFunction("fsCopyFile",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.fsCopyFile(args, std::move(done));
+            })
+        .withNativeFunction("fsAppendPartial",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.fsAppendPartial(args, std::move(done));
+            })
         .withNativeFunction("cacheSongAudio",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.cacheSongAudio(args, std::move(done));

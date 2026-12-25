@@ -411,6 +411,7 @@ Documents\StruKture\                       home (Settings › MODELS & PROJECT �
   Projects\<Name>\Exports\
   Songs\<slug>\song.json                   song library record: fingerprint, last audio path, notes, keyframes, cues, sections, stems meta
   Songs\<slug>\analysis.json               cached analysis (curves as base64 Float32, beats, events, sections, bass notes; ≈ 1–1.3 MB)
+  Songs\<slug>\Source\<file name>         the original audio, copied when the song is added (song.json `audioCopy`: file + SHA-256)
   Songs\<slug>\Stems\<jobId>\*.wav         Create stems output (stem job `outputDir`, `trackDir` = the song folder)
 ```
 

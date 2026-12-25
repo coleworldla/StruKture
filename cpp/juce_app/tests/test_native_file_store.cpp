@@ -177,6 +177,76 @@ bool testSavesWholeOrNotAtAll(const File& root)
     return ok;
 }
 
+// the song library's copy of a song's audio [0.65.4]: whole and checked, or not there at all
+bool testCopiesASong(const File& root)
+{
+    bool ok = true;
+    const auto did = [](const var& r) { return static_cast<bool> (r.getProperty("ok", false)); };
+    const auto why = [](const var& r) { return r.getProperty("error", "").toString(); };
+    MemoryBlock bytes;
+    for (int i = 0; i < 3000000; ++i) { const auto b = static_cast<uint8> (i * 31 + (i >> 9)); bytes.append(&b, 1); }
+    const auto original = root.getChildFile("delivery").getChildFile("Glass Harbor (Master 03).wav");
+    original.getParentDirectory().createDirectory();
+    original.replaceWithData(bytes.getData(), bytes.getSize());
+    const auto sha = NativeFileStore::sha256(original.getFullPathName());
+    const auto folder = root.getChildFile("Songs").getChildFile("Glass Harbor").getChildFile("Source");
+    const auto copy = folder.getChildFile(original.getFileName());
+    const auto holds = [&](const File& f) { MemoryBlock got; return f.loadFileAsData(got) && got == bytes; };
+
+    // a read-only original (a delivery off a disc) gives an ordinary copy
+    original.setReadOnly(true);
+    auto r = NativeFileStore::copyFile(original.getFullPathName(), copy.getFullPathName(), sha.toUpperCase(), false);
+    ok = expect(did(r) && static_cast<int64> (r.getProperty("bytes", 0)) == 3000000 && holds(copy), "a song is copied, its folder made, its name kept") && ok;
+    ok = expect(copy.hasWriteAccess() && original.existsAsFile() && ! original.hasWriteAccess(), "the original stays as it is") && ok;
+    original.setReadOnly(false);
+    ok = expect(folder.getNumberOfChildFiles(File::findFiles) == 1, "nothing else is left in the folder") && ok;
+
+    // a copy a quit cut short leaves its half under a name of its own: the next try takes that name, and leaves nothing
+    copy.deleteFile();
+    const auto half = folder.getChildFile("~" + sha.substring(0, 8));
+    half.replaceWithText("half a song");
+    half.setReadOnly(true);
+    r = NativeFileStore::copyFile(original.getFullPathName(), copy.getFullPathName(), sha, false);
+    ok = expect(did(r) && holds(copy) && ! half.exists(), "a copy that was cut short is made again, and its half is gone") && ok;
+    ok = expect(! did(NativeFileStore::copyFile(original.getFullPathName(), folder.getChildFile("x.wav").getFullPathName(), "../../x", false)), "what is not a SHA-256 is refused") && ok;
+
+    // never over a file that is there
+    copy.replaceWithText("another take");
+    r = NativeFileStore::copyFile(original.getFullPathName(), copy.getFullPathName(), sha, false);
+    ok = expect(! did(r) && why(r).contains("exists") && copy.loadFileAsString() == "another take", "a file that is there is never written over") && ok;
+
+    // a file of other audio than the song's
+    const auto other = folder.getChildFile("other.wav");
+    r = NativeFileStore::copyFile(original.getFullPathName(), other.getFullPathName(), String::repeatedString("0", 64), false);
+    ok = expect(! did(r) && ! other.exists() && folder.getNumberOfChildFiles(File::findFiles) == 1, "a file whose bytes are not the song's is not kept, and leaves nothing") && ok;
+    r = NativeFileStore::copyFile(root.getChildFile("gone.wav").getFullPathName(), other.getFullPathName(), sha, false);
+    ok = expect(! did(r) && ! other.exists(), "a file that is not there is not copied") && ok;
+    ok = expect(! did(NativeFileStore::copyFile("gone.wav", other.getFullPathName(), sha, false)), "a relative path is refused") && ok;
+
+    // a dropped song comes in pieces, then takes its name
+    const auto dropped = folder.getChildFile("Low Tide.wav");
+    const auto part = folder.getChildFile("Low Tide.wav.partial");
+    const auto send = [&](int64 at, size_t n) {
+        return NativeFileStore::appendPartial(part.getFullPathName(), Base64::toBase64(static_cast<const char*> (bytes.getData()) + at, n), at);
+    };
+    ok = expect(did(send(0, 1000)) && did(send(0, 1048576)) && did(send(1048576, 1048576)), "pieces are written, the first one anew") && ok;
+    ok = expect(! did(send(2500000, 1000)) && part.getSize() == 2097152, "a piece out of its place is refused") && ok;
+    ok = expect(did(send(2097152, 3000000 - 2097152)), "and the last one") && ok;
+    r = NativeFileStore::copyFile(part.getFullPathName(), dropped.getFullPathName(), sha, true);
+    ok = expect(did(r) && holds(dropped) && ! part.exists(), "the pieces become the song's file") && ok;
+    ok = expect(! did(NativeFileStore::appendPartial(dropped.getFullPathName(), "AAAA", 0)) && holds(dropped), "only a .partial file is written in pieces") && ok;
+    ok = expect(! did(NativeFileStore::copyFile(original.getFullPathName(), other.getFullPathName(), sha, true)) && holds(original), "and only a .partial file is moved") && ok;
+    send(0, 1000);
+    r = NativeFileStore::copyFile(part.getFullPathName(), other.getFullPathName(), sha, true);
+    ok = expect(! did(r) && ! part.exists() && ! other.exists(), "pieces that are not the whole song are thrown away") && ok;
+
+    // a name as long as Windows takes still copies
+    const auto longName = folder.getChildFile(String::repeatedString("n", 250 - folder.getFullPathName().length() - 5) + ".wav");
+    r = NativeFileStore::copyFile(original.getFullPathName(), longName.getFullPathName(), sha, false);
+    ok = expect(longName.getFullPathName().length() == 250 && did(r) && holds(longName), "a path of 250 characters is copied to") && ok;
+    return ok;
+}
+
 // SHOW CHECK › machine health [0.40.0]: the CPU arithmetic, the minute's ring and the drives under a path
 bool testMachineHealth(const File& tempRoot)
 {
@@ -422,6 +492,7 @@ int main()
         ok = expect(! NativeFileStore::isServableDataFile(root.getChildFile(name)), "a file that is not data was accepted") && ok;
 
     ok = testSavesWholeOrNotAtAll(root) && ok;
+    ok = testCopiesASong(root) && ok;
     ok = testMachineHealth(root) && ok;
 
     root.deleteRecursively();

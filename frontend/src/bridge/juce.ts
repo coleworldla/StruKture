@@ -83,6 +83,8 @@ function timeoutFor(name: string): number {
   if (/^backup(Status|Clock)$/.test(name)) return 2000;
   // opening or listing audio devices runs the driver scan, which can take minutes the first time
   if (name === 'startRealtimeAudio' || name === 'listRealtimeAudioDevices') return 15 * 60 * 1000;
+  // a song's audio copied into the song library [0.65.4]: a long file off a slow stick or a network share
+  if (name === 'fsCopyFile') return 15 * 60 * 1000;
   return 120000;
 }
 

@@ -809,6 +809,33 @@ void WebBridge::fsSha256(const Array<var>& args,
     });
 }
 
+void WebBridge::fsCopyFile(const Array<var>& args,
+                           WebBrowserComponent::NativeFunctionCompletion completion) {
+    const String src = args.size() > 0 ? args[0].toString() : String();
+    const String dst = args.size() > 1 ? args[1].toString() : String();
+    const String sha = args.size() > 2 ? args[2].toString() : String();
+    const bool moveSrc = args.size() > 3 && static_cast<bool>(args[3]);
+    // copying and hashing a song takes a second, off a slow drive much longer: keep the message thread free
+    auto completionPtr = std::make_shared<WebBrowserComponent::NativeFunctionCompletion>(std::move(completion));
+    Thread::launch([src, dst, sha, moveSrc, completionPtr]() mutable {
+        const var result = strukture::fs::NativeFileStore::copyFile(src, dst, sha, moveSrc);
+        MessageManager::callAsync([completionPtr, result]() mutable { (*completionPtr)(result); });
+    });
+}
+
+void WebBridge::fsAppendPartial(const Array<var>& args,
+                                WebBrowserComponent::NativeFunctionCompletion completion) {
+    const String path = args.size() > 0 ? args[0].toString() : String();
+    const String base64 = args.size() > 1 ? args[1].toString() : String();
+    const int64 offset = args.size() > 2 ? static_cast<int64>(args[2]) : 0;
+    // (each piece goes to the disk before the page sends the next: not on the message thread either)
+    auto completionPtr = std::make_shared<WebBrowserComponent::NativeFunctionCompletion>(std::move(completion));
+    Thread::launch([path, base64, offset, completionPtr]() mutable {
+        const var result = strukture::fs::NativeFileStore::appendPartial(path, base64, offset);
+        MessageManager::callAsync([completionPtr, result]() mutable { (*completionPtr)(result); });
+    });
+}
+
 void WebBridge::cacheSongAudio(const Array<var>& args,
                                WebBrowserComponent::NativeFunctionCompletion completion) {
     const String src = args.size() > 0 ? args[0].toString().trim() : String();

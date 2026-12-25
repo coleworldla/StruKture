@@ -20,6 +20,7 @@ import { holdTimecodeForFiller, syncNative } from './timecode';
 import { tcRanges } from './tcFollow';
 import { refreshSections } from './sections';
 import { recordSummary, SAME_LENGTH_SEC, type Fingerprint } from './library';
+import { keepSetCopies, keepSourceCopy, libraryAudio } from './sourceCopy';
 import { audioCacheFor, findMatch, heldBack, heldBackWhy, libraryIndex, noteUnrestored, readAnalysisCache, recordFor, rekeySongRecord, relinkSongRecord, restoreFromLibrary, songEntry, tcCacheFor, unreadableRecords, writeAnalysisCache, writeAudioCache, writeSongRecord, writeTimecodeCache, type LibraryEntry } from './libraryStore';
 import { holdLaneCapture, relinkLaneCapture } from './laneCapture';
 import { fileId, idFits, settledIdFor, songIdFor } from './songIdentity';
@@ -28,7 +29,7 @@ import type { ProjectSong, ReattachResult } from './project';
 import { basename, exists, fs } from '@/persist/fs';
 import { sha256Hex } from '@/persist/hash';
 import { invoke, isNative } from '@/bridge/juce';
-import { useApp, type Song } from '@/store/app';
+import { isFillerEntry, useApp, type Song } from '@/store/app';
 import { log, logOnce } from '@/log/log';
 import { applySongChannel, channelLabel, monoFromChannel, setDecoded, songChannel, timecodeChannels, type SongChannel } from './channel';
 import { decodeLtc, describeLtc, ltcOffsetAtZero } from './ltc';
@@ -143,6 +144,7 @@ export async function addAndAnalyze(name: string, buffer: AudioBuffer, source = 
     } else if (fp) noteAddedUnread(name, { id, sha: fp.sha256 });
   }
   await activateSong(rowOf(song.id));
+  if (fp && source) void keepSourceCopy(song.id);
   return rowOf(song.id);
 }
 
@@ -466,22 +468,25 @@ function ownLibraryEntry(song: { id: string; fingerprint?: Fingerprint | null },
 
 /**
  * Project open: audio for a stored song. Tries the stored path, then the song
- * library's last known location for those bytes; hashes the file so schema ≤ 2
- * songs migrate to fingerprint ids.
+ * library's last known location for those bytes, then the library's own copy
+ * of them (sourceCopy.ts); hashes the file so schema ≤ 2 songs migrate to
+ * fingerprint ids.
  */
 export async function reattachFromLibrary(song: ProjectSong): Promise<ReattachResult> {
   const stored = song.audio?.path || '';
   const candidates: string[] = [];
+  let own: LibraryEntry | null = null;
   if (stored) candidates.push(stored);
   if (isNative() || fs().kind !== 'native') {
     await libraryIndex().catch(() => undefined);
-    const entry = ownLibraryEntry(song, stored);
-    if (entry?.record.audio?.path && !candidates.includes(entry.record.audio.path)) candidates.push(entry.record.audio.path);
+    own = ownLibraryEntry(song, stored);
+    if (own?.record.audio?.path && !candidates.includes(own.record.audio.path)) candidates.push(own.record.audio.path);
   }
-  for (const path of candidates) {
-    if (isNative() && !(await exists(path))) continue;
-    const buffer = await decodePath(path, song.title);
-    if (!buffer) continue;
+  // one after another: the library's own copy is looked for only when none of the others plays
+  for (const next of [...candidates.map((p) => async () => (isNative() && !(await exists(p)) ? null : p)), async () => (own ? libraryAudio(own) : null)]) {
+    const path = await next();
+    const buffer = path ? await decodePath(path, song.title) : null;
+    if (!path || !buffer) continue;
     let fingerprint: Fingerprint | null = song.fingerprint || null;
     if (!fingerprint && isNative()) fingerprint = await fingerprintPath(path, buffer.duration);
     if (path !== stored) log('info', 'project', `"${song.title}" · audio found at ${path} (stored path ${stored || '—'} unavailable)`);
@@ -633,6 +638,8 @@ export function backgroundLoading(): Promise<void> { return loopPromise || Promi
  * and, on the desktop, check that their files still exist so a moved file shows
  * ⚠ NO AUDIO right away. Nothing is decoded here — a song decodes when it is
  * activated, and only the last two activated songs keep their audio in memory.
+ * A song whose file is gone plays from the library's copy of it (sourceCopy.ts);
+ * the songs that have no copy yet get one after that, in the background.
  */
 export function prepareRemainingAudio(reattach: Reattach = reattachFromLibrary): Promise<void> {
   backgroundReattach = reattach;
@@ -642,19 +649,27 @@ export function prepareRemainingAudio(reattach: Reattach = reattachFromLibrary):
     let gone = 0;
     for (const song of [...useApp.getState().songs]) {
       if (gen !== loadGen) return;
-      if (songDataFor(song.id).buffer || song.missing || !song.source) continue;
-      const ok = await exists(song.source).catch(() => false);
+      if (songDataFor(song.id).buffer || song.missing || isFillerEntry(song)) continue;
+      // (no path at all: dropped from Explorer before the library kept such a file, 0.65.4)
+      const ok = !!song.source && (await exists(song.source).catch(() => false));
       if (gen !== loadGen) return;
       if (ok) continue;
       // the stored path is gone: the library may know a newer location (of the song's own bytes: ownLibraryEntry)
       const entry = ownLibraryEntry(song);
       const alt = entry?.record.audio?.path;
-      if (alt && alt !== song.source && (await exists(alt).catch(() => false))) continue;
+      const moved = alt && alt !== song.source && (await exists(alt).catch(() => false)) ? alt : null;
+      if (moved && song.source) continue;
+      const found = moved ?? (entry ? await libraryAudio(entry).catch(() => null) : null);
+      if (gen !== loadGen) return;
       const j = useApp.getState().songs.findIndex((s) => s.id === song.id);
-      if (j >= 0) { await suppressDirty(async () => { useApp.getState().updateSong(j, { missing: true }); }); gone++; }
+      if (j < 0 || useApp.getState().songs[j].source !== song.source) continue; // removed, or relinked meanwhile
+      await suppressDirty(async () => { useApp.getState().updateSong(j, found ? { source: found } : { missing: true }); });
+      if (!found) gone++;
+      else if (song.source) log('warn', 'project', `"${song.name}" · ${song.source} is gone — the song plays from the copy in the song library, the audio it was added with (${found})`);
+      else log('info', 'project', `"${song.name}" · saved with no file path — it plays from ${found}`);
     }
     if (gone) log('warn', 'project', `${gone} song${gone === 1 ? '' : 's'} not found at their stored path — Relink audio… in the set list`);
-    if (gen === loadGen && warmOnOpen) void warmSetList();
+    if (gen === loadGen && warmOnOpen) void warmSetList().finally(() => { if (gen === loadGen) void keepSetCopies(); });
   })();
   return loopPromise;
 }
@@ -783,8 +798,8 @@ export async function importSongByPath(path: string): Promise<void> {
 }
 
 /**
- * Drawer › FROM LIBRARY: add a library song to the set (audio from its last known path), under the record's own id —
- * the song is that record's (songIdentity.ts rule 3). Audio already in the set is loaded instead. A leftover record —
+ * Drawer › FROM LIBRARY: add a library song to the set (audio from its last known path, else the library's own copy of
+ * it), under the record's own id — the song is that record's (songIdentity.ts rule 3). Audio already in the set is loaded instead. A leftover record —
  * its id names other bytes than its own (an older build kept a song's id over a relink) — first takes the id a project
  * open would give it (settledIdFor) and is re-keyed in its own folder (rekeySongRecord): added under the id of other
  * bytes, it would hold that id against the song whose bytes it names, and that song's next add would miss its own
@@ -793,6 +808,7 @@ export async function importSongByPath(path: string): Promise<void> {
  */
 export async function addFromLibrary(entry: LibraryEntry): Promise<void> {
   let rec = entry.record;
+  let at = entry;
   const show = workspaceGeneration();
   const app = useApp.getState();
   const sha = rec.fingerprint?.sha256;
@@ -805,10 +821,17 @@ export async function addFromLibrary(entry: LibraryEntry): Promise<void> {
     id = settledIdFor({ id: rec.id, sha, own: has(rec.id, sha) }, new Set(useApp.getState().songs.map((s) => s.id)), has);
     const r = await rekeySongRecord({ id: rec.id, sha }, id);
     if (r.outcome !== 'rekeyed' || !r.entry) { log('error', 'set list', `"${rec.title}" not added — its library record's id ${rec.id} names other audio, and the record could not be re-keyed to ${id} in its folder (${entry.dir})${r.why ? ` — ${r.why}` : r.outcome === 'held' && r.entry ? ` — another folder already holds that record (${r.entry.dir})` : ''}; nothing was changed`); return; }
-    rec = r.entry.record;
+    at = r.entry;
+    rec = at.record;
   } else if (app.songs.some((s) => s.id === rec.id)) { log('warn', 'set list', `"${rec.title}" not added — its library record's id ${rec.id} is another song's in this set, of other audio (${entry.dir}); add its audio file instead`); return; }
-  const path = rec.audio?.path || '';
-  const buffer = path && (!isNative() || (await exists(path))) ? await decodePath(path, rec.title) : null;
+  let path = rec.audio?.path || '';
+  let buffer = path && (!isNative() || (await exists(path))) ? await decodePath(path, rec.title) : null;
+  if (!buffer) {
+    // its file is gone: the library's own copy of it (sourceCopy.ts)
+    const kept = await libraryAudio(at).catch(() => null);
+    buffer = kept ? await decodePath(kept, rec.title) : null;
+    if (kept && buffer) { log('info', 'set list', `"${rec.title}" · ${path || 'its file'} is gone — added from the copy in the song library (${kept})`); path = kept; }
+  }
   if (buffer) { await addAndAnalyze(rec.title, buffer, path, rec.fingerprint, id, show); return; }
   if (workspaceGeneration() !== show) { log('warn', 'set list', `"${rec.title}" not added — the show it was picked for was closed`); return; }
   // audio unavailable: list the song with its work so the user can Relink audio… — unless it came in meanwhile
@@ -916,6 +939,7 @@ export async function relinkSong(i: number, path: string): Promise<boolean> {
   log('info', 'set list', `"${song.name}" · audio relinked → ${path}`);
   markProjectDirty('project');
   await activateSong(rowOf(id), { again: true });
+  if (fp) void keepSourceCopy(id);
   return true;
 }
 

@@ -113,6 +113,8 @@ fsStat	read	a local file
 fsMkdir	local	a local folder
 fsRemove	local	a local file
 fsSha256	read	a local file
+fsCopyFile	local	a local file: a song's audio into its library folder (the page asks the library rule first, never on a STANDBY)
+fsAppendPartial	local	a local file: a dropped song's audio, in pieces, on its way there
 cacheSongAudio	local	a local file
 renderLiveMix	local	a local job: renders a Live Set song to a WAV on this computer
 cancelLiveMix	local	local job

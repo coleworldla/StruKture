@@ -29,6 +29,13 @@ export interface FileStore {
   writeText(path: string, text: string, backup?: boolean): Promise<void>;
   /** atomic binary write (MIDI exports into the song folder) */
   writeBinary(path: string, bytes: Uint8Array): Promise<void>;
+  /**
+   * Copy a file of any size to a new name [0.65.4]. The copy takes its name only once its bytes have `sha256`; it is never
+   * written over a file that is there. Throws (and leaves nothing behind) otherwise. Returns its size.
+   */
+  copyFile(src: string, dst: string, sha256: string): Promise<number>;
+  /** The same for a file the page holds and has no path of (one dropped from Explorer) [0.65.4]. */
+  writeBlob(dst: string, blob: Blob, sha256: string): Promise<number>;
   list(dir: string): Promise<FsEntry[]>;
   stat(path: string): Promise<FsStat>;
   mkdir(dir: string): Promise<void>;

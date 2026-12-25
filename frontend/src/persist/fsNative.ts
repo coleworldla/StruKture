@@ -26,6 +26,9 @@ async function call<T extends Ok>(name: string, args: unknown[]): Promise<T> {
  */
 export const ROUTE_READ_BYTES = 64 * 1024;
 
+/** One piece of a file the page writes (writeBlob): small, as the host reads each on its message thread. */
+export const BLOB_PIECE_BYTES = 1024 * 1024;
+
 export class NativeFileStore implements FileStore {
   readonly kind = 'native' as const;
   readonly sep = navigator.platform.toLowerCase().startsWith('win') ? '\\' : '/';
@@ -63,6 +66,27 @@ export class NativeFileStore implements FileStore {
 
   async writeBinary(path: string, bytes: Uint8Array): Promise<void> {
     await call('fsWriteBinary', [path, bytesToB64(bytes)]);
+  }
+
+  async copyFile(src: string, dst: string, sha256: string): Promise<number> {
+    return Number((await call<Ok & { bytes?: number }>('fsCopyFile', [src, dst, sha256])).bytes) || 0;
+  }
+
+  /** In pieces into `<dst>.partial`, which the host checks and gives its name: one bridge call never carries a whole song. */
+  async writeBlob(dst: string, blob: Blob, sha256: string): Promise<number> {
+    const part = `${dst}.partial`;
+    try {
+      let at = 0;
+      do {
+        const piece = new Uint8Array(await blob.slice(at, at + BLOB_PIECE_BYTES).arrayBuffer());
+        await call('fsAppendPartial', [part, bytesToB64(piece), at]);
+        at += piece.length;
+      } while (at < blob.size);
+      return Number((await call<Ok & { bytes?: number }>('fsCopyFile', [part, dst, sha256, true])).bytes) || 0;
+    } catch (e) {
+      await this.remove(part).catch(() => undefined);
+      throw e;
+    }
   }
 
   async list(dir: string): Promise<FsEntry[]> {

@@ -278,7 +278,7 @@ function LibraryList({ onClose }: { onClose: () => void }) {
         <div style={{ flex: 1 }} />
         <div className="x" data-help-title="Close library" data-help="Hide the SONG LIBRARY list. Nothing is added to the set." onClick={onClose}>✕</div>
       </div>
-      {!entries.length && <div className="libempty">No songs in the library yet. Every song you add is stored under the StruKture home (Songs\…) with its notes, keyframes, cues, sections and analysis.</div>}
+      {!entries.length && <div className="libempty">No songs in the library yet. Every song you add is stored under the StruKture home (Songs\…) with a copy of its audio, its notes, keyframes, cues, sections and analysis.</div>}
       {!!entries.length && !avail.length && <div className="libempty">Every library song is already in this set.</div>}
       {avail.map((e) => {
         const r = e.record;
@@ -286,7 +286,7 @@ function LibraryList({ onClose }: { onClose: () => void }) {
         return (
           <div key={r.id} className="librow" onClick={() => pick(e)} title={r.audio?.path}
             data-help-title={r.title}
-            data-help={`Add ${r.title} to the set with its notes, keyframes, cues and analysis from the library. If its audio file is not where it was, it is listed as NO AUDIO, ready to relink.`}>
+            data-help={`Add ${r.title} to the set with its notes, keyframes, cues and analysis from the library. If its audio file is not where it was, the copy in the library plays; with no copy it is listed as NO AUDIO, ready to relink.`}>
             <div className="nm">{r.title}</div>
             <div className="sub">{meta}</div>
           </div>

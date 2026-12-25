@@ -3,6 +3,25 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.65.4
+
+**SET LIST, SONG LIBRARY**
+
+- **The song library keeps a copy of your audio.** Every song you add has its original file copied into its own folder,
+  `Songs\<song>\Source`, under the name it had. The song goes on playing the file you picked; if that file is moved,
+  renamed or deleted, the copy plays instead of ⚠ NO AUDIO.
+- **Songs you already had get theirs** the next time their show opens, in the background. None is begun while the show
+  plays, a filler runs, or timecode or DECK SYNC drives it. A song whose file is already gone comes back by itself if its
+  stems were ever made: Create stems had kept a copy.
+- **Files dropped from Explorer keep their audio.** They used to reopen as NO AUDIO until you relinked them; now the song
+  plays its copy in the library, and its stems can be made.
+- **A new bounce saved over the old file** is not the library's copy: the LOG warns that the copy is the older audio.
+  Relink audio… takes the new one into the song.
+- **Packages and BACKUP use the copy too.** A song whose own file is gone still goes into a project package, and is not
+  unpacked or fetched a second time on a computer that has its copy.
+- The copy is checked against the song before it is kept, and StruKture never writes over one or deletes one. It is not
+  made when it would leave the drive with less than 1 GB free: the LOG says so, and the song is added all the same.
+
 ## 0.65.3
 
 **SETTINGS › PLUGINS**

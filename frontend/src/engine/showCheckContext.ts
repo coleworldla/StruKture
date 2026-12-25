@@ -145,7 +145,7 @@ async function readFillers(): Promise<NonNullable<ShowCtx['songs']['fillers']>> 
 }
 
 export async function readLibrary(c: ShowCtx): Promise<void> {
-  const [{ useLibrary, audioCacheFor, songEntry, heldBackFor, unreadableRecords }, { AN_CACHE_V }, { useApp }] = await Promise.all([import('./libraryStore'), import('./library'), import('@/store/app')]);
+  const [{ useLibrary, audioCacheFor, songEntry, heldBackFor, unreadableRecords }, { AN_CACHE_V, audioPathsOf }, { useApp }] = await Promise.all([import('./libraryStore'), import('./library'), import('@/store/app')]);
   const L = useLibrary.getState();
   const cached: Record<string, boolean> = {};
   const candidates: Record<string, string[]> = {};
@@ -155,8 +155,8 @@ export async function readLibrary(c: ShowCtx): Promise<void> {
     // (an older build's relink) has neither its analysis nor its file
     const e = songEntry(s.id);
     cached[s.id] = e?.record.analysisCache?.v === AN_CACHE_V;
-    // the paths loadSongAudio tries: the song's own, its music-channel cache, the library's last known location
-    candidates[s.id] = [...new Set([s.source, audioCacheFor(s)?.path, e?.record.audio?.path].filter((p): p is string => !!p))];
+    // the paths loadSongAudio tries: the song's own, its music-channel cache, the library's last known location and its copy
+    candidates[s.id] = [...new Set([s.source, audioCacheFor(s)?.path, ...(e ? audioPathsOf(e) : [])].filter((p): p is string => !!p))];
   }
   // each file the scan could not read, and the set songs it holds back (heldBackFor: no record, and it may be theirs)
   const held = new Map(songs.filter((s) => s.fingerprint).map((s) => [s.id, heldBackFor(s.id)] as const));

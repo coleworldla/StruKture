@@ -17,7 +17,7 @@ import { validateSongReuse } from './reuseValidation';
 import { lyricsTimed, type Lyrics } from './lyricsTypes';
 import type { Song } from '@/store/app';
 import { b64ToF32, f32ToB64 } from '@/persist/b64';
-import { safeFileName } from '@/persist/paths';
+import { join, safeFileName } from '@/persist/paths';
 import type { DjLink } from './deckMatch';
 import { sanitizeResolumeTimeline, type ResolumeSongTimeline } from './resolumeTimelineTypes';
 import { sanitizeAbletonOrigin, type AbletonOrigin } from './abletonOrigin';
@@ -71,6 +71,8 @@ export interface SongRecord {
   ableton?: AbletonOrigin;
   /** analysis.json present, written with this AN_CACHE_V */
   analysisCache?: { v: number; file: string };
+  /** Source/<file name>: the original audio file, kept here in case the one it was added from goes (sourceCopy.ts) [0.65.4] */
+  audioCopy?: { file: string; sha256: string };
   /** the music channel as a mono WAV in the song folder (instant loads); dropped when the channel changes */
   audioCache?: { file: string; channel: 'left' | 'right'; bits: number; sha256: string };
   /** cache/tc-<side>-16.wav: the timecode side (the channel opposite the music) as mono, for TIMECODE OUTPUT */
@@ -217,9 +219,20 @@ export function decodeAnalysis(c: AnalysisCache | null | undefined, expectSha?: 
   };
 }
 
+/** Where the record says the library's copy of the song's audio is (sourceCopy.ts; not looked up); null when it names none of these bytes. */
+export function copyPathOf(entry: { dir: string; record: SongRecord }): string | null {
+  const c = entry.record.audioCopy;
+  return c?.file && c.sha256 === entry.record.fingerprint?.sha256 ? join(entry.dir, ...c.file.split('/')) : null;
+}
+
+/** Every place the record knows the song's audio at: the file it was added from, then the library's copy of it [0.65.4]. */
+export function audioPathsOf(entry: { dir: string; record: SongRecord }): string[] {
+  return [entry.record.audio?.path, copyPathOf(entry)].filter((p): p is string => !!p);
+}
+
 /**
- * The caches `prev` names that still fit `rec`, carried over: made from the same bytes, with the music on the same
- * channel (the timecode cache: on the side opposite it). The analysis cache only while `rec` names none of its own.
+ * The caches (and the audio copy) `prev` names that still fit `rec`, carried over: made from the same bytes, with the
+ * music on the same channel (the timecode cache: on the side opposite it). The analysis cache only while `rec` names none of its own.
  * The spectrogram's stamp is carried whatever `rec` is now: it says what the folder's spectro.bin was built from, and
  * loadSpectroCache reads the file only for a song of those bytes on that channel. A `prev` naming none is a record of an
  * earlier build, whose spectro.bin is taken as built from its own bytes on its own channel — so when `rec` changes
@@ -234,6 +247,7 @@ export function keepCaches(rec: SongRecord, prev: SongRecord | null | undefined)
   else if (!rec.spectroCache && prevSha && (prevSha !== sha || prevChannel !== (rec.channel ?? 'stereo'))) rec.spectroCache = { file: SPECTRO_CACHE_FILE, sha256: prevSha, channel: prevChannel };
   if (prevSha !== sha) return rec;
   if (!rec.analysisCache && prev.analysisCache) rec.analysisCache = prev.analysisCache;
+  if (!rec.audioCopy && prev.audioCopy?.sha256 === sha) rec.audioCopy = prev.audioCopy;
   if (prev.audioCache && prev.audioCache.channel === rec.channel) rec.audioCache = prev.audioCache;
   if (prev.tcCache && rec.channel && prev.tcCache.channel !== rec.channel) rec.tcCache = prev.tcCache;
   return rec;
