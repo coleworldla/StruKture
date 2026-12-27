@@ -8,7 +8,7 @@
  * OUT › Universes all go out whole — 512 channels each, the ones without a route at 0 — to its host
  * and port, at the send interval and at most 40 frames a second (Art-Net's ceiling is about 44). A
  * route on a universe above n is not sent. With no DMX route nothing is sent, so a project that
- * never routes DMX never puts zeros on someone else's rig.
+ * never routes DMX never puts zeros on someone else's rig. A bake that STAGE DESIGN plays (PLAY BAKE) counts as a route.
  *
  * No store imports: settings and routing both import this module, and routing registers its route
  * reader here at load — a settings import would close the cycle and run that before this module's
@@ -129,23 +129,26 @@ export function sendDmxFrames(frames: DmxFrame[], nowMs: number, t: ArtnetTarget
   return true;
 }
 
+/** What fills the universes: ROUTING's DMX routes, and the bake STAGE DESIGN plays for the song (`baked`). */
+export interface DmxRouteInfo { routes: number; universes: number[]; baked?: boolean }
+
 /** ROUTING tells the status line which DMX routes there are (set by engine/routing at load, as the PANIC hook is). */
-let routeInfo: () => { routes: number; universes: number[] } = () => ({ routes: 0, universes: [] });
-export function setDmxRouteInfo(fn: () => { routes: number; universes: number[] }): void {
+let routeInfo: () => DmxRouteInfo = () => ({ routes: 0, universes: [] });
+export function setDmxRouteInfo(fn: () => DmxRouteInfo): void {
   routeInfo = fn;
 }
 
 /** Settings › OSC & NETWORK › ART-NET DMX OUT: routes, universes, target and what was sent. */
 export function artnetStatusLine(s: Partial<Pick<Settings, 'dmxHost' | 'dmxPort' | 'dmxUniverses'>>): { text: string; fg: string } {
-  const { routes, universes } = routeInfo();
+  const { routes, universes, baked } = routeInfo();
   const t = artnetTarget(s);
   const count = artnetUniverseCount(s);
-  if (!routes) return { text: 'no DMX routes for this song — set a ROUTING row\'s kind to DMX (its address reads "Art-Net U1 · Ch 1"); nothing is sent until there is one', fg: '#8a90a0' };
+  if (!routes && !baked) return { text: 'no DMX routes for this song — set a ROUTING row\'s kind to DMX (its address reads "Art-Net U1 · Ch 1"); nothing is sent until there is one', fg: '#8a90a0' };
   if (t.problem) return { text: `⚠ host: ${t.problem} — nothing is sent`, fg: '#f36f7c' };
   const beyond = universes.filter((u) => u > count);
-  const head = `${count} universe${count === 1 ? '' : 's'} (${artnetRangeText(count)}) · ${routes} route${routes === 1 ? '' : 's'} → ${t.host}:${t.port}`;
+  const head = `${count} universe${count === 1 ? '' : 's'} (${artnetRangeText(count)}) · ${[routes > 0 && `${routes} route${routes === 1 ? '' : 's'}`, baked && 'the STAGE DESIGN bake'].filter(Boolean).join(' + ')} → ${t.host}:${t.port}`;
   if (artnetStats.error) return { text: `${head} · ⚠ ${artnetStats.error}`, fg: '#f36f7c' };
-  if (beyond.length) return { text: `${head} · ⚠ routes on ${beyond.map((u) => `U${u}`).join(', ')} are not sent — raise Universes to ${Math.max(...beyond)}`, fg: '#ffc94d' };
+  if (beyond.length) return { text: `${head} · ⚠ ${baked ? 'levels' : 'routes'} on ${beyond.map((u) => `U${u}`).join(', ')} are not sent — raise Universes to ${Math.max(...beyond)}`, fg: '#ffc94d' };
   const live = artnetStats.lastAt > 0 && performance.now() - artnetStats.lastAt < 2000;
   if (live) return { text: `${head} · sending · ${artnetStats.frames} frames so far`, fg: '#6ee7b7' };
   return { text: `${head} · ${artnetStats.frames ? `idle after ${artnetStats.frames} frames` : 'idle'} — goes out while the song plays`, fg: '#8a90a0' };

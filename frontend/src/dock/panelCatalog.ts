@@ -13,7 +13,7 @@ export const PANEL_GROUPS: readonly PanelGroup[] = [
   { id: 'song', label: 'SONG & ANALYSIS', panels: ['timeline', 'waveform', 'analysis', 'essentia', 'stems', 'lyrics'] },
   { id: 'programming', label: 'SHOW PROGRAMMING', panels: ['notes', 'keyframes', 'resolumeBrowser', 'resolumeTimeline', 'curves', 'generator', 'moods', 'library', 'cuesheet', 'cuelanes'] },
   { id: 'live', label: 'LIVE & PERFORMANCE', panels: ['perform', 'cuecaller', 'settracker', 'deckviewer', 'deckhistory', 'realtime', 'live'] },
-  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'disguise', 'touchdesigner', 'shotz'] },
+  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'disguise', 'touchdesigner', 'shotz', 'stagedesign'] },
   { id: 'monitoring', label: 'MONITORING', panels: ['showcheck', 'ndi', 'log'] },
   { id: 'help', label: 'HELP', panels: ['guide'] },
 ];
@@ -158,6 +158,10 @@ export const PANEL_DETAILS: Record<PanelKey, { description: string; keywords: st
   shotz: {
     description: "Cut cameras for SHOTZ with a model that hears the music: SHOTZ's cuts for the song, the cuts a model proposes with its reasons, and SEND TO SHOTZ.",
     keywords: 'shotz cameras camera cuts cut list shot planner switcher program preview directing claude ai model earshot listen propose',
+  },
+  stagedesign: {
+    description: 'Program the fixture groups of EZY Stage Design from lanes: colour, level, looks and phasers, live or from the DMX baked for each song.',
+    keywords: 'ezy stage design lights lighting fixtures groups dmx art-net artnet colour color dimmer looks phasers movement bake previz rig',
   },
   showcheck: {
     description: 'Is the show ready? Every problem in what the show uses, what it means on stage and a button to its fix.',

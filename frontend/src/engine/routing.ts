@@ -37,7 +37,7 @@ import { mirrorOutgoingProvenance, noteOutgoing, type RouteProvenance } from './
 import { sendOscBatch } from './oscSend';
 import { compileRouteResponse, responseValue, validateRouteResponse, type CompiledRouteResponse, type RouteResponse } from './routeResponse';
 import { runUndoTransaction } from './notes';
-import { artnetFrames, artnetTarget, artnetUniverseCount, dmxLevel, sendDmxFrames, setDmxRouteInfo, type DmxFrame } from './artnet';
+import { artnetFrames, artnetTarget, artnetUniverseCount, dmxLevel, sendDmxFrames, setDmxRouteInfo, type DmxFrame, type DmxRouteInfo } from './artnet';
 import { compileGate, gateSourceProblem, isMidiNoteAddr, isValidatedGate, midiAddrChannel, ON_PREFIX, ON_SOURCES, parseMidiNoteAddr, pluginLaneKind, setPluginLaneKind, validateRouteGate, type CompiledGate, type GateCarries, type RouteGate } from './routeGate';
 import { gateViewOf, type GateClosedWhy } from './gateState';
 import { routeOverrideOf } from './routeOverride';
@@ -1166,6 +1166,8 @@ export function collectOutputs(t: number, fi: number, opts: { natOsc: boolean; b
       }
     }
   }
+  const baked = opts.oscOnly ? null : bakedDmx?.at(t) ?? null;
+  if (baked && !opts.blackout) addBaked(dmx, baked);          // (under BLACKOUT its universes go out at 0, as the routes' do)
   let rtLast = '';
   const rtDest = opts.natOsc && !opts.dmxOnly ? destFor('') : null;
   if (opts.natOsc && !opts.dmxOnly && (!opts.only || opts.only(rtDest?.name ?? null))) {
@@ -1177,7 +1179,31 @@ export function collectOutputs(t: number, fi: number, opts: { natOsc: boolean; b
       rtLast = `/strukture/realtime/${k} ${v.toFixed(2)}`;
     }
   }
-  return { packets, dests, shown, midi, dmx: dmxRoutes ? artnetFrames(dmx, artnetUniverseCount(useSettings.getState().set)) : [], rtLast, provenance };
+  return { packets, dests, shown, midi, dmx: dmxRoutes || baked ? artnetFrames(dmx, artnetUniverseCount(useSettings.getState().set)) : [], rtLast, provenance };
+}
+
+/**
+ * DMX a song brings by itself: the bake STAGE DESIGN plays. Its levels go out in the same frames as the DMX routes' (the
+ * higher of the two on a channel both use), so BLACKOUT, PANIC, STANDBY, the target and the frame rate hold for it as well.
+ */
+export interface BakedDmx {
+  /** universe → 512 values at a song second; null while none plays */
+  at(t: number): ReadonlyMap<number, Uint8Array> | null;
+  /** the universes of the bake that plays; none = none plays */
+  universes(): number[];
+}
+let bakedDmx: BakedDmx | null = null;
+/** engine/stageDesignStore.ts sets it at load (routing imports no bridge). */
+export function setBakedDmx(b: BakedDmx | null): void {
+  bakedDmx = b;
+}
+
+function addBaked(levels: Map<number, number[]>, baked: ReadonlyMap<number, Uint8Array>): void {
+  for (const [universe, values] of baked) {
+    const ch = levels.get(universe);
+    if (!ch) { levels.set(universe, Array.from(values)); continue; }
+    for (let i = 0; i < values.length; i++) if (values[i] > (ch[i] ?? 0)) ch[i] = values[i];
+  }
 }
 
 /** The Art-Net frames of the DMX routes alone at t — what a GATE edge or an OVERRIDE sends at once [0.42.0]. */
@@ -1186,10 +1212,11 @@ export function collectDmx(t: number, blackout: boolean): DmxFrame[] {
 }
 
 /** The DMX routes of the active song and the universes they fill (Settings › OSC & NETWORK › ART-NET DMX OUT). */
-function dmxRouteInfo(): { routes: number; universes: number[] } {
+function dmxRouteInfo(): DmxRouteInfo {
   const routes = activeMappings().filter((m) => m.on && m.kind === 'DMX');
-  const universes = [...new Set(routes.map((m) => dmxSlot(m.addr)?.universe).filter((u): u is number => u != null))].sort((a, b) => a - b);
-  return { routes: routes.length, universes };
+  const baked = bakedDmx?.universes() ?? [];
+  const universes = [...new Set([...routes.map((m) => dmxSlot(m.addr)?.universe).filter((u): u is number => u != null), ...baked])].sort((a, b) => a - b);
+  return { routes: routes.length, universes, ...(baked.length ? { baked: true } : {}) };
 }
 setDmxRouteInfo(dmxRouteInfo);
 // BEAT GATES read a plugin lane's kind (a hit or pulse lane opens a GATE as it rises) without importing the plugins [0.42.0]
@@ -1234,7 +1261,7 @@ function sendZeros() {
   if (midiOut) for (let ch = 0; ch < 16; ch++) { try { midiOut.send([0xb0 | ch, 123, 0]); } catch { /* gone */ } }
   // the universes DMX goes out on, sent whole at 0 — when the project routes DMX at all
   const set = useSettings.getState().set;
-  if (mappings().some((m) => m.kind === 'DMX')) sendDmxFrames(artnetFrames(new Map(), artnetUniverseCount(set)), performance.now(), artnetTarget(set), true);
+  if (mappings().some((m) => m.kind === 'DMX') || bakedDmx?.universes().length) sendDmxFrames(artnetFrames(new Map(), artnetUniverseCount(set)), performance.now(), artnetTarget(set), true);
   if (packets.length) {
     const out = withMirror(packets);                      // the zeros are outgoing packets like any other: mirrored and listed
     noteOutgoing(out, 'route');

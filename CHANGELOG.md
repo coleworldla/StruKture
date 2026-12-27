@@ -5,6 +5,16 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
 
 ## 0.67.2
 
+**STAGE DESIGN**
+
+- **Program EZY Stage Design's lights from KEYFRAMES.** The new STAGE DESIGN panel (+ PANEL) lists the fixture groups that
+  are open in EZY Stage Design on this computer. One press makes a lane for a group's colour, level, look, speed, size,
+  spread, side, out or zoom, or the same lane for every group. Colour is a COLOR with its strip. Press a look to key it at
+  the playhead.
+- **PLAY BAKE** sends the finished DMX of each song from StruKture, with EZY Stage Design closed. It goes out with
+  ROUTING's DMX: same host, port and universes, dark under BLACKOUT and PANIC, held on a STANDBY. It is off until you
+  switch it on.
+
 **SET LIST, SONG LIBRARY**
 
 - **The song library keeps a copy of your audio.** Every song you add has its original file copied into its own folder,
