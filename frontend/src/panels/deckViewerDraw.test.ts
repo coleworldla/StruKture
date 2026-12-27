@@ -1,6 +1,6 @@
 /**
  * DECK VIEWER's waveform drawing [0.35.4]: the waveform every panel draws — a peak around a core, a column's colour the
- * scheme's low / mid / high blended by how much of each it holds, whatever the player sent [0.67.2] — each track scaled to
+ * scheme's low / mid / high blended by how much of each it holds, whatever the player sent [0.68.0] — each track scaled to
  * its own loud parts, smooth when zoomed in.
  */
 import { afterEach, describe, expect, it } from 'vitest';

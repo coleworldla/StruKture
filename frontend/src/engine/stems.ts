@@ -477,7 +477,7 @@ export function stemRows(A: Analysis | null = E.A): StemRow[] {
 }
 
 /**
- * A stem's row as the waveform every panel draws (songWaveform.ts) [0.67.2]: its peaks and loudness on the rows' shared
+ * A stem's row as the waveform every panel draws (songWaveform.ts) [0.68.0]: its peaks and loudness on the rows' shared
  * scale, shaded by the lows, mids and highs it holds of the song's — a band is full where the loudest stem in it is, so
  * BASS reads low and the hats high. A row derived from the analysis has no audio: its curve, in the song's own shading.
  */

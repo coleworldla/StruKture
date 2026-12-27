@@ -245,7 +245,7 @@ export function trackLabel(tr: KfTrack, i: number): string {
 }
 
 /** One stem's 30 fps curves, each 0–1 of its own peak; `peaks` = those peaks, so its waveform is shaded and sized beside
- * the other stems' [0.67.2]. */
+ * the other stems' [0.68.0]. */
 export interface StemCurves {
   energy: Float32Array; low: Float32Array; high: Float32Array;
   mid?: Float32Array;

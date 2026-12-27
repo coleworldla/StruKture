@@ -3,7 +3,7 @@ import { paintWave, PEAK_ALPHA, waveColumns, waveCss, type WaveData } from './so
 import { bandRgb, wavePaint } from './wavePaint';
 
 /**
- * The one waveform every panel draws [0.67.2]: a column's peak, its solid core, and its colour — the scheme's low, mid and
+ * The one waveform every panel draws [0.68.0]: a column's peak, its solid core, and its colour — the scheme's low, mid and
  * high blended by how much of each the column holds. Panels differ only in the stretch, the size and what lies around it.
  */
 const FPS = 30;

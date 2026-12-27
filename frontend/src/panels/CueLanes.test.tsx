@@ -78,7 +78,7 @@ describe('CUE LANES', () => {
     expect(host.querySelector('.hdr')!.textContent).toContain('3 cues · keys 1–8 drop a cue on their lane');
   });
 
-  it('the song on top is the waveform every panel draws: a peak and a core, in the colour scheme [0.67.2]', () => {
+  it('the song on top is the waveform every panel draws: a peak and a core, in the colour scheme [0.68.0]', () => {
     const calls: { fill: string; alpha: number; h: number }[] = [];
     const state: Record<string, unknown> = { fillStyle: '', globalAlpha: 1, fillRect: (_x: number, _y: number, _w: number, h: number) => { calls.push({ fill: String(state.fillStyle), alpha: Number(state.globalAlpha), h }); } };
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy(state, { get: (o, k) => o[String(k)] ?? (() => undefined) }) as never);

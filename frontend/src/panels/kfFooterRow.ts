@@ -5,7 +5,7 @@ import { redrawSoon } from '@/engine/tick';
 const SETTLE_MS = 500;
 
 /**
- * KEYFRAMES' bottom row wraps onto as many lines as its buttons need [0.67.2]. The lanes above stretch to the height that
+ * KEYFRAMES' bottom row wraps onto as many lines as its buttons need [0.68.0]. The lanes above stretch to the height that
  * is left, and what is selected adds and removes buttons — so the row's height is set here, never by the wrap itself: it
  * waits while the pointer is down, or a press on a lane would move the lanes under it (and the value a drag writes), and
  * it keeps a line it has grown until the panel's width changes, or every selection would move them.

@@ -3,7 +3,9 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
-## 0.67.2
+## 0.68.0
+
+A panel for EZY Stage Design's lights, and one look for every waveform.
 
 **WAVEFORMS**
 

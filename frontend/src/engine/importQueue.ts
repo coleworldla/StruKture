@@ -6,7 +6,7 @@
  * memory). The first song into an empty set becomes the active one; the
  * workspace is not switched for the others. The queue belongs to the show it
  * was filled for: it stops when that show closes (dropImports) [0.64.0]. Then
- * the song library copies the originals (sourceCopy.ts) [0.67.2].
+ * the song library copies the originals (sourceCopy.ts) [0.68.0].
  */
 import { create } from 'zustand';
 import { useApp } from '@/store/app';

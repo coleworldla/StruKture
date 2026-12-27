@@ -3,7 +3,7 @@
  * painter every waveform shares (engine/songWaveform.ts) — rekordbox-style, as a CDJ-3000's screen shows it: each
  * column one colour, the blend of the waveform colour scheme's low / mid / high by how much of each the column holds
  * (Settings › LOOK › Waveform colour scheme), a translucent peak envelope around a solid core, the beat grid as faint
- * lines. An older player's colour or blue columns are read as lows, mids and highs too [0.67.2], as DECK·LOW … do. Canvas 2D only; the panel's animation loop calls these every frame with the playhead it has run on.
+ * lines. An older player's colour or blue columns are read as lows, mids and highs too [0.68.0], as DECK·LOW … do. Canvas 2D only; the panel's animation loop calls these every frame with the playhead it has run on.
  *
  * 0.35.4 (after 0.35.3's layered bands): the app's own waveform look. Each track is still scaled to its own loud
  * parts so it fills its lane, and the columns are blended when zoomed in past one a pixel.

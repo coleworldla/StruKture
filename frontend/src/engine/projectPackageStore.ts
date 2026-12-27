@@ -167,7 +167,7 @@ export async function openPackageExport(): Promise<void> {
       if (s.filler) continue;
       const sha = s.fingerprint?.sha256 ?? null;
       const entry = songEntry(s.id) ?? (sha ? findBySha(sha) : null);
-      // its file, else the song library's copy of the same audio [0.67.2]
+      // its file, else the song library's copy of the same audio [0.68.0]
       const copy = entry && sha && entry.record.fingerprint?.sha256 === sha ? copyPathOf(entry) : null;
       const size = await fileSize(s.source);
       const copySize = size === null && copy ? await fileSize(copy) : null;
