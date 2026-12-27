@@ -3,7 +3,7 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
-## 0.67.1
+## 0.67.2
 
 **SET LIST, SONG LIBRARY**
 
@@ -21,6 +21,16 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
   unpacked or fetched a second time on a computer that has its copy.
 - The copy is checked against the song before it is kept, and StruKture never writes over one or deletes one. It is not
   made when it would leave the drive with less than 1 GB free: the LOG says so, and the song is added all the same.
+
+## 0.67.1
+
+**STEMS**
+
+- **INSTRUMENTAL plays.** The row said *no audio for this stem* for every song, whatever made its stems. It is now DRUMS,
+  BASS and OTHER together, with its own waveform, S and → CUES. Songs you already separated have it too.
+- **Progress comes as it happens.** Messages in the LOG are no longer cut in the middle of a word, and CREATING… 42%
+  moves steadily instead of in jumps.
+- The user guide gives the time DeFormer takes from CREATE STEMS to done, not only its separation.
 
 ## 0.67.0
 

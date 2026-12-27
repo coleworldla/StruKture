@@ -177,7 +177,7 @@ bool testSavesWholeOrNotAtAll(const File& root)
     return ok;
 }
 
-// the song library's copy of a song's audio [0.67.1]: whole and checked, or not there at all
+// the song library's copy of a song's audio [0.67.2]: whole and checked, or not there at all
 bool testCopiesASong(const File& root)
 {
     bool ok = true;

@@ -220,6 +220,38 @@ bool testProcessProgressParsing()
     return true;
 }
 
+/** A separator's progress reaches the LOG a whole line at a time, as soon as the line is written. JUCE's
+    readProcessOutput waits until the buffer it is handed is full: 512 bytes at a time cut lines in the middle. */
+bool testProcessOutputComesInWholeLines()
+{
+#if JUCE_WINDOWS
+    const StringArray command { "cmd.exe", "/d", "/c", "for /L %i in (100,1,199) do @echo separating on the GPU: %i of 199" };
+#else
+    const StringArray command { "/bin/sh", "-c", "i=100; while [ $i -le 199 ]; do echo \"separating on the GPU: $i of 199\"; i=$((i+1)); done; printf 'no line end'" };
+#endif
+    ChildProcess process;
+    if (! process.start(command, ChildProcess::wantStdOut | ChildProcess::wantStdErr))
+        return fail("could not start the process that writes lines");
+    int64 bytes = 0;
+    StringArray lines;
+    NativeStemSeparator::readProcessLines(process, [&bytes] { ++bytes; }, [&lines](const String& text) {
+        if (text.trim().isNotEmpty()) lines.add(text.trim());
+    });
+#if ! JUCE_WINDOWS
+    if (lines.isEmpty() || lines[lines.size() - 1] != "no line end")
+        return fail("the end of the output without a line end was lost");
+    lines.remove(lines.size() - 1);
+#endif
+    if (lines.size() != 100)
+        return fail("expected 100 lines, got " + String(lines.size()));
+    for (int i = 0; i < lines.size(); ++i)
+        if (lines[i] != "separating on the GPU: " + String(100 + i) + " of 199")
+            return fail("a line of the process was cut: '" + lines[i] + "'");
+    if (bytes < 100 * 34)
+        return fail("the process's output did not count as a sign of life");
+    return true;
+}
+
 bool testConcurrentStartsAreRejected()
 {
     const auto root = File::getSpecialLocation(File::tempDirectory)
@@ -619,6 +651,7 @@ int main()
     ok = testMdxArguments(separator) && ok;
     ok = testCommandQuoting(separator) && ok;
     ok = testProcessProgressParsing() && ok;
+    ok = testProcessOutputComesInWholeLines() && ok;
     ok = testConcurrentStartsAreRejected() && ok;
     ok = testChannelExtraction() && ok;
     ok = testGpuFailureIsRedoneOnTheCpu() && ok;

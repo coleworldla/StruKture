@@ -96,14 +96,17 @@ export async function createStems(i: number): Promise<void> {
       if (!job?.jobId) throw new Error(job?.error || 'could not start the native stem job');
       const where = opts.device === 'cpu' ? 'CPU' : opts.device ? stemsDeviceText() : '';
       log('info', 'stems', `"${song.name}" · ${engine} separation started${channel !== 'stereo' ? ` on the ${channel} channel` : ''}${where ? ` on the ${where}` : ''} · job ${job.jobId}`);
-      let lastMsg = '';
+      let lastStep = '';
       for (let n = 0; n < 43_800; n++) {   // six hours and a bit: the host ends a job at six
         await new Promise((r) => setTimeout(r, 500));
         const st = await invoke<StemStatus>('getStemSeparationStatus', [job.jobId]);
-        const msg = `${st.state || '?'} · ${Math.round((st.progress01 || 0) * 100)}% · ${st.message || ''}`;
-        if (msg !== lastMsg) { lastMsg = msg; log('info', 'stems', `"${song.name}" · ${msg}`); useApp.getState().setJob(rowOfJob(mine), 'stems', 'RUNNING…'); }
+        const pct = Math.round((st.progress01 || 0) * 100);
+        const msg = `${st.state || '?'} · ${pct}% · ${st.message || ''}`;
+        // a message that counts percent is a LOG line every 5 %: the button has each one
+        const step = st.message?.includes('%') ? `${st.state} ${Math.floor(pct / 5)}` : msg;
+        if (step !== lastStep) { lastStep = step; log('info', 'stems', `"${song.name}" · ${msg}`); useApp.getState().setJob(rowOfJob(mine), 'stems', 'RUNNING…'); }
         // the STEMS panel's CREATE STEMS button reads the same progress [0.59.0]
-        setStemJob({ songId: song.id, pct: Math.round((st.progress01 || 0) * 100), message: st.message || st.state || '' });
+        setStemJob({ songId: song.id, pct, message: st.message || st.state || '' });
         if (st.state === 'complete') {
           const files: Record<string, { path: string; url?: string }> = {};
           for (const f of st.result?.stems || []) if (f.stem && f.path) files[f.stem] = { path: f.path, url: f.audioUrl };

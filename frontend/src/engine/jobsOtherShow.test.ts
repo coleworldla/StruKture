@@ -34,6 +34,7 @@ const { activateSong, setWarmOnOpen } = await import('./songs');
 const { allSongData, setActiveSong, songDataFor } = await import('./state');
 const { recordFor, resetLibraryGateForTest, useLibrary, writeSongRecord } = await import('./libraryStore');
 const { useStemEngine } = await import('./stemEngine');
+const { useStems } = await import('./stems');
 const { useSettings, defaultSettings } = await import('@/settings/settings');
 const { useApp } = await import('@/store/app');
 const { fs, setFileStore } = await import('@/persist/fs');
@@ -95,6 +96,22 @@ async function otherShow(): Promise<void> {
   expect((await createProject('Glass Harbor')).ok).toBe(true);
   expect(useProject.getState()).toMatchObject({ name: 'Glass Harbor', dirty: false });
 }
+
+describe('a separation that is running', () => {
+  it('writes its progress to the LOG every 5 %, and every other message; the button has each percent', async () => {
+    const job = createStems(0);
+    const at = async (progress01: number, message: string) => { host.stems = { state: 'separating', progress01, message }; await polls(500); };
+    await at(0.25, 'loading deformer-s');
+    for (let p = 0; p <= 99; p++) await at(0.25 + p * 0.0063, `separating with DeFormer on the GPU: ${p}%`);
+    expect(useStems.getState().job).toMatchObject({ pct: 87, message: 'separating with DeFormer on the GPU: 99%' });
+    await at(0.88, 'writing the stems');
+    expect(lines('separating with DeFormer on the GPU')).toHaveLength(13);
+    expect(lines('loading deformer-s')).toHaveLength(1);
+    expect(lines('writing the stems')).toHaveLength(1);
+    stemsReady();
+    await polls(); await job;
+  });
+});
 
 describe('stems that are ready once another show is open', () => {
   it('are in the song library, and in their own show when it opens again; the open show stays as it was', async () => {

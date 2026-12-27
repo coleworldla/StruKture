@@ -171,7 +171,7 @@ describe('a show packaged on one computer and imported on another', () => {
     } finally { state.unreadable = []; }
   });
 
-  it('a song whose own file is gone travels as the song library\'s copy of it, and is known as here by that copy [0.67.1]', async () => {
+  it('a song whose own file is gone travels as the song library\'s copy of it, and is known as here by that copy [0.67.2]', async () => {
     const a = new MemoryFileStore();
     setFileStore(a); state.disk = a; state.home = '/home/a/StruKture';
     const dir = '/home/a/StruKture/Songs/STRATA';

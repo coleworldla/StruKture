@@ -4,7 +4,7 @@ StruKture connects music to a live show. Import your songs, inspect their beats 
 
 **Start with Settings › MODELS & PROJECT › INSTALL STEM ENGINE.** Installing the StruKture app gives you the workspace, analysis and show programming tools. Downloading the stem and lyrics models is a separate setup step. Complete it before you expect isolated vocals, real stem playback or automatic lyrics.
 
-This guide covers the desktop app through StruKture 0.67.0 — Windows 10/11 x64 and, from 0.34.1, Apple Silicon Macs — including **RESOLUME BROWSER**, **RESOLUME TIMELINE**, the **MIDI → NOTES** and **→ KEYFRAMES** workflows, the **NOTCH BRIDGE**, **ESSENTIA**, **SHOW CHECK** and its **machine health**, **ADOPT CUES**, the **REAPER round trip**, the **TIMECODE OUT** dots, the **UNREAL BRIDGE** [0.41.0] with **StruKture Link**, its plugin for Unreal Engine, inside StruKture [0.41.1], and **BEAT GATES** and **LIVE OVERRIDE** in ROUTING [0.42.0], and **BACKUP STRUKTURE** [0.43.0], a second computer that takes over the show. Version numbers in brackets identify the release that includes each feature. Use **Help › About StruKture › COPY VERSION** to check your installed version and build. Audio processing runs locally after the required models are available; initial setup needs internet access, and connected show applications use your chosen network or device connections.
+This guide covers the desktop app through StruKture 0.67.1 — Windows 10/11 x64 and, from 0.34.1, Apple Silicon Macs — including **RESOLUME BROWSER**, **RESOLUME TIMELINE**, the **MIDI → NOTES** and **→ KEYFRAMES** workflows, the **NOTCH BRIDGE**, **ESSENTIA**, **SHOW CHECK** and its **machine health**, **ADOPT CUES**, the **REAPER round trip**, the **TIMECODE OUT** dots, the **UNREAL BRIDGE** [0.41.0] with **StruKture Link**, its plugin for Unreal Engine, inside StruKture [0.41.1], and **BEAT GATES** and **LIVE OVERRIDE** in ROUTING [0.42.0], and **BACKUP STRUKTURE** [0.43.0], a second computer that takes over the show. Version numbers in brackets identify the release that includes each feature. Use **Help › About StruKture › COPY VERSION** to check your installed version and build. Audio processing runs locally after the required models are available; initial setup needs internet access, and connected show applications use your chosen network or device connections.
 
 ## Find the workflow you need
 
@@ -150,7 +150,7 @@ DeFormer is Meta's stem separation model. It gives the same DRUMS, BASS, VOCALS 
 - **It runs on this computer.** After the download DeFormer works offline: no song, name or usage report is sent to Meta or anyone else. The download itself is an ordinary one from GitHub and Hugging Face.
 - **NVIDIA GPU only.** On a CPU one song takes hours, so StruKture does not offer it. With **Stems run on › CPU**, Demucs makes the stems and the LOG says so. A DeFormer run that fails on the GPU stops with the reason; it is not started again on the CPU.
 - **Close what uses the graphics card first**: Resolume, Notch, Unreal, TouchDesigner. DeFormer stays inside the graphics memory that is free when it starts; when that is too little it stops and says **the GPU ran out of memory**, with how much was free. Medium needs about 10 GB free, small about 7 GB.
-- **It takes its time.** On a laptop RTX 5090, a song of 5:19 took 17 and a half minutes with medium and 7 minutes with small.
+- **It takes its time.** On a laptop RTX 5090, a song of 5:19 took 11 minutes with small, from **CREATE STEMS** to done: 9 to separate it and 2 to check and index the files. Expect 20 to 25 minutes with medium.
 - **If the computer restarts during a DeFormer run**, DeFormer leaves the GPU alone from then on, so a second song cannot take the computer down again. **Create stems** then says that the computer restarted in the middle of the last run. Choose **Stems made by › Demucs**, or update the graphics driver and press **⬇ REINSTALL DEFORMER** to let it try again. DeFormer is far more work for the graphics card than Demucs: try it on one song well before a show.
 - **The licence is Meta's**: DeFormer's code and models are for non-commercial use (CC BY-NC 4.0). They are not part of StruKture or its installer; you download them from Meta yourself.
 - **To remove it**, choose Demucs again, close StruKture and delete the `deformer` folder inside the **Engine folder**. Stems it made stay with their songs.
@@ -300,7 +300,7 @@ Open **SET LIST** in the top bar. Start with one song so you can verify its play
 
 1. Choose **+ Add songs to set** and select one or more audio files from disk. This is the recommended desktop route because it remembers the full path to each file.
 2. To import a delivery folder, choose **+ ADD FOLDER**. StruKture adds the supported audio files in that folder in name order.
-3. Keep the drawer open while the **IMPORTING n / N** line works through the delivery. Each file is fingerprinted, decoded, restored from the song library if known, analysed if needed and cached. When the import is done, the song library makes its own copies of the files, in the background [0.67.1].
+3. Keep the drawer open while the **IMPORTING n / N** line works through the delivery. Each file is fingerprinted, decoded, restored from the song library if known, analysed if needed and cached. When the import is done, the song library makes its own copies of the files, in the background [0.67.2].
 4. The first song added to an empty set becomes the active song. Subsequent imports work in the background without switching the workspace to each song.
 5. Wait for **ANALYZING…** to clear, then click the song row to load it. The active row shows **LOADED**, and the waveform, section strip, analysis lanes and BPM appear in the workspace.
 6. Press play and check that the music you hear is the intended channel. If the file has music on one side and LTC on the other, set the row's **L · ST · R** chips before making stems.
@@ -315,7 +315,7 @@ The **✕** beside the importing line stops after the song currently being proce
 
 ### Desktop drag and drop
 
-You can drop audio on the drawer. Explorer drops do not give StruKture the file's path, so the song plays the copy the song library makes of it as it is added [0.67.1]: it reopens with its audio, and stems can be made. If the copy could not be made (the LOG says why), the audio works in this session only — open the song's **⋯ › Relink audio…** and select that audio on disk. For a large delivery use **+ Add songs to set** or **+ ADD FOLDER**: a file with a path is copied faster, and the song remembers where it came from.
+You can drop audio on the drawer. Explorer drops do not give StruKture the file's path, so the song plays the copy the song library makes of it as it is added [0.67.2]: it reopens with its audio, and stems can be made. If the copy could not be made (the LOG says why), the audio works in this session only — open the song's **⋯ › Relink audio…** and select that audio on disk. For a large delivery use **+ Add songs to set** or **+ ADD FOLDER**: a file with a path is copied faster, and the song remembers where it came from.
 
 A REAPER project (.rpp), marker / region CSV or .mid dropped on a song's row goes into that song ([REAPER round trip](#reaper-round-trip--markers-and-regions-in-and-out)), and so does an Ableton Live Set (.als) — it opens IMPORT FROM ABLETON LIVE for that song ([Ableton Live Sets](#ableton-live-sets--a-songs-tempo-sections-cues-notes-and-automation-0530)) [0.53.0]; dropped between rows it goes nowhere, and the LOG says so.
 
@@ -407,7 +407,7 @@ A `song.json` that cannot be read — locked by a sync or a virus scan, an onlin
 
 Choose **SET LIST › + FROM LIBRARY** to list songs not already in this set. Click a song to restore its work and cached analysis. The list includes summaries of existing notes, cues and stems. If its original audio moved, the song plays the library's copy of it; only a song with no copy appears as **NO AUDIO** — use the row's **⋯ › Relink audio…**.
 
-### The library keeps your audio [0.67.1]
+### The library keeps your audio [0.67.2]
 
 Every song you add gets a copy of its original audio file in its own folder, `Songs\<song>\Source`, under the name the file had. The song goes on playing the file you picked. If that file is moved, renamed or deleted, or its drive is not there when the show opens, the song plays the copy instead of showing **NO AUDIO**, and the LOG says so; from then on the copy is the song's file. To go back to a file of your own, use **⋯ › Relink audio…**.
 
@@ -911,7 +911,7 @@ Install the models first in **Settings › MODELS & PROJECT**. This is the main 
 6. Open **LOG** to read progress messages, including the backend/model and output directory.
 7. When finished, the log reports the separated stems ready, the song menu shows **DONE**, and the **STEMS** header reports the separated-stem count and model.
 8. Open **STEMS** and press play. From 0.59.0 each stem is a row with its own waveform under **MASTER** (the full mix), drawn across the whole song on one scale, the playhead through all of them; click or drag on any waveform to move the playhead. **S** solos a stem, and solos add up — S on DRUMS and on BASS plays the two together. **M** takes a stem out of the mix. The rows that are not heard dim, and the header confirms **playing: DRUMS + BASS · separated** (or **all but VOCALS**).
-9. **■ FULL MIX** in the header switches every S and M off. INSTRUMENTAL — the song without its vocals — is heard alone and has no M. What you solo or mute belongs to the loaded song: it ends when another song is loaded, and SHOW CHECK flags it while it is on — a show must not go out on a part of the mix.
+9. **■ FULL MIX** in the header switches every S and M off. INSTRUMENTAL is the song without its vocals: DRUMS, BASS and OTHER played together [0.67.1]. It is heard alone and has no M. What you solo or mute belongs to the loaded song: it ends when another song is loaded, and SHOW CHECK flags it while it is on — a show must not go out on a part of the mix.
 10. Use **FOLDER** in the STEMS header or the song's **Reveal folder** action to inspect the saved WAV artifacts in File Explorer.
 
 **▸** on a row opens its analysis strips under it — what the cards showed before 0.59.0: drum events and density, bass notes and envelope, vocal activity/energy/brightness, instrumental energy. Without separated files a row shows the stem's curve as the analysis estimates it (*derived from the analysis*), **S** is a filtered approximation of one stem at a time (the header says **preview: <stem> · filtered approximation**), and **M** and **→ CUES** wait for CREATE STEMS. That can help inspect a range, but it cannot supply the vocal WAV needed by the lyrics engine.
@@ -2482,7 +2482,7 @@ Hover over a button to show a help card explaining its action and any available 
 
 | Symptom | What it means · what to do |
 |---|---|
-| ⚠ NO AUDIO on a row | The file is not at its path, and the song library has no copy of it (a song last opened before 0.67.1, or no room on the drive). ⋯ › Relink audio…, or put the file back. |
+| ⚠ NO AUDIO on a row | The file is not at its path, and the song library has no copy of it (a song last opened before 0.67.2, or no room on the drive). ⋯ › Relink audio…, or put the file back. |
 | A song reads as one section named DROP | Analysis can be affected by the LTC side of a stereo delivery. Check the music channel (L / R) and listen. If the music channel is correct, edit or split the section structure to match the arrangement. |
 | Lyrics missing or nonsense, chorus absent | Audition the real VOCALS stem and check REDO · CHANNEL. Use RE-SCAN after correcting the channel or choosing an appropriate installed language model; paste the performed lyrics and align when exact text is available. |
 | REDO · CHANNEL on Create stems | The stems predate the channel choice. Create stems again (GET LYRICS does it for you). |

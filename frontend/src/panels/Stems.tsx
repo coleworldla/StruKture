@@ -155,7 +155,7 @@ export function StemsPanel() {
                         data-help={soloOn
                           ? `Stop soloing ${row.name}.`
                           : row.real
-                            ? row.name === 'INSTRUMENTAL' ? 'Hear the song without its vocals — the separated instrumental, alone.' : `Hear ${row.name} from its separated audio. Solos add up: S on another stem plays them together. FULL MIX in the header ends it.`
+                            ? row.name === 'INSTRUMENTAL' ? 'Hear the song without its vocals: DRUMS, BASS and OTHER together, from their separated audio.' : `Hear ${row.name} from its separated audio. Solos add up: S on another stem plays them together. FULL MIX in the header ends it.`
                             : row.part ? `${row.name}'s audio is not loaded: its row says why.` : `Hear a filtered approximation of ${row.name} — one stem at a time. CREATE STEMS gives the real audio.`}
                         onClick={row.part && !row.real ? undefined : () => toggleStemSolo(row.name)}>S</div>
                     )}
