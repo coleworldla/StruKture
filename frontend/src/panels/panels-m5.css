@@ -22,8 +22,11 @@
 .kf-canvas canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 /* the hover layer (the ring, the ghost, the readout): stacked exactly over the lanes canvas, the pointer passes through it */
 .kf-canvas canvas.kf-hover { position: absolute; left: 0; top: 0; pointer-events: none; }
-.kf-footer { flex: none; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-top: 1px solid var(--k-1c1f27); background: var(--k-121318); font-family: 'Red Hat Mono', monospace; font-size: 9px; overflow-x: auto; scrollbar-width: none; }
-.kf-footer::-webkit-scrollbar { display: none; }
+/* the bottom row wraps [0.67.2]: .kf-foot-row is as tall as its lines, .kf-footer the height kfFooterRow.ts gives it */
+.kf-footer { flex: none; max-height: 45%; overflow: hidden; border-top: 1px solid var(--k-1c1f27); background: var(--k-121318); font-family: 'Red Hat Mono', monospace; font-size: 9px; }
+.kf-footer.scrolls { overflow-y: auto; }
+.kf-foot-row { box-sizing: border-box; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 5px 8px; padding: 6px 10px; }
+.kf-foot-row .sn-out { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .kf-snap { font-weight: 700; border-radius: 4px; padding: 3px 9px; cursor: pointer; flex: none; background: var(--k-1a1d25); color: var(--t-8a90a0); border: 1px solid var(--k-262a35); white-space: nowrap; }
 .kf-snap.on { background: var(--k-ff4d8f); color: var(--t-0b0c0f); border-color: var(--k-ff4d8f); }
 button.kf-snap { font: inherit; font-weight: 700; line-height: normal; margin: 0; }

@@ -8,6 +8,7 @@ import { KfInspector } from './KfInspector';
 import { keysOnBeat, openPanelBeside } from '@/shell/KfMenus';
 import { useKfCurveDropTarget } from './kfCurveDrop';
 import { useKfMoveDropTarget } from './kfMoveDrop';
+import { useFooterRow } from './kfFooterRow';
 import { isMoveDragging, refreshMoveDrag } from '@/shell/moveDrag';
 import { isCurveDragging, refreshCurveDrag } from '@/shell/curveDrag';
 import { bendMode, bendTau, easeMode, slopesOfMode } from '@/engine/parameterEvaluation';
@@ -613,6 +614,8 @@ export function KeyframesPanel() {
   const canvas = useRef<HTMLCanvasElement>(null);
   /** the hover layer over the lanes (drawKf's setKfHoverCanvas): a hover repaints it alone */
   const hoverLayer = useRef<HTMLCanvasElement>(null);
+  const footer = useRef<HTMLDivElement>(null), footerRow = useRef<HTMLDivElement>(null);
+  useFooterRow(footer, footerRow);
   // a CURVE LAB shape dragged over the lanes: the lane shows what it would become, a drop writes it (one undo step)
   useKfCurveDropTarget(canvas);
   useKfMoveDropTarget(canvas);
@@ -1861,6 +1864,8 @@ export function KeyframesPanel() {
   const clipText = clipRange ? `the range ${clipRange.label} (${plural(clipRange.lanes, 'lane')} · ${plural(clipRange.keys, 'key')})` : clipKeys ? plural(clipKeys.keys, 'copied key') : '';
   void rev;
 
+  /** the row's last item: cut off with … where the last line has no room for it, whole on a hover */
+  const footHint = range ? `range ${rangeName} · Ctrl-C/X copy/cut · Ctrl-V pastes into it · Delete clears it · Esc lets go` : multiN ? `${multiN} selected · drag = move together · Ctrl-C/X copy/cut · Ctrl-V pastes at the playhead · Esc clears` : 'F key at playhead · dbl-click add/remove · shift-drag select · Ctrl-C/V copy/paste · I/O loop · ⌘Z undo';
   return (
     <>
       {pickerGroup && <KfColorPicker group={pickerGroup} moving={showOut} />}
@@ -1995,7 +2000,7 @@ export function KeyframesPanel() {
         </div>
       </div>
       <KfInspector />
-      <div className="kf-footer">
+      <div className="kf-footer" ref={footer}><div className="kf-foot-row" ref={footerRow}>
         {E.kfSolo && findTrack(E.kfSolo) && <div className="kf-snap on" title="one lane is shown alone — click (or Esc) to show every lane" onClick={() => expandLane(null)}>⤡ {(findTrack(E.kfSolo)?.name.trim() || 'LANE').toUpperCase()} ALONE</div>}
         {!E.kfSolo && soloGroup && <div className="kf-snap on" data-help-title="Show every lane" data-help={`${groupPath(soloGroup.id)} is shown alone (SHOW ONLY) — click, or press Esc, to bring every lane and group back. View only, nothing is saved.`} onClick={() => showOnlyGroup(null)}>⤡ {groupPath(soloGroup.id).toUpperCase()} ALONE</div>}
         <div className="kf-split">
@@ -2119,9 +2124,8 @@ export function KeyframesPanel() {
         <div className="cbtn" title="the audio team sent a re-cut of this song: take the lanes, eases, parameters and Notch identities made on the old file and land them on the same music here - where the two recordings line up is measured from the audio" onClick={() => openTransfer()}>TRANSFER WORK…</div>
         <div className="cbtn cyan" title="read a Notch block's exposed parameters (static inspection — the block is never loaded) and create named lanes for them" onClick={() => openNotchBrowser()}>NOTCH PARAMETERS…</div>
         <div className="cbtn pink" title="opens the LIGHTACT BRIDGE panel: every song's lanes → the controls of its LightAct timeline, and one export for the whole show (a verified backup first, then a new project beside the original)" onClick={() => { const { w, h } = wsSize(); useApp.getState().addPanel('lightact', w, h); }}>EXPORT TO LIGHTACT…</div>
-        <div style={{ flex: 1, minWidth: 6 }} />
-        <div className="sn-out">{range ? `range ${rangeName} · Ctrl-C/X copy/cut · Ctrl-V pastes into it · Delete clears it · Esc lets go` : multiN ? `${multiN} selected · drag = move together · Ctrl-C/X copy/cut · Ctrl-V pastes at the playhead · Esc clears` : 'F key at playhead · dbl-click add/remove · shift-drag select · Ctrl-C/V copy/paste · I/O loop · ⌘Z undo'}</div>
-      </div>
+        <div className="sn-out" title={footHint}>{footHint}</div>
+      </div></div>
     </>
   );
 }
