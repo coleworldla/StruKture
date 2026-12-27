@@ -337,7 +337,7 @@ export function drawWave(x: CanvasRenderingContext2D, w: number, mid: number, am
 }
 
 /**
- * The active song's waveform — WAVEFORM, the timeline, the overview, SHOTZ, CUE LANES and STEMS' MASTER [0.67.2]: one
+ * The active song's waveform — WAVEFORM, the timeline, the overview, SHOTZ, CUE LANES and STEMS' MASTER [0.68.0]: one
  * drawing (songWaveform.ts), so they always look the same.
  */
 export function drawSongWave(x: CanvasRenderingContext2D, w: number, mid: number, amp: number, start: number, span: number, buffer = E.songId ? songDataFor(E.songId).buffer : null): void {

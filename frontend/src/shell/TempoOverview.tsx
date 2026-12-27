@@ -47,7 +47,7 @@ const MarkerLabel = memo(function MarkerLabel({ start, text, visible, left, maxW
     onPointerDown={stopPointer} onPointerUp={stopPointer} onClick={() => onMarker(start)}>{visible ? text : <span aria-hidden="true">▾</span>}</button>;
 });
 
-/** The waveform every panel draws (engine/songWaveform.ts) [0.67.2], in its own canvas: drawn again when the view, the song,
+/** The waveform every panel draws (engine/songWaveform.ts) [0.68.0], in its own canvas: drawn again when the view, the song,
  * the scheme, a section or the skin changes, never for an edit to a BPM row. */
 const TempoWave = memo(function TempoWave({ dur, wpk, curves, buffer, view }: { dur: number; wpk: Float32Array; curves: Analysis['C']; buffer?: AudioBuffer | null; view: TempoView }) {
   const canvas = useRef<HTMLCanvasElement>(null);

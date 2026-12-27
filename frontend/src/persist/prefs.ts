@@ -245,6 +245,8 @@ export interface Prefs {
   audioslice: AudioSliceSettings;
   /** Settings › PLUGINS › SHOTZ [0.52.0]: the switch, listen port, camera lanes, preview lanes, the gates, the ramp, streaming while paused (this device) */
   shotz: ShotzSettings;
+  /** STAGE DESIGN › PLAY BAKE: this computer sends the DMX baked in EZY Stage Design for the song that plays (this device; off until switched on) */
+  stageDesignPlay: boolean;
   /** KEYFRAMES GRID ▾: the division SNAP lands keys on (engine/kfGrid.ts) */
   kfGrid: KfGridToken;
   /** KEYFRAMES SNAP: the switch the app starts with (the live switch is useApp.kfSnap, copied from here at mount) */
@@ -355,6 +357,7 @@ export const usePrefs = create<Prefs>(() => ({
   editorVisibility: readEditorVisibility(saved.editorVisibility),
   audioslice: readAudioSliceSettings(saved.audioslice),
   shotz: readShotzSettings(saved.shotz),
+  stageDesignPlay: saved.stageDesignPlay === true,
   kfGrid: isKfGridToken(saved.kfGrid) ? saved.kfGrid : KF_GRID_DEFAULT,
   kfSnap: saved.kfSnap !== false,
   kfMagnets: readKfMagnets(saved.kfMagnets),
@@ -380,8 +383,8 @@ export const usePrefs = create<Prefs>(() => ({
 }));
 
 function persist() {
-  const { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
-  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
+  const { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
+  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
 }
 
 /** BACKUP [0.43.0]: this computer's machine keys (engine/backupOverlay.ts captures them; null forgets them). */
@@ -603,6 +606,12 @@ export function setAudioSlicePrefs(next: AudioSliceSettings): void {
 /** Settings › PLUGINS › SHOTZ [0.52.0]: the SHOTZ plugin's device-local settings. */
 export function setShotzPrefs(next: ShotzSettings): void {
   usePrefs.setState((s) => ({ shotz: readShotzSettings(next), rev: s.rev + 1 }));
+  persist();
+}
+
+/** STAGE DESIGN › PLAY BAKE. */
+export function setStageDesignPlay(on: boolean): void {
+  usePrefs.setState((s) => ({ stageDesignPlay: on, rev: s.rev + 1 }));
   persist();
 }
 

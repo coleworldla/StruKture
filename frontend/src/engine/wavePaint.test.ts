@@ -23,7 +23,7 @@ describe('the schemes on offer', () => {
     ]);
   });
 
-  it('every scheme tells lows, mids and highs apart [0.67.2]: Ice and Heat had two of them nearly alike', () => {
+  it('every scheme tells lows, mids and highs apart [0.68.0]: Ice and Heat had two of them nearly alike', () => {
     for (const [name, [low, mid, high]] of Object.entries(waveformSchemes)) {
       const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
       const least = name === 'Mono' || name === 'Gold' ? 60 : 85;          // one hue, light to dark, by design

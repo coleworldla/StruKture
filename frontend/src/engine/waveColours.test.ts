@@ -11,7 +11,7 @@ import { defaultSettings, useSettings } from '@/settings/settings';
 vi.mock('@/shell/uiScale', () => ({ uiZoom: () => 1 }));
 
 /**
- * Every waveform of a song looks the same [0.67.2]: WAVEFORM, the timeline's lane (SHOTZ draws it too), the overview, the
+ * Every waveform of a song looks the same [0.68.0]: WAVEFORM, the timeline's lane (SHOTZ draws it too), the overview, the
  * KEYFRAMES strip and STEMS' MASTER draw one moment in one colour — the scheme's low, mid and high blended — as a translucent
  * peak around a solid core. (CUE LANES and the BPM editor: CueLanes.test.tsx, TempoEditorRenders.test.tsx; DECK VIEWER:
  * deckViewerDraw.test.ts.)

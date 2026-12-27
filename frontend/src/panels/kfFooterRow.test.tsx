@@ -1,4 +1,4 @@
-/** KEYFRAMES' bottom row wraps [0.67.2]: how tall it is, and when it may change while you work in the lanes above it. */
+/** KEYFRAMES' bottom row wraps [0.68.0]: how tall it is, and when it may change while you work in the lanes above it. */
 import { act, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

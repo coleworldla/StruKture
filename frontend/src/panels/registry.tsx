@@ -15,6 +15,7 @@ import { DeckHistoryCaption, DeckHistoryPanel } from './DeckHistory';
 import { CueCallerCaption, CueCallerPanel } from './CueCaller';
 import { CueLanesCaption, CueLanesExtras, CueLanesPanel } from './CueLanes';
 import { RoutingCaption, RoutingExtras, RoutingPanel } from './Routing';
+import { StageDesignCaption, StageDesignPanel } from './StageDesign';
 import { StemsCaption, StemsExtras, StemsPanel } from './Stems';
 import { MidiCaption, MidiPanel } from './Midi';
 import { RealtimeCaption, RealtimePanel } from './Realtime';
@@ -89,6 +90,7 @@ export const PANELS: Record<PanelKey, PanelDef> = {
   disguise: { title: 'DISGUISE BRIDGE', milestone: 50, body: () => <DisguiseBridgePanel />, caption: () => <DisguiseBridgeCaption /> },
   touchdesigner: { title: 'TOUCHDESIGNER BRIDGE', milestone: 62, body: () => <TouchDesignerBridgePanel />, caption: () => <TouchDesignerBridgeCaption /> },
   shotz: { title: 'SHOTZ', milestone: 61, body: () => <ShotzPanel />, caption: () => <ShotzCaption /> },
+  stagedesign: { title: 'STAGE DESIGN', milestone: 67, body: () => <StageDesignPanel />, caption: () => <StageDesignCaption /> },
   essentia: { title: 'ESSENTIA', milestone: 35, body: () => <EssentiaPanel />, caption: () => <EssentiaCaption /> },
   showcheck: { title: 'SHOW CHECK', milestone: 39, body: () => <ShowCheckPanel />, caption: () => <span className="pcap small"><ShowCheckCaption /></span>, extras: () => <ShowCheckExtras /> },
   library: { title: 'MOVE LIBRARY', milestone: 27, body: () => <LibraryPanel />, caption: () => <span className="pcap small">presets · saved moves · snapshots · templates</span> },

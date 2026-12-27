@@ -22,7 +22,7 @@
 .kf-canvas canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 /* the hover layer (the ring, the ghost, the readout): stacked exactly over the lanes canvas, the pointer passes through it */
 .kf-canvas canvas.kf-hover { position: absolute; left: 0; top: 0; pointer-events: none; }
-/* the bottom row wraps [0.67.2]: .kf-foot-row is as tall as its lines, .kf-footer the height kfFooterRow.ts gives it */
+/* the bottom row wraps [0.68.0]: .kf-foot-row is as tall as its lines, .kf-footer the height kfFooterRow.ts gives it */
 .kf-footer { flex: none; max-height: 45%; overflow: hidden; border-top: 1px solid var(--k-1c1f27); background: var(--k-121318); font-family: 'Red Hat Mono', monospace; font-size: 9px; }
 .kf-footer.scrolls { overflow-y: auto; }
 .kf-foot-row { box-sizing: border-box; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; gap: 5px 8px; padding: 6px 10px; }

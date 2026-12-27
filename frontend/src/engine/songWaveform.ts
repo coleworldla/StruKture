@@ -1,8 +1,8 @@
 /**
- * The song waveform [0.67.2] — the one every panel draws: WAVEFORM, the timeline's lane, the overview, SHOTZ, KEYFRAMES,
+ * The song waveform [0.68.0] — the one every panel draws: WAVEFORM, the timeline's lane, the overview, SHOTZ, KEYFRAMES,
  * CUE LANES, the BPM editor, STEMS and DECK VIEWER. A column is a translucent peak around a solid core (its loudness), in
  * the waveform colour scheme's low, mid and high blended by how much of each it holds (wavePaint.ts). A panel chooses the
- * stretch, the size and what it draws around it, never the look: until 0.67.2 each had its own drawing, and only WAVEFORM
+ * stretch, the size and what it draws around it, never the look: until 0.68.0 each had its own drawing, and only WAVEFORM
  * and DECK VIEWER showed the lows, mids and highs.
  *
  * Pure: it reads nothing but its arguments (kfMusic.ts, outside the engine's import cycle, draws with it).
