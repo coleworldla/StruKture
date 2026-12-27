@@ -1,21 +1,21 @@
 /**
- * DECK VIEWER drawing: a deck's scrolling waveform around its playhead and the whole track below it, drawn the way
- * the WAVEFORM panel draws a song (engine/draw.ts drawWf) — rekordbox-style, as a CDJ-3000's screen shows it: each
+ * DECK VIEWER drawing: a deck's scrolling waveform around its playhead and the whole track below it, painted by the
+ * painter every waveform shares (engine/songWaveform.ts) — rekordbox-style, as a CDJ-3000's screen shows it: each
  * column one colour, the blend of the waveform colour scheme's low / mid / high by how much of each the column holds
  * (Settings › LOOK › Waveform colour scheme), a translucent peak envelope around a solid core, the beat grid as faint
- * lines. Canvas 2D only; the panel's animation loop calls these every frame with the playhead it has run on.
+ * lines. An older player's colour or blue columns are read as lows, mids and highs too [0.67.2], as DECK·LOW … do. Canvas 2D only; the panel's animation loop calls these every frame with the playhead it has run on.
  *
  * 0.35.4 (after 0.35.3's layered bands): the app's own waveform look. Each track is still scaled to its own loud
  * parts so it fills its lane, and the columns are blended when zoomed in past one a pixel.
  */
 import type { DeckVisual } from '@/engine/deckVisual';
 import { useSettings } from '@/settings/settings';
-import { waveformSchemes } from '@/theme/tokens';
+import { bandRgb, wavePaint, type WavePaint } from '@/engine/wavePaint';
+import { paintWave, type WaveColumns } from '@/engine/songWaveform';
 import { skinRev } from '@/theme/skin';
 import { PHRASE_COLOURS } from '@/engine/deckPhrases';
 
 const BG = '#0b0c0f';
-type Rgb = [number, number, number];
 
 export interface DrawOpts {
   /** seconds shown across the scrolling view */
@@ -25,12 +25,8 @@ export interface DrawOpts {
   dpr: number;
 }
 
-/** The waveform colour scheme the WAVEFORM panel uses (Settings › LOOK). */
-export function deckScheme(): { name: string; low: Rgb; mid: Rgb; high: Rgb } {
-  const name = useSettings.getState().set.scheme;
-  const s = waveformSchemes[name] ?? waveformSchemes['Rekordbox Classic'];
-  return { name: waveformSchemes[name] ? name : 'Rekordbox Classic', low: s[0] as Rgb, mid: s[1] as Rgb, high: s[2] as Rgb };
-}
+/** The waveform colour scheme every waveform uses (Settings › LOOK); a deck's track has no SECTIONS: Rekordbox Classic. */
+const deckPaint = (): WavePaint => wavePaint(useSettings.getState().set.scheme, []);
 
 function sizeCanvas(c: HTMLCanvasElement, dpr: number): { w: number; h: number; ctx: CanvasRenderingContext2D | null } {
   const rect = c.getBoundingClientRect();
@@ -86,20 +82,14 @@ export function bandAt(a: Float32Array, perSecond: number, t0: number, t1: numbe
   return x0 + (x1 - x0) * k;
 }
 
-/** A column's colour: the scheme's low / mid / high blended by how much of each it holds (drawWf's blend). */
-export function blendColour(lo: number, md: number, hi: number, s: { low: Rgb; mid: Rgb; high: Rgb }): Rgb {
-  const tot = lo + md + hi + 1e-4;
-  return [0, 1, 2].map((k) => Math.round((s.low[k] * lo + s.mid[k] * md + s.high[k] * hi) / tot)) as Rgb;
-}
-
 // ---------- the columns
 
-interface Columns { peak: Float32Array; core: Float32Array; r: Uint8ClampedArray; g: Uint8ClampedArray; b: Uint8ClampedArray }
-const buffers = new Map<number, Columns>();
-function columns(w: number): Columns {
+const buffers = new Map<number, WaveColumns>();
+function columns(w: number): WaveColumns {
   let c = buffers.get(w);
   if (!c) {
-    c = { peak: new Float32Array(w), core: new Float32Array(w), r: new Uint8ClampedArray(w), g: new Uint8ClampedArray(w), b: new Uint8ClampedArray(w) };
+    const peak = new Float32Array(w);
+    c = { from: 0, to: 0, up: peak, down: peak, core: new Float32Array(w), r: new Uint8ClampedArray(w), g: new Uint8ClampedArray(w), b: new Uint8ClampedArray(w) };
     if (buffers.size > 8) buffers.clear();
     buffers.set(w, c);
   }
@@ -112,46 +102,35 @@ const isBands = (v: DeckVisual) => (v.style === '3band' || v.style === 'bands') 
  * Column x covers [tAt(x), tAt(x + 1)): its peak (the envelope), its core (the solid body — the bands' mean against
  * their peak, so a kick's attack stands out of its body as a song's transients do in WAVEFORM), and its colour.
  */
-function fillColumns(v: DeckVisual, w: number, tAt: (x: number) => number, contrast = 1): Columns {
+function fillColumns(v: DeckVisual, w: number, tAt: (x: number) => number, contrast = 1): WaveColumns {
   const out = columns(w);
   const loud = loudOf(v);
-  const scheme = deckScheme();
+  const paint = deckPaint();
   const k = (x: number) => (contrast === 1 ? x : Math.pow(x, contrast));
+  out.from = w; out.to = 0;
   for (let x = 0; x < w; x++) {
     const t0 = tAt(x), t1 = tAt(x + 1);
-    if (!(t1 > 0 && t0 < v.durationSec)) { out.peak[x] = 0; out.core[x] = 0; continue; }
+    if (!(t1 > 0 && t0 < v.durationSec)) continue;
+    out.from = Math.min(out.from, x); out.to = x + 1;
+    let lo: number, md: number, hi: number;
     if (isBands(v)) {
-      const lo = bandAt(v.low!, v.perSecond, t0, t1), md = bandAt(v.mid!, v.perSecond, t0, t1), hi = bandAt(v.high!, v.perSecond, t0, t1);
+      lo = bandAt(v.low!, v.perSecond, t0, t1); md = bandAt(v.mid!, v.perSecond, t0, t1); hi = bandAt(v.high!, v.perSecond, t0, t1);
       const peak = k(shaped(Math.max(lo, md, hi), loud));
-      out.peak[x] = peak;
+      out.up[x] = peak;
       out.core[x] = Math.min(peak, k(shaped(Math.sqrt((lo * lo + md * md + hi * hi) / 3), loud)));
-      const [r, g, b] = blendColour(lo, md, hi, scheme);
-      out.r[x] = r; out.g[x] = g; out.b[x] = b;
     } else {
-      // a colour (NXS2) or mono waveform: the player's own colour, its height as the peak
-      const hh = bandAt(v.height, v.perSecond, t0, t1);
-      const peak = k(shaped(hh, loud));
-      out.peak[x] = peak;
+      const peak = k(shaped(bandAt(v.height, v.perSecond, t0, t1), loud));
+      out.up[x] = peak;
       out.core[x] = peak * 0.62;
       const at = Math.min(v.n - 1, Math.max(0, Math.floor(((t0 + t1) / 2) * v.perSecond)));
-      out.r[x] = Math.round(255 * (v.r?.[at] ?? 0.3)); out.g[x] = Math.round(255 * (v.g?.[at] ?? 0.5)); out.b[x] = Math.round(255 * (v.b?.[at] ?? 1));
+      // an NXS2's colour: red the bass, green the mids, blue the highs; a blue one's whiteness is its share of highs
+      if (v.style === 'color') { lo = v.r?.[at] ?? 0; md = v.g?.[at] ?? 0; hi = v.b?.[at] ?? 0; }
+      else { hi = Math.max(0, Math.min(1, ((v.r?.[at] ?? 0.12) - 0.12) / 0.88)); lo = 1 - hi; md = 0; }
     }
+    const [r, g, b] = bandRgb(paint, 0, lo, md, hi);
+    out.r[x] = r; out.g[x] = g; out.b[x] = b;
   }
   return out;
-}
-
-/** Columns [x0, x1) as WAVEFORM draws them: the peak envelope at .42, the core solid. */
-function drawColumns(ctx: CanvasRenderingContext2D, cols: Columns, x0: number, x1: number, mid: number, amp: number): void {
-  for (let x = x0; x < x1; x++) {
-    const p = cols.peak[x];
-    if (p <= 0) continue;
-    const rgb = `${cols.r[x]},${cols.g[x]},${cols.b[x]}`;
-    ctx.fillStyle = `rgba(${rgb},.42)`;
-    ctx.fillRect(x, mid - p * amp, 1, Math.max(1, p * amp * 2));
-    const c = cols.core[x];
-    ctx.fillStyle = `rgb(${rgb})`;
-    ctx.fillRect(x, mid - c * amp, 1, Math.max(1, c * amp * 2));
-  }
 }
 
 // ---------- the scrolling view
@@ -210,11 +189,11 @@ export function drawScroll(c: HTMLCanvasElement, v: DeckVisual | null, o: DrawOp
     }
 
     const cols = fillColumns(v, w, (x) => o.pos + (x - center) * secPerPx);
-    drawColumns(ctx, cols, center, w, mid, amp);
+    paintWave(ctx, cols, mid, amp, { from: center });
     // what has played, dimmed
     ctx.save();
     ctx.globalAlpha = 0.45;
-    drawColumns(ctx, cols, 0, center, mid, amp);
+    paintWave(ctx, cols, mid, amp, { to: center });
     ctx.restore();
 
     // a player's beat marks along the top and bottom edges, the first beat of a bar in the accent
@@ -248,7 +227,7 @@ export function drawScroll(c: HTMLCanvasElement, v: DeckVisual | null, o: DrawOp
 const overviewCache = new WeakMap<DeckVisual, { w: number; h: number; dur: number; scheme: string; canvas: HTMLCanvasElement | OffscreenCanvas }>();
 
 function overviewBitmap(v: DeckVisual, w: number, h: number, dur: number, dpr: number): HTMLCanvasElement | OffscreenCanvas | null {
-  const scheme = `${deckScheme().name}·${skinRev()}`;
+  const scheme = `${deckPaint().name}·${skinRev()}`;
   const hit = overviewCache.get(v);
   if (hit && hit.w === w && hit.h === h && hit.dur === dur && hit.scheme === scheme) return hit.canvas;
   let canvas: HTMLCanvasElement | OffscreenCanvas;
@@ -266,7 +245,7 @@ function overviewBitmap(v: DeckVisual, w: number, h: number, dur: number, dpr: n
   // breakdowns and the drops read at a glance
   const cols = fillColumns(v, w, (x) => (x / w) * dur, 1.6);
   const strip = v.phrases?.length ? Math.max(2, Math.round(3 * dpr)) : 0;
-  drawColumns(ctx, cols, 0, w, (h - strip) / 2, (h - strip) / 2 - dpr);
+  paintWave(ctx, cols, (h - strip) / 2, (h - strip) / 2 - dpr);
   // rekordbox's phrases along the bottom [0.37.0]
   for (const p of v.phrases ?? []) {
     const x0 = Math.round((p.start / dur) * w), x1 = Math.round((p.end / dur) * w);

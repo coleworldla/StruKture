@@ -6,7 +6,8 @@ import { allSongData, setActiveSong, songDataFor } from '@/engine/state';
 import { useApp } from '@/store/app';
 import { seekTo, useTransport } from '@/engine/clock';
 import { applyTempoMap } from '@/engine/tempoMap';
-import { tempoWaveformPath } from '@/engine/tempoViewport';
+import { waveColumns } from '@/engine/songWaveform';
+import { useSettings } from '@/settings/settings';
 import { setFileStore } from '@/persist/fs';
 import { MemoryFileStore } from '@/persist/fsMemory';
 import type { Analysis } from '@/engine/analysis';
@@ -23,9 +24,9 @@ vi.mock('react', async (importOriginal) => {
   }) as typeof React.memo;
   return { ...React, default: { ...React, memo }, memo };
 });
-vi.mock('@/engine/tempoViewport', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@/engine/tempoViewport')>();
-  return { ...original, tempoWaveformPath: vi.fn(original.tempoWaveformPath) };
+vi.mock('@/engine/songWaveform', async (importOriginal) => {
+  const original = await importOriginal<typeof import('@/engine/songWaveform')>();
+  return { ...original, waveColumns: vi.fn(original.waveColumns) };
 });
 
 const DUR = 400;
@@ -40,7 +41,9 @@ const frames: FrameRequestCallback[] = [];
 const count = (name: string) => renders.get(name) ?? 0;
 const input = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label)!;
-const overviewPaths = () => vi.mocked(tempoWaveformPath).mock.calls.filter(([, , , view]) => view[0] === 0 && view[1] === DUR).length;
+/** the waveforms drawn over the whole song: the overview's (the shared one every panel draws, engine/songWaveform.ts) */
+const overviewWaves = () => vi.mocked(waveColumns).mock.calls.filter(([, , n, edge]) => Math.abs(edge(0)) < 1e-6 && Math.abs(edge(n) - DUR) < 1e-6).length;
+const context = new Proxy({} as Record<string, unknown>, { get: (o, k) => o[String(k)] ?? (() => undefined), set: (o, k, v) => { o[String(k)] = v; return true; } });
 async function change(label: string, value: string) {
   await act(async () => {
     const node = input(label);
@@ -57,6 +60,8 @@ beforeEach(() => {
   vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
   vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context as never);
+  vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 60, right: 800, bottom: 60, x: 0, y: 0, toJSON: () => ({}) });
   (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   setFileStore(new MemoryFileStore()); allSongData().clear(); useApp.setState({ songs: [], activeSong: 0 });
   const index = useApp.getState().addSong({ id: 'tempo-renders', name: 'Tempo renders', dur: DUR, bpm: 120, nEv: 0, source: '' });
@@ -67,12 +72,12 @@ beforeEach(() => {
   useTransport.setState({ playing: false, dur: DUR, loopA: null, loopB: null }); seekTo(0);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
-afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe('BPM editor render budget at 200 ranges', () => {
   it('mounts the song overview once, in its slot, in one commit', async () => {
     await open();
-    expect(overviewPaths()).toBe(1); expect(commits).toBe(1);
+    expect(overviewWaves()).toBe(1); expect(commits).toBe(1);
     const slot = document.querySelector('.tempo-song-overview-slot')!;
     expect(slot.firstElementChild?.classList.contains('tempo-song-overview')).toBe(true);
     expect(slot.previousElementSibling?.classList.contains('tempo-intro')).toBe(true);
@@ -86,7 +91,7 @@ describe('BPM editor render budget at 200 ranges', () => {
     Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get() { return 800; } });
     try {
       await open();
-      expect(commits).toBeLessThanOrEqual(2); expect(overviewPaths()).toBe(1);
+      expect(commits).toBeLessThanOrEqual(2); expect(overviewWaves()).toBe(1);
       expect(document.querySelectorAll('.tempo-song-overview')).toHaveLength(1);
     } finally { delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth; }
   });
@@ -105,11 +110,20 @@ describe('BPM editor render budget at 200 ranges', () => {
     const plot = document.querySelector<HTMLDivElement>('.tempo-wave-view--detail')!;
     plot.getBoundingClientRect = () => ({ left: 0, top: 0, width: 1000, height: 300, right: 1000, bottom: 300, x: 0, y: 0, toJSON: () => ({}) });
     const box = document.querySelector<HTMLElement>('.tempo-wave-view--overview .tempo-detail-window')!, before = box.style.width;
-    renders.clear(); const paths = overviewPaths();
+    renders.clear(); const waves = overviewWaves();
     await act(async () => { plot.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, deltaY: -40, clientX: 500 })); frames.splice(0).forEach((frame) => frame(16)); });
     expect(count('WaveView')).toBe(1); expect(count('DetailWindow')).toBe(1); expect(count('MarkerRow')).toBe(0);
-    expect(overviewPaths()).toBe(paths);
+    expect(overviewWaves()).toBe(waves);
     expect(document.querySelector('.tempo-wave-view--overview .tempo-detail-window')).toBe(box); expect(box.style.width).not.toBe(before);
+  });
+
+  it('both waveforms are drawn again when the colour scheme changes, and not for a BPM keystroke', async () => {
+    await open(); vi.mocked(waveColumns).mockClear();
+    await change('Marker 1 BPM', '125');
+    expect(waveColumns).not.toHaveBeenCalled();
+    await act(async () => useSettings.getState().update('scheme', 'Heat'));
+    expect(waveColumns).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(waveColumns).mock.calls.map(([, paint]) => paint.name)).toEqual(['Heat', 'Heat']);
   });
 
   it('skips the overview entirely for a no-op ALIGN START, and still clears the error', async () => {

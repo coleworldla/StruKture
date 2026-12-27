@@ -724,8 +724,8 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
           opts: UI_SCALES.map((p) => ({ v: String(p), name: `${p}%` })).concat(UI_SCALES.includes(useUiScale.getState().pct as typeof UI_SCALES[number]) ? [] : [{ v: String(useUiScale.getState().pct), name: `${useUiScale.getState().pct}%` }]),
           val: String(useUiScale.getState().pct), set: (v) => setUiScale(Number(v)) },
         head('WAVEFORM'),
-        sel('Waveform colour scheme', 'Colours the song waveforms: WAVEFORM and DECK VIEWER blend low / mid / high, the timeline, the overview, SHOTZ and KEYFRAMES draw in the scheme\'s colour; SECTIONS paints each section in its own colour', 'scheme', waveSchemeNames()),
-        note('The scheme colours the song waveforms and DECK VIEWER (which keeps Rekordbox Classic under SECTIONS). Accent, lane and department colours are the same on every rig and in every skin — LIGHT only darkens the pale ones on screen so they read on white; what a route or an export sends never changes.'),
+        sel('Waveform colour scheme', 'Colours every waveform the same way — lows, mids and highs in the scheme\'s three colours: WAVEFORM, the timeline, the overview, KEYFRAMES, CUE LANES, STEMS, SHOTZ, DECK VIEWER and the BPM editor. SECTIONS paints each section in its own colour', 'scheme', waveSchemeNames()),
+        note('The scheme colours every waveform (DECK VIEWER keeps Rekordbox Classic under SECTIONS). Accent, lane and department colours are the same on every rig and in every skin — LIGHT only darkens the pale ones on screen so they read on white; what a route or an export sends never changes.'),
       ];
     case 'audio':
       return [

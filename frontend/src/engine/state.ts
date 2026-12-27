@@ -244,6 +244,14 @@ export function trackLabel(tr: KfTrack, i: number): string {
   return tr.name.trim() || `Track ${i + 1}`;
 }
 
+/** One stem's 30 fps curves, each 0–1 of its own peak; `peaks` = those peaks, so its waveform is shaded and sized beside
+ * the other stems' [0.67.2]. */
+export interface StemCurves {
+  energy: Float32Array; low: Float32Array; high: Float32Array;
+  mid?: Float32Array;
+  peaks?: { energy: number; low: number; mid: number; high: number };
+}
+
 /** Real separated stems for a song (native Demucs job): files on disk + decoded audio + 30 fps curves. */
 export interface RealStems {
   jobId: string;
@@ -258,7 +266,7 @@ export interface RealStems {
   /** stem key (drums · bass · vocals · other · instrumental…) → file */
   files: Record<string, { path: string; url?: string }>;
   buffers: Record<string, AudioBuffer>;
-  curves: Record<string, { energy: Float32Array; low: Float32Array; high: Float32Array }>;
+  curves: Record<string, StemCurves>;
 }
 
 export interface SongData {

@@ -5,6 +5,18 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
 
 ## 0.67.2
 
+**WAVEFORMS**
+
+- **Every waveform looks the same, with its lows, mids and highs.** Only WAVEFORM and DECK VIEWER showed them. The
+  timeline, the overview, KEYFRAMES and SHOTZ were drawn in one flat colour, STEMS in each stem's colour, and CUE LANES
+  and the BPM editor in grey. All of them now draw one waveform: your colour scheme's low, mid and high blended by how
+  much of each a moment holds, a see-through peak around a solid core that shows how loud it is.
+- **STEMS shows what each stem holds**: the bass reads low, the hats high. A stem's own colour is still its name and the
+  bands where it plays.
+- **DECK VIEWER reads every player alike.** The colour waveform of an NXS2 and the blue one of older players follow your
+  colour scheme too.
+- **Ice and Heat have stronger colours.** Their lows and mids were nearly the same.
+
 **SET LIST, SONG LIBRARY**
 
 - **The song library keeps a copy of your audio.** Every song you add has its original file copied into its own folder,

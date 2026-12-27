@@ -3,6 +3,9 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CueLanesCaption, CueLanesExtras, CueLanesPanel } from './CueLanes';
 import { setCustomCueTypes } from '@/engine/cueTypes';
+import { startTick } from '@/engine/tick';
+import { PEAK_ALPHA, waveCss } from '@/engine/songWaveform';
+import { bandRgb, wavePaint } from '@/engine/wavePaint';
 import { E, allSongData, setActiveSong, songDataFor } from '@/engine/state';
 import type { Analysis } from '@/engine/analysis';
 import { setBuffer } from '@/engine/clock';
@@ -73,6 +76,26 @@ describe('CUE LANES', () => {
     expect(host.querySelectorAll('.cln-wave canvas')).toHaveLength(1);
     expect(host.querySelectorAll('.cln-phwrap .playhead')).toHaveLength(1);
     expect(host.querySelector('.hdr')!.textContent).toContain('3 cues · keys 1–8 drop a cue on their lane');
+  });
+
+  it('the song on top is the waveform every panel draws: a peak and a core, in the colour scheme [0.67.2]', () => {
+    const calls: { fill: string; alpha: number; h: number }[] = [];
+    const state: Record<string, unknown> = { fillStyle: '', globalAlpha: 1, fillRect: (_x: number, _y: number, _w: number, h: number) => { calls.push({ fill: String(state.fillStyle), alpha: Number(state.globalAlpha), h }); } };
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy(state, { get: (o, k) => o[String(k)] ?? (() => undefined) }) as never);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 300, height: 34, right: 300, bottom: 34, x: 0, y: 0, toJSON: () => ({}) });
+    let frame: FrameRequestCallback | null = null;
+    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { frame = cb; return 1; });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    render();
+    const stop = startTick();
+    act(() => frame!(performance.now() + 100));
+    stop();
+    // every band holds the same here: low (its bass counted half) : mid : high = 1.5 : 1 : 1
+    const fill = waveCss(...bandRgb(wavePaint(defaultSettings().scheme, []), 0, 1.5, 1, 1));
+    const wave = calls.filter((c) => c.fill === fill);
+    expect(wave.filter((c) => c.alpha === PEAK_ALPHA).length).toBeGreaterThanOrEqual(300);
+    expect(wave.filter((c) => c.alpha === 1).length).toBeGreaterThanOrEqual(300);
+    vi.restoreAllMocks();
   });
 
   it('a cue sits on its type\'s lane at its moment; one with a length is a block that long', () => {

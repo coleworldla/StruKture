@@ -6,14 +6,17 @@ import { secondsToBeat } from './tempoMap';
  */
 import { uiZoom } from '@/shell/uiScale';
 import { E, songDataFor } from './state';
-import { FPS } from './analysis';
+import type { Analysis } from './analysis';
 import { deptColorOf } from './cueTypes';
 import { fmt } from '@/time/smpte';
 import { useSettings } from '@/settings/settings';
-import { bandRgb, paintRegions, rgbCss, SECTIONS_SCHEME, solidRgb, wavePaint, type WavePaint } from './wavePaint';
+import { SECTIONS_SCHEME, wavePaint, type WavePaint } from './wavePaint';
+import { paintWave, waveColumns, type WaveData } from './songWaveform';
 import { now, useTransport } from './clock';
 import { drawTempoMarkers, TEMPO_STRIP_H, WF_SECTION_H } from './tempoMarkerDrawing';
-import { timelineWaveformEnvelope } from './timelineWaveform';
+
+/** The loudest frame's core when the audio is not in memory: a loud master's, as a share of its peak (songWaveform.ts). */
+const STORED_CORE = 0.7;
 
 export interface Lane { name: string; kind: 'audio' | 'curve' | 'events' | 'lyrics'; color: string }
 
@@ -264,52 +267,7 @@ export function drawTimeline(canvas: HTMLCanvasElement | null, hidden: Record<st
 export function drawLane(x: CanvasRenderingContext2D, w: number, ln: Lane, y: number, LH: number, viewStart = 0, viewDuration = E.A?.dur ?? 60): void {
   const A = E.A!;
   if (ln.name === 'WAVEFORM') {
-    const mid = y + LH / 2;
-    const amp = Math.max(1, LH / 2 - 6);
-    const buffer = E.songId ? songDataFor(E.songId).buffer : null;
-    const density = Math.min(2, window.devicePixelRatio || 1) * uiZoom();
-    const envelope = timelineWaveformEnvelope(A.wpk, A.dur, buffer, viewStart, viewDuration, w * density);
-    const columns = envelope.min.length;
-    const step = w / columns;
-    // A joined, antialiased silhouette remains clear at fractional pixel positions
-    // during follow; actual sample extrema reveal transients hidden by overview bins.
-    const trace = (p: CanvasPath) => {
-      for (let column = 0; column < columns; column++) {
-        const px = column * step, py = mid - envelope.max[column] * amp;
-        if (column === 0) p.moveTo(px, py); else p.lineTo(px, py);
-      }
-      p.lineTo(w, mid - envelope.max[columns - 1] * amp);
-      p.lineTo(w, mid - envelope.min[columns - 1] * amp);
-      for (let column = columns - 1; column >= 0; column--) p.lineTo(column * step, mid - envelope.min[column] * amp);
-      p.closePath();
-    };
-    // the silhouette is traced once a frame and filled once a stretch (a Path2D; traced again per stretch without one)
-    const path = typeof Path2D === 'function' ? new Path2D() : null;
-    if (path) trace(path);
-    // Settings › LOOK › Waveform colour scheme [0.62.1]: one colour, or under SECTIONS one stretch per section, clipped to it
-    const paint = currentWavePaint();
-    const regions = paintRegions(paint, viewStart, viewStart + viewDuration);
-    if (!regions.length) { const rgb = solidRgb(paint, viewStart); regions.push({ from: viewStart, to: viewStart, rgb, edge: rgb }); }
-    const clipEach = regions.length > 1;
-    // where two stretches meet, on a whole device pixel: an antialiased clip edge between pixels would leave both
-    // stretches partly covering that column, a faint seam through the waveform
-    const m = clipEach && typeof x.getTransform === 'function' ? x.getTransform() : null;
-    const scale = m && m.a > 0 ? m.a : 1, shift = m && m.a > 0 ? m.e : 0;
-    const joinX = (t: number) => (Math.round((((t - viewStart) / viewDuration) * w) * scale + shift) - shift) / scale;
-    for (let i = 0; i < regions.length; i++) {
-      const r = regions[i];
-      if (clipEach) {
-        const x0 = i === 0 ? ((r.from - viewStart) / viewDuration) * w : joinX(r.from);
-        const x1 = i === regions.length - 1 ? ((r.to - viewStart) / viewDuration) * w : joinX(r.to);
-        x.save(); x.beginPath(); x.rect(x0, y, x1 - x0, LH); x.clip();
-      }
-      x.fillStyle = rgbCss(r.rgb, 0.85);
-      x.strokeStyle = rgbCss(r.edge, 0.9); x.lineWidth = 0.75;
-      if (path) { x.fill(path); x.stroke(path); } else { x.beginPath(); trace(x); x.fill(); x.stroke(); }
-      if (clipEach) x.restore();
-    }
-    x.strokeStyle = '#ffffff14'; x.lineWidth = 0.5;
-    x.beginPath(); x.moveTo(0, mid); x.lineTo(w, mid); x.stroke();
+    drawSongWave(x, w, y + LH / 2, Math.max(1, LH / 2 - 6), viewStart, viewDuration);
   } else if (ln.kind === 'curve') {
     const key = ln.name.toLowerCase() as keyof typeof A.C;
     const values = A.C[key];
@@ -351,21 +309,39 @@ export function drawMini(canvas: HTMLCanvasElement | null): void {
     x.fillStyle = s.color;
     x.fillRect((s.start / A.dur) * w, 0, 1.5, 36);
   }
-  const paint = currentWavePaint();
-  const mid = 18;
-  let colour = '';
-  for (let px = 0; px < w; px++) {
-    const v = A.wpk[Math.min(A.wpk.length - 1, Math.round((px / w) * (A.wpk.length - 1)))];
-    const css = rgbCss(solidRgb(paint, (px / w) * A.dur));
-    if (css !== colour) { x.fillStyle = css; colour = css; }
-    x.fillRect(px, mid - v * 14, 1, Math.max(1, v * 28));
-  }
+  drawSongWave(x, w, 18, 14, 0, A.dur);
   const { loopA: la, loopB: lb, loopOn } = useTransport.getState();
   const lc = loopOn ? '#ff4d8f' : '#8a90a0';
   if (la != null && lb != null && lb > la) { const x0 = (la / A.dur) * w; const x1 = (lb / A.dur) * w; x.fillStyle = lc + '22'; x.fillRect(x0, 0, x1 - x0, 36); }
   if (la != null) { const x0 = (la / A.dur) * w; x.fillStyle = lc; x.fillRect(x0, 0, 2, 36); x.fillRect(x0, 0, 7, 2); x.fillRect(x0, 34, 7, 2); }
   if (lb != null) { const x1 = (lb / A.dur) * w; x.fillStyle = lc; x.fillRect(x1 - 2, 0, 2, 36); x.fillRect(x1 - 7, 0, 7, 2); x.fillRect(x1 - 7, 34, 7, 2); }
   drawCueFlags(x, w, 36, 0, A.dur, true);
+}
+
+/** A song as its waveform is drawn from: its decoded audio when there is any, else the analysis' stored peaks. */
+export function songWaveData(A: Pick<Analysis, 'dur' | 'wpk' | 'C'>, buffer: AudioBuffer | null | undefined): WaveData {
+  const read = buffer && typeof buffer.getChannelData === 'function';
+  return {
+    dur: A.dur, peaks: A.wpk, bands: A.C, level: { curve: A.C.full, gain: STORED_CORE },
+    audio: read ? { sampleRate: buffer.sampleRate, channels: Array.from({ length: Math.max(1, buffer.numberOfChannels || 1) }, (_, i) => buffer.getChannelData(i)) } : null,
+  };
+}
+
+/** `data` over `span` seconds from `start`, across `w`, around `mid` ± `amp`, in the waveform colour scheme. */
+export function drawWave(x: CanvasRenderingContext2D, w: number, mid: number, amp: number, start: number, span: number, data: WaveData): void {
+  if (!(w > 0) || !(span > 0)) return;
+  // a column a device pixel, whatever scales the canvas: the display's ratio, and the UI zoom on the timeline's
+  const scale = typeof x.getTransform === 'function' ? x.getTransform()?.a : 0;
+  const step = 1 / (scale > 0 ? scale : 1), n = Math.ceil(w / step - 1e-6);
+  paintWave(x, waveColumns(data, currentWavePaint(), n, (i) => start + ((i * step) / w) * span), mid, amp, { step });
+}
+
+/**
+ * The active song's waveform — WAVEFORM, the timeline, the overview, SHOTZ, CUE LANES and STEMS' MASTER [0.67.2]: one
+ * drawing (songWaveform.ts), so they always look the same.
+ */
+export function drawSongWave(x: CanvasRenderingContext2D, w: number, mid: number, amp: number, start: number, span: number, buffer = E.songId ? songDataFor(E.songId).buffer : null): void {
+  if (E.A) drawWave(x, w, mid, amp, start, span, songWaveData(E.A, buffer));
 }
 
 let paintMemo: { key: string; paint: WavePaint } | null = null;
@@ -419,36 +395,7 @@ export function drawWf(canvas: HTMLCanvasElement | null, buffer: AudioBuffer | n
     const x0 = ((s.start - vs) / viewDur) * w;
     if (x0 >= 0 && x0 <= w) { x.fillStyle = s.color + '88'; x.fillRect(x0, top, 1, bottom - top); }
   }
-  const d = buffer.getChannelData(0);
-  const sr = buffer.sampleRate;
-  const spp = (viewDur * sr) / w;
-  const stride = Math.max(1, Math.floor(spp / 220));
-  const C = A.C;
-  const cLen = C.energy.length;
-  const paint = currentWavePaint();
-  for (let px2 = 0; px2 < w; px2++) {
-    const tt = vs + (px2 / w) * viewDur;
-    const s0 = Math.floor(tt * sr);
-    const s1 = Math.min(d.length, Math.ceil(s0 + spp) + 1);
-    if (s0 >= d.length || s1 <= 0) continue;
-    let mn = 1e9;
-    let mx2 = -1e9;
-    let sq = 0;
-    let cnt = 0;
-    for (let j = Math.max(0, s0); j < s1; j += stride) { const v = d[j]; if (v < mn) mn = v; if (v > mx2) mx2 = v; sq += v * v; cnt++; }
-    if (mx2 < mn) continue;
-    mn = Math.max(-1, mn); mx2 = Math.min(1, mx2);
-    const rms = Math.min(1 / 1.6, Math.sqrt(sq / Math.max(1, cnt)));   // the RMS core never exceeds the peak envelope
-    const fi = Math.max(0, Math.min(cLen - 1, Math.round(tt * FPS)));
-    const lo = C.low[fi] + C.bass[fi] * 0.5;
-    const md = C.mid[fi];
-    const hi = C.high[fi];
-    const rgb = bandRgb(paint, tt, lo, md, hi);
-    x.fillStyle = rgbCss(rgb, 0.62);
-    x.fillRect(px2, mid + mn * amp, 1, Math.max(1, (mx2 - mn) * amp));
-    x.fillStyle = rgbCss(rgb);
-    x.fillRect(px2, mid - rms * amp * 1.6, 1, Math.max(1, rms * amp * 3.2));
-  }
+  drawSongWave(x, w, mid, amp, vs, viewDur, buffer);
   x.restore();
   if (showSections) {
     // section strip on top of everything: a dark band, the section colour underneath, readable name chips kept inside the canvas

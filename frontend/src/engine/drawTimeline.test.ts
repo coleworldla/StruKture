@@ -73,9 +73,10 @@ describe('timeline visible interval', () => {
   it('samples the visible waveform and curve interval and scales to the row height', () => {
     const waveform = recorder();
     drawLane(waveform.ctx, 100, lane('WAVEFORM'), 20, 100, 50, 10);
-    const first = waveform.calls.find((c) => c.method === 'moveTo')!;
-    expect(first.args).toEqual([0, 70 - 0.5 * 44]);
-    expect(waveform.calls.some((c) => c.method === 'lineTo' && c.args[0] === 0 && c.args[1] === 70 + 0.5 * 44)).toBe(true);
+    const [x0, top, , tall] = waveform.calls.find((c) => c.method === 'fillRect')!.args as number[];   // peaks 0.5 → 0.6
+    expect(x0).toBe(0);
+    expect(top).toBeCloseTo(70 - 0.5 * 44, 0);
+    expect(top + tall).toBeCloseTo(70 + 0.5 * 44, 0);
     const curve = recorder();
     drawLane(curve.ctx, 100, lane('LOW'), 20, 100, 50, 10);
     expect(curve.calls.find((c) => c.method === 'moveTo')?.args).toEqual([0, 116 - 0.5 * 90]);
@@ -84,15 +85,16 @@ describe('timeline visible interval', () => {
   });
 
   it('draws decoded selected music rather than the original file timecode channel or analysed overview', () => {
-    const selected = new Float32Array(100).fill(0.2);
+    const selected = Float32Array.from({ length: 100 }, (_, i) => (i < 25 ? 0.1 : 0.2));
     const original = vi.fn(() => new Float32Array(100).fill(1));
     const data = songDataFor('timeline-render');
     data.buffer = { sampleRate: 100, numberOfChannels: 1, getChannelData: () => selected } as unknown as AudioBuffer;
     data.stereo = { sampleRate: 100, numberOfChannels: 2, getChannelData: original } as unknown as AudioBuffer;
     const { ctx, calls } = recorder();
     drawLane(ctx, 20, lane('WAVEFORM'), 20, 100, 0, 0.5);
-    const first = calls.find((c) => c.method === 'moveTo')!;
-    expect(first.args[1]).toBeCloseTo(70 - 0.2 * 44);
+    const tops = calls.filter((c, i) => c.method === 'fillRect' && calls[i - 1]?.args[0] !== c.args[0]).map((c) => c.args[1] as number);   // the peak, not its core
+    expect(tops[2]).toBeCloseTo(70 - 0.5 * 44);                          // half the song's peak, then all of it
+    expect(tops[15]).toBeCloseTo(70 - 44);
     expect(original).not.toHaveBeenCalled();
   });
 
@@ -125,8 +127,9 @@ describe('timeline visible interval', () => {
     const calls = draw({ viewStart: 50, viewDuration: 10, focus: 'lyrics' });
     const ruler = calls.find((c) => c.method === 'fillText' && c.args[0] === '0:50');
     expect(ruler?.args).toEqual(['0:50', 5, 55]);
-    const waveform = calls.find((c) => c.method === 'moveTo' && c.args[1] === TIMELINE_HEADER_H + 32 - 0.5 * 26);
-    expect(waveform?.args[1]).toBeGreaterThan(TIMELINE_HEADER_H);
+    const waveform = calls.filter((c) => c.method === 'fillRect' && String(c.fill).startsWith('rgb('));
+    expect(waveform.length).toBeGreaterThan(600);
+    for (const c of waveform) { expect(c.args[1]).toBeGreaterThan(TIMELINE_HEADER_H); expect(Number(c.args[1]) + Number(c.args[3])).toBeLessThan(TIMELINE_HEADER_H + 64); }
     expect(calls.some((c) => c.method === 'rect' && c.args[1] === TIMELINE_HEADER_H)).toBe(true);
     expect(calls.some((c) => c.method === 'fillText' && c.args[0] === '0:00')).toBe(false);
   });

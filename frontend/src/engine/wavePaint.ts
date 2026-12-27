@@ -1,6 +1,6 @@
 /**
- * The colours of a song's waveform [0.62.1] — Settings › LOOK › Waveform colour scheme, for every song waveform:
- * WAVEFORM, the timeline's WAVEFORM lane, the overview under the transport and the KEYFRAMES music strip.
+ * The colours of a song's waveform [0.62.1] — Settings › LOOK › Waveform colour scheme, for every waveform the app draws
+ * (songWaveform.ts).
  *
  * A named scheme (theme/tokens.ts waveformSchemes) blends its low, mid and high colours by how much of each a column
  * holds. SECTIONS paints each stretch in its own section's colour — the way the start-up splash colours its waveform —
@@ -68,38 +68,13 @@ function sectionAt(sections: readonly SectionPaint[], t: number): SectionPaint {
   return at;
 }
 
-/** A column's colour from how much low, mid and high it holds (WAVEFORM). */
+/** A column's colour from how much low, mid and high it holds. */
 export function bandRgb(p: WavePaint, t: number, lo: number, md: number, hi: number): Rgb {
   const c = p.sections ? sectionAt(p.sections, t) : p;
   const tot = lo + md + hi;
   if (!(tot > 0)) return [...c.mid];
   const blend = (i: number) => Math.round((c.low[i] * lo + c.mid[i] * md + c.high[i] * hi) / tot);
   return [blend(0), blend(1), blend(2)];
-}
-
-/** One colour for a waveform drawn without its bands (the timeline lane, the overview, KEYFRAMES): the section's own
- * colour under SECTIONS, else the scheme's low lifted toward its high. */
-export function solidRgb(p: WavePaint, t: number): Rgb {
-  if (p.sections) return [...sectionAt(p.sections, t).mid];
-  return mix(p.low, p.high, 0.3);
-}
-
-/** A stretch of one colour, with the lighter colour its outline takes. */
-export interface PaintRegion { from: number; to: number; rgb: Rgb; edge: Rgb }
-
-/** [from, to) cut where the colour changes: one stretch for a named scheme, one per section under SECTIONS. */
-export function paintRegions(p: WavePaint, from: number, to: number): PaintRegion[] {
-  if (!(to > from)) return [];
-  if (!p.sections) { const rgb = solidRgb(p, from); return [{ from, to, rgb, edge: mix(rgb, p.high, 0.6) }]; }
-  const out: PaintRegion[] = [];
-  const secs = p.sections;
-  for (let i = 0; i < secs.length; i++) {
-    const a = i === 0 ? -Infinity : secs[i].start;
-    const b = i + 1 < secs.length ? secs[i + 1].start : Infinity;
-    const lo = Math.max(from, a), hi = Math.min(to, b);
-    if (hi > lo) out.push({ from: lo, to: hi, rgb: [...secs[i].mid], edge: mix(secs[i].mid, WHITE, 0.45) });
-  }
-  return out;
 }
 
 export function rgbCss(c: Rgb, alpha = 1): string {
