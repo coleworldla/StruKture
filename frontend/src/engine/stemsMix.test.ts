@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { audibleStems, bufferPeaks, clearStemMix, mixBuffers, stemMixLabel, stemRegions, stemRegionsFor, stemRows, stemSoloNote, toggleStemMute, toggleStemSolo, useStems, type BufLike } from './stems';
+import { attachRealStems, audibleStems, bufferPeaks, clearStemMix, mixBuffers, stemMixLabel, stemRegions, stemRegionsFor, stemRows, stemSoloNote, toggleStemMute, toggleStemSolo, useStems, type BufLike } from './stems';
 import { stemCueMoments, stemsToCues } from './stemCues';
 import { E, songDataFor, setActiveSong, allSongData, type RealStems } from './state';
 import type { Analysis } from './analysis';
+import * as clock from './clock';
 import { setBuffer, soloBuffer } from './clock';
 import { discardLastUndo, undoDepth } from './notes';
 
@@ -17,9 +18,9 @@ class FakeBuffer implements BufLike {
   getChannelData(c: number): Float32Array { return this.ch[c]; }
 }
 const SR = 100, DUR = 60, FPS = 30;
-const buf = (level: number, from = 0, to = DUR): FakeBuffer => {
-  const b = new FakeBuffer({ numberOfChannels: 2, length: SR * DUR, sampleRate: SR });
-  for (const c of [0, 1]) b.getChannelData(c).fill(level, from * SR, to * SR);
+const buf = (level: number, from = 0, to = DUR, sr = SR): FakeBuffer => {
+  const b = new FakeBuffer({ numberOfChannels: 2, length: sr * DUR, sampleRate: sr });
+  for (const c of [0, 1]) b.getChannelData(c).fill(level, from * sr, to * sr);
   return b;
 };
 /** an energy curve (30 fps) that is up in the given stretches */
@@ -41,6 +42,12 @@ function realStems(): RealStems {
     buffers: buffers as unknown as RealStems['buffers'],
     curves: { drums: curve([0, DUR]), bass: curve([0, DUR]), vocals: curve([10, 20], [21, 30], [45, 50]), other: curve([0, DUR]), instrumental: curve([0, DUR]) },
   };
+}
+/** what the app's separations hand over: the four stems, no file of the instrumental (Demucs and DeFormer alike) */
+function fourStems(): RealStems {
+  const rs = realStems();
+  for (const part of [rs.files, rs.buffers, rs.curves]) delete (part as Record<string, unknown>).instrumental;
+  return rs;
 }
 const heard = () => soloBuffer() as unknown as FakeBuffer | null;
 
@@ -140,6 +147,27 @@ describe('S and M on separated stems', () => {
     expect(useStems.getState().mutes).toEqual([]);
   });
 
+  it('INSTRUMENTAL without a file of its own is DRUMS + BASS + OTHER, heard as separated audio', () => {
+    songDataFor('s1').stems = fourStems();
+    toggleStemSolo('INSTRUMENTAL');
+    expect(useStems.getState()).toMatchObject({ solo: 'INSTRUMENTAL', solos: ['INSTRUMENTAL'] });
+    expect(heard()!.getChannelData(0)[15 * SR]).toBeCloseTo(0.85, 6);   // (VOCALS play here, and are not in it)
+    expect(heard()!.numberOfChannels).toBe(2);
+    expect(stemSoloNote()).toBe('playing: INSTRUMENTAL · separated');
+    toggleStemSolo('INSTRUMENTAL');
+    expect(heard()).toBeNull();
+  });
+
+  it('INSTRUMENTAL with one of its stems missing: the filtered preview, never a part that says it is the whole', () => {
+    const rs = fourStems();
+    delete rs.buffers.bass;
+    songDataFor('s1').stems = rs;
+    toggleStemSolo('INSTRUMENTAL');
+    expect(heard()).toBeNull();
+    expect(stemSoloNote()).toBe('preview: INSTRUMENTAL · filtered approximation');
+    expect(stemRows().find((r) => r.name === 'INSTRUMENTAL')).toMatchObject({ real: false, note: 'no audio for this stem' });
+  });
+
   it('clearStemMix: back to the full mix', () => {
     toggleStemSolo('DRUMS'); toggleStemSolo('OTHER');
     clearStemMix();
@@ -213,6 +241,25 @@ describe('the rows', () => {
     // the vocals' waveform is silent before they come in
     expect(rows[3].peaks[0]).toBe(0);
     expect(rows[3].peaks[Math.round((20 / DUR) * 2000)]).toBeCloseTo(0.4, 6);
+  });
+  it('INSTRUMENTAL without a file of its own: the waveform and the stretches of DRUMS + BASS + OTHER', async () => {
+    const at: Record<string, FakeBuffer> = { drums: buf(0.5, 20, 40, 300), bass: buf(-0.25, 20, 40, 300), vocals: buf(0.4, 0, DUR, 300), other: buf(0.1, 20, 50, 300) };
+    let next = '';
+    const decode = vi.spyOn(clock, 'decodeAudio').mockImplementation(async () => at[next] as unknown as AudioBuffer);
+    const { files } = fourStems();
+    await attachRealStems('s1', { jobId: 'j', dir: '/stems', backend: 'Demucs', model: 'htdemucs', files }, async (stem) => { next = stem; return new ArrayBuffer(8); });
+    decode.mockRestore();
+    const row = stemRows().find((r) => r.name === 'INSTRUMENTAL')!;
+    expect(row).toMatchObject({ real: true, note: 'DRUMS + BASS + OTHER' });
+    const col = (t: number) => row.peaks[Math.round((t / DUR) * 2000)];
+    expect(col(10)).toBe(0);
+    expect(col(30)).toBeCloseTo(0.35, 6);   // added up sample by sample, not the levels: 0.5 - 0.25 + 0.1
+    expect(col(45)).toBeCloseTo(0.1, 6);
+    expect(row.regions).toHaveLength(1);
+    expect(row.regions[0].start).toBeCloseTo(20, 1);
+    expect(row.regions[0].end).toBeCloseTo(50, 1);
+    expect(stemRows()).toHaveLength(6);
+    expect(Object.keys(songDataFor('s1').stems!.files)).not.toContain('instrumental');   // nothing is saved that is not a file
   });
   it('without separated stems: derived curves, no stretches', () => {
     const rows = stemRows();

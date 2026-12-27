@@ -41,6 +41,16 @@ export function otherParts(rs: Pick<RealStems, 'backend' | 'files'> | null = act
 /** a separated stem's line under its name: short enough for the row */
 const madeBy = (rs: RealStems) => (rs.backend === 'DeFormer' ? `DeFormer · ${rs.model === 'deformer-s' ? 'small' : 'medium'}` : `separated · ${rs.model}`);
 
+/** the stems INSTRUMENTAL is, when the separation made no file of it: Demucs' and DeFormer's never do */
+const INSTRUMENTAL_OF = ['drums', 'bass', 'other'] as const;
+/** the audio a stem plays, by name: its own file's, or INSTRUMENTAL's three stems to be added up; [] = not loaded */
+function stemBuffers(rs: RealStems | null | undefined, name: string): AudioBuffer[] {
+  const own = rs?.buffers[STEM_KEY[name]];
+  if (own) return [own];
+  const of = rs && name === 'INSTRUMENTAL' ? INSTRUMENTAL_OF.map((k) => rs.buffers[k]) : [];
+  return of.every(Boolean) ? of : [];
+}
+
 let cacheFor: Analysis | null = null;
 let cacheStems: RealStems | null | undefined;
 let cache: StemDef[] = [];
@@ -101,7 +111,8 @@ function realDefs(A: Analysis, rs: RealStems): StemDef[] {
     instr = new Float32Array(n);
     for (let i = 0; i < n; i++) instr[i] = Math.max(0, Math.min(1, C.energy[i] - C.mid[i] * 0.45));
   }
-  defs.push({ name: 'INSTRUMENTAL', color: '#ffc94d', note: has('instrumental') ? madeBy(rs) : 'sum_non_vocal_stems_peak_safe', real: has('instrumental'), subs: [sub('Energy', 'st_ien', instr), sub('Low', 'st_ilo', ins ? ins.low : C.low), sub('High', 'st_ihi', ins ? ins.high : C.high)] });
+  const summed = INSTRUMENTAL_OF.every(has);
+  defs.push({ name: 'INSTRUMENTAL', color: '#ffc94d', note: has('instrumental') ? madeBy(rs) : summed ? 'DRUMS + BASS + OTHER' : 'derived', real: has('instrumental') || summed, subs: [sub('Energy', 'st_ien', instr), sub('Low', 'st_ilo', ins ? ins.low : C.low), sub('High', 'st_ihi', ins ? ins.high : C.high)] });
   return defs;
 }
 
@@ -211,8 +222,7 @@ function previewStem(): string | null {
 export function stemChain(src: AudioNode, ac: AudioContext): AudioNode {
   const s = previewStem();
   if (!s) return src;
-  const rs = activeRealStems();
-  if (rs && rs.buffers[STEM_KEY[s]]) return src;
+  if (stemIsReal(s)) return src;
   const mk = (type: BiquadFilterType, f: number, q?: number, gain?: number) => {
     const b = ac.createBiquadFilter();
     b.type = type;
@@ -302,9 +312,10 @@ function applyStemMix(solos: string[], mutes: string[]): void {
   let buf: AudioBuffer | null = null;
   let how = '';
   if (aud) {
-    const bufs = rs ? aud.map((n) => rs.buffers[STEM_KEY[n]]).filter((b): b is AudioBuffer => !!b) : [];
+    const each = aud.map((n) => stemBuffers(rs, n));
+    const bufs = each.flat();
     const any = rs ? Object.values(rs.buffers)[0] : undefined;
-    if (rs && any && bufs.length === aud.length) { buf = aud.length === 1 ? bufs[0] : mixedBuffer(rs, aud, bufs, any); how = aud.length === 1 ? 'separated stem' : 'separated stems'; }
+    if (rs && any && each.every((b) => b.length)) { buf = bufs.length === 1 ? bufs[0] : mixedBuffer(rs, aud, bufs, any); how = aud.length === 1 ? 'separated stem' : 'separated stems'; }
     else how = 'filtered preview';
   } else mixCache = null;
   setSoloBuffer(buf);
@@ -315,7 +326,7 @@ function applyStemMix(solos: string[], mutes: string[]): void {
 
 /** true when the song has this stem's separated audio: it can be soloed with others, and muted */
 export function stemIsReal(name: string): boolean {
-  return !!activeRealStems()?.buffers[STEM_KEY[name]];
+  return stemBuffers(activeRealStems(), name).length > 0;
 }
 
 /**
@@ -355,7 +366,7 @@ export function stemSoloNote(): string {
   const rs = activeRealStems();
   if (st.solo) {
     const aud = audibleStems(solosOf(st), st.mutes, otherParts(rs)) ?? [];
-    const sep = !!rs && aud.every((n) => !!rs.buffers[STEM_KEY[n]]);
+    const sep = !!rs && aud.every(stemIsReal);
     return sep ? `playing: ${st.solo} · separated` : `preview: ${st.solo} · filtered approximation`;
   }
   if (rs) { const n = Object.keys(rs.files).length; return `${n} separated stems · ${rs.model}`; }
@@ -367,19 +378,26 @@ export function stemSoloNote(): string {
 const peakCache = new WeakMap<object, Float32Array>();
 /** |peak| of a buffer's first channel in `n` columns, as it is (not normalised: the rows share one scale) */
 export function bufferPeaks(buf: BufLike, n = 2000): Float32Array {
-  const hit = peakCache.get(buf);
+  return columnPeaks([buf], buf, n);
+}
+/** a stem's waveform: its buffer's, or that of the buffers it is the sum of (kept per loaded set of stems) */
+function stemPeaks(rs: RealStems, bufs: AudioBuffer[]): Float32Array {
+  return bufs.length === 1 ? bufferPeaks(bufs[0]) : columnPeaks(bufs, rs.buffers, 2000);
+}
+function columnPeaks(bufs: readonly BufLike[], key: object, n: number): Float32Array {
+  const hit = peakCache.get(key);
   if (hit && hit.length === n) return hit;
-  const d = buf.getChannelData(0);
+  const [d, ...more] = bufs.map((b) => b.getChannelData(0));
   const out = new Float32Array(n);
   const ws = Math.max(1, Math.floor(d.length / n));
   const step = Math.max(1, Math.floor(ws / 256));
   for (let i = 0; i < n; i++) {
     let m = 0;
     const end = Math.min(d.length, i * ws + ws);
-    for (let j = i * ws; j < end; j += step) { const v = Math.abs(d[j]); if (v > m) m = v; }
+    for (let j = i * ws; j < end; j += step) { let s = d[j]; for (const o of more) s += o[j] || 0; const v = Math.abs(s); if (v > m) m = v; }
     out[i] = m;
   }
-  peakCache.set(buf, out);
+  peakCache.set(key, out);
   return out;
 }
 
@@ -432,21 +450,21 @@ export function stemRows(A: Analysis | null = E.A): StemRow[] {
   if (!A) return [];
   const rs = activeRealStems();
   const defs = stemDefs(A);
-  const real = (n: string) => rs?.buffers[STEM_KEY[n]];
+  const real = (n: string) => { const b = stemBuffers(rs, n); return rs && b.length ? stemPeaks(rs, b) : null; };
   // one scale for every separated stem: the loudest column of any of them
   let top = 0;
   const parts = OTHER_PARTS.filter((p) => otherParts(rs).includes(p.name));
-  for (const d of [...defs, ...parts]) { const b = real(d.name); if (b) { const p = bufferPeaks(b); for (let i = 0; i < p.length; i++) if (p[i] > top) top = p[i]; } }
+  for (const d of [...defs, ...parts]) { const p = real(d.name); if (p) for (let i = 0; i < p.length; i++) if (p[i] > top) top = p[i]; }
   const rows: StemRow[] = [{ name: 'MASTER', color: '#8fb4ff', note: 'the full mix', real: true, peaks: A.wpk, scale: 1, regions: [] }];
   for (const d of defs) {
     const b = real(d.name);
     rows.push(b
-      ? { name: d.name, color: d.color, note: d.note, real: true, peaks: bufferPeaks(b), scale: top || 1, regions: stemRegionsFor(d.name, A) }
+      ? { name: d.name, color: d.color, note: d.note, real: true, peaks: b, scale: top || 1, regions: stemRegionsFor(d.name, A) }
       : { name: d.name, color: d.color, note: rs ? 'no audio for this stem' : 'derived from the analysis', real: false, peaks: d.subs[d.subs.length - 1].curve ?? d.subs.find((s) => s.curve)?.curve ?? new Float32Array(1), scale: 1, regions: [] });
     if (d.name !== 'OTHER' || !rs) continue;
     for (const p of parts) {
       const pb = real(p.name);
-      rows.push({ name: p.name, color: p.color, part: true, real: !!pb, peaks: pb ? bufferPeaks(pb) : new Float32Array(1), scale: pb ? top || 1 : 1, regions: pb ? stemRegionsFor(p.name, A) : [],
+      rows.push({ name: p.name, color: p.color, part: true, real: !!pb, peaks: pb ?? new Float32Array(1), scale: pb ? top || 1 : 1, regions: pb ? stemRegionsFor(p.name, A) : [],
         note: pb ? madeBy(rs) : unread.get(rs)?.has(p.key) ? 'no audio, see LOG' : 'loading…' });
     }
   }
@@ -560,6 +578,12 @@ async function decodeStems(songId: string, rs: RealStems, stems: string[], loadF
       failed.add(stem);
       log('warn', 'stems', `${stem} · ${(e as Error).message}`);
     }
+  }
+  // INSTRUMENTAL's curves, for its IN and OUT and its strips: of the three stems it is, added up
+  const sum = rs.buffers === buffers && !rs.curves.instrumental ? stemBuffers(rs, 'INSTRUMENTAL') : [];
+  if (sum.length > 1) {
+    const mono = mixBuffers<BufLike>(sum, sum[0], (_channels, length, sampleRate) => { const d = new Float32Array(length); return { numberOfChannels: 1, length, sampleRate, getChannelData: () => d }; });
+    rs.curves.instrumental = stemCurves(mono.getChannelData(0), mono.sampleRate);
   }
   if (E.songId === songId) bumpStems();
   return n;

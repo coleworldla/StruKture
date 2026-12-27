@@ -5,6 +5,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 
 #include <functional>
+#include <string>
 
 using namespace juce;
 
@@ -813,6 +814,25 @@ String NativeStemSeparator::resolvePythonCertFile(const String& pythonPath) cons
     return File(firstLine).existsAsFile() ? firstLine : String();
 }
 
+void NativeStemSeparator::readProcessLines(ChildProcess& process,
+                                           const std::function<void()>& onOutput,
+                                           const std::function<void(const String&)>& onLine) {
+    // One byte at a time: readProcessOutput comes back only when all it was asked for is there, so with a larger buffer
+    // the progress came late, and in pieces cut in the middle of a line (or of a character).
+    std::string line;
+    const auto pass = [&line, &onLine] {
+        if (! line.empty()) onLine(String::fromUTF8(line.data(), static_cast<int>(line.size())));
+        line.clear();
+    };
+    char byte = 0;
+    while (process.readProcessOutput(&byte, 1) > 0) {
+        onOutput();
+        line.push_back(byte);
+        if (byte == '\n' || byte == '\r' || line.size() >= 8192) pass();   // (a progress bar ends its line with \r)
+    }
+    pass();
+}
+
 double NativeStemSeparator::progressFromProcessOutput(const String& output, double fallbackProgress01) {
     const auto lines = StringArray::fromLines(output.replace("\r", "\n"));
     for (int lineIndex = lines.size() - 1; lineIndex >= 0; --lineIndex) {
@@ -1229,33 +1249,21 @@ void NativeStemSeparator::runJob(Job& job, var options) {
                 processForReader = job.process.get();
             }
             String& processOutput = run.output;
-            std::thread outputReader([this, &job, processForReader, &processOutput, backendLabel] {
+            std::thread outputReader([this, &job, processForReader, &processOutput] {
                 double progress = 0.25;
-                String stage = "separating";
-                char outputBuffer[512] {};
-                for (;;) {
-                    const auto bytesRead = processForReader->readProcessOutput(
-                        outputBuffer, static_cast<int>(sizeof(outputBuffer)));
-                    if (bytesRead <= 0) break;
-                    const auto chunk = String::fromUTF8(outputBuffer, bytesRead);
-                    processOutput << chunk;
+                if (processForReader == nullptr) return;
+                readProcessLines(*processForReader, [&job] { job.lastOutputAtMs.store(Time::currentTimeMillis()); },
+                                 [this, &job, &processOutput, &progress](const String& line) {
+                    processOutput << line;
                     if (processOutput.length() > 65536)
                         processOutput = processOutput.substring(processOutput.length() - 65536);
-                    job.lastOutputAtMs.store(Time::currentTimeMillis());
-                    progress = progressFromProcessOutput(processOutput, progress);
-                    stage = stageFromProcessOutput(chunk);
-                    auto lines = StringArray::fromLines(chunk.replace("\r", "\n"));
-                    String detail;
-                    for (int index = lines.size() - 1; index >= 0; --index) {
-                        detail = lines[index].trim();
-                        if (detail.isNotEmpty()) break;
-                    }
-                    setProgress(job, stage, progress,
-                                detail.isNotEmpty() ? compactProcessOutput(detail, 240)
-                                                    : "Separating stems with " + backendLabel + "...");
+                    const auto detail = line.trim();
+                    if (detail.isEmpty()) return;
+                    progress = progressFromProcessOutput(detail, progress);
+                    setProgress(job, stageFromProcessOutput(detail), progress, compactProcessOutput(detail, 240));
                     const ScopedLock sl(job.lock);
                     job.processOutput = compactProcessOutput(processOutput);
-                }
+                });
             });
 
             while (! cancellationRequested(job)) {

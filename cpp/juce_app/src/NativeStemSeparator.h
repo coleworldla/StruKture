@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 
 #include <atomic>
+#include <functional>
 #include <memory>
 #include <thread>
 
@@ -70,6 +71,11 @@ public:
     /** The file and SHA-256 of an installed DeFormer model ("deformer-m", "deformer-s"), from the deformer.json that
         INSTALL DEFORMER left in `home`; false when it names no such model. */
     static bool deformerModel(const juce::File& home, const juce::String& model, juce::String& fileName, juce::String& sha256);
+    /** What a running process prints, a whole line at a time (its line end included) and as soon as it is written, until
+        the process ends; `onOutput` is called for everything that arrives: the process is alive. */
+    static void readProcessLines(juce::ChildProcess& process,
+                                 const std::function<void()>& onOutput,
+                                 const std::function<void(const juce::String&)>& onLine);
     static double progressFromProcessOutput(const juce::String& output, double fallbackProgress01);
     static juce::String stageFromProcessOutput(const juce::String& output);
     static juce::String localDemucsModelKey(const juce::String& filename);
