@@ -138,6 +138,8 @@ export function App() {
       if (isNative()) void import('@/engine/tdStore').then((m) => m.installTdWatch());
       // SHOTZ BRIDGE [0.51.0]: the bridge listens when Settings › SHOTZ BRIDGE's switch is on (THIS COMPUTER ONLY by default)
       if (isNative()) void import('@/engine/shotzBridgeStore').then((m) => m.bootShotzBridge());
+      // STAGE DESIGN: with PLAY BAKE on, the baked DMX of the active song and the next is kept ready
+      if (isNative()) void import('@/engine/stageDesignStore').then((m) => m.installStageDesign());
       // DECK SYNC: Pro DJ Link decks drive the transport when switched on (after the handshake: bridge calls hang before it)
       if (isNative()) void import('@/engine/deckSync').then((m) => { if (!unmounted) stopDeckSync = m.startDeckSync(); });
       // Ableton Link: a peer in the Link session when enabled (FOLLOW listens, LEAD shares the playing song)

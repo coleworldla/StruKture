@@ -1,0 +1,39 @@
+/* STAGE DESIGN — fixture groups programmed from KEYFRAMES: live, lanes, bake */
+.sd-body { display: flex; flex-direction: column; gap: 6px; padding: 8px; min-height: 0; height: 100%; overflow-y: auto; box-sizing: border-box; }
+.sd-strip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 10px; font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); }
+.sd-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--k-575d6d); }
+.sd-dot.sd-ok { background: var(--k-6ee7b7); box-shadow: 0 0 6px var(--k-6ee7b7); }
+.sd-dot.sd-wait { background: var(--k-ffc94d); }
+.sd-strip-text { flex: 1 1 260px; min-width: 0; }
+.sd-strip-song { color: var(--t-7dd8ff); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.sd-sec { display: flex; flex-direction: column; gap: 4px; background: var(--k-0f1015); border: 1px solid var(--k-1c1f27); border-radius: 6px; padding: 6px 8px; }
+.sd-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
+.sd-h { font: 800 9px 'Red Hat Mono', monospace; letter-spacing: .12em; color: var(--t-8b91a0); min-width: 74px; }
+.sd-dim { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); }
+.sd-warn { font: 9px 'Red Hat Mono', monospace; color: var(--t-ffc94d); }
+.sd-error { font: 9px 'Red Hat Mono', monospace; color: var(--t-f36f7c); padding: 4px 8px; background: var(--k-1a1015); border: 1px solid var(--k-3a1f27); border-radius: 4px; }
+.sd-btn { background: var(--k-1c1f27); color: var(--t-e8eaf0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; letter-spacing: .08em; padding: 3px 8px; cursor: pointer; white-space: nowrap; }
+.sd-btn:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.sd-btn:disabled { opacity: .45; cursor: default; }
+.sd-btn.pink { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.sd-btn.pink:hover:not(:disabled) { background: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.sd-btn.on { background: var(--k-ff4d8f); border-color: var(--k-ff4d8f); color: var(--t-0b0c0f); }
+.sd-text { font: 9px 'Red Hat Mono', monospace; color: var(--t-c9ccd6); min-width: 0; }
+/* narrow: the lanes scroll sideways, the group's name and its looks stay */
+.sd-table { display: flex; flex-direction: column; gap: 1px; max-height: 420px; overflow: auto; container-type: inline-size; }
+.sd-line { display: grid; grid-template-columns: minmax(110px, 1.4fr) repeat(9, minmax(38px, 1fr)); gap: 3px; align-items: center; padding: 2px 4px; border-radius: 3px; min-width: 487px; box-sizing: border-box; background: var(--k-0f1015); }
+.sd-line:hover { background: var(--k-151720); }
+.sd-head { position: sticky; top: 0; z-index: 2; }
+.sd-group { font: 600 10px 'Red Hat Display', sans-serif; color: var(--t-e8eaf0); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; position: sticky; left: 0; z-index: 1; background: inherit; }
+.sd-chip { background: var(--k-1c1f27); color: var(--t-8b91a0); border: 1px solid var(--k-262a35); border-radius: 3px; font: 700 8px 'Red Hat Mono', monospace; padding: 3px 0; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sd-chip:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.sd-chip:disabled { cursor: default; }
+.sd-chip.there { background: var(--k-0d0e12); color: var(--t-7dd8ff); }
+.sd-chip.keyed { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
+.sd-looks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding: 0 0 3px 8px; position: sticky; left: 0; width: calc(100cqw - 18px); box-sizing: border-box; }
+.sd-params { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 6px 12px; }
+.sd-param { padding: 3px 6px; }
+.sd-param.picked { background: var(--k-262a35); }
+.sd-look { background: var(--k-0d0e12); color: var(--t-c9ccd6); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 8px 'Red Hat Mono', monospace; padding: 2px 6px; cursor: pointer; }
+.sd-look:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
+.sd-look:disabled { opacity: .45; cursor: default; }

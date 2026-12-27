@@ -23,6 +23,7 @@ This guide covers the desktop app through StruKture 0.67.1 — Windows 10/11 x64
 | Drive an Unreal Engine level from your lanes — Unreal on this or another computer | [Install StruKture Link in Unreal](#install-strukture-link-in-unreal), then the [UNREAL BRIDGE](#unreal-bridge--unreal-engine-follows-your-lanes-over-the-network-0410) | [Keyframes](#7-keyframes-generator-and-moods), [MOODS](#moods-reference), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Drive disguise Designer from your lanes — live, or baked as Designer keyframes | [DISGUISE BRIDGE](#disguise-bridge--disguise-designer-follows-your-lanes-and-takes-them-as-its-own-keys-0500) | [Keyframes](#7-keyframes-generator-and-moods), [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Cut cameras in SHOTZ on the music — SHOTZ follows the playhead, on this or another computer | [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510) | [BACKUP](#backup-strukture--a-second-computer-takes-over-0430), [SHOW CHECK](#show-check--is-the-show-ready) |
+| Program the lights of EZY Stage Design from your lanes, or play their finished DMX from here | [STAGE DESIGN](#stage-design--program-lights-from-your-lanes-and-play-their-dmx-0672) | [Keyframes](#7-keyframes-generator-and-moods), [Art-Net DMX](#art-net-dmx-and-fixture-duplication) |
 | Play baked scenes in TouchDesigner from show timecode — one scene per set-list song, keys TouchDesigner owns | [TOUCHDESIGNER BRIDGE](#touchdesigner-bridge--strukture-timeline) | [Keyframes](#7-keyframes-generator-and-moods), [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Follow the DJ | [DECK SYNC](#deck-sync--follow-the-djs-cdjs-and-rekordbox-0320) for CDJs and rekordbox; [MIX](#deck-sync--mix--follow-serato-traktor-and-turntables-by-ear-0330) for Serato, Traktor and turntables | [DECK VIEWER](#deck-viewer--every-deck-live-0330), [Ableton Link](#ableton-link-0330), [routing and transport](#10-outputs-routing-osc-midi-transport-timecode) |
 | Punt when the DJ plays a track you have no visuals for — a look that loops on the live beat | [FILLER slots](#filler-slots--punt-when-a-track-has-no-visuals-0580) | [DECK SYNC](#deck-sync--follow-the-djs-cdjs-and-rekordbox-0320), [PERFORM](#perform-reference), [routing](#10-outputs-routing-osc-midi-transport-timecode) |
@@ -1565,6 +1566,53 @@ DECK SYNC › ABLETON LINK puts StruKture in the Ableton Link session on the net
 - **START/STOP** — share play and stop with the apps that sync it: in LEAD, StruKture's play and pause start and stop them.
 
 The status line shows the session: how many other apps are in it, its tempo and, in LEAD, the last thing StruKture changed.
+
+### STAGE DESIGN — program lights from your lanes, and play their DMX [0.67.2]
+
+**+ PANEL › STAGE DESIGN** joins StruKture and **EZY Stage Design**, a lighting previz app on this computer that holds the rig: its fixtures, their patch and the groups you made of them. You program the groups here in KEYFRAMES; Stage Design turns that into light and DMX. Either app can then run the show:
+
+| | Who sends the DMX | What has to run |
+|---|---|---|
+| **LIVE** | EZY Stage Design, once **Send** is pressed there | both, linked |
+| **PLAY BAKE** | StruKture | StruKture alone |
+
+**Link them:** open your project in EZY Stage Design, and press **StruKture** above the timeline of its Show tab. Import the set list there once, so that it knows your songs. The strip on top of this panel then says which project is open, whether it follows this playhead and whether it sends DMX.
+
+**LANES** — a row a fixture group, a button a lane. **+** makes the lane, empty, in the KEYFRAMES group STAGE DESIGN; a button in the head makes it for every group that has none. **◇** is a lane without a key, which changes nothing yet; **◆** has keys. Making lanes is one undo step.
+
+| Lane | What it does |
+|---|---|
+| **Colour** | The group's colour: a COLOR with its strip and picker. A (alpha) is how much of it lies over the colour the look has. |
+| **Level** | Brightness: 0 dark, 1 as bright as the group's light has it. |
+| **Look** | Which of the group's looks plays, phasers and drawn movement paths included: 0.07 is look 7, 0 is none. |
+| **Speed** | How fast that look runs, in whole doublings: 0.5 as made, 1 four times, 0 a quarter. |
+| **Size**, **Spread** | How far its movements go, and how far the fixtures are apart in them: 0.5 as made, 1 twice, 0 none. |
+| **Side**, **Out** | Turns the whole group: 0.5 where it points by itself, 0 and 1 are 90° either way. |
+| **Zoom** | Beam width, from the narrowest to the widest the fixture has. |
+
+**▸ PARAMETERS** under a group opens everything else its fixtures can do, as their files say it: Pan, Tilt, Gobo 1, Prism 1, Focus 1, Shutter 1 and so on. **+** makes the lane (`Heads › Gobo 1`), 0 to 1 over all the parameter can do; the hover help says what the two ends are, such as −270° and 270°. The parameter you pressed last shows the values that have a name, a gobo's or a strobe's: press one to key it at the playhead, stepped.
+
+**From Stage Design to here and back.** You need not start from empty lanes. In EZY Stage Design, **Send parameters…** in the song's settings puts the ones you tick here as lanes with keys, with the values its song has them at now: straight lines, eases and steps where the light has them, and few keys. Draw on them here, and Stage Design plays what you drew. Where the fixtures of a group do different things, each has its own lane: `Heads #3 › Pan` is the third from the audience's left, and it lies over a lane of the whole group. **Key in StruKture** in its Control tab sets what you hold there by hand as keys at this playhead. While a parameter has a lane with keys, the lane decides, not the clips over there; delete the lane to give it back. A lane that has keys is left alone unless you choose to write it anew, and each lane written is one undo step.
+
+Press a look under its group to key it at the playhead, stepped, on the Look lane. Before its first key a lane already says what that key says, as every KEYFRAMES lane does: to have a look or a colour begin later in the song, key **0 none** (or A at 0) at the start as well. The names do the work (`Heads › Level`), so a lane you copy, or make by hand under such a name, works as well; MOODS shape these lanes like any other. They need no address and no route.
+
+**BAKE** — in EZY Stage Design, open the song's settings and press **Bake for StruKture…**. It writes the song's DMX, 40 frames a second, into `Documents\StruKture\Stage Design`, and this panel finds it by the song's audio. **PLAY BAKE** then sends it whenever that song plays, whether the panel is open or not:
+
+- It goes out with ROUTING's [Art-Net DMX](#art-net-dmx-and-fixture-duplication): the same host, port and **Universes**, at most 40 frames a second. The panel warns when a bake reaches past Universes, with a button that raises it. Where a DMX route has the same channel, the higher level counts.
+- BLACKOUT and PANIC take it to 0, and a STANDBY holds it.
+- Lamps keep the last levels they were sent. When a baked song is followed by one without a bake or by a filler, or you switch PLAY BAKE off, what was lit stays lit until something else sends to it. BLACKOUT and PANIC take it down then too.
+- **Lasers, flames, sparks, CO₂, confetti and truss motors are at 0 in every bake.** StruKture has no switch that arms them.
+- A bake keeps what the song and its lanes were. Bake again after a change; the old one plays on until the new one is there whole.
+- With PLAY BAKE on, the panel names the songs of the set list that have no bake.
+- The switch belongs to this computer, not to the project, and is off until you press it. For a BACKUP pair, copy the folder `Stage Design` to the second computer and switch PLAY BAKE on there as well; a STANDBY lets you press it.
+
+| What you see | What to do |
+|---|---|
+| *EZY Stage Design is not open here, or was never linked* | Open it, and press **StruKture** in its Show tab. |
+| *another song is open there* | Open the same song in its Show tab, or let it follow the set list. |
+| *EZY Stage Design sends DMX as well* | Stop Send there, or switch PLAY BAKE off: two senders on one universe make lights flicker. |
+| *The bakes reach U…* | Press **SEND U1–U…**, or raise Settings › OSC & NETWORK › ART-NET DMX OUT › Universes. |
+| *its DMX file is not the one it was made with* | Bake the song again. |
 
 ### NOTCH BRIDGE — animate a Notch project from your lanes [0.34.0]
 

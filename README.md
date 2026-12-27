@@ -51,7 +51,7 @@ Mac disk image is the one attached to 0.39.0.
 ## What's inside
 
 StruKture is one window of dockable panels. Seven factory workspaces lay them out — STUDIO, ANALYZE,
-KEYFRAMES, CUES, REALTIME, PERFORM, DJ — and + PANEL adds any of its 38 panels anywhere. Dock, split,
+KEYFRAMES, CUES, REALTIME, PERFORM, DJ — and + PANEL adds any of its 39 panels anywhere. Dock, split,
 float or maximise them, and save your own named layouts with the project.
 
 | + PANEL group | Panels |
@@ -59,7 +59,7 @@ float or maximise them, and save your own named layouts with the project.
 | SONG & ANALYSIS | TIMELINE · WAVEFORM · ANALYSIS · ESSENTIA · STEMS · LYRICS |
 | SHOW PROGRAMMING | SIGNAL NOTES · KEYFRAMES · RESOLUME BROWSER · RESOLUME TIMELINE · CURVE LAB · GENERATOR · MOODS · MOVE LIBRARY · CUE SHEET · CUE LANES |
 | LIVE & PERFORMANCE | PERFORM · CUE CALLER · SET TRACKER · DECK VIEWER · DECK HISTORY · REALTIME · LIVE ANALYSIS |
-| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · DISGUISE BRIDGE · TOUCHDESIGNER BRIDGE · SHOTZ |
+| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · DISGUISE BRIDGE · TOUCHDESIGNER BRIDGE · SHOTZ · STAGE DESIGN |
 | MONITORING | SHOW CHECK · NDI VIEWER · LOG |
 | HELP | USER GUIDE |
 
@@ -270,6 +270,7 @@ baked into that program's native keys so the show runs without StruKture. Each b
 | **RESOLUME BROWSER / TIMELINE** | Browse Arena's clips, effects and parameters over its webserver, turn any parameter into a KEYFRAMES lane, arrange clips and composition effects against the song, and LIVE plays it all on StruKture's clock. |
 | **SHOTZ BRIDGE** | SHOTZ (multicam previz) follows StruKture's heard playhead, songs and set list over a paired link (TCP 47970). With Settings › PLUGINS › SHOTZ lanes on, its camera cuts come back as SHOTZ· routing sources. In the SHOTZ panel a model that hears the song proposes camera cuts; you review them, and nothing reaches SHOTZ until you press SEND TO SHOTZ. |
 | **TOUCHDESIGNER BRIDGE** | Bakes each song's lanes as one scene of the Strukture Timeline component in your TouchDesigner project — TouchDesigner's own keys on the parameters they drive. TouchDesigner then plays the show from timecode, without StruKture. |
+| **STAGE DESIGN** | Programs the lights of EZY Stage Design (lighting previz on this computer) from KEYFRAMES: a lane for each fixture group's colour, level, look, speed and more, which Stage Design plays on its own rig while it follows the playhead. PLAY BAKE sends the DMX it baked for each song over Art-Net, without Stage Design. |
 | **TouchDesigner** | The Struks node family, a lyric visualizer per song, and OSC — see [TouchDesigner](#touchdesigner). |
 
 Wire protocols for the other side: [UNREAL BRIDGE](docs/UNREAL_BRIDGE_PROTOCOL.md),
