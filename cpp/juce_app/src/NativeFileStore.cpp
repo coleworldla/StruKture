@@ -96,6 +96,59 @@ var NativeFileStore::writeBinary(const String& path, const String& base64) {
     }));
 }
 
+namespace {
+    /** left free on the drive of the show's files after a copy: a show still has to save */
+    constexpr int64 kKeepFreeBytes = 1024LL * 1024 * 1024;
+
+    bool roomFor(const File& folder, int64 bytes) {
+        const auto free = folder.getBytesFreeOnVolume();
+        return free <= 0 || free - bytes >= kKeepFreeBytes; // 0: the drive does not say
+    }
+}
+
+var NativeFileStore::copyFile(const String& src, const String& dst, const String& sha256Hex, bool moveSrc) {
+    if (! isAcceptablePath(src) || ! isAcceptablePath(dst)) return fail("absolute path required", dst);
+    const File from(src.trim()), to(dst.trim());
+    if (! from.existsAsFile()) return fail("not found", from.getFullPathName());
+    const auto wanted = sha256Hex.trim().toLowerCase();
+    if (wanted.length() != 64 || ! wanted.containsOnly("0123456789abcdef")) return fail("a SHA-256 is required", to.getFullPathName());
+    if (moveSrc && ! from.hasFileExtension("partial")) return fail("only a .partial file is moved", from.getFullPathName());
+    if (to.exists()) return fail("a file with that name exists", to.getFullPathName());
+    const auto folder = to.getParentDirectory();
+    if (! folder.createDirectory()) return fail("cannot create the parent folder", to.getFullPathName());
+    if (! moveSrc && ! roomFor(folder, from.getSize())) return fail("not enough room on the drive", to.getFullPathName());
+
+    // a short name of its own (a long song name may leave the path no room for a longer one), the same for the same audio:
+    // what a quit mid-copy left is what the next try writes over
+    const File tmp = moveSrc ? from : folder.getChildFile("~" + wanted.substring(0, 8));
+    if (! moveSrc) tmp.setReadOnly(false);
+    const auto stop = [&](const String& why) { tmp.setReadOnly(false); tmp.deleteFile(); return fail(why, to.getFullPathName()); };
+    if (! moveSrc && ! from.copyFileTo(tmp)) return stop("the file could not be copied");
+    tmp.setReadOnly(false);
+    if (sha256(tmp.getFullPathName()) != wanted)
+        return stop("its audio is not the audio the song was made from");
+    if (to.exists() || ! tmp.moveFileTo(to)) return stop("the copy could not take its name");
+    return ok(obj({ {"path", var(to.getFullPathName())}, {"bytes", var(static_cast<int64>(to.getSize()))} }));
+}
+
+var NativeFileStore::appendPartial(const String& path, const String& base64, int64 offset) {
+    if (! isAcceptablePath(path)) return fail("absolute path required", path);
+    const File f(path.trim());
+    if (! f.hasFileExtension("partial")) return fail("only a .partial file is written in pieces", f.getFullPathName());
+    if (f.isDirectory()) return fail("path is a folder", f.getFullPathName());
+    MemoryOutputStream piece;
+    if (base64.isNotEmpty() && ! Base64::convertFromBase64(piece, base64)) return fail("invalid base64 payload", f.getFullPathName());
+    if (! f.getParentDirectory().createDirectory()) return fail("cannot create the parent folder", f.getFullPathName());
+    if (offset == 0) f.deleteFile();
+    if ((f.existsAsFile() ? f.getSize() : 0) != offset) return fail("a piece is missing", f.getFullPathName());
+    if (! roomFor(f.getParentDirectory(), static_cast<int64>(piece.getDataSize()))) return fail("not enough room on the drive", f.getFullPathName());
+    FileOutputStream out(f);
+    if (out.failedToOpen() || ! out.write(piece.getData(), piece.getDataSize())) return fail("write failed", f.getFullPathName());
+    out.flush();
+    if (out.getStatus().failed()) return fail("write failed: " + out.getStatus().getErrorMessage(), f.getFullPathName());
+    return ok(obj({ {"path", var(f.getFullPathName())}, {"bytes", var(offset + static_cast<int64>(piece.getDataSize()))} }));
+}
+
 var NativeFileStore::list(const String& dir) {
     if (! isAcceptablePath(dir)) return fail("absolute path required", dir);
     const File d(dir.trim());

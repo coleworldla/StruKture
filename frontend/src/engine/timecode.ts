@@ -255,6 +255,15 @@ export function tcChasing(): boolean {
   return engines.slice(0, TC_ENGINE_COUNT).some((en) => followable(effectiveEngine(en)));
 }
 
+/**
+ * Timecode is chased NOW: an engine that chases (its FOLLOW chip, or Auto-play) has its input locked — the clock is
+ * arriving (tcFollow runs the transport off it, or holds it after a pause by hand). tcChasing() is only the ARMED state.
+ */
+export function tcChaseLocked(): boolean {
+  const { engines, native } = useTimecode.getState();
+  return engines.slice(0, TC_ENGINE_COUNT).some((en, i) => !!native[i]?.inputLocked && followable(effectiveEngine(en)));
+}
+
 /** Kept for scripts: true when every switched-on input engine has its own FOLLOW chip on. */
 export function followAllOn(): boolean {
   const on = useTimecode.getState().engines.filter((en) => en.on && isInputEngine(en));

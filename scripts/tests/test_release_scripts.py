@@ -106,7 +106,8 @@ def section(name: str) -> list[str]:
 def test_an_upgrade_clears_the_old_ui_and_nothing_a_user_could_own():
     """Vite names each asset by its hash, so without this every version's bundle stays in the folder."""
     names = [re.search(r'Name: "([^"]*)"', l)[1] for l in section("InstallDelete")]
-    assert names == [r"{app}\{#OldAppExe}", r"{app}\{#OldAppExe}.WebView2", r"{app}\Helpers\unreal\StruKtureLink", r"{app}\UI\assets"]
+    assert names == [r"{app}\{#OldAppExe}", r"{app}\{#OldAppExe}.WebView2", r"{app}\Helpers\unreal\StruKtureLink",
+                     r"{app}\UI\assets", r"{app}\UI\remote\assets"]
 
 
 def test_an_upgrade_adds_no_second_firewall_rule():

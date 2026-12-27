@@ -47,6 +47,21 @@ export class MemoryFileStore implements FileStore {
     await this.writeText(path, 'b64:' + bytesToB64(bytes));
   }
 
+  async copyFile(src: string, dst: string, sha256: string): Promise<number> {
+    return this.place(dst, await this.readText(src), sha256);
+  }
+
+  async writeBlob(dst: string, blob: Blob, sha256: string): Promise<number> {
+    return this.place(dst, await blob.text(), sha256);
+  }
+
+  private async place(dst: string, text: string, sha256: string): Promise<number> {
+    if ((await this.stat(dst)).exists) throw new Error(`a file with that name exists: ${dst}`);
+    if ((await sha256Hex(new TextEncoder().encode(text))) !== sha256) throw new Error('its audio is not the audio the song was made from');
+    await this.writeText(dst, text);
+    return text.length;
+  }
+
   async list(dir: string): Promise<FsEntry[]> {
     const d = norm(dir);
     if (!this.dirs.has(d)) throw new Error(`not a folder: ${dir}`);
