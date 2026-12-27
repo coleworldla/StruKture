@@ -575,7 +575,7 @@ export async function getLyrics(i: number): Promise<boolean> {
   if (!avail.vocalsPath || stale) {
     if (!isNative()) { log('warn', 'lyrics', 'stems and transcription run in the desktop app'); return false; }
     log('info', 'lyrics', stale ? `"${song.name}" · the stems came from the ${songDataFor(song.id).stems?.channel || 'stereo'} mix but the song now uses its ${song.channel} channel — separating again first` : `"${song.name}" · no vocal stem yet — creating the stems first`);
-    useLyrics.setState({ busy: true, progress: 0, message: 'separating the stems (Demucs) — the vocal stem gets transcribed next…' });
+    useLyrics.setState({ busy: true, progress: 0, message: 'separating the stems — the vocal stem gets transcribed next…' });
     bump();
     const mine = jobSong(song);
     const { createStems } = await import('./jobs'); // dynamic: a static import here closes an init-order cycle (jobs → sections → notes → lyrics)

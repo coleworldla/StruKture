@@ -12,7 +12,7 @@ import { ltcLine, useLtcStatus } from '@/engine/ltcStatus';
 import { mtcOutName, mtcOutOptions, openTcSetupGuide, OWN_MTC_PORT, outputEngineIndex, tcChaseLine, tcLoopbackLine, useTimecode, type TcOutStat } from '@/engine/timecode';
 import { setRtSource, useRealtime } from '@/engine/realtime';
 import { midiDevOpts, rehookMidi, useMidi } from '@/engine/midi';
-import { cancelStemEngine, checkStemEngine, earshotLine, installEarshot, installStemEngine, pickLyricsModel, stemEngineLine, stemsDeviceText, useStemEngine } from '@/engine/stemEngine';
+import { cancelStemEngine, checkStemEngine, chooseStemsModel, deformerCanRun, deformerLine, earshotLine, installDeformer, installEarshot, installStemEngine, pickLyricsModel, STEM_MODELS, stemEngineLine, stemsDeviceText, useStemEngine } from '@/engine/stemEngine';
 import { invoke, isNative } from '@/bridge/juce';
 import { setUiScale, UI_SCALES, useUiScale } from '@/shell/uiScale';
 import { wsSize } from '@/shell/wsRef';
@@ -628,7 +628,7 @@ const MACHINE_ROW_LABELS: Partial<Record<SettingsTab, ReadonlySet<string>>> = {
   osc: new Set(['Network viewer', 'Port', '⌕ DETECT NETWORKS']),
   tc: new Set(['? STEP-BY-STEP SETUP', 'LTC device', 'LTC channel', 'File timecode side', 'MTC output', '↻ RE-SCAN AUDIO OUTPUTS', '→ DECK SYNC']),
   models: new Set(['✕ CANCEL', '↻ RE-CHECK ENGINE',
-    '✓ CHECK ENGINE', '⬇ REINSTALL STEM ENGINE', '⬇ INSTALL STEM ENGINE', 'Engine folder', 'Lyrics model', 'StruKture home', '📁 REVEAL HOME FOLDER',
+    '✓ CHECK ENGINE', '⬇ REINSTALL STEM ENGINE', '⬇ INSTALL STEM ENGINE', '⬇ REINSTALL DEFORMER', '⬇ INSTALL DEFORMER', 'Stems made by', 'Engine folder', 'Lyrics model', 'StruKture home', '📁 REVEAL HOME FOLDER',
     'Songs kept decoded', '📁 REVEAL PROJECT FOLDER', '📁 REVEAL SONG LIBRARY']),
 };
 const WHOLE_MACHINE_TABS: ReadonlySet<SettingsTab> = new Set<SettingsTab>(['audio', 'midi']);
@@ -1073,6 +1073,19 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
           ]),
         { kind: 'path', label: 'Engine folder', desc: 'Private Python environment with Demucs (htdemucs) — PyTorch for CUDA when an NVIDIA GPU passes a test separation, else the CPU PyTorch. Needs Python 3.10–3.12 on this machine; downloads ≈ 300 MB, or ≈ 3 GB with the CUDA PyTorch.', val: se.root || '—', actName: 'REVEAL', act: () => { if (se.root) void invoke('revealPath', [se.root]).catch(() => undefined); } },
         note(se.state === 'installing' || se.state === 'error' ? (se.log.split('\n').filter(Boolean).slice(-4).join(' · ') || se.message) : 'Create stems (set list › ⋯) writes DRUMS · BASS · VOCALS · OTHER into the song\'s asset folder and the STEMS panel plays the real audio.'),
+        stat('DeFormer', deformerLine(se).text, deformerLine(se).fg),
+        ...(se.state === 'ready' && se.deformerState === 'ready' && deformerCanRun(se) ? [{
+          kind: 'select', label: 'Stems made by',
+          desc: 'the next Create stems. Demucs gives DRUMS, BASS, VOCALS and OTHER; DeFormer gives the same four and opens OTHER into electric and acoustic guitar, piano, keys, strings, wind, pitched percussion, sitar and sound effects — the ones the song has. The small model is the lighter one, the medium one scores higher in Meta\'s own test. DeFormer needs the NVIDIA GPU: with Stems run on › CPU, Demucs makes them',
+          opts: [...STEM_MODELS],
+          val: usePrefs.getState().stemsModel,
+          set: chooseStemsModel,
+        } as SettingsRow] : []),
+        ...(se.deformerState === 'installing' ? [{ kind: 'progress', label: 'Installing', pct: se.progress, text: `${Math.round(se.progress * 100)}% · ${se.stage || se.deformerMessage}`, desc: se.log.split('\n').filter(Boolean).slice(-1)[0] || '' } as SettingsRow] : []),
+        ...(se.state === 'ready' && (se.deformerState === 'installing' || deformerCanRun(se)) ? [se.deformerState === 'installing'
+          ? { kind: 'action', label: '✕ CANCEL', help: 'Cancel the DeFormer download.', act: () => { void cancelStemEngine(); } } as SettingsRow
+          : { kind: 'action', label: se.deformerState === 'ready' ? '⬇ REINSTALL DEFORMER' : '⬇ INSTALL DEFORMER', help: 'Download DeFormer\'s code and its two models (about 800 MB, once) from Meta\'s pages on GitHub and Hugging Face into the stem engine\'s folder. A model that is already there and undamaged is kept.', act: () => { void installDeformer(); } } as SettingsRow] : []),
+        note('DeFormer (Meta — github.com/facebookresearch/DeFormer) is a second way to make stems. It is not part of StruKture: Meta gives its code and models out for non-commercial use (CC BY-NC 4.0), and that licence is between Meta and whoever runs it. After the download it runs on this computer, offline: nothing about a song leaves it.'),
         stat('Lyrics engine', se.state !== 'ready' ? '— (needs the stem engine)' : se.lyricsVersion ? `${se.lyricsVersion} · ${se.lyricsCuda > 0 ? `GPU (${se.lyricsCuda} CUDA)` : 'CPU'} · models: ${se.lyricsModels.length ? se.lyricsModels.map((m) => m.name.replace(/^faster-whisper-/, '')).join(', ') : 'none — REINSTALL STEM ENGINE'}` : 'not installed — REINSTALL STEM ENGINE adds faster-whisper + its models', se.state === 'ready' && se.lyricsVersion && se.lyricsModels.length ? '#6ee7b7' : '#8a90a0'),
         ...(se.state === 'ready' && se.lyricsModels.some((m) => !/^wav2vec2/.test(m.name)) ? [{
           kind: 'select', label: 'Lyrics model',

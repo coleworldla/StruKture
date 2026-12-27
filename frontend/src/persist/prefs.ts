@@ -192,6 +192,9 @@ export function readKfMoves(v: unknown): KfMovesPrefs {
   return mergeKfMoves(DEFAULT_KF_MOVES, v && typeof v === 'object' ? v as Partial<Record<keyof KfMovesPrefs, unknown>> : {});
 }
 
+export type StemsModel = 'demucs' | 'deformer-m' | 'deformer-s';
+const stemsModelOf = (v: unknown): StemsModel => (v === 'deformer-m' || v === 'deformer-s' ? v : 'demucs');
+
 export interface Prefs {
   /** TIMELINE lane heights on this device; never show data. */
   timelineHeights: Record<string, number>;
@@ -207,6 +210,8 @@ export interface Prefs {
   lyricsModel: string;
   /** Settings › MODELS › Stems run on [0.52.2]: 'auto' = the GPU when the stem engine has one, 'cpu' = always the CPU */
   stemsOn: 'auto' | 'cpu';
+  /** Settings › MODELS › Stems made by: Demucs, or one of DeFormer's two models once it is installed */
+  stemsModel: StemsModel;
   /** Settings › MCP: local MCP gateway on / port / developer tools exposed */
   mcpEnabled: boolean;
   mcpPort: number;
@@ -330,6 +335,7 @@ export const usePrefs = create<Prefs>(() => ({
   lastProject: typeof saved.lastProject === 'string' ? saved.lastProject : '',
   lyricsModel: typeof saved.lyricsModel === 'string' ? saved.lyricsModel : 'auto',
   stemsOn: saved.stemsOn === 'cpu' ? 'cpu' : 'auto',
+  stemsModel: stemsModelOf(saved.stemsModel),
   mcpEnabled: saved.mcpEnabled === true,
   mcpPort: typeof saved.mcpPort === 'number' && saved.mcpPort >= 1024 && saved.mcpPort <= 65535 ? saved.mcpPort : 47410,
   mcpDev: saved.mcpDev === true,
@@ -374,8 +380,8 @@ export const usePrefs = create<Prefs>(() => ({
 }));
 
 function persist() {
-  const { home, recent, lastProject, lyricsModel, stemsOn, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
-  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
+  const { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
+  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
 }
 
 /** BACKUP [0.43.0]: this computer's machine keys (engine/backupOverlay.ts captures them; null forgets them). */
@@ -506,6 +512,12 @@ export function setLyricsModel(name: string): void {
 /** Settings › MODELS › Stems run on [0.52.2]: the next separations use the GPU when there is one ('auto') or the CPU. */
 export function setStemsOn(on: 'auto' | 'cpu'): void {
   usePrefs.setState((s) => ({ stemsOn: on === 'cpu' ? 'cpu' : 'auto', rev: s.rev + 1 }));
+  persist();
+}
+
+/** Settings › MODELS › Stems made by: what the next separations use. */
+export function setStemsModel(model: string): void {
+  usePrefs.setState((s) => ({ stemsModel: stemsModelOf(model), rev: s.rev + 1 }));
   persist();
 }
 

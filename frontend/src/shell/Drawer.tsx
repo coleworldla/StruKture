@@ -9,6 +9,7 @@ import { applySetlistOrder } from '@/engine/setlistOrder';
 import { pickPath } from '@/settings/devices';
 import { setDecoded, SONG_CHANNELS, songChannel } from '@/engine/channel';
 import { stemsStale } from '@/engine/stems';
+import { stemsMadeBy } from '@/engine/stemEngine';
 import { createStems, extractMidi, revealSongFolder } from '@/engine/jobs';
 import { libraryIndex, useLibrary, type LibraryEntry } from '@/engine/libraryStore';
 import { E, songDataFor } from '@/engine/state';
@@ -121,7 +122,7 @@ function SongRow({ sg, i }: { sg: Song; i: number }) {
   const actions = [
     ...(loading ? [{ icon: '◌', name: 'Decoding audio', status: 'LOADING…', iconFg: '#7dd8ff', stFg: '#7dd8ff', help: 'This song’s audio is being decoded. Clicking loads the song, so its analysis fills every panel once the audio is ready.', run: () => loadSong(i) }] : []),
     ...(missing ? [{ icon: '⚠', name: 'Relink audio…', status: 'NO AUDIO', iconFg: '#ffc94d', stFg: '#ffc94d', help: `The audio file of ${sg.name} was not found. ${relinkHelp}`, run: () => { void relinkFor(i); } }] : []),
-    { icon: '◫', name: 'Create stems', status: stemStatus, iconFg: '#8a90a0', ...(stemStatus === 'REDO · CHANNEL' ? { stFg: '#ffc94d' } : {}), help: `Separate ${sg.name}${songChannel(sg) !== 'stereo' ? ' (its music channel only)' : ''} into stems with the Demucs engine from Settings › MODELS & PROJECT, saved in the song’s Stems folder. Load the song first; without the engine, stems are derived from the analysis.`, run: () => { if (jobs.stems !== 'RUNNING…') void createStems(i); } },
+    { icon: '◫', name: 'Create stems', status: stemStatus, iconFg: '#8a90a0', ...(stemStatus === 'REDO · CHANNEL' ? { stFg: '#ffc94d' } : {}), help: `Separate ${sg.name}${songChannel(sg) !== 'stereo' ? ' (its music channel only)' : ''} into stems with ${stemsMadeBy()} (Settings › MODELS & PROJECT), saved in the song’s Stems folder. Load the song first; without the engine, stems are derived from the analysis.`, run: () => { if (jobs.stems !== 'RUNNING…') void createStems(i); } },
     { icon: '◉', name: 'Analyze', status: jobs.analyze, iconFg: '#8a90a0', help: active ? 'This song is loaded — its analysis is already in every panel.' : `Load ${sg.name}; it is analysed if it has no analysis yet, then beats, sections and lanes fill every panel.`, run: () => { if (!active) loadSong(i); } },
     { icon: '♪', name: 'Extract MIDI', status: jobs.midi, iconFg: '#8a90a0', help: 'Write a .mid of the analysis — tempo map, bass notes and KICK / SNARE / HAT hits on the MIDI panel’s channels — into the song’s Midi folder (a save dialog when the song has no fingerprint). Needs an analysis.', run: () => { if (jobs.midi !== 'RUNNING…') void extractMidi(i); } },
     { icon: '⚑', name: 'Generate cues', status: jobs.cues, iconFg: '#8a90a0', help: `Load ${sg.name} if needed, then run CUE SHEET › GENERATE — VIDEO at 0:00, LIGHTING at every section, PYRO at the peak section, an AUDIO outro fade. Cues you placed stay.`, run: () => { void generateCuesFor(i); } },

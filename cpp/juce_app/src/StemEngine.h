@@ -39,11 +39,15 @@ public:
     // <root>/earshot. INSTALL EARSHOT runs Helpers/install_earshot.ps1 / .sh; every check probes it
     // (Helpers/strukture_earshot.py --probe).
     juce::File earshotHome() const;
+    // DeFormer: a second way to make stems, run by the same Python. INSTALL DEFORMER runs Helpers/install_deformer.ps1 /
+    // .sh, which downloads Meta's code and models into <root>/deformer and writes deformer.json there last.
+    juce::File deformerHome() const;
 
     // { root, pythonPath, exists, state, message, version, log, busy,
     //   stemsDevice (cuda | mps | cpu | "" before a check), stemsGpu, stemsCuda, stemsNote,
     //   lyricsVersion, lyricsModelPath, lyricsModelSha256,
-    //   earshotState (unknown | missing | installing | ready | error), earshotMessage, earshot (the probe's JSON) }
+    //   earshotState (unknown | missing | installing | ready | error), earshotMessage, earshot (the probe's JSON),
+    //   deformerState (missing | installing | ready | error), deformerMessage }
     juce::var status() const;
 
     // Verifies the environment (imports demucs/torch and names the stems' device
@@ -55,6 +59,8 @@ public:
     bool startInstall(const juce::File& helpersDir);
     // Runs Helpers/install_earshot.ps1 / .sh into the ready environment, then probes it. False when a job is running.
     bool startEarshotInstall(const juce::File& helpersDir);
+    // Runs Helpers/install_deformer.ps1 / .sh beside the ready environment. False when a job is running.
+    bool startDeformerInstall(const juce::File& helpersDir);
     // Ends the running program with everything it started (the installer's pip) - once pip is done, when it is exchanging a
     // package: the old one is gone by then and the new one not there. False when no job runs.
     bool cancel();
@@ -74,6 +80,7 @@ private:
     void probeLyrics();
     void probeEarshot();
     void setEarshot(const juce::String& newState, const juce::String& newMessage);
+    void setDeformer(const juce::String& newState, const juce::String& newMessage);
 
     const juce::File ownRoot;
     mutable juce::CriticalSection lock;
@@ -94,6 +101,9 @@ private:
     juce::String earshotState { "unknown" };
     juce::String earshotMessage;
     juce::var earshotProbe;
+    /** "installing" or "error"; "" = what its folder says */
+    juce::String deformerState;
+    juce::String deformerMessage;
     juce::File helpers;
     juce::StringArray logLines;
     juce::String pendingKind;

@@ -796,6 +796,10 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.stemEngineInstallEarshot(args, std::move(done));
             })
+        .withNativeFunction("stemEngineInstallDeformer",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.stemEngineInstallDeformer(args, std::move(done));
+            })
         .withNativeFunction("stemEngineCancel",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.stemEngineCancel(args, std::move(done));

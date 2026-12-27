@@ -9,8 +9,8 @@
 include(FetchContent)
 
 set(STRUKTURE_JUCE_TAG "8.0.4" CACHE STRING "JUCE git tag to fetch")
-set(STRUKTURE_APP_VERSION "0.66.0" CACHE STRING "Numeric desktop app version")
-set(STRUKTURE_APP_BUILD_VERSION "219" CACHE STRING "Numeric desktop app build version")
+set(STRUKTURE_APP_VERSION "0.67.0" CACHE STRING "Numeric desktop app version")
+set(STRUKTURE_APP_BUILD_VERSION "220" CACHE STRING "Numeric desktop app build version")
 # The user-facing version follows STRUKTURE_APP_VERSION. It used to be a CACHE default, which froze at
 # whatever the build tree was first configured with — About StruKture read 0.16.0 in every later build
 # (0.17.47). STRUKTURE_APP_MARKETING_VERSION_OVERRIDE shows something else when a release needs to.
@@ -2307,7 +2307,11 @@ set(STRUKTURE_STEM_ENGINE_INSTALLERS
     # EARSHOT [0.46.0]: the MCP server's ears (imported beside strukture_mcp.py) and their installer
     "${CMAKE_SOURCE_DIR}/../scripts/strukture_earshot.py"
     "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.ps1"
-    "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.sh")
+    "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.sh"
+    # DeFormer, the second stem engine: its installer and its runner; Meta's code and models are never bundled
+    "${CMAKE_SOURCE_DIR}/../scripts/strukture_deformer.py"
+    "${CMAKE_SOURCE_DIR}/../scripts/install_deformer.ps1"
+    "${CMAKE_SOURCE_DIR}/../scripts/install_deformer.sh")
 
 if(APPLE)
     find_program(STRUKTURE_CODESIGN_EXECUTABLE NAMES codesign REQUIRED)

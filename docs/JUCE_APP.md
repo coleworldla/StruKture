@@ -104,7 +104,21 @@ passes it as Demucs `-d`, runs a failed GPU separation again on the CPU and reco
 the result and the track manifest; results land in the per-song asset folder and are served back through
 `native-stem/<jobId>/<stem>` while the job is alive, or re-read from disk later.
 
-The same installer adds the **lyrics engine**: `faster-whisper` plus local models under
+**DeFormer** (0.67.0) is an optional second backend in the same environment. `stemEngineInstallDeformer` runs
+`Helpers/install_deformer.ps1|.sh`, a wrapper around `strukture_deformer.py --install --home <stem-engine>/deformer`: the
+pinned source and the two models from Meta's pages, each model checked by SHA-256, and `deformer.json` written last.
+`stemEngineStatus` reads that file and reports `deformerState` (`missing | installing | ready | error`) and
+`deformerMessage`. The UI passes `{ backend: "deformer", model: "deformer-m" | "deformer-s", pythonPath, device }`;
+the host adds the folder and the script and checks the model against `deformer.json`. It runs on `cuda` only, with no CPU
+fallback (a CPU takes hours for one song). `gpu-run.json` stands in DeFormer's folder while the GPU works: one that is older
+than the computer's last start means that a run took the computer down, and the script refuses the GPU (exit 8) until
+DeFormer is installed again. The script works through a window piece by piece (`in_small_pieces`; Meta's code needs
+over 24 GB in one step) and caps PyTorch at 90 % of the graphics memory that is free: past the card's own memory Windows
+goes on in the computer's, and the GPU hangs. Too little is exit 9, with a message. The result has `drums`, `bass`,
+`vocals`, `other` and one stem (`e_guitar`, `piano`, …) for each part of OTHER that is more than a trace (`FAINT_DB` under
+the song's loudest second); `other` is the sum of all nine, and the instrumental is made from the four alone.
+
+`install_stem_engine` also adds the **lyrics engine**: `faster-whisper` plus local models under
 `<stem-engine>/models/<name>` (`faster-whisper-base` and `-small` everywhere; `-large-v3` plus the pip
 CUDA 12 runtime `nvidia-cublas-cu12` / `nvidia-cudnn-cu12` when an NVIDIA GPU is present, the distilled
 `-distil-large-v3` (English, ~6x faster on a CPU) otherwise), each with a tree-hash sidecar

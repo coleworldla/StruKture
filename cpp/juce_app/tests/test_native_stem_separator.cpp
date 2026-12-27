@@ -496,6 +496,114 @@ static bool testMdxRunsPythonInUtf8Mode(const NativeStemSeparator& separator)
     return true;
 }
 
+// DeFormer: its arguments, and the whole job against a stand-in for strukture_deformer.py that writes the four stems and
+// two parts of OTHER (each a copy of the source), or fails with the exit code in fail.txt, beside an install as INSTALL
+// DEFORMER leaves it. Like the real one it puts gpu-run.json down first; it never takes it away, as a killed run would not.
+static bool testDeformerJob(const NativeStemSeparator& separator)
+{
+    const File dir = File::getSpecialLocation(File::tempDirectory).getChildFile("strukture deformer " + Uuid().toString().substring(0, 8));
+    const File home = dir.getChildFile("deformer"), script = dir.getChildFile("strukture_deformer.py"), source = dir.getChildFile("song.wav");
+    const auto args = separator.buildDeformerArguments("python3", script, home, "deformer-s", source, dir.getChildFile("out"));
+    if (indexOfToken(args, "-X") != 1 || args[3] != script.getFullPathName() || args[args.size() - 1] != source.getFullPathName()
+        || args[indexOfToken(args, "--home") + 1] != home.getFullPathName() || args[indexOfToken(args, "--model") + 1] != "deformer-s"
+        || args[indexOfToken(args, "-o") + 1] != dir.getChildFile("out").getFullPathName())
+        return fail("deformer arguments: " + args.joinIntoString(" "));
+    if (args[indexOfToken(args, "--device") + 1] != "cuda")
+        return fail("DeFormer runs on the NVIDIA GPU: " + args.joinIntoString(" "));
+
+    const ScopedTestEnvironment environment { "PYTHONPATH", "STRUKTURE_FAKE_DEMUCS_LOG" };
+    const File pkgs = dir.getChildFile("pkgs"), log = dir.getChildFile("devices.txt");
+    writeFakeDemucs(pkgs);
+    if (! writeTestSong(source)) return fail("deformer test: no WAV writer");
+    setTestEnvironment("PYTHONPATH", pkgs.getFullPathName());
+    setTestEnvironment("STRUKTURE_FAKE_DEMUCS_LOG", log.getFullPathName());
+    script.replaceWithText(
+        "import os, sys, wave\n"
+        "a = sys.argv[1:]\n"
+        "dev, out = a[a.index('--device') + 1], a[a.index('-o') + 1]\n"
+        "with open(os.environ['STRUKTURE_FAKE_DEMUCS_LOG'], 'a') as f: f.write(dev + '\\n')\n"
+        "home = a[a.index('--home') + 1]\n"
+        "open(os.path.join(home, 'gpu-run.json'), 'w').close()\n"
+        "bad = os.path.join(home, 'fail.txt')\n"
+        "if os.path.exists(bad): print('ERROR: CUDA out of memory'); sys.exit(int(open(bad).read()))\n"
+        "print('separating with DeFormer on the GPU: 50%')\n"
+        "with wave.open(a[-1], 'rb') as w: p = w.getparams(); frames = w.readframes(p.nframes)\n"
+        "for stem in ('vocals', 'drums', 'bass', 'other', 'e_guitar', 'piano'):\n"
+        "    with wave.open(os.path.join(out, stem + '.wav'), 'wb') as w: w.setparams(p); w.writeframes(frames)\n");
+
+    var result;
+    String state, message;
+    const auto run = [&](const String& device = "cuda") {
+        log.deleteFile();
+        NativeStemSeparator jobs(dir.getChildFile("spool"));
+        var options(new DynamicObject());
+        for (const auto& [key, value] : std::initializer_list<std::pair<const char*, String>> {
+                 { "backend", "deformer" }, { "model", "deformer-m" }, { "device", device }, { "pythonPath", testPython },
+                 { "outputDir", dir.getChildFile("stems").getFullPathName() }, { "trackDir", dir.getChildFile("track").getFullPathName() },
+                 { "deformerHome", home.getFullPathName() }, { "deformerScript", script.getFullPathName() } })
+            options.getDynamicObject()->setProperty(key, value);
+        const auto id = jobs.startSeparation(source, "deformer", options);
+        for (int i = 0; i < 1200; ++i) {
+            const auto status = jobs.getStatus(id);
+            state = status.getProperty("state", "").toString();
+            message = status.getProperty("message", "").toString();
+            result = status.getProperty("result", var());
+            if (state == "complete" || state == "error" || state == "cancelled" || state == "missing") return;
+            Thread::sleep(50);
+        }
+        state = "timeout";
+    };
+
+    bool ok = true;
+    run();
+    if (state != "error" || ! message.contains("INSTALL DEFORMER") || log.exists())
+        ok = fail("without an install the job says how to get one: " + state + " - " + message);
+    home.createDirectory();
+    const File model = home.getChildFile("deformer_m.pt");
+    model.replaceWithText("weights");
+    home.getChildFile("deformer.json").replaceWithText("{\"version\": \"1.0.0\", \"models\": {\"deformer-m\": {\"file\": \"deformer_m.pt\", \"sha256\": \""
+                                                       + strukture::helpers::NativeHelperJobService::sha256File(model) + "\"}}}");
+    run();
+    if (state == "error" && message.contains("stem engine DeFormer runs in")) {
+        std::cout << "testDeformerJob skipped: no Python 3 here\n";
+        dir.deleteRecursively();
+        return ok;
+    }
+    const auto stems = result.getProperty("manifest", var()).getProperty("stems", var());
+    StringArray names;
+    if (stems.isArray()) for (const auto& stem : *stems.getArray()) names.add(stem.getProperty("stem", "").toString());
+    names.sort(false);
+    if (state != "complete" || names.joinIntoString(" ") != "bass drums e_guitar other piano vocals")
+        ok = fail("a DeFormer job keeps the four and the parts of OTHER by name: " + state + " - " + message + " - " + names.joinIntoString(" "));
+    else if (log.loadFileAsString().trim() != "cuda" || result.getProperty("device", "").toString() != "cuda"
+             || result.getProperty("backend", "").toString() != "DeFormer" || result.getProperty("model", "").toString() != "deformer-m")
+        ok = fail("a DeFormer job runs once, on the GPU, and says so: " + log.loadFileAsString());
+
+    const File standing = home.getChildFile("gpu-run.json"), bad = home.getChildFile("fail.txt");
+    if (standing.exists()) ok = fail("gpu-run.json goes when the run is over and the computer is still up");
+    bad.replaceWithText("1");
+    run();
+    if (state != "error" || ! message.contains("out of memory") || log.loadFileAsString().trim() != "cuda" || standing.exists())
+        ok = fail("a DeFormer run that fails on the GPU ends there, with the reason: " + state + " - " + message + " - " + log.loadFileAsString());
+    bad.replaceWithText("8");
+    run();
+    if (state != "error" || ! standing.exists())
+        ok = fail("a run refused because the last one took the computer down leaves gpu-run.json: " + state + " - " + message);
+    bad.deleteFile();
+    for (const String device : { "cpu", "mps", "" }) {
+        run(device);
+        if (state != "error" || ! message.contains("NVIDIA GPU") || log.exists())
+            ok = fail("DeFormer is not run without an NVIDIA GPU (\"" + device + "\"): " + state + " - " + message);
+    }
+
+    model.replaceWithText("other weights");
+    run();
+    if (state != "error" || ! message.contains("REINSTALL DEFORMER") || log.exists())
+        ok = fail("a damaged model is not run: " + state + " - " + message);
+    dir.deleteRecursively();
+    return ok;
+}
+
 int main()
 {
     NativeStemSeparator separator;
@@ -516,6 +624,7 @@ int main()
     ok = testGpuFailureIsRedoneOnTheCpu() && ok;
     ok = testSongFolderOutsideTheAnsiCodePage() && ok;
     ok = testMdxRunsPythonInUtf8Mode(separator) && ok;
+    ok = testDeformerJob(separator) && ok;
 
     if (! ok)
     {
