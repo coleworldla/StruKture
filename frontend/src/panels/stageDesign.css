@@ -30,7 +30,10 @@
 .sd-chip:disabled { cursor: default; }
 .sd-chip.there { background: var(--k-0d0e12); color: var(--t-7dd8ff); }
 .sd-chip.keyed { border-color: var(--k-ff4d8f); color: var(--t-ff4d8f); }
-.sd-looks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding: 0 0 3px 8px; position: sticky; left: 0; width: calc(100cqw - 8px); box-sizing: border-box; }
+.sd-looks { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 3px; padding: 0 0 3px 8px; position: sticky; left: 0; width: calc(100cqw - 18px); box-sizing: border-box; }
+.sd-params { display: flex; flex-direction: column; gap: 3px; padding: 2px 4px 6px 12px; }
+.sd-param { padding: 3px 6px; }
+.sd-param.picked { background: var(--k-262a35); }
 .sd-look { background: var(--k-0d0e12); color: var(--t-c9ccd6); border: 1px solid var(--k-262a35); border-radius: 3px; font: 600 8px 'Red Hat Mono', monospace; padding: 2px 6px; cursor: pointer; }
 .sd-look:hover:not(:disabled) { border-color: var(--k-7dd8ff); color: var(--t-7dd8ff); }
 .sd-look:disabled { opacity: .45; cursor: default; }

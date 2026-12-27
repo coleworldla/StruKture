@@ -21,7 +21,9 @@ import { makeBridgeHttp } from './bridgeHttp';
 import { bakeOfSong, openBake, readBakeManifest, unpackBake, type BakeManifest, type OpenBake } from './stageDesignBake';
 
 export interface BakeFile { path: string; manifest: BakeManifest }
-export interface StageGroup { name: string; fixtures: number; looks: { number: number; name: string }[] }
+/** What fixtures of a group can do besides the panel's own lanes. `marks`: values with a name; `span`: what 0 and 1 are, and in which unit. */
+export interface StageParameter { name: string; group: string; marks: [number, string][]; span: [number, number, string] | null }
+export interface StageGroup { name: string; fixtures: number; looks: { number: number; name: string }[]; parameters: StageParameter[] }
 export interface StageDesignInfo {
   version: string;
   /** it follows this StruKture's playhead */
@@ -154,12 +156,23 @@ setBakedDmx({ at: (t) => current()?.at(t) ?? null, universes: () => current()?.u
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const text = (v: unknown): string => (typeof v === 'string' ? v.slice(0, 200) : '');
 
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+function readParameters(v: unknown): StageParameter[] {
+  const seen = new Set<string>(), named = (n: string) => !!n && !/[›>]/.test(n) && !seen.has(n) && !!seen.add(n);
+  return (Array.isArray(v) ? v : []).filter(isObject).slice(0, 200).filter((p) => named(text(p.name).trim())).map((p) => ({
+    name: text(p.name).trim(), group: text(p.group).trim(),
+    marks: (Array.isArray(p.marks) ? p.marks : []).slice(0, 64).filter((m): m is [number, string] => Array.isArray(m) && finite(m[0]) && m[0] >= 0 && m[0] <= 1 && !!text(m[1]).trim()).map((m) => [m[0], text(m[1]).trim()]),
+    span: Array.isArray(p.span) && finite(p.span[0]) && finite(p.span[1]) ? [p.span[0], p.span[1], text(p.span[2])] : null,
+  }));
+}
+
 /** Stage Design's answer (`GET /api/strukture/plugin`), checked. Null when something else answers on that port. */
 export function readStageInfo(v: unknown): StageDesignInfo | null {
   if (!isObject(v) || v.app !== 'EZY Stage Design') return null;
   const groups = (Array.isArray(v.groups) ? v.groups : []).filter(isObject).slice(0, 500).filter((g) => text(g.name).trim()).map((g) => ({
     name: text(g.name).trim(), fixtures: Number.isInteger(g.fixtures) ? (g.fixtures as number) : 0,
     looks: (Array.isArray(g.looks) ? g.looks : []).filter(isObject).filter((l) => Number.isInteger(l.number) && (l.number as number) >= 1 && (l.number as number) <= 99).map((l) => ({ number: l.number as number, name: text(l.name) })),
+    parameters: readParameters(g.parameters),
   }));
   return { version: text(v.version), linked: v.linked === true, sending: v.sending === true, project: isObject(v.project) ? text(v.project.name) || null : null, song: text(v.song) || null, groups };
 }

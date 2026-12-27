@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Analysis } from './analysis';
 import { E, setActiveSong, songDataFor } from './state';
 import { undo } from './notes';
-import { createStageLanes, keyStageLook, stageLaneOf, stageLanes } from './stageDesignLanes';
+import { createParameterLane, createStageLanes, keyStageLook, keyStageParameter, stageLaneOf, stageLanes, stageParameterLanes } from './stageDesignLanes';
 
 beforeEach(() => {
   const d = songDataFor('s');
@@ -46,5 +46,28 @@ describe('STAGE DESIGN lanes', () => {
     expect(stageLanes('Heads', 'Look')[0].keys).toEqual([[2, 0.12, 'stepped'], [4, 0, 'stepped']]);
     undo();
     expect(stageLanes('Heads', 'Look')[0].keys[1][1]).toBe(0.07);
+  });
+
+  it('of any parameter are plain lanes, once each, in the same KEYFRAMES group', () => {
+    expect([createParameterLane('Heads', 'Gobo 1', true), createParameterLane('Heads', 'Pan', false)]).toEqual([true, true]);
+    expect(createParameterLane('HEADS', 'gobo1', true)).toBe(false);
+    expect(E.kfTracks.map((t) => [t.name, t.smooth, t.addr, t.group === E.kfGroups[0].id])).toEqual([['Heads › Gobo 1', false, '', true], ['Heads › Pan', true, '', true]]);
+    expect(E.kfGroups.map((g) => g.name)).toEqual(['STAGE DESIGN']);
+    undo(); undo();
+    expect([names(), E.kfGroups]).toEqual([[], []]);
+  });
+
+  it('of single fixtures belong to their group: no other lane is made, and a value is keyed on each', () => {
+    const lane = (id: string, name: string) => ({ id, name, addr: '', color: '#fff', smooth: true, keys: [] });
+    E.kfTracks = [lane('a', 'Heads #1 › Gobo 1'), lane('b', 'Heads #2 › Gobo 1'), lane('c', 'Heads two › Gobo 1'), lane('d', 'Heads #1 › Gobo 2')];
+    expect(stageParameterLanes('heads', 'Gobo 1').map((t) => t.id)).toEqual(['a', 'b']);
+    expect(createParameterLane('Heads', 'Gobo 1', true)).toBe(false);
+    keyStageParameter('Heads', 'Gobo 1', 0.25, 2, true);
+    keyStageParameter('Heads', 'Gobo 1', 0.5, 2, true);
+    expect(E.kfTracks.map((t) => t.keys)).toEqual([[[4, 0.5, 'stepped']], [[4, 0.5, 'stepped']], [], []]);
+    undo();
+    expect(E.kfTracks[1].keys).toEqual([[4, 0.25, 'stepped']]);
+    keyStageParameter('Wash', 'Zoom', 3, 0, true);
+    expect(stageParameterLanes('Wash', 'Zoom')[0].keys).toEqual([[0, 1, 'stepped']]);
   });
 });

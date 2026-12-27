@@ -96,6 +96,7 @@ describe('PLAY BAKE', () => {
     await disk.writeBinary(`${DIR}/one.bin`, fresh.packed);   // the DMX lands before the word of it
     await refreshBakes();
     expect(levels(0)).toEqual([[1, 10]]);
+    await new Promise((r) => setTimeout(r, 5));               // a file is known as new by its time and size: not in the same millisecond
     await disk.writeText(`${DIR}/one.json`, JSON.stringify(fresh.manifest)); await refreshBakes();
     expect(levels(0)).toEqual([[1, 99]]);
     await disk.writeBinary(`${DIR}/one.bin`, fresh.packed.slice(0, 40));
@@ -115,10 +116,12 @@ describe('PLAY BAKE', () => {
 });
 
 describe('LIVE', () => {
-  const answer = { app: 'EZY Stage Design', version: '1.0', linked: true, sending: true, project: { name: 'Rig' }, song: 'one', groups: [{ name: ' Heads ', fixtures: 8, looks: [{ number: 2, name: 'Sweep' }, { number: 0, name: 'x' }] }, { name: '' }, 5] };
+  const answer = { app: 'EZY Stage Design', version: '1.0', linked: true, sending: true, project: { name: 'Rig' }, song: 'one', groups: [{ name: ' Heads ', fixtures: 8, looks: [{ number: 2, name: 'Sweep' }, { number: 0, name: 'x' }],
+    parameters: [{ name: ' Gobo 1 ', group: 'Gobo', marks: [[0.25, 'Stars'], [2, 'x'], ['a', 'x'], [0.5, '']], span: null }, { name: 'Pan', group: 'Position', span: [-270, 270, '°'] }, { name: 'Pan' }, { name: 'a › b' }, 5] }, { name: '' }, 5] };
 
   it('takes only what is right of an answer', () => {
-    expect(readStageInfo(answer)).toEqual({ version: '1.0', linked: true, sending: true, project: 'Rig', song: 'one', groups: [{ name: 'Heads', fixtures: 8, looks: [{ number: 2, name: 'Sweep' }] }] });
+    expect(readStageInfo(answer)).toEqual({ version: '1.0', linked: true, sending: true, project: 'Rig', song: 'one', groups: [{ name: 'Heads', fixtures: 8, looks: [{ number: 2, name: 'Sweep' }],
+      parameters: [{ name: 'Gobo 1', group: 'Gobo', marks: [[0.25, 'Stars']], span: null }, { name: 'Pan', group: 'Position', marks: [], span: [-270, 270, '°'] }] }] });
     expect(readStageInfo({ ...answer, app: 'Other' })).toBeNull();
     expect(readStageInfo({ app: 'EZY Stage Design' })).toMatchObject({ linked: false, project: null, groups: [] });
   });

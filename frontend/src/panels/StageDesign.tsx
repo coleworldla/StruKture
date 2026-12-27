@@ -1,10 +1,10 @@
 /**
  * STAGE DESIGN: EZY Stage Design's lights programmed from KEYFRAMES. LANES makes a lane for what each fixture group does
- * (colour, level, look, speed …) and keys its looks; LIVE says what the app on this computer is doing; BAKE plays the
+ * (colour, level, look, speed …) and for any other parameter of its fixtures, and keys its looks and named values; LIVE says what the app on this computer is doing; BAKE plays the
  * finished DMX of the songs from here, without it. The rules are in engine/stageDesignLanes.ts and
  * engine/stageDesignBake.ts, the reading in engine/stageDesignStore.ts.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useApp } from '@/store/app';
 import { setStageDesignPlay, usePrefs } from '@/persist/prefs';
 import { useSettings } from '@/settings/settings';
@@ -13,8 +13,8 @@ import { now } from '@/engine/clock';
 import { E } from '@/engine/state';
 import { useKeyframes } from '@/engine/keyframes';
 import { bakeOfSong } from '@/engine/stageDesignBake';
-import { createStageLanes, keyStageLook, stageLaneOf, stageLanes, STAGE_LANES, type StageLane } from '@/engine/stageDesignLanes';
-import { songsWithoutBake, useStageDesign, watchStageDesign, type StageGroup } from '@/engine/stageDesignStore';
+import { createParameterLane, createStageLanes, keyStageLook, keyStageParameter, stageGroupOf, stageLaneOf, stageLanes, stageParameterLanes, STAGE_LANES, type StageLane } from '@/engine/stageDesignLanes';
+import { songsWithoutBake, useStageDesign, watchStageDesign, type StageGroup, type StageParameter } from '@/engine/stageDesignStore';
 import './stageDesign.css';
 
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
@@ -67,8 +67,8 @@ function useGroups(): StageGroup[] {
   return useMemo(() => {
     if (info?.groups.length) return info.groups;
     const names = new Map<string, string>();
-    for (const t of E.kfTracks) { const said = stageLaneOf(t.name); if (said && !names.has(said.group)) names.set(said.group, t.name.slice(0, Math.max(t.name.lastIndexOf('›'), t.name.lastIndexOf('>'))).trim()); }
-    return [...names.values()].map((name) => ({ name, fixtures: 0, looks: [] }));
+    for (const t of E.kfTracks) { const said = stageLaneOf(t.name); if (said && !names.has(stageGroupOf(said.group))) names.set(stageGroupOf(said.group), stageGroupOf(t.name.slice(0, Math.max(t.name.lastIndexOf('›'), t.name.lastIndexOf('>'))).trim())); }
+    return [...names.values()].map((name) => ({ name, fixtures: 0, looks: [], parameters: [] }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [info, rev, song]);
 }
@@ -78,7 +78,9 @@ function Lanes() {
   const song = useApp((s) => s.songs[s.activeSong]);
   useKeyframes((k) => k.rev);
   const [error, setError] = useState('');
+  const [wide, setWide] = useState<ReadonlySet<string>>(new Set());
   const run = (act: () => void) => { try { act(); setError(''); } catch (e) { setError((e as Error).message); } };
+  const fold = (name: string) => setWide((was) => { const s = new Set(was); if (!s.delete(name)) s.add(name); return s; });
   const make = (names: string[], what: StageLane) => run(() => { createStageLanes(names, [what]); });
   return (
     <div className="sd-sec">
@@ -91,7 +93,7 @@ function Lanes() {
             {STAGE_LANES.map(({ what, help }) => <button key={what} className="sd-chip" disabled={!song} onClick={() => make(groups.map((g) => g.name), what)} data-help-title={`${what.toUpperCase()} for every group`} data-help={`Make the lane for every group that has none. ${help}`}>{what.toUpperCase()}</button>)}
           </div>
           {groups.map((g) => (
-            <div key={g.name} className="sd-line">
+            <Fragment key={g.name}><div className="sd-line">
               <span className="sd-group" title={g.name}>{g.name}{g.fixtures > 0 && <span className="sd-dim"> · {g.fixtures}</span>}</span>
               {STAGE_LANES.map(({ what, help }) => {
                 const lanes = stageLanes(g.name, what), keyed = lanes.some((t) => t.keys.length);
@@ -104,11 +106,51 @@ function Lanes() {
                   {g.looks.map((l) => <button key={l.number} className="sd-look" disabled={!song} onClick={() => run(() => keyStageLook(g.name, l.number, now(), useApp.getState().kfSnap))} data-help-title={`Look ${l.number}: ${l.name}`} data-help="Key this look at the playhead, stepped, on the group’s Look lane (made when it has none). A key already there takes this look. One undo step.">{l.number} {l.name}</button>)}
                 </span>
               )}
+              {g.parameters.length > 0 && (
+                <span className="sd-looks">
+                  <button className="sd-look" aria-expanded={wide.has(g.name)} onClick={() => fold(g.name)} data-help-title={`${g.name}: parameters`} data-help="Everything else these fixtures can do: pan, tilt, gobo, prism, focus, strobe and so on, each with a lane of its own. To get lanes with the values a song in EZY Stage Design has now, press Send parameters… there, in the song’s settings.">{wide.has(g.name) ? '▾' : '▸'} PARAMETERS</button>
+                </span>
+              )}
             </div>
+            {wide.has(g.name) && <Parameters group={g} song={!!song} run={run} />}</Fragment>
           ))}
         </div>
       )}
       {error && <div className="sd-error" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+const spanText = ([low, high, unit]: [number, number, string]) => { const n = (v: number) => `${Math.round(v * 100) / 100}${unit && !/^[°%]/.test(unit) ? ' ' : ''}${unit}`; return `0 is ${n(low)}, 1 is ${n(high)}`; };
+
+/** The parameters of a group by kind; the one pressed last shows the values it has names for. */
+function Parameters({ group, song, run }: { group: StageGroup; song: boolean; run: (act: () => void) => void }) {
+  const [picked, setPicked] = useState('');
+  const kinds = useMemo(() => {
+    const own = STAGE_LANES.map((l) => l.what.toLowerCase()), found = new Map<string, StageParameter[]>();
+    for (const p of group.parameters) if (!own.includes(p.name.toLowerCase())) found.set(p.group, [...(found.get(p.group) ?? []), p]);
+    return [...found];
+  }, [group.parameters]);
+  const one = group.parameters.find((p) => p.name === picked);
+  return (
+    <div className="sd-params">
+      {kinds.map(([kind, list]) => (
+        <div key={kind} className="sd-row">
+          <span className="sd-h">{kind.toUpperCase()}</span>
+          {list.map((p) => {
+            const lanes = stageParameterLanes(group.name, p.name), keyed = lanes.some((t) => t.keys.length);
+            const says = !lanes.length ? 'Make this lane, empty.' : `${lanes.length > 1 ? `${lanes.length} lanes in KEYFRAMES, for single fixtures` : 'This lane is in KEYFRAMES'}${keyed ? '.' : '; it says nothing until its first key.'}`;
+            return <button key={p.name} className={`sd-chip sd-param${lanes.length ? ' there' : ''}${keyed ? ' keyed' : ''}${picked === p.name ? ' picked' : ''}`} disabled={!song} aria-pressed={picked === p.name} onClick={() => { setPicked(p.name); run(() => { createParameterLane(group.name, p.name, p.marks.length > 0); }); }}
+              data-help-title={`${group.name} › ${p.name}`} data-help={`${says} 0 to 1 is all the parameter can do.${p.span ? ` ${spanText(p.span)}.` : ''}${p.marks.length ? ' A press also shows the values that have a name.' : ''}`}>{p.name} {lanes.length ? (keyed ? '◆' : '◇') : '+'}</button>;
+          })}
+        </div>
+      ))}
+      {one && (one.marks.length > 0 || one.span) && (
+        <div className="sd-row">
+          <span className="sd-dim">{one.name}{one.span ? `: ${spanText(one.span)}` : ''}</span>
+          {one.marks.map(([at, name]) => <button key={at} className="sd-look" disabled={!song} onClick={() => run(() => keyStageParameter(group.name, one.name, at, now(), useApp.getState().kfSnap))} data-help-title={`${one.name}: ${name}`} data-help="Key this value at the playhead, stepped, on the group’s lane, and on the lanes of its single fixtures when it has such. A key already there takes this value. One undo step.">{name}</button>)}
+        </div>
+      )}
     </div>
   );
 }

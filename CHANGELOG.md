@@ -11,6 +11,9 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
   are open in EZY Stage Design on this computer. One press makes a lane for a group's colour, level, look, speed, size,
   spread, side, out or zoom, or the same lane for every group. Colour is a COLOR with its strip. Press a look to key it at
   the playhead.
+- **Any parameter of the fixtures, there and back.** ▸ PARAMETERS lists what a group's fixtures can do (pan, tilt, gobo,
+  prism, focus, strobe …): one press makes the lane, and a value with a name, such as a gobo, is keyed at the playhead.
+  EZY Stage Design sends such lanes with the values its song has now; edit them in KEYFRAMES, and it plays them back.
 - **PLAY BAKE** sends the finished DMX of each song from StruKture, with EZY Stage Design closed. It goes out with
   ROUTING's DMX: same host, port and universes, dark under BLACKOUT and PANIC, held on a STANDBY. It is off until you
   switch it on.

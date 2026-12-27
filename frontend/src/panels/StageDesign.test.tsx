@@ -20,7 +20,9 @@ let root: Root, el: HTMLDivElement;
 const text = () => el.textContent ?? '';
 const button = (words: string) => [...el.querySelectorAll('button')].find((b) => b.textContent?.includes(words) || b.dataset.helpTitle === words)!;
 const press = (words: string) => act(() => button(words).click());
-const info: StageDesignInfo = { version: '1.0', linked: true, sending: false, project: 'Rig', song: 'one', groups: [{ name: 'Heads', fixtures: 8, looks: [{ number: 3, name: 'Sweep' }] }, { name: 'Wash', fixtures: 4, looks: [] }] };
+const info: StageDesignInfo = { version: '1.0', linked: true, sending: false, project: 'Rig', song: 'one', groups: [{ name: 'Heads', fixtures: 8, looks: [{ number: 3, name: 'Sweep' }], parameters: [
+  { name: 'Pan', group: 'Position', marks: [], span: [-270, 270, '°'] }, { name: 'Zoom', group: 'Beam', marks: [], span: null }, { name: 'Gobo 1', group: 'Gobo', marks: [[0, 'Open'], [0.25, 'Stars']], span: null }] },
+{ name: 'Wash', fixtures: 4, looks: [], parameters: [] }] };
 
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -53,6 +55,24 @@ describe('STAGE DESIGN panel', () => {
     act(() => useStageDesign.setState({ link: 'closed', info: null }));
     expect(text()).toContain('is not open here');
     expect(button('Wash › Zoom')).toBeTruthy();                // the song's own lanes still name the groups
+  });
+
+  it('opens the parameters of a group: a press makes the lane, a named value is keyed on it', () => {
+    expect(button('Heads › Pan')).toBeUndefined();
+    press('PARAMETERS');
+    expect(el.querySelectorAll('.sd-param')).toHaveLength(2);           // Zoom has its lane above
+    press('Heads › Pan');
+    expect(E.kfTracks.map((t) => t.name)).toEqual(['Heads › Pan']);
+    expect(text()).toContain('Pan: 0 is -270°, 1 is 270°');
+    press('Heads › Gobo 1');
+    press('Gobo 1: Stars');
+    expect(E.kfTracks[1].keys.map((k) => k.slice(1))).toEqual([[0.25, 'stepped']]);
+    expect(button('Heads › Gobo 1').textContent).toContain('◆');
+    press('Heads › Pan');
+    expect(E.kfTracks).toHaveLength(2);
+    expect(auditHoverHelp(el).map((x) => x.help.title)).toEqual([]);
+    press('PARAMETERS');
+    expect(button('Heads › Pan')).toBeUndefined();
   });
 
   it('says when a lane cannot be made', () => {
