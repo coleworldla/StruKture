@@ -103,6 +103,7 @@ stemEngineStatus	read	status
 stemEngineCheck	local	the stem engine
 stemEngineInstall	local	the stem engine
 stemEngineInstallEarshot	local	earshot in the stem engine's Python (0.46.0; unclassed until 0.51.0)
+stemEngineInstallDeformer	local	DeFormer beside the stem engine
 stemEngineCancel	local	the stem engine
 revealPath	local	Explorer / Finder
 fsReadText	read	a local file

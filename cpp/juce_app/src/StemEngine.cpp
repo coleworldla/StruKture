@@ -58,6 +58,10 @@ File StemEngine::earshotHome() const {
     return root().getChildFile("earshot");
 }
 
+File StemEngine::deformerHome() const {
+    return root().getChildFile("deformer");
+}
+
 bool StemEngine::isReady() const {
     const ScopedLock sl(lock);
     return state == "ready";
@@ -72,6 +76,16 @@ var StemEngine::status() const {
     if (lyricsModelHashFile().existsAsFile() && lyricsModelDir().isDirectory())
         modelHash = lyricsModelHashFile().loadFileAsString().trim().toLowerCase();
     if (modelHash.length() != 64) modelHash = String();
+    // the installer writes deformer.json last, so it stands for a whole install
+    String deformer = deformerState, deformerText = deformerMessage;
+    if (deformer.isEmpty()) {
+        const auto marker = deformerHome().getChildFile("deformer.json");
+        const auto installed = marker.existsAsFile() ? JSON::parse(marker).getProperty("version", "").toString() : String();
+        deformer = installed.isNotEmpty() ? "ready" : "missing";
+        // (a REINSTALL that failed or was cancelled before it changed anything leaves the one there: its message says so)
+        if (installed.isNotEmpty()) deformerText = "DeFormer " + installed + (deformerText.isEmpty() ? String() : T(" \xC2\xB7 ") + deformerText);
+        else if (deformerText.isEmpty()) deformerText = "not installed";
+    }
     return var(obj({
         { "root", root().getFullPathName() },
         { "pythonPath", pythonPath().getFullPathName() },
@@ -96,6 +110,8 @@ var StemEngine::status() const {
         { "earshotMessage", earshotMessage },
         { "earshot", earshotProbe },
         { "earshotHome", earshotHome().getFullPathName() },
+        { "deformerState", deformer },
+        { "deformerMessage", deformerText },
     }).get());
 }
 
@@ -168,6 +184,12 @@ void StemEngine::setEarshot(const String& newState, const String& newMessage) {
     const ScopedLock sl(lock);
     earshotState = newState;
     earshotMessage = newMessage;
+}
+
+void StemEngine::setDeformer(const String& newState, const String& newMessage) {
+    const ScopedLock sl(lock);
+    deformerState = newState;
+    deformerMessage = newMessage;
 }
 
 void StemEngine::setState(const String& newState, const String& newMessage) {
@@ -311,6 +333,32 @@ bool StemEngine::startEarshotInstall(const File& helpersDir) {
     return true;
 }
 
+bool StemEngine::startDeformerInstall(const File& helpersDir) {
+    if (isThreadRunning()) return false;
+    if (! pythonPath().existsAsFile()) { setDeformer("error", T("install the stem engine first (Settings \xE2\x80\xBA MODELS)")); return true; }
+#if JUCE_WINDOWS
+    const auto script = helpersDir.getChildFile("install_deformer.ps1");
+    StringArray cmd { "powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script.getFullPathName(), "-Root", root().getFullPathName() };
+#else
+    const auto script = helpersDir.getChildFile("install_deformer.sh");
+    StringArray cmd { "/bin/bash", script.getFullPathName(), root().getFullPathName() };
+#endif
+    if (! script.existsAsFile()) { setDeformer("error", "installer script missing: " + script.getFullPathName()); return true; }
+    {
+        const ScopedLock sl(lock);
+        helpers = helpersDir;
+        pendingKind = "deformer";
+        pendingCommand = cmd;
+        logLines.clear();
+        cancelRequested = false;
+        progress01 = 0.0;
+        stage = String();
+    }
+    setDeformer("installing", T("downloading DeFormer from Meta (about 800 MB)\xE2\x80\xA6"));
+    startThread();
+    return true;
+}
+
 bool StemEngine::cancel() {
     const ScopedLock sl(lock);
     if (! isThreadRunning()) return false;
@@ -390,6 +438,15 @@ void StemEngine::run() {
         const String failed = last;
         probeEarshot();
         if (code != 0) setEarshot("error", T("install failed \xC2\xB7 ") + failed);
+        { const ScopedLock sl(lock); progress01 = 1.0; stage = code == 0 ? "ready" : "failed"; }
+        return;
+    }
+    if (kind == "deformer") {
+        appendLog("== StruKture DeFormer install ==");
+        const int code = runCommand(cmd, last);
+        if (stopped()) { setDeformer({}, "install cancelled"); return; }
+        if (code == 0) setDeformer({}, {});
+        else setDeformer(deformerHome().getChildFile("deformer.json").existsAsFile() ? "" : "error", T("install failed \xC2\xB7 ") + last);
         { const ScopedLock sl(lock); progress01 = 1.0; stage = code == 0 ? "ready" : "failed"; }
         return;
     }

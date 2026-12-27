@@ -137,6 +137,38 @@ int main(int argc, char** argv) {
             if (! within(15000, [&] { return idle(engine); })) { check(false, "a cancelled check ends"); break; }
         }
         check(state(engine) == "ready", "whenever it is cancelled, the engine stays ready");
+
+        // DeFormer beside it: there when its installer has written deformer.json, and only then
+        const auto deformer = [&] { return engine.status().getProperty("deformerState", var()).toString(); };
+        const auto deformerText = [&] { return engine.status().getProperty("deformerMessage", var()).toString(); };
+        const auto marker = engine.deformerHome().getChildFile("deformer.json");
+        const auto installer = [&](const String& windows, const String& others) {
+            helpers.getChildFile("install_deformer.ps1").replaceWithText("param([string]$Root)\n[Console]::Out.WriteLine('::progress 40 downloading deformer-m')\n" + windows + "\n");
+            helpers.getChildFile("install_deformer.sh").replaceWithText("echo '::progress 40 downloading deformer-m'\n" + others + "\n", false, false, "\n");
+        };
+        check(deformer() == "missing" && deformerText() == "not installed", "DeFormer is not there before it is installed");
+        installer("[Console]::Out.WriteLine('ERROR: no network'); exit 3", "echo 'ERROR: no network'; exit 3");
+        check(engine.startDeformerInstall(helpers) && within(15000, [&] { return idle(engine); }) && deformer() == "error"
+              && deformerText().contains("no network"), "an install that fails says why");
+        pid.deleteFile();
+        installer("& '" + self.getFullPathName() + "' --sleep '" + pid.getFullPathName() + "'", "'" + self.getFullPathName() + "' --sleep '" + pid.getFullPathName() + "'");
+        check(engine.startDeformerInstall(helpers) && within(15000, [&] { return pid.existsAsFile() && pid.getSize() > 0; }) && deformer() == "installing",
+              "a second try runs");
+        check(within(1000, [&] { return static_cast<double> (engine.status().getProperty("progress", 0.0)) > 0.39; }), "with its progress");
+        engine.cancel();
+        check(within(4000, [&] { return idle(engine); }) && deformer() == "missing" && deformerText() == "install cancelled", "cancelled, there is none");
+        check(within(2000, [&] { return ! runs(pid); }) && state(engine) == "ready", "its download ends, and the engine is as it was");
+        engine.deformerHome().createDirectory();
+        const auto json = folder.getChildFile("marker.json");
+        json.replaceWithText("{\"version\": \"1.0.0\"}");
+        installer("Copy-Item -LiteralPath '" + json.getFullPathName() + "' '" + marker.getFullPathName() + "'; exit 0",
+                  "cp '" + json.getFullPathName() + "' '" + marker.getFullPathName() + "'");
+        check(engine.startDeformerInstall(helpers) && within(15000, [&] { return idle(engine); }) && deformer() == "ready"
+              && deformerText() == "DeFormer 1.0.0", "installed, it is ready with its version");
+        check(StemEngine(root).status().getProperty("deformerState", var()).toString() == "ready", "and still is when the app starts again");
+        installer("[Console]::Out.WriteLine('ERROR: no network'); exit 3", "echo 'ERROR: no network'; exit 3");
+        check(engine.startDeformerInstall(helpers) && within(15000, [&] { return idle(engine); }) && deformer() == "ready"
+              && deformerText().startsWith("DeFormer 1.0.0") && deformerText().contains("no network"), "a reinstall that fails before it changes anything leaves it ready, and says so");
     }
     {
         // the app closes while it installs

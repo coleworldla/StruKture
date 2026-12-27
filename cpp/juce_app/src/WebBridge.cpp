@@ -585,6 +585,8 @@ void WebBridge::cancelAudioAnalysis(const Array<var>& args,
 
 // ─── Native stem separation ────────────────────────────────────────────────
 
+static File bundledHelpersDir();
+
 void WebBridge::startStemSeparation(const Array<var>& args,
                                     WebBrowserComponent::NativeFunctionCompletion completion) {
     const String trackId = args.size() > 0 ? args[0].toString() : String("track");
@@ -600,6 +602,11 @@ void WebBridge::startStemSeparation(const Array<var>& args,
         return;
     }
 
+    // where DeFormer is, is the app's to say
+    if (auto* o = options.getDynamicObject(); o != nullptr && o->getProperty("backend").toString().trim().equalsIgnoreCase("deformer")) {
+        o->setProperty("deformerHome", stemEngine.deformerHome().getFullPathName());
+        o->setProperty("deformerScript", bundledHelpersDir().getChildFile("strukture_deformer.py").getFullPathName());
+    }
     const String jobId = stemSeparator.startSeparation(audioFile, trackId, options);
     completion(var(makeObj({
         {"jobId", var(jobId)},
@@ -717,6 +724,14 @@ void WebBridge::stemEngineInstall(const Array<var>& /*args*/,
 void WebBridge::stemEngineInstallEarshot(const Array<var>& /*args*/,
                                          WebBrowserComponent::NativeFunctionCompletion completion) {
     const bool started = stemEngine.startEarshotInstall(bundledHelpersDir());
+    auto s = stemEngine.status();
+    if (auto* o = s.getDynamicObject()) o->setProperty("started", started);
+    completion(s);
+}
+
+void WebBridge::stemEngineInstallDeformer(const Array<var>& /*args*/,
+                                          WebBrowserComponent::NativeFunctionCompletion completion) {
+    const bool started = stemEngine.startDeformerInstall(bundledHelpersDir());
     auto s = stemEngine.status();
     if (auto* o = s.getDynamicObject()) o->setProperty("started", started);
     completion(s);

@@ -7,10 +7,10 @@
 import { allSongData, songDataFor } from './state';
 import { buildMidiFile } from './midiFile';
 import { useMidi } from './midi';
-import { attachRealStems, setStemJob, stemDefs } from './stems';
+import { attachRealStems, attachStemParts, setStemJob, stemDefs, stemsLoading } from './stems';
 import { songChannel } from './channel';
 import { stemJobOptions, stemsDeviceText, useStemEngine } from './stemEngine';
-import { reattachNative } from './songs';
+import { decodePath } from './songs';
 import { jobSong, keepInLibrary, rowOfJob, songDirFor, songEntry, writeSongRecord } from './libraryStore';
 import { stemsMeta } from './library';
 import { markProjectDirty } from './projectStore';
@@ -33,14 +33,14 @@ interface StemStatus {
   result?: { stems?: StemFile[]; backend?: string; model?: string; stemsDir?: string; device?: string; gpuFailure?: string };
 }
 
-/** Load a separated stem's bytes: through the resource provider while the job is alive, else via a native audio job on the file path. */
+/** Load a separated stem's bytes: through the resource provider while the job is alive, else from the file as a song's are. */
 async function loadStemBytes(file: { path: string; url?: string }): Promise<ArrayBuffer | null> {
   if (file.url) {
     try { const r = await fetch(file.url); if (r.ok) return await r.arrayBuffer(); } catch { /* fall through */ }
   }
-  const buf = await reattachNative({ id: '', title: file.path, audio: { path: file.path } });
+  const buf = await decodePath(file.path, file.path);
   if (!buf) return null;
-  // reattachNative already decoded; hand the caller the raw channel through a minimal WAV so decodeAudio works uniformly
+  // already decoded; hand the caller the raw channel through a minimal WAV so decodeAudio works uniformly
   return encodeWav(buf);
 }
 
@@ -78,7 +78,10 @@ export async function createStems(i: number): Promise<void> {
     if (k >= 0) useApp.getState().setJob(k, 'stems', '—');
   };
   app.setJob(i, 'stems', 'RUNNING…');
-  const engineOpts = stemJobOptions(useStemEngine.getState(), usePrefs.getState().stemsOn);
+  const { stemsOn, stemsModel } = usePrefs.getState();
+  const engineOpts = stemJobOptions(useStemEngine.getState(), stemsOn, stemsModel);
+  const engine = engineOpts?.backend === 'deformer' ? 'DeFormer' : 'Demucs';
+  if (engineOpts && stemsModel !== 'demucs' && engine === 'Demucs') log('warn', 'stems', `"${song.name}" · ${useStemEngine.getState().deformerState === 'ready' ? 'DeFormer needs the NVIDIA GPU (Settings › MODELS › Stems run on)' : 'DeFormer is not ready (Settings › MODELS › INSTALL DEFORMER)'}, so Demucs makes these stems`);
   if (isNative() && isAbs(song.source) && engineOpts) {
     try {
       // stems land in the song's library folder (Songs\<slug>\Stems\<job>) when the song has an identity
@@ -92,9 +95,9 @@ export async function createStems(i: number): Promise<void> {
       const job = await invoke<{ jobId?: string; error?: string }>('startStemSeparation', [song.id, song.source, opts]);
       if (!job?.jobId) throw new Error(job?.error || 'could not start the native stem job');
       const where = opts.device === 'cpu' ? 'CPU' : opts.device ? stemsDeviceText() : '';
-      log('info', 'stems', `"${song.name}" · Demucs separation started${channel !== 'stereo' ? ` on the ${channel} channel` : ''}${where ? ` on the ${where}` : ''} · job ${job.jobId}`);
+      log('info', 'stems', `"${song.name}" · ${engine} separation started${channel !== 'stereo' ? ` on the ${channel} channel` : ''}${where ? ` on the ${where}` : ''} · job ${job.jobId}`);
       let lastMsg = '';
-      for (let n = 0; n < 7200; n++) {
+      for (let n = 0; n < 43_800; n++) {   // six hours and a bit: the host ends a job at six
         await new Promise((r) => setTimeout(r, 500));
         const st = await invoke<StemStatus>('getStemSeparationStatus', [job.jobId]);
         const msg = `${st.state || '?'} · ${Math.round((st.progress01 || 0) * 100)}% · ${st.message || ''}`;
@@ -106,7 +109,7 @@ export async function createStems(i: number): Promise<void> {
           for (const f of st.result?.stems || []) if (f.stem && f.path) files[f.stem] = { path: f.path, url: f.audioUrl };
           const stemsDir = st.stemsDir || st.result?.stemsDir || '';
           const meta = { jobId: job.jobId, dir: stemsDir, trackDir: st.trackDir, backend: st.result?.backend || 'Demucs', model: st.result?.model || 'htdemucs', channel: channel !== 'stereo' ? channel : undefined, files };
-          if (st.result?.gpuFailure) log('warn', 'stems', `"${song.name}" · Demucs failed on the GPU, so the stems were separated on the CPU · ${st.result.gpuFailure}`);
+          if (st.result?.gpuFailure) log('warn', 'stems', `"${song.name}" · ${engine} failed on the GPU, so the stems were separated on the CPU · ${st.result.gpuFailure}`);
           log('info', 'stems', `"${song.name}" · ${Object.keys(files).length} stems written → ${stemsDir}${rowOfJob(mine) >= 0 ? ' · loading audio…' : ''}`);
           const at = useApp.getState().songs[rowOfJob(mine)];
           if (at) {
@@ -142,13 +145,17 @@ export async function createStems(i: number): Promise<void> {
   log('warn', 'stems', `"${song.name}" · ${defs.length} stems derived from the analysis · ${why}`);
 }
 
-/** Re-attach restored real stems (project load) when the song becomes active. */
-export async function ensureStemAudio(songId: string): Promise<void> {
-  const d = songDataFor(songId);
-  const rs = d.stems;
-  if (!rs || !isNative() || Object.keys(rs.buffers).length) return;
-  const n = await attachRealStems(songId, rs, (_stem, file) => loadStemBytes({ path: file.path }));
-  if (n) log('info', 'stems', `${n} separated stems re-attached from ${rs.dir}`);
+/** Re-attach restored real stems (project load) when the song becomes active; `parts`: DeFormer's parts of OTHER too. */
+export async function ensureStemAudio(songId: string, parts = false): Promise<void> {
+  const rs = songDataFor(songId).stems;
+  if (!rs || !isNative()) return;
+  const load = (_stem: string, file: { path: string }) => loadStemBytes({ path: file.path });
+  await stemsLoading(rs);   // (a separation just made, or another call, is reading them already)
+  if (!Object.keys(rs.buffers).length && songDataFor(songId).stems === rs) {
+    const n = await attachRealStems(songId, rs, load);
+    if (n) log('info', 'stems', `${n} separated stems re-attached from ${rs.dir}`);
+  }
+  if (parts) await attachStemParts(songId, load);
 }
 
 /** Reveal the song's asset folder (native): the stem job's track folder, else the per-song folder under the assets home. */

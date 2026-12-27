@@ -103,6 +103,24 @@ int main()
     ok = expect(static_cast<bool>(complement.getProperty("materialized", false)), "complement was not materialized") && ok;
     ok = expect(File(complement.getProperty("path", "").toString()).existsAsFile(), "complement file missing") && ok;
 
+    // DeFormer's parts are inside its OTHER: they are stems of their own, and the instrumental is drums + bass + OTHER still
+    for (const auto* part : { "e_guitar", "ac_guitar", "piano", "keys", "strings", "wind", "pitched_perc", "sitar", "sfx" })
+        ok = expect(strukture::stems::stemKeyForFileName(String(part) + ".wav") == part, part) && ok;
+    ok = expect(strukture::stems::stemKeyForFileName("song_guitar.wav") == "guitar", "Demucs' own guitar keeps its name") && ok;
+    const auto parts = root.getChildFile("deformer-stems"), partsTrack = root.getChildFile("deformer-track");
+    for (const auto* stem : { "vocals", "drums", "bass", "other" })
+        stems.getChildFile(String(stem) + ".wav").copyFileTo(parts.createDirectory().wasOk() ? parts.getChildFile(String(stem) + ".wav") : File());
+    writeTone(parts.getChildFile("e_guitar.wav"), 440.0, 2.0);
+    writeTone(parts.getChildFile("strings.wav"), 550.0, 2.0);
+    const auto partsResult = StemArtifactPostprocessor::process(
+        source, parts, partsTrack, root, "job_parts", "track_test", "DeFormer", "deformer-m",
+        StringArray { "vocals", "drums", "bass", "other" });
+    ok = expect(partsResult.ok, partsResult.error.toRawUTF8()) && ok;
+    ok = expect(partsResult.manifest.getProperty("stems", var()).size() == 6, "the parts of OTHER are in the manifest") && ok;
+    ok = expect(filesAreIdentical(File(partsResult.manifest.getProperty("complement", var()).getProperty("path", "").toString()),
+                                  File(complement.getProperty("path", "").toString())),
+                "the parts of OTHER are not added to the instrumental a second time") && ok;
+
     const auto badStems = root.getChildFile("bad-stems");
     writeTone(badStems.getChildFile("vocals.wav"), 330.0, 8.0);
     const auto badResult = StemArtifactPostprocessor::process(

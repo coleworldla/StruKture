@@ -8,7 +8,7 @@
 import { create } from 'zustand';
 import { invoke, isNative } from '@/bridge/juce';
 import { log } from '@/log/log';
-import { usePrefs } from '@/persist/prefs';
+import { setStemsModel, usePrefs, type StemsModel } from '@/persist/prefs';
 
 export type StemEngineState = 'idle' | 'checking' | 'installing' | 'ready' | 'missing' | 'error' | 'unavailable';
 
@@ -51,7 +51,13 @@ export interface StemEngineStatus {
   /** the probe's answer (Helpers/strukture_earshot.py --probe), null before the first check */
   earshot: EarshotProbe | null;
   earshotHome: string;
+  /** DeFormer, the second way to make stems: ready once INSTALL DEFORMER has downloaded Meta's code and models */
+  deformerState: DeformerState;
+  deformerMessage: string;
 }
+
+export type DeformerState = 'missing' | 'installing' | 'ready' | 'error';
+const DEFORMER_STATES: readonly DeformerState[] = ['missing', 'installing', 'ready', 'error'];
 
 export type EarshotState = 'unknown' | 'missing' | 'installing' | 'ready' | 'error';
 
@@ -71,7 +77,7 @@ interface Store extends StemEngineStatus { rev: number }
 export const useStemEngine = create<Store>(() => ({
   state: isNative() ? 'idle' : 'unavailable', message: isNative() ? 'not checked yet' : 'stem separation runs in the desktop app',
   version: '', pythonPath: '', root: '', log: '', busy: false, exists: false, stemsDevice: '', stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], progress: 0, stage: '',
-  earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '', rev: 0,
+  earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '', deformerState: 'missing', deformerMessage: '', rev: 0,
 }));
 
 const EARSHOT_STATES: readonly EarshotState[] = ['unknown', 'missing', 'installing', 'ready', 'error'];
@@ -103,12 +109,18 @@ function apply(s: Partial<StemEngineStatus> | null) {
     progress: Math.max(0, Math.min(1, Number(s.progress) || 0)), stage: String(s.stage || ''),
     earshotState: EARSHOT_STATES.includes(s.earshotState as EarshotState) ? (s.earshotState as EarshotState) : 'unknown',
     earshotMessage: String(s.earshotMessage || ''), earshot: readEarshotProbe(s.earshot), earshotHome: String(s.earshotHome || ''),
+    deformerState: DEFORMER_STATES.includes(s.deformerState as DeformerState) ? (s.deformerState as DeformerState) : 'missing',
+    deformerMessage: String(s.deformerMessage || ''),
   };
-  const was = useStemEngine.getState().earshotState;
+  const { earshotState: was, deformerState: deformerWas } = useStemEngine.getState();
   useStemEngine.setState((st) => ({ ...st, ...next, rev: st.rev + 1 }));
   if (was === 'installing' && next.earshotState !== 'installing') {
     if (next.earshotState === 'ready') log('info', 'mcp', `EARSHOT installed · ${next.earshotMessage}`);
     else log('error', 'mcp', `EARSHOT install · ${next.earshotMessage || next.earshotState}`);
+  }
+  if (deformerWas === 'installing' && next.deformerState !== 'installing') {
+    if (next.deformerState === 'ready') log('info', 'stems', `DeFormer is ready · ${next.deformerMessage} · Settings › MODELS › Stems made by chooses it`);
+    else log(next.deformerState === 'error' ? 'error' : 'warn', 'stems', `DeFormer · ${next.deformerMessage}`);
   }
   if (next.state !== lastState) {
     lastState = next.state || '';
@@ -163,6 +175,33 @@ export async function installEarshot(): Promise<void> {
   try { apply(await invoke<StemEngineStatus>('stemEngineInstallEarshot', [])); } catch (e) { log('error', 'mcp', `EARSHOT install · ${(e as Error).message}`); }
 }
 
+/** Settings › MODELS › INSTALL DEFORMER: Meta's code and its two models, from Meta's pages into the stem engine's folder. */
+export async function installDeformer(): Promise<void> {
+  if (!isNative()) { log('warn', 'stems', 'DeFormer installs inside the desktop app'); return; }
+  if (useStemEngine.getState().state !== 'ready') { log('warn', 'stems', 'DeFormer needs the stem engine — Settings › MODELS › INSTALL STEM ENGINE first'); return; }
+  log('info', 'stems', 'downloading DeFormer from Meta (about 800 MB)…');
+  try {
+    const r = await invoke<StemEngineStatus & { started?: boolean }>('stemEngineInstallDeformer', []);
+    apply(r);
+    if (r.started === false) log('warn', 'stems', 'DeFormer · the stem engine is busy with another install or check: try again when it is done');
+  } catch (e) { log('error', 'stems', `DeFormer install · ${(e as Error).message}`); }
+}
+
+/** DeFormer runs on an NVIDIA GPU only. An engine that no check has named a device for yet gets the benefit of the doubt. */
+export function deformerCanRun(s: Pick<StemEngineStatus, 'stemsDevice'>): boolean {
+  return s.stemsDevice === 'cuda' || !s.stemsDevice;
+}
+
+/** Settings line for DeFormer: what is installed, or how to get it. */
+export function deformerLine(s: StemEngineStatus = useStemEngine.getState()): { text: string; fg: string } {
+  if (s.deformerState === 'installing') return { text: `INSTALLING ${Math.round((s.progress || 0) * 100)}% · ${s.stage || s.deformerMessage}`, fg: '#ffc94d' };
+  if (s.state !== 'ready') return { text: '— needs the stem engine', fg: '#8a90a0' };
+  if (!deformerCanRun(s)) return { text: 'NEEDS AN NVIDIA GPU · on a CPU a song takes hours', fg: '#8a90a0' };
+  if (s.deformerState === 'ready') return { text: `READY · ${s.deformerMessage}`, fg: '#6ee7b7' };
+  if (s.deformerState === 'error') return { text: `ERROR · ${s.deformerMessage}`, fg: '#f36f7c' };
+  return { text: 'NOT INSTALLED · INSTALL DEFORMER adds it', fg: '#8a90a0' };
+}
+
 /** Settings line for EARSHOT: what is installed, or what is missing. */
 export function earshotLine(s: StemEngineStatus = useStemEngine.getState()): { text: string; fg: string } {
   if (s.state === 'unavailable') return { text: 'desktop app only', fg: '#575d6d' };
@@ -189,12 +228,31 @@ export function stemEngineReady(): boolean {
 /**
  * Options for the native separation job when the managed engine is ready (null otherwise). `device` is the engine's
  * (GPU STEMS, 0.52.2) — 'cpu' when Settings › MODELS › Stems run on says CPU — and is left out before a check names
- * one, so Demucs chooses; the host runs a failed GPU separation again on the CPU.
+ * one, so Demucs chooses; the host runs a failed GPU separation again on the CPU. `model` is Settings › MODELS › Stems
+ * made by: DeFormer when it is chosen, installed and has the NVIDIA GPU to run on, else Demucs.
  */
-export function stemJobOptions(status: Pick<StemEngineStatus, 'state' | 'pythonPath' | 'stemsDevice'> = useStemEngine.getState(), stemsOn: 'auto' | 'cpu' = 'auto'): Record<string, unknown> | null {
+export function stemJobOptions(status: Pick<StemEngineStatus, 'state' | 'pythonPath' | 'stemsDevice'> & { deformerState?: DeformerState } = useStemEngine.getState(), stemsOn: 'auto' | 'cpu' = 'auto', model: StemsModel = 'demucs'): Record<string, unknown> | null {
   if (status.state !== 'ready' || !status.pythonPath) return null;
   const device = stemsOn === 'cpu' ? 'cpu' : status.stemsDevice;
+  if (model !== 'demucs' && status.deformerState === 'ready' && device === 'cuda') return { backend: 'deformer', model, pythonPath: status.pythonPath, device };
   return { backend: 'demucs', model: 'htdemucs', allowModelDownload: true, pythonPath: status.pythonPath, ...(device ? { device } : {}) };
+}
+
+/** The stem splitters, as Settings › MODELS › Stems made by and the STEMS panel's header offer them. */
+export const STEM_MODELS: readonly { v: StemsModel; name: string }[] = [
+  { v: 'demucs', name: 'Demucs' }, { v: 'deformer-m', name: 'DeFormer · medium' }, { v: 'deformer-s', name: 'DeFormer · small' },
+];
+
+/** Choose what makes the stems from the next Create stems on, on this computer. */
+export function chooseStemsModel(v: string): void {
+  setStemsModel(v);
+  log('info', 'stems', `stems made by → ${STEM_MODELS.find((m) => m.v === usePrefs.getState().stemsModel)!.name} from the next Create stems`);
+}
+
+/** What the next Create stems separates with, in words: 'Demucs' or 'DeFormer'. */
+export function stemsMadeBy(): 'Demucs' | 'DeFormer' {
+  const { stemsOn, stemsModel } = usePrefs.getState();
+  return stemJobOptions(useStemEngine.getState(), stemsOn, stemsModel)?.backend === 'deformer' ? 'DeFormer' : 'Demucs';
 }
 
 /** Where the stems run, for Settings and the LOG: "GPU · NVIDIA GeForce RTX 5090 Laptop GPU", "CPU", "" before a check. */

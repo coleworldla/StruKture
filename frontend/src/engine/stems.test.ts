@@ -1,9 +1,54 @@
 import { describe, expect, it } from 'vitest';
-import { stemCurves } from './stems';
-import { pickLyricsModel, pickSecondLyricsModel, stemEngineLine, stemJobOptions, stemsDeviceText, lastLogLine, type StemEngineStatus } from './stemEngine';
+import { audibleStems, otherParts, stemCurves, stemMixLabel } from './stems';
+import { deformerLine, pickLyricsModel, pickSecondLyricsModel, stemEngineLine, stemJobOptions, stemsDeviceText, lastLogLine, type StemEngineStatus } from './stemEngine';
 import { encodeWav } from './jobs';
 
-const READY: StemEngineStatus = { state: 'ready', message: '', version: '', pythonPath: '', root: '', log: '', busy: false, exists: true, stemsDevice: '', stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], progress: 1, stage: '', earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '' };
+const READY: StemEngineStatus = { state: 'ready', message: '', version: '', pythonPath: '', root: '', log: '', busy: false, exists: true, stemsDevice: '', stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], progress: 1, stage: '', earshotState: 'unknown', earshotMessage: '', earshot: null, earshotHome: '', deformerState: 'missing', deformerMessage: '' };
+
+describe('the parts of OTHER (DeFormer)', () => {
+  const parts = ['E-GUITAR', 'PIANO', 'STRINGS'];
+  it('a muted part leaves the others in OTHER\'s place; a soloed part is heard alone or with other stems', () => {
+    expect(audibleStems([], [], parts)).toBeNull();
+    expect(audibleStems([], ['PIANO'], parts)).toEqual(['DRUMS', 'BASS', 'VOCALS', 'E-GUITAR', 'STRINGS']);
+    expect(audibleStems([], ['VOCALS'], parts)).toEqual(['DRUMS', 'BASS', 'OTHER']);
+    expect(audibleStems([], ['OTHER', 'PIANO'], parts)).toEqual(['DRUMS', 'BASS', 'VOCALS']);
+    expect(audibleStems(['E-GUITAR'], [], parts)).toEqual(['E-GUITAR']);
+    expect(audibleStems(['STRINGS', 'DRUMS'], [], parts)).toEqual(['DRUMS', 'STRINGS']);
+    expect(audibleStems(['OTHER'], ['PIANO'], parts)).toEqual(['E-GUITAR', 'STRINGS']);
+    // OTHER is its parts added up: never heard together with one of them
+    expect(audibleStems(['OTHER', 'PIANO'], [], parts)).toEqual(['OTHER']);
+  });
+
+  it('says what is heard', () => {
+    expect(stemMixLabel([], ['VOCALS', 'PIANO'], parts)).toBe('all but VOCALS, PIANO');
+    expect(stemMixLabel([], ['OTHER', 'PIANO'], parts)).toBe('all but OTHER');
+    expect(stemMixLabel(['PIANO', 'BASS'], [], parts)).toBe('BASS + PIANO');
+  });
+
+  it('are DeFormer\'s, and only those the song has: a six-stem Demucs piano is no part of its OTHER', () => {
+    const files = { other: { path: 'o' }, piano: { path: 'p' }, e_guitar: { path: 'g' } };
+    expect(otherParts({ backend: 'DeFormer', files })).toEqual(['E-GUITAR', 'PIANO']);
+    expect(otherParts({ backend: 'Demucs', files })).toEqual([]);
+  });
+
+  it('makes the stems when it is chosen, installed and has the NVIDIA GPU; else Demucs does', () => {
+    const on = { state: 'ready' as const, pythonPath: '/py', stemsDevice: 'cuda' as const, deformerState: 'ready' as const };
+    expect(stemJobOptions(on, 'auto', 'deformer-m')).toEqual({ backend: 'deformer', model: 'deformer-m', pythonPath: '/py', device: 'cuda' });
+    expect(stemJobOptions(on, 'cpu', 'deformer-s')).toMatchObject({ backend: 'demucs', device: 'cpu' });   // a CPU takes hours for one song
+    for (const stemsDevice of ['mps', 'cpu'] as const) expect(stemJobOptions({ ...on, stemsDevice }, 'auto', 'deformer-m')).toMatchObject({ backend: 'demucs', device: stemsDevice });
+    expect(stemJobOptions({ ...on, stemsDevice: '' }, 'auto', 'deformer-m')).toMatchObject({ backend: 'demucs' });
+    expect(stemJobOptions(on, 'auto')).toMatchObject({ backend: 'demucs' });
+    for (const deformerState of ['missing', 'installing', 'error'] as const) expect(stemJobOptions({ ...on, deformerState }, 'auto', 'deformer-m')).toMatchObject({ backend: 'demucs' });
+  });
+
+  it('the Settings line', () => {
+    expect(deformerLine({ ...READY, state: 'missing' }).text).toContain('needs the stem engine');
+    expect(deformerLine(READY).text).toContain('INSTALL DEFORMER');
+    expect(deformerLine({ ...READY, deformerState: 'installing', progress: 0.4, stage: 'downloading deformer-m (610 MB)' }).text).toBe('INSTALLING 40% · downloading deformer-m (610 MB)');
+    expect(deformerLine({ ...READY, deformerState: 'ready', deformerMessage: 'DeFormer 1.0.0' }).text).toBe('READY · DeFormer 1.0.0');
+    for (const stemsDevice of ['cpu', 'mps'] as const) expect(deformerLine({ ...READY, stemsDevice, deformerState: 'ready', deformerMessage: 'DeFormer 1.0.0' }).text).toContain('NEEDS AN NVIDIA GPU');
+  });
+});
 
 describe('real stems', () => {
   it('derives 30 fps energy / low / high curves from a stem channel', () => {
@@ -82,7 +127,7 @@ describe('the models that listen to the lyrics', () => {
 describe('stem engine install progress', () => {
   it('shows the installer phase and percent while installing', async () => {
     const { stemEngineLine } = await import('./stemEngine');
-    const base = { message: 'installing', version: '', pythonPath: '', root: '', log: 'pip output line', busy: true, exists: false, stemsDevice: '' as const, stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], earshotState: 'unknown' as const, earshotMessage: '', earshot: null, earshotHome: '' };
+    const base = { message: 'installing', version: '', pythonPath: '', root: '', log: 'pip output line', busy: true, exists: false, stemsDevice: '' as const, stemsGpu: '', stemsCuda: '', stemsNote: '', lyricsVersion: '', lyricsModelPath: '', lyricsModelSha256: '', lyricsCuda: 0, lyricsModels: [], earshotState: 'unknown' as const, earshotMessage: '', earshot: null, earshotHome: '', deformerState: 'missing' as const, deformerMessage: '' };
     expect(stemEngineLine({ ...base, state: 'installing', progress: 0.42, stage: 'downloading the large-v3 model (3 GB)' }).text).toBe('INSTALLING 42% · downloading the large-v3 model (3 GB)');
     expect(stemEngineLine({ ...base, state: 'installing', progress: 0, stage: '' }).text).toBe('INSTALLING 0% · pip output line');
   });

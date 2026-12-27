@@ -1026,7 +1026,10 @@ endorsed by, sponsored by, or officially supported by Derivative Inc.
 - **Downloaded on the user's computer, from their own sources, and never shipped by StruKture:** the Microsoft Edge
   WebView2 Runtime (the installer fetches Microsoft's bootstrapper when it is missing), Python 3.12 (python.org, when
   the installer's option is ticked), the stem engine (Settings › MODELS & PROJECT › INSTALL STEM ENGINE: PyTorch,
-  Demucs, faster-whisper and the aligner, from their package indexes) and EARSHOT (`install_earshot`).
+  Demucs, faster-whisper and the aligner, from their package indexes), EARSHOT (`install_earshot`) and DeFormer
+  (`install_deformer`: Meta's code from github.com/facebookresearch/DeFormer and its two models from
+  huggingface.co/facebook/DeFormer, both CC BY-NC 4.0, non-commercial use). None of DeFormer is in this repository or
+  the installer.
 - **StruKture's own:** its C++, TypeScript and Python, StruKture Link for Unreal Engine (`Helpers\unreal\StruKtureLink`),
   the Notch and disguise StruKture Link pages, the helpers' scripts and the lyric visualizer files.
 - **The bundled models:** the official builds, from 0.62.0, carry no model weights — no `Models` folder beside the app.

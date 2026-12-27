@@ -35,20 +35,6 @@ String relativePathFrom(const File& file, const File& root)
         : path;
 }
 
-String stemKeyForFileName(const String& fileName)
-{
-    const auto name = fileName.toLowerCase();
-    if (name.contains("no_vocals") || name.contains("no vocals") || name.contains("instrumental") || name.contains("accompaniment"))
-        return "instrumental";
-    if (name.contains("vocal") || name.contains("voice") || name.contains("vox")) return "vocals";
-    if (name.contains("drum")) return "drums";
-    if (name.contains("guitar")) return "guitar";
-    if (name.contains("piano")) return "piano";
-    if (name.contains("bass")) return "bass";
-    if (name.contains("other")) return "other";
-    return {};
-}
-
 bool isAudioFile(const File& file)
 {
     const auto extension = file.getFileExtension().toLowerCase();
@@ -214,6 +200,23 @@ bool normalizeWaveFile(AudioFormatManager& formats,
     return true;
 }
 } // namespace
+
+String stemKeyForFileName(const String& fileName)
+{
+    const auto name = fileName.toLowerCase();
+    // DeFormer's parts of OTHER are files of exactly these names; "e_guitar" is not Demucs' "guitar"
+    for (const auto* part : { "e_guitar", "ac_guitar", "piano", "keys", "strings", "wind", "pitched_perc", "sitar", "sfx" })
+        if (name.upToLastOccurrenceOf(".", false, false) == part) return part;
+    if (name.contains("no_vocals") || name.contains("no vocals") || name.contains("instrumental") || name.contains("accompaniment"))
+        return "instrumental";
+    if (name.contains("vocal") || name.contains("voice") || name.contains("vox")) return "vocals";
+    if (name.contains("drum")) return "drums";
+    if (name.contains("guitar")) return "guitar";
+    if (name.contains("piano")) return "piano";
+    if (name.contains("bass")) return "bass";
+    if (name.contains("other")) return "other";
+    return {};
+}
 
 StemNormalizationResult StemArtifactPostprocessor::normalizeSeparatedOutputs(
     const File& sourceFile,
@@ -641,7 +644,8 @@ PostprocessResult StemArtifactPostprocessor::process(const File& sourceFile,
             return result;
         }
         seen.add(stemKey);
-        if (stemKey != "vocals" && stemKey != "instrumental")
+        // a stem beyond the required ones is a part of one of them (DeFormer's nine are all in OTHER): not counted twice
+        if (stemKey != "vocals" && stemKey != "instrumental" && requiredStems.contains(stemKey))
             nonVocalStems.add(file);
         result.outputFiles.add(file);
         result.outputFiles.add(peakFile);

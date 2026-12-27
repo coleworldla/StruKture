@@ -405,6 +405,10 @@ public:
     //     [0.46.0]; poll stemEngineStatus (earshotState, earshot)
     void stemEngineInstallEarshot(const juce::Array<juce::var>& args,
                                   juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // JS: await invoke("stemEngineInstallDeformer", []) → runs Helpers/install_deformer.(ps1|sh) beside the stem engine;
+    //     poll stemEngineStatus (deformerState)
+    void stemEngineInstallDeformer(const juce::Array<juce::var>& args,
+                                   juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void stemEngineCancel(const juce::Array<juce::var>& args,
                           juce::WebBrowserComponent::NativeFunctionCompletion completion);
     // JS: const { ok } = await invoke("revealPath", [absolutePath]) → shows the file/folder in Explorer / Finder

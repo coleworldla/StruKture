@@ -5,6 +5,8 @@
 .stm-rows { position: relative; display: flex; flex-direction: column; gap: 4px; }
 .stm-group { background: var(--k-121318); border: 1px solid var(--k-1c1f27); border-radius: 6px; overflow: hidden; }
 .stm-row { display: flex; align-items: stretch; }
+.stm-group.part { border-left-color: var(--k-6ee7b7); }
+.stm-group.part .stm-side { padding-left: 18px; }
 .stm-side { width: 168px; flex: none; box-sizing: border-box; padding: 5px 8px; display: flex; flex-direction: column; justify-content: center; gap: 4px; background: var(--k-14161c); border-right: 1px solid var(--k-1c1f27); min-width: 0; }
 .stm-top { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .stm-bot { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 14px; }
@@ -16,6 +18,7 @@
 .stm-btn.m:hover { border-color: var(--k-f36f7c); }
 .stm-btn.off { opacity: .35; cursor: not-allowed; }
 .stm-btn.off:hover { border-color: var(--k-262a35); }
+.stm-maker { flex: 0 1 auto; min-width: 66px; font: 700 8.5px 'Red Hat Mono', monospace; letter-spacing: .04em; background: var(--k-0f1015); color: var(--t-c6cbd8); border: 1px solid var(--k-262a35); border-radius: 3px; padding: 2px 4px; max-width: 160px; }
 .stm-more { width: 12px; flex: none; text-align: center; font-size: 9px; color: var(--t-575d6d); cursor: pointer; }
 .stm-more:hover { color: var(--t-e8eaf0); }
 .stm-wave { flex: 1; min-width: 0; height: 44px; cursor: pointer; }

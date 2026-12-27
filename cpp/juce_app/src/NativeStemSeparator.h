@@ -60,6 +60,16 @@ public:
                                         const juce::File& outputDir,
                                         const juce::File& modelsDir,
                                         const juce::String& modelFilename) const;
+    /** DeFormer: Helpers/strukture_deformer.py with the stem engine's Python, on the NVIDIA GPU (it has no CPU run). */
+    juce::StringArray buildDeformerArguments(const juce::String& pythonPath,
+                                             const juce::File& script,
+                                             const juce::File& home,
+                                             const juce::String& model,
+                                             const juce::File& input,
+                                             const juce::File& outputDir) const;
+    /** The file and SHA-256 of an installed DeFormer model ("deformer-m", "deformer-s"), from the deformer.json that
+        INSTALL DEFORMER left in `home`; false when it names no such model. */
+    static bool deformerModel(const juce::File& home, const juce::String& model, juce::String& fileName, juce::String& sha256);
     static double progressFromProcessOutput(const juce::String& output, double fallbackProgress01);
     static juce::String stageFromProcessOutput(const juce::String& output);
     static juce::String localDemucsModelKey(const juce::String& filename);

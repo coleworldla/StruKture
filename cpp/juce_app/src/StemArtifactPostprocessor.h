@@ -8,6 +8,10 @@
 namespace strukture::stems
 {
 
+/** The stem a separated file holds, by its name; "" for a file that is none. Demucs (vocals, drums, bass, other, guitar,
+    piano, and no_vocals for two stems), MDXNet ("track_(Vocals)_model.wav") and DeFormer (its nine parts of OTHER). */
+juce::String stemKeyForFileName(const juce::String& fileName);
+
 struct PostprocessResult
 {
     bool ok = false;

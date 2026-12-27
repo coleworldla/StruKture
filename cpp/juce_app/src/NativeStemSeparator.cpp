@@ -230,21 +230,7 @@ var ensureSongAssetsManifest(const File& root, const String& songName) {
     return makeSongAssetsManifest(root, songName);
 }
 
-// Classify a separated audio file name into a canonical stem key. Handles
-// Demucs (vocals/drums/bass/other/guitar/piano, no_vocals in two-stem mode)
-// and MDX/audio-separator naming like "track_(Vocals)_model.wav".
-String stemKeyForFileName(const String& fileName) {
-    const auto n = fileName.toLowerCase();
-    if (n.contains("no_vocals") || n.contains("no vocals") || n.contains("instrumental") || n.contains("accompaniment"))
-        return "instrumental";
-    if (n.contains("vocal") || n.contains("voice") || n.contains("vox")) return "vocals";
-    if (n.contains("drum")) return "drums";
-    if (n.contains("guitar")) return "guitar";
-    if (n.contains("piano")) return "piano";
-    if (n.contains("bass")) return "bass";
-    if (n.contains("other")) return "other";
-    return {};
-}
+using strukture::stems::stemKeyForFileName;
 
 bool isSeparatedAudioFile(const File& file) {
     const auto ext = file.getFileExtension().toLowerCase();
@@ -658,6 +644,32 @@ StringArray NativeStemSeparator::buildMdxArguments(const String& pythonPath,
     return args;
 }
 
+StringArray NativeStemSeparator::buildDeformerArguments(const String& pythonPath,
+                                                        const File& script,
+                                                        const File& home,
+                                                        const String& model,
+                                                        const File& input,
+                                                        const File& outputDir) const {
+    StringArray args { pythonPath.trim() };
+    addPythonUtf8Mode(args);
+    args.addArray({ script.getFullPathName(),
+                    "--home", home.getFullPathName(),
+                    "--model", model,
+                    "--device", "cuda",
+                    "-o", outputDir.getFullPathName(),
+                    input.getFullPathName() });
+    return args;
+}
+
+bool NativeStemSeparator::deformerModel(const File& home, const String& model, String& fileName, String& sha256) {
+    const auto marker = home.getChildFile("deformer.json");
+    if (model.isEmpty() || ! marker.existsAsFile()) return false;
+    const auto installed = JSON::parse(marker).getProperty("models", var()).getProperty(Identifier(model), var());
+    fileName = installed.getProperty("file", "").toString();
+    sha256 = installed.getProperty("sha256", "").toString().toLowerCase();
+    return fileName.isNotEmpty() && File::createLegalFileName(fileName) == fileName && isSha256(sha256);
+}
+
 bool NativeStemSeparator::pythonCanImportDemucs(const String& pythonPath, String* output) const {
     if (! isAllowedPythonExecutable(pythonPath)) return false;
     StringArray arguments { pythonPath.trim(), "-c",
@@ -977,8 +989,9 @@ void NativeStemSeparator::runJob(Job& job, var options) {
             return;
         }
 
-        const String backend = options.getProperty("backend", "demucs").toString().trim().toLowerCase() == "mdx" ? "mdx" : "demucs";
-        const String backendLabel = backend == "mdx" ? "MDXNet" : "Demucs";
+        const String requestedBackend = options.getProperty("backend", "demucs").toString().trim().toLowerCase();
+        const String backend = requestedBackend == "mdx" || requestedBackend == "deformer" ? requestedBackend : String("demucs");
+        const String backendLabel = backend == "mdx" ? "MDXNet" : (backend == "deformer" ? "DeFormer" : "Demucs");
         const auto sourceHashBefore = strukture::helpers::NativeHelperJobService::sha256File(job.audioFile);
         if (sourceHashBefore.isEmpty()) {
             setProgress(job, "error", 1.0, "Could not fingerprint source audio");
@@ -1027,9 +1040,12 @@ void NativeStemSeparator::runJob(Job& job, var options) {
         }
 
         const String model = options.getProperty("model", "htdemucs").toString();
-        const String twoStems = options.getProperty("twoStems", "").toString();
-        const String modelFilename = options.getProperty("modelFilename", "").toString().trim();
-        const String expectedModelSha256 = options.getProperty("modelSha256", "").toString().trim().toLowerCase();
+        const String twoStems = backend == "deformer" ? String() : options.getProperty("twoStems", "").toString();
+        String modelFilename = options.getProperty("modelFilename", "").toString().trim();
+        String expectedModelSha256 = options.getProperty("modelSha256", "").toString().trim().toLowerCase();
+        // DeFormer: WebBridge names the two, beside the stem engine and in the app's Helpers
+        const File deformerHome(options.getProperty("deformerHome", "").toString());
+        const File deformerScript(options.getProperty("deformerScript", "").toString());
         const bool allowModelDownload = static_cast<bool>(options.getProperty("allowModelDownload", false));
         const auto mdxModelsDir = getMdxModelsDir();
         const auto demucsModelsDir = getDefaultAssetsRoot().getChildFile("Models").getChildFile("demucs");
@@ -1057,6 +1073,18 @@ void NativeStemSeparator::runJob(Job& job, var options) {
             }
             pinnedModelFile = candidate;
             executedModelFile = candidate;
+        } else if (backend == "deformer") {
+            if (deformerModel(deformerHome, model, modelFilename, expectedModelSha256))
+                executedModelFile = deformerHome.getChildFile(modelFilename);
+            if (! deformerScript.existsAsFile() || ! executedModelFile.existsAsFile()) {
+                setProgress(job, "error", 1.0, "DeFormer is not installed. Settings > MODELS > INSTALL DEFORMER");
+                return;
+            }
+            setProgress(job, "preparing", 0.17, "Checking the DeFormer model...");
+            if (strukture::helpers::NativeHelperJobService::sha256File(executedModelFile).toLowerCase() != expectedModelSha256) {
+                setProgress(job, "error", 1.0, "The DeFormer model is damaged. Settings > MODELS > REINSTALL DEFORMER");
+                return;
+            }
         } else if (! allowModelDownload) {
             demucsModelsDir.createDirectory();
             const File candidate = demucsModelsDir.getChildFile(modelFilename);
@@ -1106,7 +1134,8 @@ void NativeStemSeparator::runJob(Job& job, var options) {
             setProgress(job, "error", 1.0,
                         backend == "mdx"
                             ? "MDXNet (audio-separator) is not available to the app. Install with: python3 -m pip install -U \"audio-separator[cpu]\""
-                            : "Demucs is not available to the app. Install with: python3 -m pip install -U demucs");
+                            : (backend == "deformer" ? "The stem engine DeFormer runs in is not available. Settings > MODELS > INSTALL STEM ENGINE"
+                                                     : "Demucs is not available to the app. Install with: python3 -m pip install -U demucs"));
             return;
         }
 
@@ -1148,16 +1177,27 @@ void NativeStemSeparator::runJob(Job& job, var options) {
         const auto certFile = resolvePythonCertFile(resolvedPython);
         // GPU STEMS [0.52.2]: the device the engine check named ("cuda" on an NVIDIA GPU that passed the installer's
         // test separation, "mps" on Apple silicon, "cpu"); none leaves Demucs to choose. A GPU run that fails is run
-        // again on the CPU, and the manifests say which device made the stems.
+        // again on the CPU (not DeFormer's), and the manifests say which device made the stems.
         String device = backend == "mdx" ? String() : options.getProperty("device", "").toString().trim().toLowerCase();
         if (! isDemucsDevice(device)) device = {};
+        if (backend == "deformer" && device != "cuda") {   // a CPU takes hours for one song
+            setProgress(job, "error", 1.0, "DeFormer needs an NVIDIA GPU. Settings > MODELS > Stems made by > Demucs works without one");
+            return;
+        }
         String gpuFailure;
         const auto argumentsFor = [&](const String& onDevice) {
+            if (backend == "deformer")
+                return buildDeformerArguments(resolvedPython, deformerScript, deformerHome, model, separationInputFile, job.workingStemsDir);
             return backend == "mdx"
                 ? buildMdxArguments(resolvedPython, separationInputFile, job.workingStemsDir, mdxModelsDir, modelFilename)
                 : buildArguments(resolvedPython, separationInputFile, job.workingStemsDir, demucsCacheDir, certFile, demucsModelArgument, twoStems, localDemucsRepo, onDevice);
         };
         const auto commandFor = [&](const String& onDevice) {
+            if (backend == "deformer") {
+                auto printable = argumentsFor(onDevice);
+                for (auto& arg : printable) if (arg.containsChar(' ')) arg = quote(arg);
+                return printable.joinIntoString(" ");
+            }
             return backend == "mdx"
                 ? buildMdxCommand(resolvedPython, separationInputFile, job.workingStemsDir, mdxModelsDir, modelFilename)
                 : buildCommand(resolvedPython, separationInputFile, job.workingStemsDir, demucsCacheDir, certFile, demucsModelArgument, twoStems, localDemucsRepo, onDevice);
@@ -1265,13 +1305,16 @@ void NativeStemSeparator::runJob(Job& job, var options) {
 
         setProgress(job, "separating", 0.25, "Launching local " + backendLabel + deviceLabel(device) + " with " + resolvedPython + "...");
         auto run = runSeparator(argumentsFor(device));
+        // the run is over and this computer is still up: the file that says a DeFormer run took it down goes, unless the
+        // run was refused over it (exit 8). A run that was cancelled or stalled was killed and could not remove it.
+        if (backend == "deformer" && run.exitCode != 8) deformerHome.getChildFile("gpu-run.json").deleteFile();
         // a crash can read as exit 0 (a signal-killed child on macOS): a run that wrote no stems failed too
         const auto wroteStems = [&job] {
             Array<File> written;
             job.workingStemsDir.findChildFiles(written, File::findFiles, true, "*.wav");
             return ! written.isEmpty();
         };
-        if (run.started && (device == "cuda" || device == "mps") && (run.exitCode != 0 || ! wroteStems())
+        if (backend != "deformer" && run.started && (device == "cuda" || device == "mps") && (run.exitCode != 0 || ! wroteStems())
             && ! cancellationRequested(job) && ! run.deadlineExceeded && ! run.stalled) {
             gpuFailure = run.exitCode != 0 ? compactProcessOutput(run.output, 240)
                                            : "ended without writing stems: " + compactProcessOutput(run.output, 200);
@@ -1306,7 +1349,8 @@ void NativeStemSeparator::runJob(Job& job, var options) {
             const auto tail = compactProcessOutput(processOutput, 420);
             const String installHint = backend == "mdx"
                 ? ". Install with: python3 -m pip install -U \"audio-separator[cpu]\""
-                : ". Install with: python3 -m pip install -U demucs";
+                : (backend == "deformer" ? ". Settings > MODELS > REINSTALL DEFORMER"
+                                         : ". Install with: python3 -m pip install -U demucs");
             setProgress(job, "error", 1.0,
                         backendLabel + " exited with code " + String(exitCode) +
                         (tail.isNotEmpty() ? ": " + tail : installHint));

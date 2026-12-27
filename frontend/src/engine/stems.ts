@@ -6,7 +6,7 @@
  * own 30 fps curves and ▶ LISTEN plays the actual separated audio.
  */
 import { create } from 'zustand';
-import { E, songDataFor, type SongData, type RealStems } from './state';
+import { allSongData, E, songDataFor, type SongData, type RealStems } from './state';
 import type { Analysis, AnEvent, BassNote } from './analysis';
 import { FPS } from './analysis';
 import { setBufferChangedHook, setPlaybackChain, setSoloBuffer, useTransport, pause, play, decodeAudio } from './clock';
@@ -18,7 +18,28 @@ export interface StemSub { name: string; key: string; events?: AnEvent[]; notes?
 export interface StemDef { name: string; color: string; note: string; subs: StemSub[]; real?: boolean }
 
 export const STEM_NAMES = ['DRUMS', 'BASS', 'VOCALS', 'OTHER', 'INSTRUMENTAL'] as const;
-const STEM_KEY: Record<string, string> = { DRUMS: 'drums', BASS: 'bass', VOCALS: 'vocals', OTHER: 'other', INSTRUMENTAL: 'instrumental' };
+/**
+ * What DeFormer hears inside OTHER, each a stem of its own: rows under OTHER when it is opened. OTHER is all of them added
+ * up, so they are never added to it. An instrument the song does not have has no file, and no row.
+ */
+export const OTHER_PARTS = [
+  { name: 'E-GUITAR', key: 'e_guitar', color: '#f472b6' }, { name: 'AC GUITAR', key: 'ac_guitar', color: '#fbbf24' },
+  { name: 'PIANO', key: 'piano', color: '#7dd8ff' }, { name: 'KEYS', key: 'keys', color: '#60a5fa' },
+  { name: 'STRINGS', key: 'strings', color: '#c4b5fd' }, { name: 'WIND', key: 'wind', color: '#5eead4' },
+  { name: 'TUNED PERC', key: 'pitched_perc', color: '#fb923c' }, { name: 'SITAR', key: 'sitar', color: '#d9f99d' },
+  { name: 'SFX', key: 'sfx', color: '#94a3b8' },
+] as const;
+const PART_KEYS: ReadonlySet<string> = new Set(OTHER_PARTS.map((p) => p.key));
+const STEM_KEY: Record<string, string> = { DRUMS: 'drums', BASS: 'bass', VOCALS: 'vocals', OTHER: 'other', INSTRUMENTAL: 'instrumental', ...Object.fromEntries(OTHER_PARTS.map((p) => [p.name, p.key])) };
+const isPart = (n: string) => OTHER_PARTS.some((p) => p.name === n);
+
+/** the parts of OTHER a song's stems have, by name: DeFormer's; [] for Demucs' */
+export function otherParts(rs: Pick<RealStems, 'backend' | 'files'> | null = activeRealStems()): string[] {
+  return rs?.backend === 'DeFormer' ? OTHER_PARTS.filter((p) => rs.files[p.key]).map((p) => p.name) : [];
+}
+
+/** a separated stem's line under its name: short enough for the row */
+const madeBy = (rs: RealStems) => (rs.backend === 'DeFormer' ? `DeFormer · ${rs.model === 'deformer-s' ? 'small' : 'medium'}` : `separated · ${rs.model}`);
 
 let cacheFor: Analysis | null = null;
 let cacheStems: RealStems | null | undefined;
@@ -62,7 +83,7 @@ function realDefs(A: Analysis, rs: RealStems): StemDef[] {
   const cur = (k: string) => rs.curves[k];
   const sub = (name: string, key: string, curve?: Float32Array): StemSub => ({ name, key, curve });
   const has = (k: string) => !!rs.files[k];
-  const note = (k: string) => (has(k) ? `separated · ${rs.model}` : 'derived');
+  const note = (k: string) => (has(k) ? madeBy(rs) : 'derived');
   const d = cur('drums');
   const b = cur('bass');
   const v = cur('vocals');
@@ -80,7 +101,7 @@ function realDefs(A: Analysis, rs: RealStems): StemDef[] {
     instr = new Float32Array(n);
     for (let i = 0; i < n; i++) instr[i] = Math.max(0, Math.min(1, C.energy[i] - C.mid[i] * 0.45));
   }
-  defs.push({ name: 'INSTRUMENTAL', color: '#ffc94d', note: has('instrumental') ? `separated · ${rs.model}` : 'sum_non_vocal_stems_peak_safe', real: has('instrumental'), subs: [sub('Energy', 'st_ien', instr), sub('Low', 'st_ilo', ins ? ins.low : C.low), sub('High', 'st_ihi', ins ? ins.high : C.high)] });
+  defs.push({ name: 'INSTRUMENTAL', color: '#ffc94d', note: has('instrumental') ? madeBy(rs) : 'sum_non_vocal_stems_peak_safe', real: has('instrumental'), subs: [sub('Energy', 'st_ien', instr), sub('Low', 'st_ilo', ins ? ins.low : C.low), sub('High', 'st_ihi', ins ? ins.high : C.high)] });
   return defs;
 }
 
@@ -156,20 +177,22 @@ const isBase = (n: string) => (BASE_STEMS as readonly string[]).includes(n);
 /**
  * The stems heard for a set of solos and mutes [0.59.0]: null = the full mix (nothing soloed or muted). A solo on
  * INSTRUMENTAL is that stem alone; any other solos are heard together; with no solo, every stem but the muted ones.
+ * `parts` are the song's parts of OTHER: with one muted, the others are heard in OTHER's place.
  */
-export function audibleStems(solos: readonly string[], mutes: readonly string[]): string[] | null {
+export function audibleStems(solos: readonly string[], mutes: readonly string[], parts: readonly string[] = []): string[] | null {
   if (solos.includes('INSTRUMENTAL')) return ['INSTRUMENTAL'];
-  if (solos.length) return solos.length === 1 ? [solos[0]] : BASE_STEMS.filter((n) => solos.includes(n));
-  if (mutes.length) return BASE_STEMS.filter((n) => !mutes.includes(n));
-  return null;
+  if (!solos.length && !mutes.length) return null;
+  const out: string[] = BASE_STEMS.filter((n) => (solos.length ? solos.includes(n) : !mutes.includes(n)));
+  if (!out.includes('OTHER')) return [...out, ...parts.filter((n) => solos.includes(n))];
+  return parts.some((n) => mutes.includes(n)) ? [...out.filter((n) => n !== 'OTHER'), ...parts.filter((n) => !mutes.includes(n))] : out;
 }
 
 /** what is heard instead of the full mix, in words: 'DRUMS', 'DRUMS + BASS', 'all but VOCALS', 'nothing' (null = the full mix) */
-export function stemMixLabel(solos: readonly string[], mutes: readonly string[]): string | null {
-  const aud = audibleStems(solos, mutes);
+export function stemMixLabel(solos: readonly string[], mutes: readonly string[], parts: readonly string[] = []): string | null {
+  const aud = audibleStems(solos, mutes, parts);
   if (!aud) return null;
   if (solos.length) return aud.join(' + ');
-  return aud.length ? `all but ${mutes.filter(isBase).join(', ')}` : 'nothing';
+  return aud.length ? `all but ${mutes.filter((n) => isBase(n) || (parts.includes(n) && !mutes.includes('OTHER'))).join(', ')}` : 'nothing';
 }
 
 /** the solos as the mix reads them: a `solo` set alone (an older caller, a test) counts as that one stem soloed */
@@ -271,10 +294,11 @@ function applyStemMix(solos: string[], mutes: string[]): void {
   ensureChain();
   const was = useTransport.getState().playing;
   if (was) pause();
-  const label = stemMixLabel(solos, mutes);
-  useStems.setState((st) => ({ solos, mutes, solo: label, rev: st.rev + 1 }));
   const rs = activeRealStems();
-  const aud = audibleStems(solos, mutes);
+  const parts = otherParts(rs);
+  const label = stemMixLabel(solos, mutes, parts);
+  useStems.setState((st) => ({ solos, mutes, solo: label, rev: st.rev + 1 }));
+  const aud = audibleStems(solos, mutes, parts);
   let buf: AudioBuffer | null = null;
   let how = '';
   if (aud) {
@@ -296,7 +320,8 @@ export function stemIsReal(name: string): boolean {
 
 /**
  * S on a stem [0.59.0; ▶ LISTEN before]. With separated stems, solos add up — DRUMS + BASS — and a soloed stem is never
- * muted; INSTRUMENTAL is heard alone. Without them one stem at a time, as a filtered approximation of the mix.
+ * muted; INSTRUMENTAL is heard alone. Without them one stem at a time, as a filtered approximation of the mix. OTHER and
+ * its parts take each other's place: S on E-GUITAR while OTHER is soloed narrows it to the guitar.
  */
 export function toggleStemSolo(name: string): void {
   const st = useStems.getState();
@@ -305,14 +330,15 @@ export function toggleStemSolo(name: string): void {
     applyStemMix(now.length === 1 && now[0] === name ? [] : [name], []);
     return;
   }
-  const cur = now.filter((n) => n !== 'INSTRUMENTAL' && stemIsReal(n));
+  const cur = now.filter((n) => n !== 'INSTRUMENTAL' && stemIsReal(n) && !(isPart(name) ? n === 'OTHER' : name === 'OTHER' && isPart(n)));
   applyStemMix(cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name], st.mutes.filter((n) => n !== name && stemIsReal(n)));
 }
 
 /** M on a stem [0.59.0]: the mix without it. Separated stems only — a filter cannot take a stem out. */
 export function toggleStemMute(name: string): void {
   const st = useStems.getState();
-  if (!stemIsReal(name) || !isBase(name)) { log('warn', 'stems', `${name} cannot be muted · it needs this song's separated stems (CREATE STEMS)`); return; }
+  if (isPart(name) && !otherParts().every(stemIsReal)) { log('warn', 'stems', `${name} cannot be muted yet · the parts of OTHER are still loading, or one could not be read`); return; }
+  if (!stemIsReal(name) || !(isBase(name) || isPart(name))) { log('warn', 'stems', `${name} cannot be muted · it needs this song's separated stems (CREATE STEMS)`); return; }
   const mutes = st.mutes.filter(stemIsReal);
   applyStemMix(solosOf(st).filter((n) => n !== name && n !== 'INSTRUMENTAL' && stemIsReal(n)), mutes.includes(name) ? mutes.filter((n) => n !== name) : [...mutes, name]);
 }
@@ -328,7 +354,7 @@ export function stemSoloNote(): string {
   const st = useStems.getState();
   const rs = activeRealStems();
   if (st.solo) {
-    const aud = audibleStems(solosOf(st), st.mutes) ?? [];
+    const aud = audibleStems(solosOf(st), st.mutes, otherParts(rs)) ?? [];
     const sep = !!rs && aud.every((n) => !!rs.buffers[STEM_KEY[n]]);
     return sep ? `playing: ${st.solo} · separated` : `preview: ${st.solo} · filtered approximation`;
   }
@@ -398,8 +424,8 @@ export function stemRegionsFor(name: string, A: Analysis | null = E.A): StemRegi
   return regions;
 }
 
-/** one row of the STEMS panel: MASTER, then each stem */
-export interface StemRow { name: string; color: string; note: string; real: boolean; peaks: ArrayLike<number>; scale: number; regions: StemRegion[] }
+/** one row of the STEMS panel: MASTER, then each stem; `part` = a part of OTHER, shown while OTHER is open */
+export interface StemRow { name: string; color: string; note: string; real: boolean; peaks: ArrayLike<number>; scale: number; regions: StemRegion[]; part?: boolean }
 
 /** The panel's rows for the active song: the mix's waveform, then each stem's — its separated audio, or its derived curve. */
 export function stemRows(A: Analysis | null = E.A): StemRow[] {
@@ -409,13 +435,20 @@ export function stemRows(A: Analysis | null = E.A): StemRow[] {
   const real = (n: string) => rs?.buffers[STEM_KEY[n]];
   // one scale for every separated stem: the loudest column of any of them
   let top = 0;
-  for (const d of defs) { const b = real(d.name); if (b) { const p = bufferPeaks(b); for (let i = 0; i < p.length; i++) if (p[i] > top) top = p[i]; } }
+  const parts = OTHER_PARTS.filter((p) => otherParts(rs).includes(p.name));
+  for (const d of [...defs, ...parts]) { const b = real(d.name); if (b) { const p = bufferPeaks(b); for (let i = 0; i < p.length; i++) if (p[i] > top) top = p[i]; } }
   const rows: StemRow[] = [{ name: 'MASTER', color: '#8fb4ff', note: 'the full mix', real: true, peaks: A.wpk, scale: 1, regions: [] }];
   for (const d of defs) {
     const b = real(d.name);
     rows.push(b
       ? { name: d.name, color: d.color, note: d.note, real: true, peaks: bufferPeaks(b), scale: top || 1, regions: stemRegionsFor(d.name, A) }
       : { name: d.name, color: d.color, note: rs ? 'no audio for this stem' : 'derived from the analysis', real: false, peaks: d.subs[d.subs.length - 1].curve ?? d.subs.find((s) => s.curve)?.curve ?? new Float32Array(1), scale: 1, regions: [] });
+    if (d.name !== 'OTHER' || !rs) continue;
+    for (const p of parts) {
+      const pb = real(p.name);
+      rows.push({ name: p.name, color: p.color, part: true, real: !!pb, peaks: pb ? bufferPeaks(pb) : new Float32Array(1), scale: pb ? top || 1 : 1, regions: pb ? stemRegionsFor(p.name, A) : [],
+        note: pb ? madeBy(rs) : unread.get(rs)?.has(p.key) ? 'no audio, see LOG' : 'loading…' });
+    }
   }
   return rows;
 }
@@ -428,12 +461,14 @@ export function drawStemRows(canvasFor: (name: string) => HTMLCanvasElement | nu
   const A = E.A;
   if (!A) return;
   const st = useStems.getState();
-  const aud = audibleStems(solosOf(st), st.mutes);
+  const parts = otherParts();
+  const aud = audibleStems(solosOf(st), st.mutes, parts);
   for (const row of stemRows(A)) {
     const g = cv(canvasFor(row.name), height);
     if (!g) continue;
     const { x, w, h } = g;
-    const heard = row.name === 'MASTER' ? !aud : !aud || aud.includes(row.name) || (aud.includes('INSTRUMENTAL') && row.name !== 'VOCALS');
+    const heard = row.name === 'MASTER' ? !aud : !aud || aud.includes(row.name) || (aud.includes('INSTRUMENTAL') && row.name !== 'VOCALS')
+      || (row.name === 'OTHER' && aud.some((n) => parts.includes(n))) || (!!row.part && aud.includes('OTHER'));
     const dim = heard ? 1 : 0.28;
     const mid = h / 2;
     x.fillStyle = row.color;
@@ -457,24 +492,72 @@ export function drawStemRows(canvasFor: (name: string) => HTMLCanvasElement | nu
   }
 }
 
+type LoadStem = (stem: string, file: { path: string; url?: string }) => Promise<ArrayBuffer | null>;
+/** stems being read, and the files of each that could not be */
+const reading = new WeakMap<RealStems, Promise<number>>();
+const unread = new WeakMap<RealStems, Set<string>>();
+/** resolves when a song's stems are not being read (any more) */
+export async function stemsLoading(rs: RealStems): Promise<void> { while (reading.has(rs)) await reading.get(rs); }
+
 /**
  * Attach real stems to a song: decode each file (native-stem URL right after
  * the job, or a loader for restored projects), compute its curves, refresh.
+ * The parts of OTHER wait for attachStemParts: decoded, each takes about 85 MB for a four-minute song.
  */
-export async function attachRealStems(songId: string, meta: Omit<RealStems, 'buffers' | 'curves'>, loadFile: (stem: string, file: { path: string; url?: string }) => Promise<ArrayBuffer | null>): Promise<number> {
-  const d = songDataFor(songId);
+export async function attachRealStems(songId: string, meta: Omit<RealStems, 'buffers' | 'curves'>, loadFile: LoadStem): Promise<number> {
   const rs: RealStems = { ...meta, buffers: {}, curves: {} };
-  d.stems = rs;
+  songDataFor(songId).stems = rs;
+  const parts = otherParts(rs).length > 0;
+  // a part of OTHER soloed or muted: its audio was the old stems', and the new one's is read when OTHER is open
+  const { solos, mutes } = useStems.getState();
+  if (E.songId === songId && [...solos, ...mutes].some(isPart)) clearStemMix();
+  return readStems(songId, rs, Object.keys(rs.files).filter((stem) => !parts || !PART_KEYS.has(stem)), loadFile);
+}
+
+/**
+ * The parts of OTHER of the active song's stems, when the panel opens OTHER: those that are not decoded yet. Only one
+ * song's parts are kept: those of the others are let go, and read again when their song is back.
+ */
+export async function attachStemParts(songId: string, loadFile: LoadStem): Promise<number> {
+  const rs = songDataFor(songId).stems;
+  if (!rs) return 0;
+  while (reading.has(rs)) await reading.get(rs);   // (here, not in stemsLoading: of two callers the second waits for the first)
+  if (E.songId !== songId) return 0;
+  for (const [id, d] of allSongData()) if (id !== songId && d.stems) for (const name of otherParts(d.stems)) delete d.stems.buffers[STEM_KEY[name]];
+  const keys = otherParts(rs).map((name) => STEM_KEY[name]).filter((stem) => !rs.buffers[stem] && !unread.get(rs)?.has(stem));
+  if (!keys.length) return 0;
+  const n = await readStems(songId, rs, keys, loadFile);
+  if (E.songId === songId) bumpStems();
+  return n;
+}
+
+function readStems(songId: string, rs: RealStems, stems: string[], loadFile: LoadStem): Promise<number> {
+  const run = decodeStems(songId, rs, stems, loadFile).finally(() => reading.delete(rs));
+  reading.set(rs, run);
+  return run;
+}
+
+async function decodeStems(songId: string, rs: RealStems, stems: string[], loadFile: LoadStem): Promise<number> {
+  const buffers = rs.buffers;
+  // let go meanwhile (Songs kept decoded), or parts of a song that is no longer loaded: the rest is read when it is back
+  const dropped = (stem: string) => rs.buffers !== buffers || (PART_KEYS.has(stem) && E.songId !== songId);
+  const failed = new Set(unread.get(rs));
+  unread.set(rs, failed);
   let n = 0;
-  for (const [stem, file] of Object.entries(meta.files)) {
+  for (const stem of stems) {
+    if (dropped(stem)) break;
+    const file = rs.files[stem];
     try {
       const bytes = await loadFile(stem, file);
-      if (!bytes) continue;
-      const buf = await decodeAudio(bytes);
-      rs.buffers[stem] = buf;
+      const buf = bytes && await decodeAudio(bytes);
+      if (dropped(stem)) break;
+      if (!buf) { failed.add(stem); continue; }
+      buffers[stem] = buf;
       rs.curves[stem] = stemCurves(buf.getChannelData(0), buf.sampleRate);
       n++;
+      if (PART_KEYS.has(stem) && E.songId === songId) bumpStems();   // the panel is open on them: each shows as it is read
     } catch (e) {
+      failed.add(stem);
       log('warn', 'stems', `${stem} · ${(e as Error).message}`);
     }
   }

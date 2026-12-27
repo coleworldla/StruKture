@@ -121,6 +121,8 @@ between DARK, MIDDAY and LIGHT.
   offline Python environment with Demucs, the faster-whisper lyrics models and a word aligner.
 - **Stems** — SET LIST › ⋯ › Create stems writes DRUMS, BASS, VOCALS, OTHER and INSTRUMENTAL — about
   ten times faster on an NVIDIA GPU, back on the CPU if the GPU fails. ▶ LISTEN in STEMS solos one.
+  INSTALL DEFORMER adds Meta's DeFormer (a separate download, non-commercial use), which opens OTHER into guitars,
+  piano, keys, strings and more; the list beside CREATE STEMS chooses between the two.
 - **GET LYRICS** — LYRICS › ● GET LYRICS transcribes only the isolated vocal stem, word by word,
   offline (large-v3 on an NVIDIA GPU, distilled large-v3 on a CPU), with hints for spelling.
 - **On the voice** — every transcript runs through the aligner, so each word starts where it is

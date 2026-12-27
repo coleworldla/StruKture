@@ -2307,7 +2307,11 @@ set(STRUKTURE_STEM_ENGINE_INSTALLERS
     # EARSHOT [0.46.0]: the MCP server's ears (imported beside strukture_mcp.py) and their installer
     "${CMAKE_SOURCE_DIR}/../scripts/strukture_earshot.py"
     "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.ps1"
-    "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.sh")
+    "${CMAKE_SOURCE_DIR}/../scripts/install_earshot.sh"
+    # DeFormer, the second stem engine: its installer and its runner; Meta's code and models are never bundled
+    "${CMAKE_SOURCE_DIR}/../scripts/strukture_deformer.py"
+    "${CMAKE_SOURCE_DIR}/../scripts/install_deformer.ps1"
+    "${CMAKE_SOURCE_DIR}/../scripts/install_deformer.sh")
 
 if(APPLE)
     find_program(STRUKTURE_CODESIGN_EXECUTABLE NAMES codesign REQUIRED)

@@ -3,6 +3,25 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.67.0
+
+A second way to make stems, and OTHER opens up.
+
+**STEMS**
+
+- **DeFormer, Meta's stem model, beside Demucs.** Settings › MODELS & PROJECT › INSTALL DEFORMER downloads it from Meta
+  (about 800 MB, once). The list beside **CREATE STEMS** in the STEMS panel, and **Stems made by** in Settings, choose
+  Demucs, DeFormer medium or DeFormer small. Demucs stays the default.
+- **OTHER opens into its instruments.** With stems made by DeFormer, ▸ on OTHER shows electric and acoustic guitar, piano,
+  keys, strings, wind, pitched percussion, sitar and sound effects, each with its own waveform, S, M and → CUES. Only the
+  ones the song has are listed.
+- **It runs on your computer**, on an NVIDIA GPU. After the download nothing about your songs or your show is sent anywhere.
+- **It does not take a computer down twice.** If the computer restarts in the middle of a DeFormer run, DeFormer leaves the
+  GPU alone until you reinstall it. Demucs keeps working.
+- **It stays inside the graphics card's memory.** It works in smaller pieces than Meta's own code, and stops with a clear
+  message when the memory that is free is not enough.
+- DeFormer is Meta's, for non-commercial use (CC BY-NC 4.0). It is not part of StruKture or its installer.
+
 ## 0.66.0
 
 Lyrics that hear more and land better.

@@ -115,6 +115,7 @@ The progress percentage marks setup stages. A large model can take a long time w
 | Component | What it enables | Normal setup behavior |
 |---|---|---|
 | Demucs and `htdemucs` | Separate a song into DRUMS, BASS, VOCALS and OTHER audio files | Installed for every machine; the model is about 80 MB. PyTorch for CUDA (about 3 GB) when an NVIDIA GPU passes a test separation [0.52.2], otherwise the CPU PyTorch (about 200 MB). |
+| DeFormer [0.67.0] | A second way to make stems: OTHER opens into guitars, piano, keys, strings, wind and more | Not part of this setup. **⬇ INSTALL DEFORMER** adds it afterwards, about 800 MB. See [DeFormer](#deformer--other-opens-into-its-instruments-0670). |
 | faster-whisper `base` | Lightweight lyrics transcription fallback | Downloaded for every machine; roughly 150 MB. Singing can produce rough results. |
 | faster-whisper `small` | Another faster transcription option | Downloaded for every machine; roughly 480 MB. |
 | `distil-large-v3` | The preferred automatic transcription choice on a CPU-only machine when installed | Downloaded when setup does not detect an NVIDIA GPU; roughly 1.5 GB. This distilled model is for English. |
@@ -136,6 +137,23 @@ On a computer with an NVIDIA graphics card, **INSTALL STEM ENGINE** installs PyT
 - **Stems run on** appears below **Stem engine** when the engine has a GPU. **auto** uses it; **CPU** keeps the next separations off the graphics card — for a show computer whose GPU drives Notch, Unreal or TouchDesigner while you prepare songs. The choice is remembered on this computer.
 - **If the GPU fails** during a separation (a driver update, another program holding the card's memory), StruKture separates that song again on the CPU straight away. The LOG warns *Demucs failed on the GPU, so the stems were separated on the CPU* with the reason, and the song's track manifest records `device` and `gpuFailure`.
 - The stems from the GPU and the CPU differ by less than two separations on the CPU differ from each other (Demucs shifts each run at random), so stems you already made stay valid.
+
+### DeFormer — OTHER opens into its instruments [0.67.0]
+
+DeFormer is Meta's stem separation model. It gives the same DRUMS, BASS, VOCALS and OTHER as Demucs, and it also hears what is inside OTHER: electric guitar, acoustic guitar, piano, keys, strings, wind, pitched percussion, sitar and sound effects. Demucs stays the default, and nothing changes until you choose DeFormer.
+
+1. Get **Stem engine** to **READY · … · GPU** first: DeFormer runs in it, and needs an NVIDIA GPU. Without one the **DeFormer** line says **NEEDS AN NVIDIA GPU**.
+2. In **Settings › MODELS & PROJECT**, press **⬇ INSTALL DEFORMER**. It downloads about 800 MB, once, from Meta's pages on GitHub and Hugging Face, and checks each model before it is used. **✕ CANCEL** stops it; a model that finished downloading is kept for the next try. **⬇ REINSTALL DEFORMER** without internet leaves the one you have as it is.
+3. When the **DeFormer** line says **READY**, choose **Stems made by › DeFormer · medium** or **DeFormer · small**, there or in the list beside **CREATE STEMS** in the STEMS panel: it is one choice in two places. Medium scores higher in Meta's own test; small is the lighter one. The choice belongs to this computer and applies from the next **Create stems**.
+4. Press **CREATE STEMS** (or **↻ CREATE AGAIN**), then open **▸** on **OTHER** in the STEMS panel.
+
+- **It runs on this computer.** After the download DeFormer works offline: no song, name or usage report is sent to Meta or anyone else. The download itself is an ordinary one from GitHub and Hugging Face.
+- **NVIDIA GPU only.** On a CPU one song takes hours, so StruKture does not offer it. With **Stems run on › CPU**, Demucs makes the stems and the LOG says so. A DeFormer run that fails on the GPU stops with the reason; it is not started again on the CPU.
+- **Close what uses the graphics card first**: Resolume, Notch, Unreal, TouchDesigner. DeFormer stays inside the graphics memory that is free when it starts; when that is too little it stops and says **the GPU ran out of memory**, with how much was free. Medium needs about 10 GB free, small about 7 GB.
+- **It takes its time.** On a laptop RTX 5090, a song of 5:19 took 17 and a half minutes with medium and 7 minutes with small.
+- **If the computer restarts during a DeFormer run**, DeFormer leaves the GPU alone from then on, so a second song cannot take the computer down again. **Create stems** then says that the computer restarted in the middle of the last run. Choose **Stems made by › Demucs**, or update the graphics driver and press **⬇ REINSTALL DEFORMER** to let it try again. DeFormer is far more work for the graphics card than Demucs: try it on one song well before a show.
+- **The licence is Meta's**: DeFormer's code and models are for non-commercial use (CC BY-NC 4.0). They are not part of StruKture or its installer; you download them from Meta yourself.
+- **To remove it**, choose Demucs again, close StruKture and delete the `deformer` folder inside the **Engine folder**. Stems it made stay with their songs.
 
 ### Verify that stems and lyrics are ready
 
@@ -170,6 +188,7 @@ Changing the selector affects the next transcription; it does not rewrite lyrics
 | **NOT INSTALLED** | The required environment is absent or failed its check | Press **INSTALL STEM ENGINE** with supported Python available. |
 | **INSTALLING …** | Setup is running | Read the phase and latest output; keep the app open. |
 | **ERROR …** | Setup encountered a failure | Read the message and the output in Settings; resolve the named issue and run setup again. |
+| **DeFormer** says **ERROR …** [0.67.0] | Its download was cut short, or a downloaded file is damaged | Restore internet access and press **⬇ INSTALL DEFORMER** again. Demucs works meanwhile. |
 | **READY** but lyrics are missing | Demucs is ready, but lyrics dependencies or downloads are incomplete | Press **REINSTALL STEM ENGINE**, then inspect **Lyrics engine** again. |
 | **desktop app only** | You are using a browser preview without the native engine | Run the installed Windows desktop app for real separation and native capture. |
 
@@ -878,7 +897,7 @@ Install the models first in **Settings › MODELS & PROJECT**. This is the main 
 2. Import or relink the song through the desktop file picker so StruKture knows its full disk path.
 3. Load the song and let analysis finish.
 4. Confirm its **L · ST · R** music-channel choice. Separation processes the selected music side for a music/LTC file.
-5. Press **CREATE STEMS** in the STEMS panel's header [0.59.0] — or **SET LIST › song ⋯ › Create stems**, the same job. The button reads **CREATING… 42%** while the separation runs (the set-list action shows **RUNNING…**).
+5. Press **CREATE STEMS** in the STEMS panel's header [0.59.0] — or **SET LIST › song ⋯ › Create stems**, the same job. The button reads **CREATING… 42%** while the separation runs (the set-list action shows **RUNNING…**). The list beside the button chooses what separates the song [0.67.0]: Demucs, or [DeFormer](#deformer--other-opens-into-its-instruments-0670), which also opens OTHER into its instruments. **DEFORMER · INSTALL…** there opens Settings, where it is downloaded.
 6. Open **LOG** to read progress messages, including the backend/model and output directory.
 7. When finished, the log reports the separated stems ready, the song menu shows **DONE**, and the **STEMS** header reports the separated-stem count and model.
 8. Open **STEMS** and press play. From 0.59.0 each stem is a row with its own waveform under **MASTER** (the full mix), drawn across the whole song on one scale, the playhead through all of them; click or drag on any waveform to move the playhead. **S** solos a stem, and solos add up — S on DRUMS and on BASS plays the two together. **M** takes a stem out of the mix. The rows that are not heard dim, and the header confirms **playing: DRUMS + BASS · separated** (or **all but VOCALS**).
@@ -886,6 +905,8 @@ Install the models first in **Settings › MODELS & PROJECT**. This is the main 
 10. Use **FOLDER** in the STEMS header or the song's **Reveal folder** action to inspect the saved WAV artifacts in File Explorer.
 
 **▸** on a row opens its analysis strips under it — what the cards showed before 0.59.0: drum events and density, bass notes and envelope, vocal activity/energy/brightness, instrumental energy. Without separated files a row shows the stem's curve as the analysis estimates it (*derived from the analysis*), **S** is a filtered approximation of one stem at a time (the header says **preview: <stem> · filtered approximation**), and **M** and **→ CUES** wait for CREATE STEMS. That can help inspect a range, but it cannot supply the vocal WAV needed by the lyrics engine.
+
+**The parts of OTHER [0.67.0].** For stems made by [DeFormer](#deformer--other-opens-into-its-instruments-0670), **▸** on OTHER also opens the instruments in it, each a row of its own: E-GUITAR, AC GUITAR, PIANO, KEYS, STRINGS, WIND, TUNED PERC (pitched percussion), SITAR and SFX. Only the ones the song has are listed: a part that is never more than a faint trace (35 dB under the song's loudest second) gets no row, and stays in OTHER. Their audio is read when you open OTHER, for the loaded song only, so the rows say *loading…* for a moment, also after a song change. **S** hears a part alone or with other stems, **M** takes it out and leaves the rest of OTHER playing, and **→ CUES** writes its IN and OUT. OTHER is all of its parts added up, so OTHER and one of its parts take each other's place when you press S. Lyrics and exports use the same DRUMS, BASS, VOCALS and OTHER as before. A show package with stems and a BACKUP copy carry the parts too, so such a song's stems can take up to three times the space.
 
 **IN and OUT [0.59.0].** A separated stem's row shows where it plays: a band over each stretch, a line where it comes in and where it goes out. A pause shorter than two bars is a breath, not an OUT, and a stray hit under two beats is left out. **→ CUES** on the row writes those moments into CUE SHEET — *VOCALS IN*, *VOCALS OUT* — as GENERAL cues in the stem's colour, in one undo step; a stem that plays to the song's end gets no OUT. Doing it again replaces the cues it made; one you renamed, or gave a department or notes to, stays yours, and no new cue is laid on its moment.
 
@@ -900,6 +921,8 @@ Stems are stored under the song's **Stems** folder and their references survive 
 | **REDO · CHANNEL** | The song's L/ST/R choice differs from the separation. Make stems again using the current music side. |
 | Header says stems exist but S says filtered | The saved files were not successfully decoded/re-attached. Check that the stem paths still exist and read the individual file warnings in LOG. |
 | **M** is greyed, or a row says *derived from the analysis* | The song has no separated stems, or that stem's file did not load: CREATE STEMS (or read LOG for the file warning). |
+| OTHER has no parts to open [0.67.0] | These stems were made by Demucs. Install DeFormer, choose it in the list beside **↻ CREATE AGAIN**, then press that button. |
+| A part of OTHER says *no audio, see LOG* [0.67.0] | Its file is missing or could not be read: see LOG, or make the stems again. Until then no part can be muted; S still works on the others. |
 | Separation takes time | Leave the worker running and read its changing progress in LOG. Processing time depends on the audio, device and installed engine. No fixed time-per-song is promised. |
 
 ### Get lyrics and turn words into show events
@@ -4053,6 +4076,7 @@ These settings belong to this computer, not the project [0.44.0]. **Web remote**
 
 Use the [first chapter](#1-install-and-download-the-models) for the full model setup. This tab also gives you:
 
+- **Stems made by** [0.67.0], once DeFormer is installed: Demucs, or DeFormer's medium or small model, for the next **Create stems**. See [DeFormer](#deformer--other-opens-into-its-instruments-0670).
 - **StruKture home**, **REVEAL HOME FOLDER** and **REVEAL SONG LIBRARY** to find the device's data locations.
 - **Current project** and SAVE / SAVE AS / OPEN / NEW controls to manage the `.struk` file.
 - **Autosave**, normally on, to save the project after an edit burst.

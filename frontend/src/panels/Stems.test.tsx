@@ -2,12 +2,15 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { StemsExtras, StemsPanel } from './Stems';
-import { useStems } from '@/engine/stems';
+import { attachRealStems, attachStemParts, bumpStems, toggleStemMute, useStems } from '@/engine/stems';
+import * as clock from '@/engine/clock';
 import { E, allSongData, setActiveSong, songDataFor, type RealStems } from '@/engine/state';
 import type { Analysis } from '@/engine/analysis';
 import { setBuffer } from '@/engine/clock';
 import { useApp } from '@/store/app';
 import { auditHoverHelp } from '@/shell/hoverHelpContent';
+import { useStemEngine } from '@/engine/stemEngine';
+import { setStemsModel, setStemsOn, usePrefs } from '@/persist/prefs';
 import { discardLastUndo, undoDepth } from '@/engine/notes';
 
 /** The STEMS panel [0.59.0]: MASTER and the stems as waveform rows, S / M, → CUES, CREATE STEMS in the header. */
@@ -135,6 +138,94 @@ describe('STEMS rows', () => {
     expect(host.querySelectorAll('.stm-sub')).toHaveLength(0);
   });
 
+  it('▸ on OTHER opens the parts DeFormer hears in it, each with S, M and → CUES; without them it has strips only', () => {
+    const made = realStems();
+    const part = { path: '/stems/e_guitar.wav' };
+    songDataFor('st-song').stems = { ...made, backend: 'DeFormer', model: 'deformer-m',
+      files: { ...made.files, e_guitar: part, piano: { path: '/stems/piano.wav' } },
+      buffers: { ...made.buffers, e_guitar: new FakeBuffer(0.2) as unknown as AudioBuffer, piano: new FakeBuffer(0.1) as unknown as AudioBuffer },
+      curves: { ...made.curves, e_guitar: made.curves.vocals, piano: made.curves.other } };
+    render();
+    expect(names()).toEqual(['MASTER', 'DRUMS', 'BASS', 'VOCALS', 'OTHER', 'INSTRUMENTAL']);
+    click(row('OTHER').querySelector('.stm-more')!);
+    expect(names()).toEqual(['MASTER', 'DRUMS', 'BASS', 'VOCALS', 'OTHER', 'E-GUITAR', 'PIANO', 'INSTRUMENTAL']);
+    // OTHER and a part take each other's place
+    click(btn('OTHER', 'S'));
+    click(btn('E-GUITAR', 'S'));
+    expect(useStems.getState()).toMatchObject({ solo: 'E-GUITAR', solos: ['E-GUITAR'] });
+    click(btn('DRUMS', 'S'));
+    expect(useStems.getState().solo).toBe('DRUMS + E-GUITAR');
+    click(btn('OTHER', 'S'));
+    expect(useStems.getState().solo).toBe('DRUMS + OTHER');
+    click(header('■ FULL MIX')!);
+    click(btn('PIANO', 'M'));
+    expect(useStems.getState()).toMatchObject({ solo: 'all but PIANO', mutes: ['PIANO'] });
+    click([...row('E-GUITAR').querySelectorAll<HTMLElement>('.cbtn')].find((b) => b.textContent === '→ CUES')!);
+    expect(E.cues.map((c) => c.name)).toEqual(['E-GUITAR IN', 'E-GUITAR OUT']);
+    expect(auditHoverHelp(host).map((x) => `${x.help.title}: ${x.help.description}`)).toEqual([]);
+  });
+
+  it('the parts of OTHER are read when it is opened, not with the stems, once', async () => {
+    const decode = vi.spyOn(clock, 'decodeAudio').mockImplementation(async () => new FakeBuffer(0.3) as unknown as AudioBuffer);
+    const asked: string[] = [];
+    const load = async (stem: string) => { asked.push(stem); return new ArrayBuffer(8); };
+    const { files } = realStems();
+    await attachRealStems('st-song', { jobId: 'j', dir: '/stems', backend: 'DeFormer', model: 'deformer-m',
+      files: { ...files, piano: { path: '/stems/piano.wav' }, strings: { path: '/stems/strings.wav' } } }, load);
+    expect(asked).toEqual(['drums', 'bass', 'vocals', 'other', 'instrumental']);
+    render();
+    click(row('OTHER').querySelector('.stm-more')!);
+    expect(row('PIANO').querySelector('.stm-note')!.textContent).toBe('loading…');
+    expect(btn('PIANO', 'M').getAttribute('aria-disabled')).toBe('true');
+    toggleStemMute('PIANO');
+    expect(useStems.getState().mutes).toEqual([]);
+    await act(async () => { await Promise.all([attachStemParts('st-song', load), attachStemParts('st-song', load)]); });
+    expect(asked.slice(5)).toEqual(['piano', 'strings']);
+    expect(row('PIANO').querySelector('.stm-note')!.textContent).toBe('DeFormer · medium');
+    // made again while a part is soloed: back to the full mix, also with OTHER closed
+    click(btn('PIANO', 'S'));
+    await act(async () => { await attachRealStems('st-song', { jobId: 'k', dir: '/stems', backend: 'Demucs', model: 'htdemucs', files }, load); bumpStems(); });
+    expect(useStems.getState().solo).toBeNull();
+    expect(names()).not.toContain('PIANO');
+    decode.mockRestore();
+  });
+
+  it('one song\'s parts are kept: left while they are read, the rest waits until it is back', async () => {
+    const decode = vi.spyOn(clock, 'decodeAudio').mockImplementation(async () => new FakeBuffer(0.3) as unknown as AudioBuffer);
+    const { files } = realStems();
+    const meta = { jobId: 'j', dir: '/stems', backend: 'DeFormer', model: 'deformer-m', files: { ...files, piano: { path: 'p' }, strings: { path: 's' }, sfx: { path: 'x' } } };
+    const bytes = async () => new ArrayBuffer(8);
+    const have = (id: string) => Object.keys(songDataFor(id).stems!.buffers);
+    const base = ['drums', 'bass', 'vocals', 'other', 'instrumental'];
+    await attachRealStems('st-song', meta, bytes);
+    await attachRealStems('st-next', meta, bytes);
+    // the next song is loaded while the second part arrives
+    await attachStemParts('st-song', async (stem) => { if (stem === 'strings') E.songId = 'st-next'; return bytes(); });
+    expect(have('st-song')).toEqual([...base, 'piano']);
+    await attachStemParts('st-next', bytes);
+    expect(have('st-next')).toEqual([...base, 'piano', 'strings', 'sfx']);
+    expect(have('st-song')).toEqual(base);
+    E.songId = 'st-song';
+    await attachStemParts('st-song', async (stem) => (stem === 'sfx' ? null : bytes()));
+    expect(have('st-song')).toEqual([...base, 'piano', 'strings']);
+    // one that cannot be read is not tried again and again
+    const again = vi.fn(bytes);
+    await attachStemParts('st-song', again);
+    expect(again).not.toHaveBeenCalled();
+    decode.mockRestore();
+  });
+
+  it('audio let go while it is read (Songs kept decoded) leaves no half set behind: the stems are read whole again', async () => {
+    const decode = vi.spyOn(clock, 'decodeAudio').mockImplementation(async () => new FakeBuffer(0.3) as unknown as AudioBuffer);
+    const { files } = realStems();
+    await attachRealStems('st-song', { jobId: 'j', dir: '/stems', backend: 'Demucs', model: 'htdemucs', files }, async (stem) => {
+      if (stem === 'vocals') songDataFor('st-song').stems!.buffers = {};
+      return new ArrayBuffer(8);
+    });
+    expect(songDataFor('st-song').stems!.buffers).toEqual({});
+    decode.mockRestore();
+  });
+
   it('a separation running: the header says how far it is, and the button waits', () => {
     useStems.setState({ job: { songId: 'st-song', pct: 42, message: 'separating' } });
     render();
@@ -142,6 +233,64 @@ describe('STEMS rows', () => {
     expect(b.textContent).toBe('CREATING… 42%');
     expect(b.getAttribute('aria-disabled')).toBe('true');
     expect(b.getAttribute('data-help-disabled')).toMatch(/separating/);
+  });
+
+  describe('the stem splitter: Demucs or DeFormer, beside CREATE STEMS', () => {
+    const before = useStemEngine.getState();
+    const maker = () => host.querySelector<HTMLSelectElement>('select.stm-maker');
+    const options = () => [...maker()!.options].map((o) => `${o.textContent}${o.disabled ? ' (off)' : ''}`);
+    const choose = (v: string) => act(() => { maker()!.value = v; maker()!.dispatchEvent(new Event('change', { bubbles: true })); });
+    const engine = (s: Partial<typeof before>) => useStemEngine.setState({ state: 'ready', pythonPath: '/py', stemsDevice: 'cuda', deformerState: 'ready', ...s });
+    afterEach(() => { useStemEngine.setState(before); setStemsModel('demucs'); setStemsOn('auto'); useApp.setState({ settingsOpen: false }); });
+
+    it('chooses what the next Create stems separates with, the same choice as in Settings', () => {
+      engine({});
+      render();
+      expect(options()).toEqual(['DEMUCS', 'DEFORMER · MEDIUM', 'DEFORMER · SMALL']);
+      expect(maker()!.value).toBe('demucs');
+      choose('deformer-m');
+      expect(usePrefs.getState().stemsModel).toBe('deformer-m');
+      expect(maker()!.value).toBe('deformer-m');
+      expect(header(/^CREATE STEMS$/)!.getAttribute('data-help')).toMatch(/with DeFormer/);
+      act(() => setStemsModel('deformer-s'));   // from Settings
+      expect(maker()!.value).toBe('deformer-s');
+      choose('demucs');
+      expect(usePrefs.getState().stemsModel).toBe('demucs');
+    });
+
+    it('DeFormer not installed yet: its line opens Settings, where it installs, and Demucs stays', () => {
+      engine({ deformerState: 'missing' });
+      render();
+      expect(options()).toEqual(['DEMUCS', 'DEFORMER · INSTALL…']);
+      choose('install');
+      expect(maker()!.value).toBe('demucs');
+      expect(usePrefs.getState().stemsModel).toBe('demucs');
+      expect(useApp.getState()).toMatchObject({ settingsOpen: true, stTab: 'models' });
+    });
+
+    it('no NVIDIA GPU, or stems set to the CPU: it says what will make them, and why not DeFormer', () => {
+      setStemsModel('deformer-m');
+      engine({ stemsDevice: 'cpu' });
+      render();
+      expect(maker()!.value).toBe('demucs');
+      expect(options()).toEqual(['DEMUCS', 'DEFORMER · NEEDS AN NVIDIA GPU (off)']);
+      act(() => { engine({}); setStemsOn('cpu'); });
+      expect(maker()!.value).toBe('demucs');
+      expect(options()).toEqual(['DEMUCS', 'DEFORMER · STEMS RUN ON CPU (off)']);
+    });
+
+    it('no stem engine: no choice to make', () => {
+      render();
+      expect(maker()).toBeNull();
+    });
+
+    it('has its own hover help in every state', () => {
+      engine({});
+      render();
+      expect(auditHoverHelp(host).map((x) => `${x.help.title}: ${x.help.description}`)).toEqual([]);
+      act(() => engine({ deformerState: 'missing' }));
+      expect(auditHoverHelp(host).map((x) => `${x.help.title}: ${x.help.description}`)).toEqual([]);
+    });
   });
 
   it('no song: one line, no rows', () => {
