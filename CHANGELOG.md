@@ -34,6 +34,12 @@ What changed in each StruKture release, newest first. The app's own USER GUIDE p
 - The copy is checked against the song before it is kept, and StruKture never writes over one or deletes one. It is not
   made when it would leave the drive with less than 1 GB free: the LOG says so, and the song is added all the same.
 
+**KEYFRAMES**
+
+- **Every button in the bottom row shows.** In a panel too narrow for them, **+ COLOR**, **+ GROUP**, **CURVE LAB…** and
+  the rest were cut off, with nothing to say the row scrolled. It wraps onto more lines now. It never grows while you
+  press or drag, so the lanes stay under your pointer.
+
 ## 0.67.1
 
 **STEMS**
