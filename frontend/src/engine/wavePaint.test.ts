@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bandRgb, DEFAULT_SCHEME, paintRegions, rgbCss, SECTIONS_SCHEME, solidRgb, waveSchemeNames, wavePaint, type Rgb } from './wavePaint';
+import { bandRgb, DEFAULT_SCHEME, rgbCss, SECTIONS_SCHEME, waveSchemeNames, wavePaint, type Rgb } from './wavePaint';
 import { waveformSchemes } from '@/theme/tokens';
 
 /**
@@ -23,6 +23,15 @@ describe('the schemes on offer', () => {
     ]);
   });
 
+  it('every scheme tells lows, mids and highs apart [0.67.2]: Ice and Heat had two of them nearly alike', () => {
+    for (const [name, [low, mid, high]] of Object.entries(waveformSchemes)) {
+      const apart = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
+      const least = name === 'Mono' || name === 'Gold' ? 60 : 85;          // one hue, light to dark, by design
+      expect(apart(low, mid), `${name} low / mid`).toBeGreaterThan(least);
+      expect(apart(mid, high), `${name} mid / high`).toBeGreaterThan(least);
+    }
+  });
+
   it('every new scheme is bright: a strong low colour and a near-white high', () => {
     for (const name of ['Neon', 'Sunset', 'Ocean', 'Ultraviolet', 'Gold', 'Fire & Ice']) {
       const [low, , high] = waveformSchemes[name];
@@ -43,21 +52,17 @@ describe('a named scheme', () => {
   it('ignores the sections: the colour is the same in every section', () => {
     const p = wavePaint('Ice', SECTIONS);
     expect(bandRgb(p, 5, 0.3, 0.3, 0.4)).toEqual(bandRgb(p, 45, 0.3, 0.3, 0.4));
-    expect(solidRgb(p, 5)).toEqual(solidRgb(p, 45));
   });
 
   it('an unknown name is Rekordbox Classic', () => {
     expect(wavePaint('Nope', []).name).toBe(DEFAULT_SCHEME);
     expect(bandRgb(wavePaint('Nope', []), 0, 1, 0, 0)).toEqual([40, 120, 255]);
   });
-
-  it('the solid colour (lane, overview, KEYFRAMES) is the low colour lifted toward the high, never the old grey', () => {
-    expect(luma(solidRgb(wavePaint('Mono', []), 0))).toBeGreaterThan(luma([138, 144, 160]));   // the old #8a90a0 overview
-    expect(solidRgb(wavePaint('Rekordbox Classic', []), 0)).toEqual([100, 158, 255]);
-  });
 });
 
 describe('SECTIONS', () => {
+  /** a column of mids alone: the section's own colour */
+  const mids = (p: ReturnType<typeof wavePaint>, t: number) => bandRgb(p, t, 0, 1, 0);
   it('a column of mids alone is its section\'s own colour, section by section', () => {
     const p = wavePaint(SECTIONS_SCHEME, SECTIONS);
     expect(bandRgb(p, 5, 0, 1, 0)).toEqual(hex('#7d8db0'));
@@ -77,52 +82,30 @@ describe('SECTIONS', () => {
     expect(luma(high)).toBeGreaterThan(luma(base));
   });
 
-  it('the solid colour is the section\'s colour; a boundary belongs to the section it starts', () => {
+  it('a boundary belongs to the section it starts', () => {
     const p = wavePaint(SECTIONS_SCHEME, SECTIONS);
-    expect(solidRgb(p, 9.99)).toEqual(hex('#7d8db0'));
-    expect(solidRgb(p, 10)).toEqual(hex('#2dd4bf'));
-    expect(solidRgb(p, 30)).toEqual(hex('#ff4d8f'));
+    expect(mids(p, 9.99)).toEqual(hex('#7d8db0'));
+    expect(mids(p, 10)).toEqual(hex('#2dd4bf'));
+    expect(mids(p, 30)).toEqual(hex('#ff4d8f'));
   });
 
   it('a recoloured section recolours its waveform', () => {
     const recoloured = SECTIONS.map((s, i) => (i === 1 ? { ...s, color: '#ffb020' } : s));
-    expect(solidRgb(wavePaint(SECTIONS_SCHEME, recoloured), 15)).toEqual(hex('#ffb020'));
+    expect(mids(wavePaint(SECTIONS_SCHEME, recoloured), 15)).toEqual(hex('#ffb020'));
   });
 
   it('before the first section or after the last: the nearest one; with none at all, Rekordbox Classic', () => {
     const p = wavePaint(SECTIONS_SCHEME, SECTIONS.slice(1));
-    expect(solidRgb(p, 2)).toEqual(hex('#2dd4bf'));
-    expect(solidRgb(p, 75)).toEqual(hex('#ff4d8f'));
-    expect(solidRgb(wavePaint(SECTIONS_SCHEME, []), 5)).toEqual(solidRgb(wavePaint(DEFAULT_SCHEME, []), 5));
+    expect(mids(p, 2)).toEqual(hex('#2dd4bf'));
+    expect(mids(p, 75)).toEqual(hex('#ff4d8f'));
+    expect(mids(wavePaint(SECTIONS_SCHEME, []), 5)).toEqual(mids(wavePaint(DEFAULT_SCHEME, []), 5));
   });
 
   it('reads a section colour written with alpha or in short form, and skips one it cannot read', () => {
     const p = wavePaint(SECTIONS_SCHEME, [{ start: 0, end: 10, color: '#2dd4bfcc' }, { start: 10, end: 20, color: '#f0a' }, { start: 20, end: 30, color: 'teal' }]);
-    expect(solidRgb(p, 5)).toEqual(hex('#2dd4bf'));
-    expect(solidRgb(p, 15)).toEqual([255, 0, 170]);
-    expect(solidRgb(p, 25)).toEqual(hex('#ff00aa'));   // the unreadable one takes its neighbour's colour
-  });
-});
-
-describe('paintRegions — a span cut where the colour changes', () => {
-  it('a named scheme is one stretch, the solid colour, with a brighter edge', () => {
-    const p = wavePaint('Ocean', SECTIONS);
-    const r = paintRegions(p, 5, 50);
-    expect(r).toHaveLength(1);
-    expect(r[0]).toMatchObject({ from: 5, to: 50, rgb: solidRgb(p, 5) });
-    expect(luma(r[0].edge)).toBeGreaterThan(luma(r[0].rgb));
-  });
-
-  it('SECTIONS cuts the span at each section start inside it, each stretch in its section colour', () => {
-    const r = paintRegions(wavePaint(SECTIONS_SCHEME, SECTIONS), 5, 50);
-    expect(r.map((s) => [s.from, s.to])).toEqual([[5, 10], [10, 30], [30, 50]]);
-    expect(r.map((s) => s.rgb)).toEqual([hex('#7d8db0'), hex('#2dd4bf'), hex('#ff4d8f')]);
-    for (const s of r) expect(luma(s.edge)).toBeGreaterThan(luma(s.rgb));
-  });
-
-  it('a span inside one section is one stretch; an empty span is none', () => {
-    expect(paintRegions(wavePaint(SECTIONS_SCHEME, SECTIONS), 12, 20)).toHaveLength(1);
-    expect(paintRegions(wavePaint(SECTIONS_SCHEME, SECTIONS), 20, 20)).toEqual([]);
+    expect(mids(p, 5)).toEqual(hex('#2dd4bf'));
+    expect(mids(p, 15)).toEqual([255, 0, 170]);
+    expect(mids(p, 25)).toEqual(hex('#ff00aa'));   // the unreadable one takes its neighbour's colour
   });
 });
 

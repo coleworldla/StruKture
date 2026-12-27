@@ -7,7 +7,7 @@ import type { TempoRange } from '@/engine/tempoMap';
 import { now } from '@/engine/clock';
 import { MIN_TEMPO_VIEW_SECONDS } from '@/engine/tempoViewport';
 
-vi.mock('@/engine/clock', () => ({ now: vi.fn() }));
+vi.mock('@/engine/clock', async (importOriginal) => ({ ...await importOriginal<typeof import('@/engine/clock')>(), now: vi.fn() }));
 const rows: TempoRange[] = [{ start: 0, bpm: 120, anchor: .25 }, { start: 10, bpm: 60, anchor: 10.5 }, { start: 20, bpm: 180, anchor: 20.25 }];
 function analysis(): Analysis {
   const curve = new Float32Array(1800).fill(.25);
@@ -135,7 +135,7 @@ describe('BPM song overview and beat detail', () => {
     expect(plot().querySelector('.tempo-beat-tick')).toBeNull(); expect(host.querySelector('.tempo-preview-marker')).not.toBeNull();
     await act(async () => host.querySelector<HTMLInputElement>('[aria-label="Show BPM markers"]')!.click());
     expect(host.querySelector('.tempo-preview-marker')).toBeNull(); expect(host.querySelector('.tempo-marker-line')).toBeNull();
-    expect(plot().querySelector('path')).not.toBeNull(); expect(host.querySelector('.tempo-range-line')).not.toBeNull(); expect(view()).toEqual(initial);
+    expect(plot().querySelector('.tempo-waveform')).not.toBeNull(); expect(host.querySelector('.tempo-range-line')).not.toBeNull(); expect(view()).toEqual(initial);
   });
 
   it('fits tiny ranges and schedules no extra renders for capped zoom or pan', async () => {
@@ -158,9 +158,14 @@ describe('BPM song overview and beat detail', () => {
   it('refreshes decoded audio detail and disables analysis selection without blocking view navigation', async () => {
     const samples = new Float32Array(60000), alternate = new Float32Array(60000); samples[15000] = 1; alternate[15000] = -1;
     const source = (data: Float32Array) => ({ sampleRate: 1000, getChannelData: () => data } as unknown as AudioBuffer);
+    let tallest = 0;                                              // how far the waveform reaches above its middle (50)
+    const x: Record<string, unknown> = { fillRect: (_x: number, y: number) => { tallest = Math.max(tallest, 50 - y); } };
+    const drawn = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(new Proxy(x, { get: (o, k) => o[String(k)] ?? (() => undefined) }) as never);
+    const size = vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue({ ...rect, height: 100 } as DOMRect);
     await render(); expect(host.querySelector('.tempo-wave-resolution')?.textContent).toContain('reload audio');
-    await render({ buffer: source(samples), disabled: true }); const before = plot().querySelector('path')!.getAttribute('d');
-    await render({ buffer: source(alternate), disabled: true }); expect(plot().querySelector('path')!.getAttribute('d')).not.toBe(before);
+    tallest = 0; await render({ buffer: source(samples), disabled: true }); expect(tallest).toBeCloseTo(49, 0);
+    tallest = 0; await render({ buffer: source(alternate), disabled: true }); expect(tallest).toBeLessThan(1);   // its hit points down
+    drawn.mockRestore(); size.mockRestore();
     await pointer('pointerdown', .25); await pointer('pointerup', .75); expect(onSpan).not.toHaveBeenCalled(); expect(onSeek).not.toHaveBeenCalled();
     await wheel(-100); expect(view().span).toBeLessThan(4); expect(findButton('FIT RANGE').disabled).toBe(true);
   });

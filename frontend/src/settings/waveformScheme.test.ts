@@ -15,8 +15,8 @@ describe('Settings › LOOK › Waveform colour scheme', () => {
   it('names the waveforms it colours and how, and what SECTIONS does', () => {
     const r = row();
     const desc = r && 'desc' in r ? String(r.desc) : '';
-    for (const where of ['WAVEFORM', 'DECK VIEWER', 'timeline', 'overview', 'SHOTZ', 'KEYFRAMES']) expect(desc).toContain(where);
-    expect(desc).toMatch(/WAVEFORM and DECK VIEWER blend/);              // only those two blend low / mid / high per column
+    for (const where of ['WAVEFORM', 'DECK VIEWER', 'timeline', 'overview', 'SHOTZ', 'KEYFRAMES', 'CUE LANES', 'STEMS', 'BPM editor']) expect(desc).toContain(where);
+    expect(desc).toMatch(/every waveform the same way — lows, mids and highs/);   // [0.67.2]
     expect(desc).toMatch(/SECTIONS/);
   });
 });

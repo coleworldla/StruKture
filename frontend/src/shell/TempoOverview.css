@@ -21,9 +21,7 @@
 .tempo-wave-view--detail { height: clamp(250px, 31vh, 410px); background: var(--c-bg-deepest, var(--k-08090b)); border: 1px solid var(--c-bg-control-border, var(--k-262a35)); border-radius: 4px; }
 .tempo-wave-plot { position: absolute; inset: 28px 0 8px; pointer-events: none; }
 .tempo-wave-view--detail .tempo-wave-plot { inset: 56px 0 29px; }
-.tempo-waveform { position: absolute; inset: 0; display: block; width: 100%; height: 100%; overflow: hidden; }
-.tempo-waveform path { stroke: var(--k-939cab); stroke-width: .85; fill: none; }
-.tempo-wave-view--overview .tempo-waveform path { stroke: var(--k-757e8e); }
+.tempo-waveform { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
 .tempo-wave-selection { position: absolute; top: 0; bottom: 0; background: var(--k-ffc94d05); }
 .tempo-wave-selection.is-dragging { background: var(--k-ffc94d1c); border-left: 1px solid var(--k-ffc94d); border-right: 1px solid var(--k-ffc94d); }
 .tempo-beat-tick, .tempo-marker-line, .tempo-range-line, .tempo-wave-playhead { position: absolute; top: 0; bottom: 0; width: 1px; }

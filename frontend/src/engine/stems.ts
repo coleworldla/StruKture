@@ -6,11 +6,12 @@
  * own 30 fps curves and ▶ LISTEN plays the actual separated audio.
  */
 import { create } from 'zustand';
-import { allSongData, E, songDataFor, type SongData, type RealStems } from './state';
+import { allSongData, E, songDataFor, type SongData, type RealStems, type StemCurves } from './state';
 import type { Analysis, AnEvent, BassNote } from './analysis';
 import { FPS } from './analysis';
 import { setBufferChangedHook, setPlaybackChain, setSoloBuffer, useTransport, pause, play, decodeAudio } from './clock';
-import { cv, plotCurve } from './draw';
+import { cv, drawSongWave, drawWave, plotCurve } from './draw';
+import { CORE_GAIN, type WaveData } from './songWaveform';
 import { markDirty } from './tick';
 import { log } from '@/log/log';
 
@@ -55,12 +56,13 @@ let cacheFor: Analysis | null = null;
 let cacheStems: RealStems | null | undefined;
 let cache: StemDef[] = [];
 
-/** 30 fps energy / low (< ~200 Hz) / high (> ~2 kHz) envelopes of one stem, each normalised to its peak. */
-export function stemCurves(ch: Float32Array, sr: number): { energy: Float32Array; low: Float32Array; high: Float32Array } {
+/** 30 fps energy / low (< ~200 Hz) / mid / high (> ~2 kHz) envelopes of one stem, each normalised to its peak. */
+export function stemCurves(ch: Float32Array, sr: number): Required<StemCurves> {
   const n = Math.max(1, Math.ceil((ch.length / sr) * FPS));
   const win = Math.max(1, Math.round(sr / FPS));
   const energy = new Float32Array(n);
   const low = new Float32Array(n);
+  const mid = new Float32Array(n);
   const high = new Float32Array(n);
   const aLo = Math.exp((-2 * Math.PI * 200) / sr);
   const aHi = Math.exp((-2 * Math.PI * 2000) / sr);
@@ -69,6 +71,7 @@ export function stemCurves(ch: Float32Array, sr: number): { energy: Float32Array
   for (let i = 0; i < n; i++) {
     let se = 0;
     let sl = 0;
+    let sm = 0;
     let sh = 0;
     let c = 0;
     const st = i * win;
@@ -78,14 +81,16 @@ export function stemCurves(ch: Float32Array, sr: number): { energy: Float32Array
       yLo = aLo * yLo + (1 - aLo) * x;
       yHi = aHi * yHi + (1 - aHi) * x;
       const hp = x - yHi;
-      se += x * x; sl += yLo * yLo; sh += hp * hp; c++;
+      const bp = yHi - yLo;
+      se += x * x; sl += yLo * yLo; sm += bp * bp; sh += hp * hp; c++;
     }
     energy[i] = Math.sqrt(se / (c || 1));
     low[i] = Math.sqrt(sl / (c || 1));
+    mid[i] = Math.sqrt(sm / (c || 1));
     high[i] = Math.sqrt(sh / (c || 1));
   }
-  for (const arr of [energy, low, high]) { let mx = 0; for (let i = 0; i < n; i++) if (arr[i] > mx) mx = arr[i]; if (mx > 0) for (let i = 0; i < n; i++) arr[i] /= mx; }
-  return { energy, low, high };
+  const norm = (arr: Float32Array) => { let mx = 0; for (let i = 0; i < n; i++) if (arr[i] > mx) mx = arr[i]; if (mx > 0) for (let i = 0; i < n; i++) arr[i] /= mx; return mx; };
+  return { energy, low, mid, high, peaks: { energy: norm(energy), low: norm(low), mid: norm(mid), high: norm(high) } };
 }
 
 function realDefs(A: Analysis, rs: RealStems): StemDef[] {
@@ -472,13 +477,31 @@ export function stemRows(A: Analysis | null = E.A): StemRow[] {
 }
 
 /**
- * Draw the rows' waveforms (a mirrored envelope, the song across the canvas), each stem's IN / OUT stretches as a band
- * with a line at each end, and a dimmed row for a stem that is not heard. `canvasFor` resolves a row name to its canvas.
+ * A stem's row as the waveform every panel draws (songWaveform.ts) [0.67.2]: its peaks and loudness on the rows' shared
+ * scale, shaded by the lows, mids and highs it holds of the song's — a band is full where the loudest stem in it is, so
+ * BASS reads low and the hats high. A row derived from the analysis has no audio: its curve, in the song's own shading.
+ */
+function rowWave(A: Analysis, row: StemRow, rs: RealStems | null): WaveData {
+  const cur = row.real ? rs?.curves[STEM_KEY[row.name]] : undefined;
+  const peaks = row.scale === 1 ? row.peaks : Float32Array.from(row.peaks, (v) => v / row.scale);
+  if (!rs || !cur?.peaks || !cur.mid) return { dur: A.dur, audio: null, peaks, bands: A.C, level: row.real ? undefined : { curve: row.peaks, gain: 0.6 } };
+  const loudest = (k: 'low' | 'mid' | 'high') => Math.max(1e-9, ...Object.values(rs.curves).map((c) => c.peaks?.[k] ?? 0));
+  return {
+    dur: A.dur, audio: null, peaks,
+    level: { curve: cur.energy, gain: (CORE_GAIN * cur.peaks.energy) / row.scale },
+    bands: { low: cur.low, mid: cur.mid, high: cur.high, gain: [cur.peaks.low / loudest('low'), cur.peaks.mid / loudest('mid'), cur.peaks.high / loudest('high')] },
+  };
+}
+
+/**
+ * Draw the rows' waveforms, the song across the canvas, each stem's IN / OUT stretches as a band in its colour with a
+ * line at each end, and a dimmed row for a stem that is not heard. `canvasFor` resolves a row name to its canvas.
  */
 export function drawStemRows(canvasFor: (name: string) => HTMLCanvasElement | null, height = 44): void {
   const A = E.A;
   if (!A) return;
   const st = useStems.getState();
+  const rs = activeRealStems();
   const parts = otherParts();
   const aud = audibleStems(solosOf(st), st.mutes, parts);
   for (const row of stemRows(A)) {
@@ -499,13 +522,8 @@ export function drawStemRows(canvasFor: (name: string) => HTMLCanvasElement | nu
       if (r.end < A.dur - 0.25) x.fillRect(x1, 0, 1, h);
     }
     x.globalAlpha = dim;
-    const n = row.peaks.length;
-    const at = (px: number) => Math.min(1, (row.peaks[Math.min(n - 1, Math.round((px / w) * (n - 1)))] || 0) / row.scale);
-    x.beginPath();
-    for (let px = 0; px <= w; px++) { const y = mid - Math.max(0.5, at(px) * (mid - 2)); if (px === 0) x.moveTo(px, y); else x.lineTo(px, y); }
-    for (let px = Math.floor(w); px >= 0; px--) x.lineTo(px, mid + Math.max(0.5, at(px) * (mid - 2)));
-    x.closePath();
-    x.fill();
+    if (row.name === 'MASTER') drawSongWave(x, w, mid, mid - 2, 0, A.dur);
+    else drawWave(x, w, mid, mid - 2, 0, A.dur, rowWave(A, row, rs));
     x.globalAlpha = 1;
   }
 }

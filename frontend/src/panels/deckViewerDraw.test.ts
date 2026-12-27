@@ -1,9 +1,13 @@
 /**
- * DECK VIEWER's waveform drawing [0.35.4]: drawn as WAVEFORM draws a song — a column's colour the scheme's low / mid /
- * high blended by how much of each it holds — each track scaled to its own loud parts, smooth when zoomed in.
+ * DECK VIEWER's waveform drawing [0.35.4]: the waveform every panel draws — a peak around a core, a column's colour the
+ * scheme's low / mid / high blended by how much of each it holds, whatever the player sent [0.67.2] — each track scaled to
+ * its own loud parts, smooth when zoomed in.
  */
-import { describe, expect, it } from 'vitest';
-import { bandAt, blendColour, loudLevel, shaped } from './deckViewerDraw';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { DeckVisual } from '@/engine/deckVisual';
+import { PEAK_ALPHA } from '@/engine/songWaveform';
+import { defaultSettings, useSettings } from '@/settings/settings';
+import { bandAt, drawScroll, loudLevel, shaped } from './deckViewerDraw';
 
 describe('the waveform\'s scale', () => {
   it('reads a band\'s loud level from its loud parts, not its one loudest column', () => {
@@ -39,12 +43,35 @@ describe('the band under a pixel', () => {
   });
 });
 
-describe("a column's colour", () => {
-  const scheme = { low: [40, 120, 255] as [number, number, number], mid: [235, 170, 70] as [number, number, number], high: [240, 245, 255] as [number, number, number] };
-  it("is the scheme's low colour for a column of lows, its mid for mids, a blend between", () => {
-    expect(blendColour(1, 0, 0, scheme)).toEqual([40, 120, 255]);
-    expect(blendColour(0, 1, 0, scheme)).toEqual([235, 170, 70]);
-    expect(blendColour(1, 1, 0, scheme)).toEqual([137, 145, 162]);   // halfway between blue and amber
-    expect(blendColour(0, 0, 0, scheme).every((c) => Number.isFinite(c))).toBe(true);
+describe('the look: every deck\'s track in the colour scheme, a peak around a core', () => {
+  afterEach(() => useSettings.getState().replace(defaultSettings()));
+  const N = 1500, f = (v: number) => new Float32Array(N).fill(v);
+  const track = (o: Partial<DeckVisual>): DeckVisual => ({ key: 'k', source: 'player', style: '3band', perSecond: 150, n: N, height: f(0.8), beats: [], bars: [], durationSec: 10, ...o });
+  /** the colours of the columns right of the playhead (peak, core), over a 1 s view from 5 s */
+  function colours(v: DeckVisual, scheme: string) {
+    useSettings.getState().replace({ ...defaultSettings(), scheme });
+    const calls: { fill: string; alpha: number }[] = [];
+    const state: Record<string, unknown> = { fillStyle: '', globalAlpha: 1, measureText: () => ({ width: 1 }), fillRect: () => { calls.push({ fill: String(state.fillStyle), alpha: Number(state.globalAlpha) }); } };
+    const ctx = new Proxy(state, { get: (o, k) => o[String(k)] ?? (() => undefined) });
+    const canvas = { clientWidth: 200, clientHeight: 80, width: 200, height: 80, getBoundingClientRect: () => ({ width: 200, height: 80 }), getContext: () => ctx } as unknown as HTMLCanvasElement;
+    drawScroll(canvas, v, { pos: 5, windowSec: 1, dpr: 1 } as Parameters<typeof drawScroll>[2], { playing: false, accent: '#fff' });
+    const of = (alpha: number) => [...new Set(calls.filter((c) => c.alpha === alpha && c.fill.startsWith('rgb(')).map((c) => c.fill))];
+    return [of(PEAK_ALPHA), of(1)];
+  }
+
+  it('a CDJ-3000\'s bands, an NXS2\'s red / green / blue and a blue waveform\'s whiteness are all lows, mids and highs', () => {
+    const low = ['rgb(40,120,255)'], mid = ['rgb(236,172,72)'], high = ['rgb(240,244,255)'];
+    expect(colours(track({ low: f(1), mid: f(0), high: f(0) }), 'Rekordbox Classic')).toEqual([low, low]);
+    expect(colours(track({ style: 'color', r: f(1), g: f(0), b: f(0) }), 'Rekordbox Classic')).toEqual([low, low]);
+    expect(colours(track({ style: 'color', r: f(0), g: f(1), b: f(0) }), 'Rekordbox Classic')).toEqual([mid, mid]);
+    expect(colours(track({ style: 'color', r: f(0), g: f(0), b: f(1) }), 'Rekordbox Classic')).toEqual([high, high]);
+    expect(colours(track({ style: 'mono', r: f(0.12), g: f(0.5), b: f(1) }), 'Rekordbox Classic')).toEqual([low, low]);
+    expect(colours(track({ style: 'mono', r: f(1), g: f(1), b: f(1) }), 'Rekordbox Classic')).toEqual([high, high]);
+  });
+
+  it('follows the scheme; a deck\'s track has no sections, so SECTIONS is Rekordbox Classic', () => {
+    const v = track({ style: 'color', r: f(1), g: f(0), b: f(0) });
+    expect(colours(v, 'Heat')).not.toEqual(colours(v, 'Rekordbox Classic'));
+    expect(colours(v, 'Sections')).toEqual(colours(v, 'Rekordbox Classic'));
   });
 });

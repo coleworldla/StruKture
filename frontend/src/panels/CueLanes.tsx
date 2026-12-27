@@ -15,7 +15,7 @@ import { E } from '@/engine/state';
 import { cueColor, cueTint, deptName, useCues } from '@/engine/cues';
 import { addCueType, beginCueEdit, cueLanes, dropCueOnLane, endCueEdit, moveCueTo, orphanTypes, removeCueType, setCueLength, type CueLane } from '@/engine/cueLanes';
 import { CUE_TYPE_COLOURS, CUE_TYPE_NAME_MAX } from '@/engine/cueTypes';
-import { cv } from '@/engine/draw';
+import { cv, drawSongWave } from '@/engine/draw';
 import { markDirty, registerDrawer, registerRef } from '@/engine/tick';
 import { seekTo } from '@/engine/clock';
 import { handTimedPos } from '@/engine/handTimed';
@@ -143,15 +143,9 @@ export function CueLanesPanel() {
       const g = cv(wave.current, 34);
       if (!A || !g) return;
       const { x, w, h } = g;
-      const mid = h / 2, n = A.wpk.length;
       for (const s of A.sections) { x.fillStyle = s.color; x.globalAlpha = 0.5; x.fillRect((s.start / A.dur) * w, 0, 1, h); }
       x.globalAlpha = 1;
-      x.fillStyle = '#5a6074';
-      x.beginPath();
-      for (let px = 0; px <= w; px++) { const y = mid - Math.max(0.5, A.wpk[Math.min(n - 1, Math.round((px / w) * (n - 1)))] * (mid - 2)); if (px === 0) x.moveTo(px, y); else x.lineTo(px, y); }
-      for (let px = Math.floor(w); px >= 0; px--) x.lineTo(px, mid + Math.max(0.5, A.wpk[Math.min(n - 1, Math.round((px / w) * (n - 1)))] * (mid - 2)));
-      x.closePath();
-      x.fill();
+      drawSongWave(x, w, h / 2, h / 2 - 2, 0, A.dur);
     };
     registerDrawer('cuelanes', draw);
     const ro = new ResizeObserver(() => markDirty());

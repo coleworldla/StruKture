@@ -8,9 +8,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { peaks, type AnEvent, type Analysis, type EventKind } from './analysis';
 import { applyTempoMap, secondsToBeat, type TempoRange } from './tempoMap';
-import { sampleRangeExtrema } from './tempoViewport';
 import type { Cue } from './state';
-import { rgbCss, solidRgb, wavePaint, type WavePaint } from './wavePaint';
+import { bandRgb, wavePaint, type WavePaint } from './wavePaint';
+import { PEAK_ALPHA, waveCss } from './songWaveform';
+import type { KfMusicSource } from './kfMusic';
 
 type KfMusic = typeof import('./kfMusic');
 let M: KfMusic;
@@ -34,6 +35,12 @@ function analysis(dur: number, o: { wpk?: Float32Array; events?: Partial<Record<
 }
 
 const cue = (t: number, name: string, dept = 'lighting'): Cue => ({ id: `c${t}`, t, name, dept, notes: '' });
+
+/** The music as drawKf hands it over: the song's audio, or (samples null) its stored peaks. */
+const music = (o: { A: Analysis; samples: Float32Array | null; sampleRate: number; cues: Cue[]; paint?: WavePaint }): KfMusicSource => ({
+  A: o.A, cues: o.cues, paint: o.paint,
+  wave: { dur: o.A.dur, audio: o.samples && { channels: [o.samples], sampleRate: o.sampleRate }, peaks: o.A.wpk, bands: o.A.C, level: { curve: o.A.C?.full, gain: 0.7 } },
+});
 
 type Call = { fn: string; args: unknown[]; fillStyle: unknown; globalAlpha: unknown };
 /** A 2D context that records every call with the fill style and alpha it was made under. */
@@ -80,7 +87,8 @@ function stubOffscreen() {
 
 const ALL = { waveform: true, hits: true, cues: true } as const;
 const WAVE = { waveform: true, hits: false, cues: false } as const;
-const bars = (calls: Call[]) => calls.filter((c) => c.fn === 'rect').map((c) => ({ x: c.args[0] as number, y: c.args[1] as number, h: c.args[3] as number }));
+/** the waveform's columns, by their translucent peak */
+const bars = (calls: Call[]) => calls.filter((c) => c.fn === 'fillRect' && c.globalAlpha === PEAK_ALPHA).map((c) => ({ x: c.args[0] as number, y: c.args[1] as number, h: c.args[3] as number }));
 
 describe('hit beats', () => {
   it('eventBeats is tempo-warped, sorted, and cached per analysis and tempo map — a new map (applyTempoMap) recomputes', () => {
@@ -126,17 +134,17 @@ describe('drawing never throws', () => {
     const samples = new Float32Array(20 * 8000).map((_, i) => Math.sin(i / 10));
     const cues = [cue(1, 'GO'), cue(2, 'odd dept', 'nobody'), cue(Number.NaN, 'broken')];
     for (const s of [samples, null]) {
-      expect(() => M.drawKfMusicStrip(x, 54, 28, view, { A: A(), samples: s, sampleRate: 8000, cues }, ALL)).not.toThrow();
-      expect(() => M.drawKfMusicLines(x, 82, 300, view, { A: A(), samples: s, sampleRate: 8000, cues }, ALL)).not.toThrow();
+      expect(() => M.drawKfMusicStrip(x, 54, 28, view, music({ A: A(), samples: s, sampleRate: 8000, cues }), ALL)).not.toThrow();
+      expect(() => M.drawKfMusicLines(x, 82, 300, view, music({ A: A(), samples: s, sampleRate: 8000, cues }), ALL)).not.toThrow();
     }
     for (const bad of [{ ...view, pxPerBeat: 0 }, { ...view, w: Number.NaN }, { ...view, fromBeat: Infinity }, { ...view, dpr: 0 }]) {
-      expect(() => M.drawKfMusicStrip(x, 54, 28, bad, { A: A(), samples, sampleRate: 8000, cues }, ALL)).not.toThrow();
-      expect(() => M.drawKfMusicLines(x, 82, 300, bad, { A: A(), samples, sampleRate: 8000, cues }, ALL)).not.toThrow();
+      expect(() => M.drawKfMusicStrip(x, 54, 28, bad, music({ A: A(), samples, sampleRate: 8000, cues }), ALL)).not.toThrow();
+      expect(() => M.drawKfMusicLines(x, 82, 300, bad, music({ A: A(), samples, sampleRate: 8000, cues }), ALL)).not.toThrow();
     }
     // an analysis with no events and no peaks at all
     const bare = { ...A(), events: undefined, wpk: undefined } as unknown as Analysis;
-    expect(() => M.drawKfMusicStrip(x, 54, 28, view, { A: bare, samples: null, sampleRate: 0, cues: [] }, ALL)).not.toThrow();
-    expect(() => M.drawKfMusicLines(x, 82, 300, view, { A: bare, samples: null, sampleRate: 0, cues: [] }, ALL)).not.toThrow();
+    expect(() => M.drawKfMusicStrip(x, 54, 28, view, music({ A: bare, samples: null, sampleRate: 0, cues: [] }), ALL)).not.toThrow();
+    expect(() => M.drawKfMusicLines(x, 82, 300, view, music({ A: bare, samples: null, sampleRate: 0, cues: [] }), ALL)).not.toThrow();
   });
 
   it('with a real jsdom canvas as the offscreen (getContext null): draws straight into the panel, and remembers it', () => {
@@ -144,7 +152,7 @@ describe('drawing never throws', () => {
     let made = 0;
     vi.stubGlobal('OffscreenCanvas', function OffscreenCanvas() { made++; return document.createElement('canvas'); });
     const { ctx, calls } = recorder();
-    const src = { A: A(), samples: null, sampleRate: 8000, cues: [] };
+    const src = music({ A: A(), samples: null, sampleRate: 8000, cues: [] });
     expect(() => M.drawKfMusicStrip(ctx, 54, 28, view, src, WAVE)).not.toThrow();
     expect(bars(calls).length).toBeGreaterThan(300);                   // the waveform went straight into the panel's context
     expect(calls.some((c) => c.fn === 'drawImage')).toBe(false);
@@ -158,7 +166,7 @@ describe('drawing never throws', () => {
   it('an offscreen whose getContext throws draws straight in too', () => {
     vi.stubGlobal('OffscreenCanvas', class { width = 1; height = 1; getContext(): never { throw new Error('no 2d'); } });
     const { ctx, calls } = recorder();
-    expect(() => M.drawKfMusicStrip(ctx, 54, 28, view, { A: A(), samples: null, sampleRate: 8000, cues: [] }, WAVE)).not.toThrow();
+    expect(() => M.drawKfMusicStrip(ctx, 54, 28, view, music({ A: A(), samples: null, sampleRate: 8000, cues: [] }), WAVE)).not.toThrow();
     expect(bars(calls).length).toBeGreaterThan(300);
   });
 });
@@ -170,7 +178,7 @@ describe('the waveform', () => {
     const { samples, n } = counting(raw);
     const A = analysis(20);
     const view = { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 2 };
-    const src = { A, samples, sampleRate: 8000, cues: [] };
+    const src = music({ A, samples, sampleRate: 8000, cues: [] });
     const panel = recorder();
     M.drawKfMusicStrip(panel.ctx, 54, 28, view, src, WAVE);
     expect(n.reads).toBeGreaterThan(0);
@@ -198,29 +206,24 @@ describe('the waveform', () => {
     expect(made).toHaveLength(1);                                       // one offscreen canvas, reused
   });
 
-  it('is drawn in the paint it is given [0.62.1]: brighter, one fill per section colour under SECTIONS, a new paint redraws', () => {
+  it('is the shared waveform in the paint it is given: a peak and a core a column, its lows, mids and highs blended', () => {
     const made = stubOffscreen();
     const raw = new Float32Array(20 * 8000).map((_, i) => 0.5 * Math.sin(i / 7));
     const A = analysis(20);
     const view = { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 1 };      // beats 0-40: the whole 20 s song
     const sections = wavePaint('Sections', [{ start: 0, end: 10, color: '#2dd4bf' }, { start: 10, end: 20, color: '#ff4d8f' }]);
-    const draw = (paint?: WavePaint) => M.drawKfMusicStrip(recorder().ctx, 54, 28, view, { A, samples: raw, sampleRate: 8000, cues: [], paint }, WAVE);
-    const fills = () => made[0].rec.calls.filter((c) => c.fn === 'fill');
+    const draw = (paint?: WavePaint) => { made[0]?.rec.calls.splice(0); M.drawKfMusicStrip(recorder().ctx, 54, 28, view, music({ A, samples: raw, sampleRate: 8000, cues: [], paint }), WAVE); };
+    const fills = (alpha: number) => [...new Set(made[0].rec.calls.filter((c) => c.fn === 'fillRect' && c.globalAlpha === alpha).map((c) => c.fillStyle))];
+    const blend = (paint: WavePaint, t: number) => waveCss(...bandRgb(paint, t, 0.75, 0.5, 0.5));   // every curve is 0.5; bass counts half
     draw(sections);
-    expect(fills().map((c) => c.fillStyle)).toEqual(['rgb(45,212,191)', 'rgb(255,77,143)']);
-    for (const f of fills()) expect(f.globalAlpha).toBeGreaterThanOrEqual(0.8);
-    made[0].rec.calls.length = 0;
+    for (const alpha of [PEAK_ALPHA, 1]) expect(fills(alpha)).toEqual([blend(sections, 1), blend(sections, 11)]);
     draw(sections);
-    expect(fills()).toHaveLength(0);                                    // the same paint: blitted
+    expect(made[0].rec.calls).toHaveLength(0);                          // the same paint: blitted
     const ice = wavePaint('Ice', []);
     draw(ice);
-    expect(fills().map((c) => c.fillStyle)).toEqual([rgbCss(solidRgb(ice, 0))]);
-  });
-
-  it('with no paint given, Rekordbox Classic\'s solid colour — not the old grey', () => {
-    const made = stubOffscreen();
-    M.drawKfMusicStrip(recorder().ctx, 54, 28, { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 1 }, { A: analysis(20), samples: null, sampleRate: 8000, cues: [] }, WAVE);
-    expect(made[0].rec.calls.filter((c) => c.fn === 'fill').map((c) => c.fillStyle)).toEqual([rgbCss(solidRgb(wavePaint('Rekordbox Classic', []), 0))]);
+    expect(fills(1)).toEqual([blend(ice, 0)]);
+    draw();
+    expect(fills(1)).toEqual([blend(wavePaint('Rekordbox Classic', []), 0)]);   // none given
   });
 
   it('a new tempo map alone redraws the cached image: the song as long in beats, its audio under other beats', () => {
@@ -229,7 +232,7 @@ describe('the waveform', () => {
     raw.fill(1, 15 * sr, 15 * sr + 50);                                 // a burst at 15 s
     const A = analysis(20, { map: [{ start: 0, bpm: 120 }, { start: 10, bpm: 240 }] });   // 15 s = beat 40
     const view = { w: 600, fromBeat: 0, pxPerBeat: 10, dpr: 1 };
-    const src = { A, samples: raw, sampleRate: sr, cues: [] };
+    const src = music({ A, samples: raw, sampleRate: sr, cues: [] });
     const panel = recorder();
     const tallest = () => bars(made[0].rec.calls).reduce((a, b) => (b.h > a.h ? b : a));
     M.drawKfMusicStrip(panel.ctx, 0, 28, view, src, WAVE);
@@ -249,30 +252,24 @@ describe('the waveform', () => {
     raw.fill(1, 15 * sr, 15 * sr + 50);                                 // a burst at 15 s
     const A = analysis(20, { map: [{ start: 0, bpm: 120 }, { start: 10, bpm: 240 }] });   // 15 s = beat 40, not 30
     const { ctx, calls } = recorder();
-    M.drawKfMusicStrip(ctx, 0, 28, { w: 600, fromBeat: 0, pxPerBeat: 10, dpr: 1 }, { A, samples: raw, sampleRate: sr, cues: [] }, WAVE);
+    M.drawKfMusicStrip(ctx, 0, 28, { w: 600, fromBeat: 0, pxPerBeat: 10, dpr: 1 }, music({ A, samples: raw, sampleRate: sr, cues: [] }), WAVE);
     const got = bars(calls);
     const tallest = got.reduce((a, b) => (b.h > a.h ? b : a));
     expect(tallest.x).toBe(400);
     expect(got.find((b) => b.x === 300)!.h).toBeLessThan(2);
   });
 
-  it('an evicted buffer (samples null) falls back to the analysis peaks, and so does a view wider than 2M samples', () => {
+  it('an evicted buffer (samples null) falls back to the analysis peaks', () => {
     const wpk = new Float32Array(1600);
     wpk.fill(1, 0, 800); wpk.fill(0.25, 800);
     const A = analysis(20, { wpk });
     const view = { w: 400, fromBeat: 0, pxPerBeat: 10, dpr: 1 };
     const { ctx, calls } = recorder();
-    M.drawKfMusicStrip(ctx, 0, 28, view, { A, samples: null, sampleRate: 8000, cues: [] }, WAVE);
+    M.drawKfMusicStrip(ctx, 0, 28, view, music({ A, samples: null, sampleRate: 8000, cues: [] }), WAVE);
     const got = bars(calls);
     const amp = 27 / 2 - 1;
     expect(got.find((b) => b.x === 50)!.h).toBeCloseTo(2 * amp, 6);     // the first half of the song: peaks at 1
     expect(got.find((b) => b.x === 350)!.h).toBeCloseTo(0.5 * amp, 6);  // the second: 0.25
-    // a buffer is there, but at 1 MHz the 20 s in view hold 20 M samples: the peaks draw it, the buffer is not read
-    const { samples, n } = counting(new Float32Array(1000));
-    calls.length = 0;
-    M.drawKfMusicStrip(ctx, 0, 28, view, { A, samples, sampleRate: 1_000_000, cues: [] }, WAVE);
-    expect(n.reads).toBe(0);
-    expect(bars(calls).find((b) => b.x === 50)!.h).toBeCloseTo(2 * amp, 6);
   });
 
   it('the buffer and the peaks draw a sine the same size (within 10 %), so nothing jumps when the buffer is evicted', () => {
@@ -280,26 +277,12 @@ describe('the waveform', () => {
     const A = analysis(10, { wpk: peaks(raw) });
     const view = { w: 400, fromBeat: 0, pxPerBeat: 20, dpr: 1 };        // the whole song: 25 ms (1.25 periods) a column
     const fromBuffer = recorder(), fromPeaks = recorder();
-    M.drawKfMusicStrip(fromBuffer.ctx, 0, 28, view, { A, samples: raw, sampleRate: sr, cues: [] }, WAVE);
-    M.drawKfMusicStrip(fromPeaks.ctx, 0, 28, view, { A, samples: null, sampleRate: sr, cues: [] }, WAVE);
+    M.drawKfMusicStrip(fromBuffer.ctx, 0, 28, view, music({ A, samples: raw, sampleRate: sr, cues: [] }), WAVE);
+    M.drawKfMusicStrip(fromPeaks.ctx, 0, 28, view, music({ A, samples: null, sampleRate: sr, cues: [] }), WAVE);
     const b = bars(fromBuffer.calls), p = bars(fromPeaks.calls);
     expect(b.length).toBe(400);
     expect(p.length).toBe(400);
     for (let i = 0; i < 400; i++) expect(Math.abs(b[i].h / p[i].h - 1)).toBeLessThan(0.1);
-  });
-
-  it('sampleRangeExtrema is the exact min / max of the range (with 0), from the tiles', () => {
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-    const s = new Float32Array(50_000).map(() => rnd() * 2 - 1);
-    for (let k = 0; k < 200; k++) {
-      const from = Math.floor(rnd() * 50_000), to = Math.min(50_000, from + 1 + Math.floor(rnd() * 20_000));
-      let mn = 0, mx = 0;
-      for (let j = from; j < to; j++) { mn = Math.min(mn, s[j]); mx = Math.max(mx, s[j]); }
-      expect(sampleRangeExtrema(s, from, to)).toEqual([mn, mx]);
-    }
-    expect(sampleRangeExtrema(s, -10, 0)).toEqual([0, 0]);
-    expect(sampleRangeExtrema(s, 49_990, 60_000)).toEqual(sampleRangeExtrema(s, 49_990, 50_000));
   });
 });
 
@@ -309,18 +292,18 @@ describe('ticks, cue flags and the lines behind the lanes', () => {
   it('at most one tick per px per kind — the strongest — rising from the strip floor by intensity', () => {
     const A = analysis(20, { events: { KICK: [ev(0.5, 0.3), ev(0.5001, 0.9), ev(2, 0.5)], HAT: [ev(0.5, 0.4)] } });
     const { ctx, calls } = recorder();
-    M.drawKfMusicStrip(ctx, 100, 28, view, { A, samples: null, sampleRate: 0, cues: [] }, { waveform: false, hits: true, cues: false });
+    M.drawKfMusicStrip(ctx, 100, 28, view, music({ A, samples: null, sampleRate: 0, cues: [] }), { waveform: false, hits: true, cues: false });
     const kicks = calls.filter((c) => c.fn === 'fillRect' && c.fillStyle === '#ff5c33');
     expect(kicks.map((c) => c.args)).toEqual([[20, 100 + 27 - 0.9 * 27 * 0.45, 1, 0.9 * 27 * 0.45], [80, 100 + 27 - 0.5 * 27 * 0.45, 1, 0.5 * 27 * 0.45]]);
     expect(calls.filter((c) => c.fn === 'fillRect' && c.fillStyle === '#7dd8ff')).toHaveLength(1);
-    expect(calls.some((c) => c.fn === 'rect')).toBe(false);             // WAVEFORM off: no waveform
+    expect(bars(calls)).toHaveLength(0);             // WAVEFORM off: no waveform
   });
 
   it('cue flags in their department colour, named only with 40 px to the next flag', () => {
     const A = analysis(20);
     const cues = [cue(5, 'LAST'), cue(1, 'FIRST'), cue(1.5, 'SECOND', 'nobody')];   // beats 10, 2, 3 → x 200, 40, 60
     const { ctx, calls } = recorder();
-    M.drawKfMusicStrip(ctx, 0, 28, view, { A, samples: null, sampleRate: 0, cues }, { waveform: false, hits: false, cues: true });
+    M.drawKfMusicStrip(ctx, 0, 28, view, music({ A, samples: null, sampleRate: 0, cues }), { waveform: false, hits: false, cues: true });
     const flags = calls.filter((c) => c.fn === 'fillRect' && c.args[2] === 2);
     expect(flags.map((c) => [c.args[0], c.fillStyle])).toEqual([[39, '#ffc94d'], [59, '#a8aec0'], [199, '#ffc94d']]);
     expect(calls.filter((c) => c.fn === 'fillText').map((c) => c.args[0])).toEqual(['SECOND', 'LAST']);
@@ -331,7 +314,7 @@ describe('ticks, cue flags and the lines behind the lanes', () => {
     const px = Math.round(secondsToBeat(A, 15) * 10);                   // at 10 px a beat
     expect(px).toBe(400);
     const v = { w: 600, fromBeat: 0, pxPerBeat: 10, dpr: 1 };
-    const src = { A, samples: null, sampleRate: 0, cues: [cue(15, 'DROP')] };
+    const src = music({ A, samples: null, sampleRate: 0, cues: [cue(15, 'DROP')] });
     const strip = recorder();
     M.drawKfMusicStrip(strip.ctx, 0, 28, v, src, { waveform: false, hits: false, cues: true });
     expect(strip.calls.filter((c) => c.fn === 'fillRect' && c.args[2] === 2).map((c) => c.args[0])).toEqual([px - 1]);   // the 2 px flag
@@ -342,7 +325,7 @@ describe('ticks, cue flags and the lines behind the lanes', () => {
 
   it('faint KICK and SNARE lines at least 6 px apart per kind, and cue lines — only for the layers on', () => {
     const A = analysis(20, { events: { KICK: [ev(0.5), ev(0.6), ev(1)], SNARE: [ev(0.55)], HAT: [ev(0.7)] } });   // beats 1, 1.2, 2 · 1.1 · 1.4
-    const src = { A, samples: null, sampleRate: 0, cues: [cue(2, 'GO', 'video')] };
+    const src = music({ A, samples: null, sampleRate: 0, cues: [cue(2, 'GO', 'video')] });
     const { ctx, calls } = recorder();
     M.drawKfMusicLines(ctx, 44, 300, view, src, { waveform: false, hits: true, cues: true });
     const lines = calls.filter((c) => c.fn === 'fillRect').map((c) => [c.args[0], c.fillStyle, c.args[1], c.args[3]]);

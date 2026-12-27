@@ -117,12 +117,13 @@ export const shadow = {
 export const motion = { fade: '120ms' } as const;
 
 /** Waveform colour schemes (Settings › LOOK): low, mid and high. Only the waveforms change. Settings › LOOK also offers
- * SECTIONS (engine/wavePaint.ts), which paints each section in its own colour [0.62.1]. */
+ * SECTIONS (engine/wavePaint.ts), which paints each section in its own colour [0.62.1]. A scheme's
+ * three must be told apart at a glance: every waveform shows its lows, mids and highs by them [0.67.2]. */
 export const waveformSchemes: Record<string, [number[], number[], number[]]> = {
   'Rekordbox Classic': [[40, 120, 255], [235, 170, 70], [240, 245, 255]],
   'Signal Pink': [[255, 77, 143], [255, 201, 77], [232, 234, 240]],
-  Ice: [[77, 201, 255], [125, 216, 255], [240, 245, 255]],
-  Heat: [[255, 92, 51], [255, 138, 61], [255, 201, 77]],
+  Ice: [[36, 84, 214], [84, 206, 255], [244, 250, 255]],
+  Heat: [[214, 32, 32], [255, 140, 40], [255, 232, 140]],
   Mono: [[120, 126, 140], [160, 166, 180], [232, 234, 240]],
   Neon: [[0, 255, 170], [255, 40, 200], [235, 255, 248]],
   Sunset: [[255, 84, 64], [255, 170, 60], [255, 236, 190]],

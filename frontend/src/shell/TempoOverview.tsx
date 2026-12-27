@@ -2,9 +2,13 @@ import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffec
 import { createPortal } from 'react-dom';
 import type { Analysis } from '@/engine/analysis';
 import { now } from '@/engine/clock';
+import { cv, drawWave, songWaveData } from '@/engine/draw';
+import { useSections } from '@/engine/sections';
 import { bpmAt, secondsToBeat, validateTempoMap, type TempoRange } from '@/engine/tempoMap';
 import { fourBeatTempoView, layoutTempoLabels, sameTempoView, tempoDetailGrid } from '@/engine/tempoOverviewGeometry';
-import { MIN_TEMPO_VIEW_SECONDS, tempoViewAt, tempoWaveformPath, zoomTempoView, type TempoView } from '@/engine/tempoViewport';
+import { MIN_TEMPO_VIEW_SECONDS, tempoViewAt, zoomTempoView, type TempoView } from '@/engine/tempoViewport';
+import { useSettings } from '@/settings/settings';
+import { useSkin } from '@/theme/skin';
 import './TempoOverview.css';
 
 const preciseTime = (t: number) => { const ms = Math.round(t * 1000); return `${Math.floor(ms / 60000)}:${((ms % 60000) / 1000).toFixed(3).padStart(6, '0')}`; };
@@ -43,11 +47,28 @@ const MarkerLabel = memo(function MarkerLabel({ start, text, visible, left, maxW
     onPointerDown={stopPointer} onPointerUp={stopPointer} onClick={() => onMarker(start)}>{visible ? text : <span aria-hidden="true">▾</span>}</button>;
 });
 
+/** The waveform every panel draws (engine/songWaveform.ts) [0.67.2], in its own canvas: drawn again when the view, the song,
+ * the scheme, a section or the skin changes, never for an edit to a BPM row. */
+const TempoWave = memo(function TempoWave({ dur, wpk, curves, buffer, view }: { dur: number; wpk: Float32Array; curves: Analysis['C']; buffer?: AudioBuffer | null; view: TempoView }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const scheme = useSettings((s) => s.set.scheme), sections = useSections((s) => s.rev), skin = useSkin((s) => s.rev);
+  useLayoutEffect(() => {
+    const draw = () => {
+      const g = cv(canvas.current);
+      if (g) drawWave(g.x, g.w, g.h / 2, g.h / 2 - 1, view[0], view[1] - view[0], songWaveData({ dur, wpk, C: curves }, buffer));
+    };
+    draw();
+    const node = canvas.current; if (!node) return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(node); return () => observer.disconnect();
+  }, [dur, wpk, curves, buffer, view, scheme, sections, skin]);
+  return <canvas ref={canvas} className="tempo-waveform" aria-hidden="true" />;
+});
+
 /** Only waveform geometry scales. All labels use normal CSS text at every UI scale. */
 const WaveView = memo(function WaveView({ analysis, buffer, view, rows, start, end, overview, selected, showGrid, showMarkers, plotRef, liveSelection, onMarker, ...handlers }: WaveViewProps) {
   const [width, setWidth] = useState(1000);
   const cursor = useRef<HTMLDivElement>(null);
-  const path = useMemo(() => tempoWaveformPath(analysis.wpk, analysis.dur, overview ? null : buffer, view), [analysis.wpk, analysis.dur, buffer, overview, view]);
   const markers = useMemo(() => showMarkers ? layoutTempoLabels(rows, view, width, selected) : [], [rows, view, width, selected, showMarkers]);
   const grid = useMemo(() => showGrid && !overview ? tempoDetailGrid(analysis, view, width) : [], [analysis, view, width, showGrid, overview]);
   // Measured before paint, so a real width replaces the 1000 px guess without a second, passive-effect render.
@@ -74,7 +95,7 @@ const WaveView = memo(function WaveView({ analysis, buffer, view, rows, start, e
     aria-label={overview ? 'Song overview waveform' : 'Tempo waveform and proposed beat markers'} {...handlers}>
     <div className="tempo-wave-plot">
       {Number.isFinite(selection[0] + selection[1]) && <div className={`tempo-wave-selection${liveSelection ? ' is-dragging' : ''}`} style={{ left: `${selectionLeft}%`, width: `${Math.max(0, selectionRight - selectionLeft)}%` }} />}
-      <svg className="tempo-waveform" viewBox="0 35 1000 66" preserveAspectRatio="none" aria-hidden="true"><path d={path.path} vectorEffect="non-scaling-stroke" /></svg>
+      <TempoWave dur={analysis.dur} wpk={analysis.wpk} curves={analysis.C} buffer={buffer} view={view} />
       {grid.map((line) => <div key={line.time} className={`tempo-beat-tick ${line.whole ? 'is-beat' : 'is-subdivision'}${line.downbeat ? ' is-downbeat' : ''}`} style={{ left: `${percent(line.time, view)}%` }}>{line.label && <span>{line.label}</span>}</div>)}
       {markers.map(({ marker }) => <MarkerLine key={marker.start} left={percent(marker.start, view)} />)}
       {[start, end].map((time, i) => Number.isFinite(time) && time >= view[0] && time <= view[1] && <div key={i} className={`tempo-range-line${i ? ' is-out' : ''}`} style={{ left: `${percent(time, view)}%` }}><span>{i ? 'OUT' : 'IN'}</span></div>)}
@@ -207,7 +228,7 @@ export const TempoOverview = memo(function TempoOverview({ analysis, buffer, sta
   const playhead = now(), bpm = bpmAt(timing, playhead >= lo && playhead <= hi ? playhead : lo);
   const beatCount = secondsToBeat(timing, hi) - secondsToBeat(timing, lo);
   const overview = <DetailViewContext.Provider value={view}><section className="tempo-song-overview" aria-label="Song overview"><div className="tempo-song-overview-heading"><strong>SONG OVERVIEW</strong><span>Drag to move beat detail</span><span>0:00 — {preciseTime(analysis.dur)}</span></div>
-    <WaveView analysis={timing} view={wholeView} rows={rows} start={start} end={end} overview selected={focusRequest?.time} showGrid={false} showMarkers={showMarkers} plotRef={overviewPlot} onMarker={chooseMarker}
+    <WaveView analysis={timing} buffer={buffer} view={wholeView} rows={rows} start={start} end={end} overview selected={focusRequest?.time} showGrid={false} showMarkers={showMarkers} plotRef={overviewPlot} onMarker={chooseMarker}
       onPointerDown={startOverview} onPointerMove={moveOverview} onPointerUp={endOverview} onPointerCancel={cancelOverview} />
   </section></DetailViewContext.Provider>;
   return <>
@@ -225,7 +246,7 @@ export const TempoOverview = memo(function TempoOverview({ analysis, buffer, sta
         onPointerDown={startDetail} onPointerMove={moveDetail} onPointerUp={endDetail} onPointerCancel={cancelDetail} />
       <div className="tempo-detail-nav"><button type="button" aria-label="Pan beat grid left" disabled={lo <= 0} onClick={() => pan(-0.5)}>‹</button><input aria-label="Beat grid view position" type="range" min={0} max={Math.max(0, analysis.dur - span)} step="any" value={lo} disabled={span >= analysis.dur} onChange={(event) => queueView(tempoViewAt(analysis.dur, Number(event.target.value), span))} /><button type="button" aria-label="Pan beat grid right" disabled={hi >= analysis.dur - 1e-9} onClick={() => pan(0.5)}>›</button></div>
       <div className="tempo-overview-times"><span>{preciseTime(lo)} — {preciseTime(hi)}</span><output aria-label="Beat grid zoom">×{(analysis.dur / span).toFixed(1)}</output><span>{Number(beatCount.toFixed(2))} beats · {span.toFixed(3)} s</span><span ref={position} aria-label="Playback position" /></div>
-      <div className="tempo-detail-help"><span>Wheel to zoom · Shift-wheel / Alt-drag to pan · drag for In/Out · click to seek</span><span className="tempo-wave-resolution">{buffer && span * buffer.sampleRate <= 2_000_000 ? 'Audio detail' : buffer ? 'Overview peaks' : 'Overview peaks · reload audio for detail'}</span></div>
+      <div className="tempo-detail-help"><span>Wheel to zoom · Shift-wheel / Alt-drag to pan · drag for In/Out · click to seek</span><span className="tempo-wave-resolution">{buffer ? 'Audio detail' : 'Overview peaks · reload audio for detail'}</span></div>
     </section>
   </>;
 });
