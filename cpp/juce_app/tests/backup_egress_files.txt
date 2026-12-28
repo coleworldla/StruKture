@@ -29,6 +29,7 @@ NotchLinkServer.h	G5	WebBridge.cpp	declarations
 NativeAudioTransport.cpp	G5	WebBridge.cpp	nativeAudioTransport refused while held (dormant)
 McpGateway.cpp	local	-	loopback; page H3 refuses writes
 McpGateway.h	local	-	declarations
+LightActApiService.cpp	local	-	loopback; asks LightAct with its read methods only, no control command to hold
 OscViewerServer.cpp	local	-	read-only viewer
 OscViewerServer.h	local	-	declarations
 WebRemoteServer.cpp	local	-	phones; the page refuses their writes on a STANDBY (H3)

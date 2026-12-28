@@ -3608,7 +3608,7 @@ To repeat a dimmer across fixtures, press **⧉** on its route. **COPIES** is th
 | **disguise** | Uses `/d3/showcontrol/...`; play, stop and return-to-start commands carry no arguments. Position remains the d3 timeline's responsibility. |
 | **QLab** | Uses `/go`, `/pause` and `/stop`, with no arguments; the usual OSC port is 53000. |
 | **Notch** | Requires an exported Standalone with OSC Enabled and Transport Enabled. Builder ignores these transport commands. STOP sends pause then reset; position commands send float seconds. **OSC BOOLEANS** changes play/pause from integer 1 to OSC true when the receiver requires it. |
-| **LightAct** | Uses the timeline action addresses in LightAct's Control by OSC window and the port of its OSC Receiver node. Play/pause/stop carry 1. Timeline position uses a separate timecode chase when needed. |
+| **LightAct** | Uses the timeline action addresses in LightAct's Control by OSC window and the port of its OSC Receiver node. Play/pause/stop carry 1. Timeline position uses a separate timecode chase when needed. With LightAct 4.18 or newer on this computer, the row also shows [which timeline each song has](#lightacts-api-see-which-timeline-each-song-has). |
 | **Custom** | Type only the addresses the receiver supports; empty entries are skipped. |
 
 #### PER-SONG and TC CHASE
@@ -3620,6 +3620,25 @@ For Notch, PER-SONG selects a layer index starting at 0. It sends when that song
 LightAct's per-song **▾ TIMELINE** also exposes editable action addresses and cue triggers. Type a cue's actual ID/address and the song-second where it should fire. It fires when playback crosses that time; seeking over a cue does not fire it.
 
 Enable **TC CHASE** on an app that already follows MTC, Art-Net timecode or house LTC. That mutes its transport commands and cue triggers so the timecode remains in charge. This matters for LightAct: an OSC play/pause/cue sent during timecode chase can put its timeline into Ignoring TC. TC CHASE mutes transport control; it does not mute ordinary parameter routes.
+
+#### LightAct's API: see which timeline each song has
+
+With LightAct 4.18 or newer on the same computer as StruKture, the LightAct row says whether the running LightAct has a timeline for every song. StruKture only reads: play, pause, stop and cues go to LightAct over OSC as always.
+
+1. In LightAct, open **Edit › Preferences**, switch on **Enable REST & WebUI**, and restart LightAct. It is off by default, and StruKture cannot switch it on for you.
+2. In Settings › TRANSPORT, switch the LightAct row on with the host `127.0.0.1`.
+3. The line under the row reads **LIGHTACT API · connected**, the project LightAct has open, and how many songs have a timeline in it. **▾ SONGS** lists them: a timeline of the song's name is taken by itself, one that has only part of the name waits for **CONFIRM**, and any other can be picked. Your picks are kept with the show, for that LightAct project and the copies LIGHTACT BRIDGE exports from it. Save a new LightAct project once before you pick.
+
+**Before you switch it on:** the same LightAct switch also starts an older web page server on port 9899, on every network the computer is connected to, with no login. Anyone on that network can open it. On a network you do not trust, leave it off or block port 9899 in Windows Firewall.
+
+| The line says | What to do |
+|---|---|
+| not connected · LightAct is not open on this computer, or its API is off | Open LightAct, check step 1, restart it, then press **TRY NOW** (or wait: StruKture keeps trying). |
+| not connected · port 9899 answers, but not with LightAct's API | Update LightAct to 4.18 or newer, or close the other program that uses port 9899. |
+| not used · … this row's host is another one | LightAct answers its API only on its own computer. To use it, run StruKture there; OSC works from any computer. |
+| connected · LightAct is not answering right now | It is usually loading a project. StruKture waits. |
+
+SHOW CHECK › OUTPUTS names the songs with no timeline, with several of their name, or with one to confirm. That is information only and does not change the SHOW chip. The matching rules are in `docs/LIGHTACT.md`.
 
 ### Follow the DJ with DECK SYNC
 
@@ -4190,7 +4209,7 @@ Each song, route or engine a finding names is a button of its own — it opens t
 | PLAYBACK | LOOP, a STEMS S or M, BLACKOUT or MIDI learn left on; TEMPO not at ×1.00; the music going into a virtual audio cable or to a device that is gone; Output channels that send a timecode side to the PA; learned MIDI controls not listening; the computer's processors busy most of the last minute |
 | TIMECODE | timecode out with no Generator; the MTC port missing or closed; Art-Net timecode with no address or failing; LTC on the music's speakers, on a missing device, or silent during some songs; TC offsets missing, invalid, shared or overlapping; timecode in that cannot open, is too quiet or at another rate; two clocks driving the playhead; StruKture's own timecode coming back into its input; FOLLOW still waiting for the house clock; a timecode output that is not in sync with the music, or keeps re-aligning; DECK SYNC's pitch making MTC / Art-Net timecode step, or PITCH off making every output jump |
 | ROUTING | OSC routes with no destination or landing on another one; routes that send nothing — or only 0, a STREAM or DMX route whose GATE nothing opens; routes reading DECK SYNC, AudioSlice lanes or lyrics that are off; gated routes on a song not analysed yet, or on a deck playing a track with no beat grid; routes overridden by hand; a filler's routes gated on the song's beat grid, which stay closed while it runs [0.58.0] |
-| OUTPUTS | destinations that cannot be reached or are on no network of this computer; bad ports; DMX not going out; MIDI routes with no or the wrong port; MIDI NOTE routes, or CUE OUT's MIDI notes [0.64.0], with no MIDI output; transport apps with a bad host or no addresses; LightAct play addresses that do not match; StruKture pausing or its engine answering late while the show runs; incoming OSC dropped |
+| OUTPUTS | destinations that cannot be reached or are on no network of this computer; bad ports; DMX not going out; MIDI routes with no or the wrong port; MIDI NOTE routes, or CUE OUT's MIDI notes [0.64.0], with no MIDI output; transport apps with a bad host or no addresses; LightAct play addresses that do not match; songs with no sure timeline in the project LightAct has open (information, read through [LightAct's API](#lightacts-api-see-which-timeline-each-song-has)); StruKture pausing or its engine answering late while the show runs; incoming OSC dropped |
 | DECKS & LIVE | DECK SYNC ports, listening, adapter, players, joining and FOLLOW; the audio capture off when something needs it; MIX not hearing; Ableton Link; ESSENTIA LISTEN and songs it has not analysed; gaps in the audio capture; StruKture's audio engine or ESSENTIA LISTEN not keeping up; FOLLOW with FILLER FALLBACK on and no filler in the set list to fall back to (a NOTE) [0.58.0] |
 | INTEGRATIONS | Arena not connected, or LIVE off for the song; NOTCH BRIDGE TEST LIVE not read by Notch; the UNREAL BRIDGE not listening (or on a Public network, or its beacon silent), its TEST LIVE not read by Unreal, lanes whose actor Unreal cannot find, and lanes changed after their bake into Unreal; AudioSlice lanes not arriving; OSC COMMANDS › INCOMING not listening |
 | MCP | the MCP server on but unreachable; developer tools open to models |

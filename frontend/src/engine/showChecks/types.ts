@@ -659,6 +659,8 @@ export interface ShowIntegrations {
   oscIn: { prefOn: boolean; on: boolean; port: number; portOpen: boolean };
   /** LightAct play addresses — only while a LightAct transport app is on (else null): `read` = a LightAct project was read this session, `mismatched` = song ids whose timeline listens elsewhere */
   lightact: { read: boolean; mismatched: string[] } | null;
+  /** LIGHTACT API — only while the read-only link has a project open (else null): the set-list songs with no timeline there, with several of their name, and with one that has only part of it (to confirm) */
+  lightactApi: { none: string[]; several: string[]; confirm: string[] } | null;
   /**
    * UNREAL BRIDGE [0.41.0] — StruKture's own settings, codes and numbers; Unreal's names (host, project, level, actor text,
    * notes) and the native error text never enter a finding. `on` = the preference (Settings › UNREAL BRIDGE), `running` =

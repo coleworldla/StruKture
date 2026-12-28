@@ -431,6 +431,16 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     }
     out.lightact = { read: !!catalog, mismatched };
   }
+  // LIGHTACT API: the timelines of the project LightAct has open, as the read-only link last read them
+  if (c.native) {
+    const { rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
+    const row = (c.S.transportApps || []).find((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
+    const link = useLightactApi.getState();
+    if (row && link.state === 'connected' && link.project) {
+      const matches = songMatches(row), of = (how: string) => matches.filter((m) => m.how === how).map((m) => m.songId);
+      out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm') };
+    }
+  }
   c.integrations = out;
 }
 

@@ -41,6 +41,7 @@ export const emptyIntegrations = (): ShowIntegrations => ({
   audioSlice: { on: false, port: 0, portOpen: false, reachable: null, lastOscAgeMs: Infinity, keepingUp: true, ourOutput: null },
   oscIn: { prefOn: false, on: false, port: 0, portOpen: false },
   lightact: null,
+  lightactApi: null,
   // the ports: UNREAL_BRIDGE_DEFAULT_PORT and UNREAL_BEACON_PORT (unrealProtocol.ts, whose values this pure module does not import) [0.41.0]
   unreal: {
     on: false, running: false, errorCode: '', error: '', port: 47930, address: '', interfaceName: '', category: '',

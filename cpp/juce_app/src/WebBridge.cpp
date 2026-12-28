@@ -182,6 +182,7 @@ void WebBridge::prepareForShutdown() {
     unrealBridge.stop("closing");   // every Unreal is told (transport "stopping", bye closing); returns at once
     shotzBridge.stop("closing");    // every SHOTZ is told (a last transport "stopping" where it serves one, bye closing) [0.51.0]
     resolumeTimeline.shutdown();
+    lightactApi.shutdown();
     nativeEngine.stop();
     realtimeAnalyzer.stop();
     activeChooser.reset();
@@ -2687,6 +2688,15 @@ void WebBridge::resolumeTimelineArm(const Array<var>& args, WebBrowserComponent:
 }
 void WebBridge::resolumeTimelineDisconnect(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
     completion(resolumeTimeline.disconnect());
+}
+void WebBridge::lightactApiStart(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(lightactApi.start());
+}
+void WebBridge::lightactApiStop(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(lightactApi.stop());
+}
+void WebBridge::lightactApiStatus(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(lightactApi.snapshot(args.isEmpty() ? int64(-1) : static_cast<int64>(args[0])));
 }
 void WebBridge::resolumeTimelineThumbnail(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     const String clipId = args.size() > 0 ? args[0].toString() : String();

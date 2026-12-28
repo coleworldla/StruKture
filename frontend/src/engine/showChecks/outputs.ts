@@ -448,6 +448,31 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
     },
   },
   {
+    // LIGHTACT API: only information — the link reads, and what goes to LightAct over OSC does not use it
+    id: 'out-lightact-api-timelines', area: 'OUTPUTS', title: 'Songs with no sure LightAct timeline', severity: 'info', reads: ['songs', 'integrations'],
+    gate: (c) => !!c.integrations.lightactApi && !backupStandsDown(c),
+    run: (c) => {
+      const api = c.integrations.lightactApi;
+      if (!api) return null;
+      const of = (ids: string[]) => c.songs.list.filter((s) => ids.includes(s.id));
+      const none = of(api.none), several = of(api.several), confirm = of(api.confirm), all = [...none, ...several, ...confirm];
+      if (!all.length) return null;
+      const names = (l: typeof all) => nameList(l.map((s) => s.name), 3);
+      const parts = [
+        none.length ? `no timeline is named like ${names(none)}` : '',
+        several.length ? `more than one${none.length ? '' : ' timeline'} is named like ${names(several)}` : '',
+        confirm.length ? `only part of a name fits ${names(confirm)}` : '',
+      ].filter(Boolean);
+      const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+      return {
+        title: `${plural(all.length, 'song has', 'songs have')} no sure LightAct timeline`,
+        detail: `In the project LightAct has open, ${list}. What StruKture sends LightAct does not depend on it.`,
+        subjects: all.map((s) => songSubject(s)),
+        fix: openSettings('transport', 'each song\'s timeline is confirmed or picked under the LightAct row › ▾ SONGS'),
+      };
+    },
+  },
+  {
     // the page's own pauses (machine health's frame gaps) while the show streams [0.40.0]: a NOT READY needs a pattern
     // while StruKture's own transport plays — pauses from an edit, a song loading or SHOW CHECK itself stay a warning
     id: 'sys-ui-stall', area: 'OUTPUTS', title: 'StruKture paused while the show was running', severity: 'warning', reads: ['machine', 'routes', 'timecode', 'settings', 'transport'],

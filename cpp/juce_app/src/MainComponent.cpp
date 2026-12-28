@@ -1016,6 +1016,18 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.resolumeTimelineThumbnail(args, std::move(done));
             })
+        .withNativeFunction("lightactApiStart",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.lightactApiStart(args, std::move(done));
+            })
+        .withNativeFunction("lightactApiStop",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.lightactApiStop(args, std::move(done));
+            })
+        .withNativeFunction("lightactApiStatus",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.lightactApiStatus(args, std::move(done));
+            })
         .withNativeFunction("nativeAudioLoad",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.nativeAudioLoad(args, std::move(done));

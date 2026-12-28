@@ -62,6 +62,7 @@ function pinWork(oldId: string): void {
     songValues: { [oldId]: '7', [OTHER]: '9' },
     songCues: { [oldId]: [{ id: 'cue1', cue: '83.69.67', at: 12 }] },
     songAddr: { [oldId]: { play: '/la/custom/play' } },
+    songTimelines: { [oldId]: { 'c:/shows/northline.la': { id: 5, name: 'Low Tide Live' } } },
   });
 }
 
@@ -77,6 +78,7 @@ function expectWorkUnder(id: string, oldId: string): void {
   expect(a.songAddr?.[id]).toEqual({ play: '/la/custom/play' });
   expect(a.songCues?.[oldId]).toBeUndefined();
   expect(a.songAddr?.[oldId]).toBeUndefined();
+  expect(a.songTimelines).toEqual({ [id]: { 'c:/shows/northline.la': { id: 5, name: 'Low Tide Live' } } });
   expect(resolveSongAddress('/la/{song}/play', a, id)).toBe('/la/7/play');
   expect(songActionAddr(a, id, 'play', '7')).toBe('/la/custom/play');
 }

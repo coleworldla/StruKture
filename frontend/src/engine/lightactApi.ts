@@ -1,0 +1,144 @@
+/**
+ * LIGHTACT API — the page's half of the read-only link to the LightAct (4.18+) on this computer: which of its timelines
+ * each set-list song has, and the words for how the link stands. Pure; lightactApiStore.ts connects it to the native link
+ * (LightActApiService), the settings and the LOG.
+ *
+ * A song takes a timeline by itself only when it is certain: the one the user picked, the one LIGHTACT BRIDGE writes the
+ * song to in this project, or the only one of the song's name. A timeline whose name merely contains the song's (or the
+ * other way round) is offered, never taken: over the API the wrong one would play. LIGHTACT BRIDGE does take such a one by
+ * itself, so its word does not count there. Timeline ids belong to one project, so a pick is kept per project file; the
+ * copy an export wrote takes the picks of the file it came from while the timeline has the same id and the same name.
+ */
+import type { TimelinePick } from '@/settings/transportPresets';
+import { projectLineage } from './lightactExport';
+import { timelineNameFor } from './lightactTimelines';
+
+export type { TimelinePick };
+export interface ApiTimeline { id: number; name: string; duration: number }
+export interface ApiSection { id: number; timelineId: number; name: string; start: number; end: number; cueX: number; cueY: number; cueZ: number }
+
+/** The native link as its snapshot tells it (LightActApiService.h). */
+export interface ApiLink {
+  state: 'off' | 'connecting' | 'connected' | 'down';
+  reason: string;
+  detail: string;
+  stalled: boolean;
+  project: { path: string; name: string } | null;
+}
+
+/** how a song got its timeline — `several`, `confirm` (a part of the name) and `none` have no timeline */
+export type MatchHow = 'pick' | 'binding' | 'name' | 'several' | 'confirm' | 'none';
+export interface SongMatch {
+  songId: string;
+  how: MatchHow;
+  timeline: ApiTimeline | null;
+  /** `several`, `confirm`: the timelines it may be */
+  candidates: ApiTimeline[];
+  /** the timeline picked for the song is no longer in the project: its name when it was picked */
+  lostPick?: string;
+}
+export interface MatchSong {
+  id: string;
+  name: string;
+  pick?: TimelinePick;
+  /** picked in the project file this one was exported from */
+  inherited?: TimelinePick;
+  boundId?: number | null;
+}
+
+/** shorter keys are a part of nearly every name */
+const MIN_PART = 3;
+
+/** A name as a key: lightactTimelines' nameKey (the `_TC_hhmmssff` tail dropped, letters and digits, lower case), with the letters of every script and without accents. */
+export function apiNameKey(name: string): string {
+  return timelineNameFor(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
+}
+
+export function matchSongs(songs: readonly MatchSong[], timelines: readonly ApiTimeline[]): SongMatch[] {
+  const keyed = timelines.map((timeline) => ({ timeline, key: apiNameKey(timeline.name) })).filter((t) => t.key);
+  const byId = new Map(timelines.map((t) => [t.id, t]));
+  return songs.map((song): SongMatch => {
+    const own = song.pick && byId.get(song.pick.id), from = song.inherited && byId.get(song.inherited.id);
+    const picked = own ?? (from?.name === song.inherited?.name ? from : undefined);
+    if (picked) return { songId: song.id, how: 'pick', timeline: picked, candidates: [] };
+    const lost = song.pick ? { lostPick: song.pick.name } : {};
+    const want = apiNameKey(song.name);
+    const bound = song.boundId ? byId.get(song.boundId) : undefined, boundKey = bound ? apiNameKey(bound.name) : '';
+    // a name the bridge cannot have matched by itself, or all of the song's own
+    if (bound && (boundKey === want || !(boundKey.includes(want) || want.includes(boundKey)))) return { songId: song.id, how: 'binding', timeline: bound, candidates: [], ...lost };
+    const exact = want ? keyed.filter((t) => t.key === want).map((t) => t.timeline) : [];
+    if (exact.length === 1) return { songId: song.id, how: 'name', timeline: exact[0], candidates: [], ...lost };
+    if (exact.length) return { songId: song.id, how: 'several', timeline: null, candidates: exact, ...lost };
+    const part = keyed.filter(({ key }) => Math.min(key.length, want.length) >= MIN_PART && (key.includes(want) || want.includes(key))).map((t) => t.timeline);
+    return { songId: song.id, how: part.length ? 'confirm' : 'none', timeline: null, candidates: part, ...lost };
+  });
+}
+
+/** A project file as a key: one file however its path is written. */
+export const projectKey = (path: string): string => path.replace(/\\/g, '/').replace(/\/+$/, '').toLowerCase();
+
+type Picks = Record<string, Record<string, TimelinePick>>;
+/** Two project files of one export lineage: `Show.la` and the `Show__curves_<job>.la` beside it. */
+function sameLineage(a: string, b: string): boolean {
+  const x = projectLineage(a), y = projectLineage(b);
+  return x.folder === y.folder && x.stem === y.stem;
+}
+
+/** The row's picks with this one set. `null` forgets it, in every file of the export lineage: the one it came from would bring it back. */
+export function withPick(picks: Picks | undefined, songId: string, projectPath: string, pick: TimelinePick | null): Picks {
+  const own = { ...picks?.[songId] }, out = { ...picks };
+  if (pick) own[projectKey(projectPath)] = { id: pick.id, name: pick.name };
+  else for (const path of Object.keys(own)) if (sameLineage(path, projectPath)) delete own[path];
+  if (Object.keys(own).length) out[songId] = own; else delete out[songId];
+  return out;
+}
+
+/** A song's pick for a project file: its own, or the one made in another file of the same export lineage (`Show.la` → `Show__curves_<job>.la`), the newest first. */
+export function pickFor(picks: Record<string, TimelinePick> | undefined, projectPath: string): { pick?: TimelinePick; inherited?: TimelinePick } {
+  if (!picks || !projectPath) return {};
+  const own = picks[projectKey(projectPath)];
+  if (own) return { pick: own };
+  const from = Object.keys(picks).reverse().find((path) => sameLineage(path, projectPath));
+  return from ? { inherited: picks[from] } : {};
+}
+
+/** The API answers on 127.0.0.1 only: a row reaches it when its host is this computer (`own`: its network addresses). */
+export function isThisComputer(host: string, own: readonly string[]): boolean {
+  const h = host.trim().toLowerCase();
+  return h === 'localhost' || h === '::1' || /^127(\.\d{1,3}){3}$/.test(h) || (h !== '' && own.includes(h));
+}
+
+/** Why the link is down, in words. */
+export function apiDownWords(reason: string, detail: string): string {
+  switch (reason) {
+    case 'closed': return 'LightAct is not open on this computer, or its API is off: LightAct › Edit › Preferences › Enable REST & WebUI, then restart LightAct (4.18 or newer)';
+    case 'not-api': return 'port 9899 answers, but not with LightAct\'s API: it needs LightAct 4.18 or newer';
+    case 'no-answer': return 'LightAct stopped answering — trying again';
+    case 'lost': return 'LightAct closed the connection — trying again';
+    case 'bad-answer': return `LightAct's answer could not be read${detail ? ` (${detail})` : ''} — trying again`;
+    case 'missing': return `this LightAct's API lacks ${detail || 'something StruKture needs'}: update LightAct`;
+    case 'refused': return `LightAct refused the connection${detail ? `: ${detail}` : ''}`;
+    default: return 'no connection to LightAct — trying again';
+  }
+}
+
+export interface ApiStatus { tone: 'ok' | 'wait' | 'bad' | 'off'; text: string }
+
+/** The LightAct row's line. `here`: the row's host is this computer. */
+export function apiStatus(link: ApiLink, here: boolean, matches: readonly SongMatch[]): ApiStatus {
+  if (!here) return { tone: 'off', text: 'not used · LightAct\'s API answers only on its own computer, and this row\'s host is another one. OSC works as always' };
+  if (link.state === 'down') return { tone: 'bad', text: `not connected · ${apiDownWords(link.reason, link.detail)}` };
+  if (link.state !== 'connected') return { tone: 'wait', text: 'connecting…' };
+  const project = link.project ? link.project.name || 'a project not saved yet' : '';
+  if (link.stalled) return { tone: 'wait', text: `connected${project ? ` · ${project}` : ''} · LightAct is not answering right now (it does not while it loads a project)` };
+  if (!link.project) return { tone: 'wait', text: 'connected · no project open in LightAct' };
+  const n = (...hows: MatchHow[]) => matches.filter((m) => hows.includes(m.how)).length;
+  const have = n('pick', 'binding', 'name'), all = matches.length;
+  const parts = [`connected · ${project}`, all ? `${have} of ${all} ${all === 1 ? 'song has' : 'songs have'} a timeline` : 'no songs in the set list'];
+  if (n('confirm')) parts.push(`${n('confirm')} to confirm`);
+  if (n('several')) parts.push(`${n('several')} with several`);
+  if (n('none')) parts.push(`${n('none')} with none`);
+  // a pick is kept per project file: without one there is no ▾ SONGS
+  if (!link.project.path && have < all) parts.push('save the LightAct project to choose timelines');
+  return { tone: 'ok', text: parts.join(' · ') };
+}

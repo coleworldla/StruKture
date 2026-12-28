@@ -1,0 +1,164 @@
+/** LIGHTACT API: the link is wanted while a LightAct row is on and points at this computer; the page only reads it. */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const calls: [string, unknown[]][] = [];
+let status: Record<string, unknown> = {};
+let addresses: string[] = [];
+let slow: Promise<void> | null = null;
+vi.mock('@/bridge/juce', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/bridge/juce')>(),
+  isNative: () => true,
+  invoke: async (name: string, args: unknown[] = []) => {
+    calls.push([name, args]);
+    if (name === 'netAddresses') return addresses;
+    if (name === 'lightactApiStop') return { state: 'off', revision: 0 };
+    if (name === 'lightactApiStart') return { ...status, state: 'connecting', project: null, revision: 0, timelines: [], sections: [] };
+    if (name === 'lightactApiStatus') {
+      const answer = { ...status };
+      if (args[0] === answer.revision) { delete answer.timelines; delete answer.sections; }
+      if (slow) await slow;
+      return answer;
+    }
+    return {};
+  },
+}));
+
+const logged: string[] = [];
+vi.mock('@/log/log', async (importOriginal) => ({ ...await importOriginal<typeof import('@/log/log')>(), log: (level: string, _src: string, msg: string) => { logged.push(`${level} ${msg}`); } }));
+
+const { useSettings, defaultSettings } = await import('@/settings/settings');
+const { useApp } = await import('@/store/app');
+const { songDataFor } = await import('./state');
+const { lightactApiTick, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi } = await import('./lightactApiStore');
+
+const la = () => useSettings.getState().set.transportApps.find((a) => a.id === 'tapp_lightact')!;
+const row = (patch: object) => useSettings.getState().updateTransportApp('tapp_lightact', patch);
+const names = () => calls.map(([n]) => n);
+const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+const CONNECTED = { state: 'connected', reason: '', detail: '', stalled: false, version: '4.1.0', revision: 3, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [{ id: 2, name: 'Glass Harbor', duration: 200 }, { id: 5, name: 'Low Tide Live', duration: 90 }], sections: [] };
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  calls.length = 0; addresses = []; slow = null; status = { ...CONNECTED };
+  useSettings.setState({ set: defaultSettings() });
+  useApp.setState({ songs: [{ id: 'a', name: 'Glass Harbor' }, { id: 'b', name: 'Low Tide' }, { id: 'f', name: 'Changeover', filler: { loopBars: 4 } }] as never });
+});
+afterEach(async () => { stopLightactApi(); await settle(); vi.useRealTimers(); });
+
+describe('when the link is wanted', () => {
+  it('not while the row is off, or another computer\'s', async () => {
+    startLightactApi(); await settle();
+    row({ on: true }); await settle();              // the factory row: 10.0.1.50
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(names()).not.toContain('lightactApiStart');
+    expect(useLightactApi.getState().state).toBe('off');
+  });
+  it('while a LightAct row is on with this computer as its host, and no longer after', async () => {
+    startLightactApi();
+    row({ on: true, host: '127.0.0.1' }); await settle();
+    expect(names().filter((n) => n === 'lightactApiStart')).toHaveLength(1);
+    row({ name: 'LightAct FOH' }); await settle();
+    expect(names().filter((n) => n === 'lightactApiStart')).toHaveLength(1);
+    row({ on: false }); await settle();
+    expect(names().at(-1)).toBe('lightactApiStop');
+    expect(useLightactApi.getState()).toMatchObject({ state: 'off', project: null, timelines: [] });
+  });
+  it('a row on this computer\'s own network address counts', async () => {
+    addresses = ['10.0.1.50'];
+    startLightactApi(); row({ on: true }); await settle();
+    expect(names()).toContain('lightactApiStart');
+  });
+  it('another app\'s row on this computer does not', async () => {
+    startLightactApi(); useSettings.getState().updateTransportApp('tapp_td', { on: true }); await settle();
+    expect(names()).not.toContain('lightactApiStart');
+  });
+});
+
+describe('reading it', () => {
+  const connect = async () => { startLightactApi(); row({ on: true, host: '127.0.0.1' }); await settle(); await vi.advanceTimersByTimeAsync(1000); await settle(); };
+  it('keeps the lists while the revision stands, and asks only for what changed', async () => {
+    await connect();
+    expect(useLightactApi.getState()).toMatchObject({ state: 'connected', revision: 3, project: { name: 'Northline' } });
+    expect(useLightactApi.getState().timelines).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(calls.filter(([n]) => n === 'lightactApiStatus').at(-1)![1]).toEqual([3]);
+    expect(useLightactApi.getState().timelines).toHaveLength(2);
+    status = { ...CONNECTED, revision: 4, timelines: [] };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(useLightactApi.getState().timelines).toHaveLength(0);
+  });
+  it('the same answer again redraws nothing', async () => {
+    await connect();
+    let changes = 0;
+    const off = useLightactApi.subscribe(() => { changes++; });
+    await vi.advanceTimersByTimeAsync(5000); await settle();
+    off();
+    expect(changes).toBe(0);
+  });
+  it('an answer that comes after the row went off is dropped', async () => {
+    await connect();
+    let go = () => {};
+    slow = new Promise<void>((r) => { go = r; });
+    void lightactApiTick(); await settle();
+    row({ on: false }); await settle();
+    go(); await settle();
+    expect(useLightactApi.getState()).toMatchObject({ state: 'off', project: null });
+  });
+  it('calls nothing but its own three functions and the address list', async () => {
+    await connect();
+    retryLightactApi(); await settle();
+    row({ on: false }); await settle();
+    expect(new Set(names().filter((n) => /lightact/i.test(n)))).toEqual(new Set(['lightactApiStart', 'lightactApiStatus', 'lightactApiStop']));
+  });
+  it('the LOG says a change once, not every second', async () => {
+    const lines = () => logged.filter((l) => l.includes('LIGHTACT API ·'));
+    logged.length = 0;
+    await connect();
+    await vi.advanceTimersByTimeAsync(5000); await settle();
+    expect(lines()).toEqual(['info LIGHTACT API · connected · Northline']);
+    status = { ...CONNECTED, state: 'down', reason: 'lost', project: null, revision: 5, timelines: [], sections: [] };
+    await vi.advanceTimersByTimeAsync(4000); await settle();
+    expect(lines()).toHaveLength(2);
+    expect(lines()[1]).toBe('warn LIGHTACT API · not connected · LightAct closed the connection — trying again');
+  });
+});
+
+describe('songs and timelines', () => {
+  beforeEach(async () => { startLightactApi(); row({ on: true, host: '127.0.0.1' }); await settle(); await vi.advanceTimersByTimeAsync(1000); await settle(); });
+  it('every song but the fillers, matched by name; a part of a name waits for the user', () => {
+    expect(songMatches(la()).map((m) => [m.songId, m.how])).toEqual([['a', 'name'], ['b', 'confirm']]);
+  });
+  it('a pick is saved on the row, for this project only', async () => {
+    pickTimeline('tapp_lightact', 'b', { id: 5, name: 'Low Tide Live' });
+    expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'pick']);
+    status = { ...CONNECTED, revision: 9, project: { path: 'C:/Shows/Other.la', name: 'Other' } };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'confirm']);
+    status = { ...CONNECTED, revision: 10 };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'pick']);
+    pickTimeline('tapp_lightact', 'b', null);
+    expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'confirm']);
+  });
+  it('a pick goes along into the project a LIGHTACT BRIDGE export wrote', async () => {
+    pickTimeline('tapp_lightact', 'b', { id: 5, name: 'Low Tide Live' });
+    status = { ...CONNECTED, revision: 12, project: { path: 'C:/Shows/Northline__curves_20260920T033434372Z_77d7a37b.la', name: 'Northline__curves' } };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(songMatches(la())[1]).toMatchObject({ how: 'pick', timeline: { id: 5 } });
+  });
+  it('a project not saved yet: matched by name, and no pick is kept for it', async () => {
+    status = { ...CONNECTED, revision: 11, project: { path: '', name: '' } };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    pickTimeline('tapp_lightact', 'b', { id: 5, name: 'Low Tide Live' });
+    expect(la().songTimelines).toBeUndefined();
+    expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'confirm']);
+  });
+  it('the timeline LIGHTACT BRIDGE writes the song to in this project counts as the user\'s choice', () => {
+    songDataFor('b').lightactPresets = [{ projectPath: 'c:\\shows\\northline.la', destination: { timelineId: 2 } }] as never;
+    expect(songMatches(la())[1]).toMatchObject({ how: 'binding', timeline: { id: 2 } });
+    // … but not one the bridge may have found by itself, from a part of the name
+    songDataFor('b').lightactPresets = [{ projectPath: 'c:\\shows\\northline.la', destination: { timelineId: 5 } }] as never;
+    expect(songMatches(la())[1]).toMatchObject({ how: 'confirm', timeline: null });
+    songDataFor('b').lightactPresets = [];
+  });
+});

@@ -41,7 +41,12 @@ export interface TransportApp {
    * typed here instead of built from its timeline number; '' = that action is not sent
    */
   songAddr?: Record<string, Record<string, string>>;
+  /** LIGHTACT API: the timeline the user picked for a song, keyed by song id then project file (projectKey: timeline ids belong to one project) */
+  songTimelines?: Record<string, Record<string, TimelinePick>>;
 }
+
+/** A LightAct timeline by its id, with the name it had when it was picked. */
+export interface TimelinePick { id: number; name: string }
 
 /** One LightAct cue trigger: `cue` is CueX.CueY.CueZ from the cue's properties in LightAct, `at` the song time it fires at. */
 export interface CueTrigger { id: string; cue: string; at: number; /** label (a cue-sheet name) */ name?: string }

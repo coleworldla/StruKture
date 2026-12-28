@@ -167,14 +167,14 @@ describe('SHOW CHECK › BACKUP: each check on its scene', () => {
 
 describe('the other areas on a STANDBY: what it holds by design is not judged there (Q10)', () => {
   const STAND_DOWN = ['tc-ltc-out-dead', 'tc-mtc-out', 'tc-artnet-out', 'tc-out-in-sync', 'out-osc-unreachable', 'out-dmx', 'out-app-not-reaching', 'sys-ui-stall',
-    'out-lightact-play-address', 'arena-live-off', 'notch-live-not-reading', 'unreal-live-not-reading', 'ds-not-joined'];
+    'out-lightact-play-address', 'out-lightact-api-timelines', 'arena-live-off', 'notch-live-not-reading', 'unreal-live-not-reading', 'ds-not-joined'];
   /** a show using every one of them */
   const BUSY: Over = {
     S: { tcOutOn: true, mtcOut: 'Port A', anTcOut: true, anHost: '127.0.0.1', dests: [{ on: true, name: 'Wall', host: '192.168.1.40', port: '9000' }] },
     ds: { on: true, join: true },
     routes: { all: [...factoryRoutes(), fxRoute({ kind: 'OSC', target: 'Wall' }), fxRoute({ kind: 'DMX' })], apps: [fxApp({ preset: 'lightact', name: 'LightAct' })] },
     tc: { health: [{ id: 'ltc', name: 'LTC', what: 'LTC out', on: true, hidden: false, clock: 'page', measured: 'model', sync: 'ok', label: '', reason: '', badForMs: 0, realigns60: 0, lastRealign: '', reseeks60: 0 }] },
-    integrations: { arena: { connected: true, arranged: ['song_fx0000000001'] }, notch: { live: true }, unreal: { live: true } },
+    integrations: { lightactApi: { none: ['song_fx0000000001'], several: [], confirm: [] }, arena: { connected: true, arranged: ['song_fx0000000001'] }, notch: { live: true }, unreal: { live: true } },
     decks: { snap: { state: 'listening', running: true, enabled: true, joined: false, devices: 2, decks: [] } },
     machine: { streamedMs: 60_000 },
   };

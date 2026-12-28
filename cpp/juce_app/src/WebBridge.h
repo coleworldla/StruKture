@@ -23,6 +23,7 @@
 #include "NativeTimedTranscriptService.h"
 #include "McpGateway.h"
 #include "NdiReceiver.h"
+#include "LightActApiService.h"
 #include "LightActExportService.h"
 #include "NotchBridgeService.h"
 #include "NotchLinkServer.h"
@@ -579,6 +580,10 @@ public:
     void resolumeTimelineArm(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void resolumeTimelineDisconnect(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void resolumeTimelineThumbnail(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // LIGHTACT API: the read-only link to the LightAct on this computer. lightactApiStatus([revision]) leaves the lists out while they are that revision's
+    void lightactApiStart(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void lightactApiStop(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void lightactApiStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
 
     // JUCE-owned local-file playback. The browser audio element remains a
     // fallback for object URLs and stem previews.
@@ -767,6 +772,7 @@ private:
     strukture::NativeEngineRuntime nativeEngine { engineRuntime };
     strukture::NativeAudioTransport nativeAudio;
     strukture::ResolumeTimelineService resolumeTimeline;
+    strukture::LightActApiService lightactApi;                          // asks only: no control command, so no gate
     // G3 / G4 / G5: its ctor applies the held DJ Link config before any service starts and hands the LTC out its hold [X24]
     strukture::timecode::TimecodeEngineManager timecodeManager { &outputGate };
     strukture::timecode::AbletonLinkService abletonLink;

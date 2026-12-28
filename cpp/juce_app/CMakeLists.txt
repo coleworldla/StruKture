@@ -404,6 +404,8 @@ target_sources(StruKtureApp PRIVATE
     src/WebRemoteServer.h
     src/NdiReceiver.cpp
     src/NdiReceiver.h
+    src/LightActApiService.cpp
+    src/LightActApiService.h
     src/LightActExportService.cpp
     src/LightActExportService.h
     src/NotchLinkServer.cpp
@@ -624,6 +626,16 @@ if(WIN32)
     target_link_libraries(test_resolume_timeline_service PRIVATE winhttp)
 endif()
 add_test(NAME resolume_timeline_service COMMAND test_resolume_timeline_service)
+
+# LIGHTACT API: the read-only link to the LightAct on this computer, against a fake one over loopback - what it reads, answers in
+# pieces, late, never or for another question, LightAct closing in the middle, a port that is not LightAct's, only reads sent.
+add_executable(test_lightact_api_service tests/test_lightact_api_service.cpp
+    src/LightActApiService.cpp src/LightActApiService.h src/net/FnThread.h src/net/SocketIo.cpp src/net/SocketIo.h)
+target_compile_features(test_lightact_api_service PRIVATE cxx_std_17)
+target_include_directories(test_lightact_api_service PRIVATE src)
+target_link_libraries(test_lightact_api_service PRIVATE juce::juce_core juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+target_compile_definitions(test_lightact_api_service PRIVATE JUCE_USE_CURL=0)
+add_test(NAME lightact_api_service COMMAND test_lightact_api_service)
 
 add_executable(test_tempo_detector
     tests/test_tempo_detector.cpp

@@ -2,7 +2,7 @@
  * A song's id changes when its audio is relinked (Set list › Relink audio…) or when a project opens and migrates a
  * stored id to the file's fingerprint. The song's own engine data moves with renameSongData (or is built under the
  * new id by the load); everything else that names the song by id follows here, in one place for both paths. Saved
- * with the project: SONG routes (Mapping.songId), the transport apps' per-song maps (songValues / songCues / songAddr)
+ * with the project: SONG routes (Mapping.songId), the transport apps' per-song maps (songValues / songCues / songAddr / songTimelines)
  * and what CREATE NOTCH PROJECT has sent (Settings.notchOsc). Left behind, a SONG route belonged to no song in the set —
  * ROUTING lists only the routes active for the current song, so it vanished without a trace. For this session: the
  * song's undo / redo steps, its LYRICS hint, its AS lane capture, its LIGHTACT BRIDGE session (and whether EXPORT ALL
@@ -58,10 +58,11 @@ export function remapSongIds(ids: ReadonlyMap<string, string>): number {
     const songValues = remapKeys(a.songValues, changed);
     const songCues = remapKeys(a.songCues, changed);
     const songAddr = remapKeys(a.songAddr, changed);
-    if (!songValues && !songCues && !songAddr) return a;
+    const songTimelines = remapKeys(a.songTimelines, changed);
+    if (!songValues && !songCues && !songAddr && !songTimelines) return a;
     appsChanged = true;
-    for (const rec of [a.songValues, a.songCues, a.songAddr]) valuesMoved += Object.keys(rec || {}).filter((k) => changed.has(k)).length;
-    return { ...a, ...(songValues && { songValues }), ...(songCues && { songCues }), ...(songAddr && { songAddr }) };
+    for (const rec of [a.songValues, a.songCues, a.songAddr, a.songTimelines]) valuesMoved += Object.keys(rec || {}).filter((k) => changed.has(k)).length;
+    return { ...a, ...(songValues && { songValues }), ...(songCues && { songCues }), ...(songAddr && { songAddr }), ...(songTimelines && { songTimelines }) };
   });
   if (appsChanged) {
     useSettings.setState((s) => ({ set: { ...s.set, transportApps: nextApps } }));

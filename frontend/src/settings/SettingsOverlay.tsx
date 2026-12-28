@@ -3,6 +3,7 @@ import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKey
 import { SETTINGS_TABS, SETTINGS_TITLES, settingsRows, useSettings, type SettingsRow } from './settings';
 import { lightactAddr, lightactTimeline, resolveSongAddress, songAddressToken, SONG_TOKEN, TRANSPORT_CMDS, TRANSPORT_PRESETS, type TransportApp, type TransportPreset } from './transportPresets';
 import { useApp } from '@/store/app';
+import { LightactApiRow } from './LightactApiRow';
 import { LightactSongDetail } from './LightactSongDetail';
 import { refreshDevices, useDevices } from './devices';
 import { useMidi } from '@/engine/midi';
@@ -124,6 +125,7 @@ function TransportAppRow({ app }: { app: TransportApp }) {
         <div className="del" data-help-title="Remove transport app" data-help={`Remove ${appName} from TRANSPORT, with its addresses and per-song values. It gets no more transport messages.`} onClick={() => store.removeTransportApp(app.id)}>✕</div>
       </div>
       <HostWarning host={app.host} />
+      {isLa && app.on && <LightactApiRow app={app} />}
       {open && (
         <div className="st-tapp-addrs">
           <div className="st-note">{preset.note}</div>

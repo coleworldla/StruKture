@@ -38,6 +38,7 @@ import { goldenStatus } from '@/test/unrealHost';
 import { useDisguise } from '@/engine/disguiseStore';
 import { useShotzLink } from '@/engine/shotzBridgeLink';
 import { useTouchDesigner } from '@/engine/tdStore';
+import { useLightactApi } from '@/engine/lightactApiStore';
 import { TD_PROTOCOL, type TdStatus } from '@/engine/tdProtocol';
 
 const GiB = 1024 ** 3;
@@ -136,7 +137,7 @@ const route =(over: Partial<Mapping>): Mapping => ({ id: `busy${++seq}`, src: 'A
 
 /** Everything on, on top of the test's show; returns the undo. */
 export function busyShow(): () => void {
-  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useDisguise, useShotzLink, useTouchDesigner] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
+  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useDisguise, useShotzLink, useTouchDesigner, useLightactApi] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
   const saved = stores.map((s) => s.getState());
   const S = defaultSettings();
   useSettings.getState().replace({
@@ -181,6 +182,8 @@ export function busyShow(): () => void {
   busyUnreal(songs.map((s) => s.id));
   // DISGUISE BRIDGE [0.50.0]: LIVE and FOLLOW (API) on, Designer gone quiet (its bake check needs a read track: not in use here)
   useDisguise.setState({ connected: false, live: true, liveAt: 1, follow: 'api', rev: 1 } as never);
+  // LIGHTACT API: the LightAct row's host is this computer, its LightAct has a project open with none of the songs
+  useLightactApi.setState({ state: 'connected', project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [], own: ['10.0.0.20'] });
   busyShotz();
   busyTouchDesigner(songs.map((s) => s.id));
   busyMachine();

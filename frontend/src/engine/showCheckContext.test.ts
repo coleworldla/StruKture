@@ -184,6 +184,27 @@ describe('readShowContext', () => {
     expect(E.songId).toBe(useApp.getState().songs[0].id);
   });
 
+  it('LIGHTACT API: the songs with no sure timeline, only while the link has a project open and the row is this computer\'s', async () => {
+    fakeHost();
+    const { useLightactApi } = await import('./lightactApiStore');
+    const rowAt = (host: string) => useSettings.getState().replace({ ...defaultSettings(), transportApps: defaultTransportApps().map((a) => (a.preset === 'lightact' ? { ...a, on: true, host } : a)) });
+    const read = async () => (await readShowContext(opts)).integrations.lightactApi;
+    const link = { state: 'connected' as const, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [] };
+    try {
+      rowAt('127.0.0.1');
+      expect(await read()).toBeNull();
+      useLightactApi.setState(link);
+      const ids = useApp.getState().songs.filter((s) => !s.filler).map((s) => s.id);
+      expect(ids.length).toBeGreaterThan(0);
+      expect(await read()).toEqual({ none: ids, several: [], confirm: [] });
+      rowAt('10.0.1.50');
+      expect(await read()).toBeNull();
+      rowAt('127.0.0.1');
+      useLightactApi.setState({ project: null });
+      expect(await read()).toBeNull();
+    } finally { useLightactApi.setState({ state: 'off', project: null }); }
+  });
+
   it('disguise LIVE counts as on while it waits for a song that can run it: a Designer that is gone is still named [0.64.0]', async () => {
     fakeHost();                                                 // (the desktop app reads the bridges)
     const { useDisguise } = await import('./disguiseStore');

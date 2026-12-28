@@ -84,12 +84,12 @@ const deckHit = (sel: string, why: GateClosedWhy | null, over: Partial<ShowRoute
 const TWO: DeepPartial<ShowCtx> = { songs: { list: [fxSong(), SONG_B], data: { song_b: fxData({ analysed: false }) } } };
 
 describe('the registry with BEAT GATES and LIVE OVERRIDE', () => {
-  it('ROUTING 7, OUTPUTS 11, 101 in all (0.43.0 adds BACKUP\'s 14, 0.48.2 lyrics-not-voice-timed, 0.50.0 DISGUISE BRIDGE\'s 3, 0.51.0 the SHOTZ BRIDGE\'s 2, 0.58.0 the FILLER slots\' 3); the new checks where their area lists them', () => {
+  it('ROUTING 7, OUTPUTS 12, 117 in all (0.43.0 adds BACKUP\'s 14, 0.48.2 lyrics-not-voice-timed, 0.50.0 DISGUISE BRIDGE\'s 3, 0.51.0 the SHOTZ BRIDGE\'s 2, 0.58.0 the FILLER slots\' 3); the new checks where their area lists them', () => {
     // (0.58.0: the FILLER slots' 3, one of them ROUTING's — after ROUTING_CHECKS' own)
-    // 0.62.0: PROJECT's PulseNet BUNDLED not in this build; Strukture Timeline: the TOUCHDESIGNER BRIDGE's 9; 0.63.1 td-no-timecode
-    expect(SHOW_CHECKS).toHaveLength(116);
+    // 0.62.0: PROJECT's PulseNet BUNDLED not in this build; Strukture Timeline: the TOUCHDESIGNER BRIDGE's 9; 0.63.1 td-no-timecode; LIGHTACT API's one, OUTPUTS'
+    expect(SHOW_CHECKS).toHaveLength(117);
     const count = (a: ShowArea) => SHOW_CHECKS.filter((d) => d.area === a).length;
-    expect([count('ROUTING'), count('OUTPUTS')]).toEqual([7, 11]);
+    expect([count('ROUTING'), count('OUTPUTS')]).toEqual([7, 12]);
     expect(ROUTING_CHECKS.slice(-2).map((d) => d.id)).toEqual(['rt-gate-no-grid', 'rt-override-standing']);
     expect(OUTPUTS_CHECKS.map((d) => d.id).indexOf('out-midi-notes')).toBe(OUTPUTS_CHECKS.map((d) => d.id).indexOf('out-midi') + 1);
     expect(AREA_ORDER).toContain(def('rt-gate-no-grid').area);

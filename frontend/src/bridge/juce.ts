@@ -81,6 +81,8 @@ function timeoutFor(name: string): number {
   if (/^unrealBridge(Transport|SetLanes|SetMoods|Status|Clock)$/.test(name)) return 2000;
   // BACKUP [0.43.0]: the status poll and the clock ping, the same
   if (/^backup(Status|Clock)$/.test(name)) return 2000;
+  // LIGHTACT API: its status poll, the same
+  if (name === 'lightactApiStatus') return 2000;
   // opening or listing audio devices runs the driver scan, which can take minutes the first time
   if (name === 'startRealtimeAudio' || name === 'listRealtimeAudioDevices') return 15 * 60 * 1000;
   // a song's audio copied into the song library [0.68.0]: a long file off a slow stick or a network share

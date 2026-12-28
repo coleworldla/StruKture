@@ -13,6 +13,10 @@ to drive those timelines, and they do not mix on one timeline:
   (LightAct › Syncing to a timecode). Switch **TC CHASE** on the LightAct row in Settings ›
   TRANSPORT and StruKture sends that app nothing [0.17.17].
 
+A third connection, **LightAct's own API** (§5), reads the running LightAct: its open project, its
+timelines and their sections. It only reads. It drives nothing yet, and what goes out over OSC and
+timecode is the same with it or without it.
+
 ## 1. What StruKture sends
 
 Settings › TRANSPORT › LightAct (preset *LightAct · timeline play control*). Addresses are LightAct's
@@ -143,7 +147,53 @@ is that a manual trigger inside a synced section makes the timeline ignore the t
 TC*) until the incoming TC jumps within a synced section. To pause LightAct during a rehearsal, pause
 StruKture's transport: the clock stops and the chasing timelines stop with it.
 
-## 5. Checks
+## 5. LightAct's API: what StruKture reads
+
+LightAct 4.18 and newer answer questions about the running show on their own computer (JSON-RPC 2.0
+on `127.0.0.1:9899`). StruKture uses it to match the set list to the timelines LightAct has open right now, with
+the changes not saved yet.
+
+**Switch it on in LightAct**: Edit › Preferences › **Enable REST & WebUI**, then restart LightAct. It is
+off by default, and StruKture never switches it on. **The same switch starts LightAct's older web page
+server on port 9899 on every network address of that computer, with no login**: anyone on the show
+network can open it. Leave it off on a network you do not trust, or block port 9899 from outside in
+Windows Firewall.
+
+**In StruKture** it needs no setting. While the LightAct row in Settings › TRANSPORT is on and its host
+is this computer (`127.0.0.1`, `localhost` or one of its own addresses), the line under the row says:
+
+- **connected**, the project LightAct has open, and how many songs have a timeline in it;
+- or **not connected**, and why. **TRY NOW** connects at once; by itself it tries again after 1 s, then
+  with a growing delay up to 15 s (15 s at once when this LightAct refused or is too old);
+- or that the row's host is another computer. The API answers only on LightAct's own computer, so
+  StruKture has to run there to use it. OSC does not.
+
+**Which timeline is a song's**, in this order:
+
+1. the one you picked under **▾ SONGS**. A pick is kept with the show, for that LightAct project only
+   (timeline ids belong to one project), and stays when the timeline is renamed. A project LIGHTACT
+   BRIDGE exported takes the picks of the file it was made from, for each timeline that still has the
+   same number and name. A LightAct project never saved has no file to keep a pick for: save it first;
+2. the one LIGHTACT BRIDGE writes the song to in that project, once the bridge has read that file, unless
+   only part of its name fits (the bridge takes such a one by itself);
+3. the only timeline of the song's name. Case, spaces, accents and the `_TC_HHMMSSFF` tail do not count.
+
+A timeline whose name holds only part of the song's (*Glass Harbor* and *Glass Harbor Intro*) is never
+taken by itself: **CONFIRM** it, or pick another. Two timelines of the song's name are not guessed
+either. FILLER slots are not in the list. SHOW CHECK › OUTPUTS names the songs with no sure timeline, as
+information: it does not change the verdict.
+
+StruKture reads the project again every second and the sections about every five, so another project
+opened or a timeline renamed shows by itself. While LightAct loads a project it does not answer; the
+line says so and keeps waiting, and after 30 s without an answer it connects again. The link can send
+only five methods, all of which read: `system.hello`, `system.describe`, `project.getInfo`,
+`timeline.list` and `section.list`. With BACKUP on, each computer reads the LightAct on itself.
+
+## 6. Checks
+
+- **LIGHTACT API · not connected.** *Not open, or its API is off*: see §5 for the switch, and restart
+  LightAct after it. *Not with LightAct's API*: LightAct is older than 4.18, or another program has port
+  9899. OSC works either way.
 
 - **Messages arrive but nothing plays.** The number in the address is not that timeline's Address
   column number, or the timeline is in a group whose play control is locked to timecode.

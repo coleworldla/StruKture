@@ -72,8 +72,8 @@ const CMDS: TransportCmd[] = ['play', 'pause', 'stop', 'seek', 'time', 'bpm', 's
 const addresses = (over: Partial<Record<TransportCmd, string>> = {}) => ({ ...Object.fromEntries(CMDS.map((c) => [c, ''])), ...over }) as Record<TransportCmd, string>;
 
 describe('OUTPUTS checks', () => {
-  it('are eleven, in OUTPUTS, each reading its slices; a fresh show has none in use', () => {
-    expect(OUTPUTS_CHECKS.map((d) => d.id)).toEqual(['out-osc-unreachable', 'out-dest-off-network', 'out-port-invalid', 'out-dmx', 'out-midi', 'out-midi-notes', 'out-app-not-reaching', 'out-lightact-play-address', 'sys-ui-stall', 'sys-ui-slow', 'sys-host-slow']);
+  it('are twelve, in OUTPUTS, each reading its slices; a fresh show has none in use', () => {
+    expect(OUTPUTS_CHECKS.map((d) => d.id)).toEqual(['out-osc-unreachable', 'out-dest-off-network', 'out-port-invalid', 'out-dmx', 'out-midi', 'out-midi-notes', 'out-app-not-reaching', 'out-lightact-play-address', 'out-lightact-api-timelines', 'sys-ui-stall', 'sys-ui-slow', 'sys-host-slow']);
     for (const d of OUTPUTS_CHECKS) {
       expect(d.area).toBe('OUTPUTS');
       expect(d.reads.length).toBeGreaterThan(0);
@@ -433,6 +433,31 @@ describe('out-lightact-play-address', () => {
 
   it('nothing when every timeline listens where StruKture sends', () => {
     expect(result('out-lightact-play-address', la({ read: true, mismatched: [] }))).toBeNull();
+  });
+});
+
+describe('out-lightact-api-timelines', () => {
+  const SONG_C = fxSong({ id: 'song_c', name: 'Song C' });
+  const api = (over: Partial<{ none: string[]; several: string[]; confirm: string[] }> | null, ...overs: DeepPartial<ShowCtx>[]) =>
+    show({ songs: { list: [fxSong(), SONG_B, SONG_C] }, integrations: { lightactApi: over && { none: [], several: [], confirm: [], ...over } } }, ...overs);
+
+  it('is not in use until LightAct\'s API answered with an open project', () => {
+    expect(result('out-lightact-api-timelines', show())).toBe('n/a');
+    expect(result('out-lightact-api-timelines', api(null))).toBe('n/a');
+  });
+  it('nothing when every song has its timeline', () => { expect(result('out-lightact-api-timelines', api({}))).toBeNull(); });
+  it('names the songs with no timeline, with several and to confirm — as information: OSC goes out as always', () => {
+    const f = finding('out-lightact-api-timelines', api({ none: [FX_SONG_ID], several: ['song_b'], confirm: ['song_c'] }));
+    expect(f.severity).toBe('info');
+    expect(f.title).toBe('3 songs have no sure LightAct timeline');
+    expect(f.detail).toBe('In the project LightAct has open, no timeline is named like Song One, more than one is named like Song B and only part of a name fits Song C. What StruKture sends LightAct does not depend on it.');
+    expect(f.subjects?.map((s) => s.id)).toEqual([`song:${FX_SONG_ID}`, 'song:song_b', 'song:song_c']);
+    expect(f.fix).toMatchObject({ label: 'OPEN SETTINGS › TRANSPORT', show: { settings: 'transport' } });
+  });
+  it('one kind only: one sentence', () => {
+    const f = finding('out-lightact-api-timelines', api({ several: ['song_b'] }));
+    expect(f.title).toBe('1 song has no sure LightAct timeline');
+    expect(f.detail).toBe('In the project LightAct has open, more than one timeline is named like Song B. What StruKture sends LightAct does not depend on it.');
   });
 });
 
