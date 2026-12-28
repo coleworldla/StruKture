@@ -96,7 +96,7 @@ describe('isThisComputer', () => {
 });
 
 describe('apiStatus', () => {
-  const link = { state: 'connected' as const, reason: '', detail: '', stalled: false, project: { path: 'C:/Shows/Northline.la', name: 'Northline' } };
+  const link = { state: 'connected' as const, reason: '', detail: '', stalled: false, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [tl(2, 'Glass Harbor')] };
   const m = (...hows: string[]) => hows.map((h, i) => ({ songId: `s${i}`, how: h, timeline: null, candidates: [] })) as never;
   it('connected: the project and how many songs have a timeline', () => {
     expect(apiStatus(link, true, m('name', 'pick', 'binding', 'several', 'confirm', 'none'))).toEqual({ tone: 'ok', text: 'connected · Northline · 3 of 6 songs have a timeline · 1 to confirm · 1 with several · 1 with none' });
@@ -108,6 +108,9 @@ describe('apiStatus', () => {
     expect(apiStatus({ ...link, project: { path: '', name: '' } }, true, m('name')).text).toBe('connected · a project not saved yet · 1 of 1 song has a timeline');
     expect(apiStatus({ ...link, project: { path: '', name: '' } }, true, m('confirm')).text).toBe('connected · a project not saved yet · 0 of 1 song has a timeline · 1 to confirm · save the LightAct project to choose timelines');
     expect(apiStatus({ ...link, stalled: true }, true, m('name'))).toMatchObject({ tone: 'wait', text: expect.stringContaining('not answering right now') });
+  });
+  it('a project LightAct is still opening has no timelines yet: no song is said to be without one', () => {
+    expect(apiStatus({ ...link, timelines: [] }, true, m('none', 'none'))).toEqual({ tone: 'wait', text: 'connected · Northline · no timelines in it yet' });
   });
   it('a host that is another computer: why it cannot', () => {
     const s = apiStatus({ ...link, state: 'off' }, false, m('name'));

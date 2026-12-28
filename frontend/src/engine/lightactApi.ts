@@ -125,13 +125,15 @@ export function apiDownWords(reason: string, detail: string): string {
 export interface ApiStatus { tone: 'ok' | 'wait' | 'bad' | 'off'; text: string }
 
 /** The LightAct row's line. `here`: the row's host is this computer. */
-export function apiStatus(link: ApiLink, here: boolean, matches: readonly SongMatch[]): ApiStatus {
+export function apiStatus(link: ApiLink & { timelines: readonly ApiTimeline[] }, here: boolean, matches: readonly SongMatch[]): ApiStatus {
   if (!here) return { tone: 'off', text: 'not used · LightAct\'s API answers only on its own computer, and this row\'s host is another one. OSC works as always' };
   if (link.state === 'down') return { tone: 'bad', text: `not connected · ${apiDownWords(link.reason, link.detail)}` };
   if (link.state !== 'connected') return { tone: 'wait', text: 'connecting…' };
   const project = link.project ? link.project.name || 'a project not saved yet' : '';
   if (link.stalled) return { tone: 'wait', text: `connected${project ? ` · ${project}` : ''} · LightAct is not answering right now (it does not while it loads a project)` };
   if (!link.project) return { tone: 'wait', text: 'connected · no project open in LightAct' };
+  // LightAct names a project before it has read it: for a moment there is no timeline in it
+  if (!link.timelines.length) return { tone: 'wait', text: `connected · ${project} · no timelines in it yet` };
   const n = (...hows: MatchHow[]) => matches.filter((m) => hows.includes(m.how)).length;
   const have = n('pick', 'binding', 'name'), all = matches.length;
   const parts = [`connected · ${project}`, all ? `${have} of ${all} ${all === 1 ? 'song has' : 'songs have'} a timeline` : 'no songs in the set list'];

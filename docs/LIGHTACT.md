@@ -184,8 +184,10 @@ either. FILLER slots are not in the list. SHOW CHECK › OUTPUTS names the songs
 information: it does not change the verdict.
 
 StruKture reads the project again every second and the sections about every five, so another project
-opened or a timeline renamed shows by itself. While LightAct loads a project it does not answer; the
-line says so and keeps waiting, and after 30 s without an answer it connects again. The link can send
+opened or a timeline renamed shows by itself. While LightAct opens a project it may not answer, or answer
+with *no timelines in it yet*: the line says so, no song is named as missing, and after 30 s without an
+answer StruKture connects again. LightAct just started has its own *startProject* open for a few seconds
+before yours. The link can send
 only five methods, all of which read: `system.hello`, `system.describe`, `project.getInfo`,
 `timeline.list` and `section.list`. With BACKUP on, each computer reads the LightAct on itself.
 

@@ -183,7 +183,7 @@ export function busyShow(): () => void {
   // DISGUISE BRIDGE [0.50.0]: LIVE and FOLLOW (API) on, Designer gone quiet (its bake check needs a read track: not in use here)
   useDisguise.setState({ connected: false, live: true, liveAt: 1, follow: 'api', rev: 1 } as never);
   // LIGHTACT API: the LightAct row's host is this computer, its LightAct has a project open with none of the songs
-  useLightactApi.setState({ state: 'connected', project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [], own: ['10.0.0.20'] });
+  useLightactApi.setState({ state: 'connected', project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [{ id: 2, name: 'No song of this set', duration: 600 }], own: ['10.0.0.20'] });
   busyShotz();
   busyTouchDesigner(songs.map((s) => s.id));
   busyMachine();

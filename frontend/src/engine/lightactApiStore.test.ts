@@ -128,6 +128,11 @@ describe('songs and timelines', () => {
   it('every song but the fillers, matched by name; a part of a name waits for the user', () => {
     expect(songMatches(la()).map((m) => [m.songId, m.how])).toEqual([['a', 'name'], ['b', 'confirm']]);
   });
+  it('no song is matched while the project has no timelines yet: LightAct names a project before it has read it', async () => {
+    status = { ...CONNECTED, revision: 20, timelines: [] };
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(songMatches(la())).toEqual([]);
+  });
   it('a pick is saved on the row, for this project only', async () => {
     pickTimeline('tapp_lightact', 'b', { id: 5, name: 'Low Tide Live' });
     expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'pick']);

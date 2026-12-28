@@ -3636,7 +3636,7 @@ With LightAct 4.18 or newer on the same computer as StruKture, the LightAct row 
 | not connected · LightAct is not open on this computer, or its API is off | Open LightAct, check step 1, restart it, then press **TRY NOW** (or wait: StruKture keeps trying). |
 | not connected · port 9899 answers, but not with LightAct's API | Update LightAct to 4.18 or newer, or close the other program that uses port 9899. |
 | not used · … this row's host is another one | LightAct answers its API only on its own computer. To use it, run StruKture there; OSC works from any computer. |
-| connected · LightAct is not answering right now | It is usually loading a project. StruKture waits. |
+| connected · LightAct is not answering right now, or … no timelines in it yet | LightAct is usually still opening the project. StruKture waits. |
 
 SHOW CHECK › OUTPUTS names the songs with no timeline, with several of their name, or with one to confirm. That is information only and does not change the SHOW chip. The matching rules are in `docs/LIGHTACT.md`.
 

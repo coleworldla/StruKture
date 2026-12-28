@@ -436,7 +436,7 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     const { rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
     const row = (c.S.transportApps || []).find((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
     const link = useLightactApi.getState();
-    if (row && link.state === 'connected' && link.project) {
+    if (row && link.state === 'connected' && link.project && link.timelines.length) {
       const matches = songMatches(row), of = (how: string) => matches.filter((m) => m.how === how).map((m) => m.songId);
       out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm') };
     }

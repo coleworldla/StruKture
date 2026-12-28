@@ -129,10 +129,10 @@ export function stopLightactApi(): void {
 /** TRY NOW: connect at once instead of waiting out the delay between attempts. */
 export function retryLightactApi(): void { if (wanted) void call('lightactApiStart'); }
 
-/** Each set-list song's timeline in the project LightAct has open ([] with none open). The fillers have no timeline of their own here. */
+/** Each set-list song's timeline in the project LightAct has open ([] with none open, or one with no timelines yet: LightAct is opening it). The fillers have no timeline of their own here. */
 export function songMatches(app: Pick<TransportApp, 'songTimelines'>): SongMatch[] {
   const { project, timelines } = useLightactApi.getState();
-  if (!project) return [];
+  if (!project || !timelines.length) return [];
   const key = projectKey(project.path);          // '' = not saved yet: it is no file a pick could be kept for
   return matchSongs(useApp.getState().songs.filter((s) => !s.filler).map((s) => ({
     id: s.id, name: s.name, ...pickFor(app.songTimelines?.[s.id], project.path),

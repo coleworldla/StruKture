@@ -189,7 +189,7 @@ describe('readShowContext', () => {
     const { useLightactApi } = await import('./lightactApiStore');
     const rowAt = (host: string) => useSettings.getState().replace({ ...defaultSettings(), transportApps: defaultTransportApps().map((a) => (a.preset === 'lightact' ? { ...a, on: true, host } : a)) });
     const read = async () => (await readShowContext(opts)).integrations.lightactApi;
-    const link = { state: 'connected' as const, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [] };
+    const link = { state: 'connected' as const, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [{ id: 2, name: 'No song of this set', duration: 9 }] };
     try {
       rowAt('127.0.0.1');
       expect(await read()).toBeNull();
@@ -200,9 +200,11 @@ describe('readShowContext', () => {
       rowAt('10.0.1.50');
       expect(await read()).toBeNull();
       rowAt('127.0.0.1');
+      useLightactApi.setState({ timelines: [] });          // LightAct is still opening it
+      expect(await read()).toBeNull();
       useLightactApi.setState({ project: null });
       expect(await read()).toBeNull();
-    } finally { useLightactApi.setState({ state: 'off', project: null }); }
+    } finally { useLightactApi.setState({ state: 'off', project: null, timelines: [] }); }
   });
 
   it('disguise LIVE counts as on while it waits for a song that can run it: a Designer that is gone is still named [0.64.0]', async () => {
