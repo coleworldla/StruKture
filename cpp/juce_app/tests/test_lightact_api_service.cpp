@@ -2,7 +2,8 @@
 // timelines and the sections; an answer may come in pieces, never, for another question or between updates; LightAct may
 // close in the middle or not be LightAct at all. Whatever happens it only asks by itself: the fake keeps every method it
 // was sent, and each reading test ends by holding them to the read list. Then the commands: in order, the newest seek
-// only, never sent twice, none after a reconnect, none for another project, none from a STANDBY computer.
+// only, never sent twice, none after a reconnect, none for another project, none from a STANDBY computer. Last the transfer
+// of SEND TO OPEN LIGHTACT: a copy of the open project saved beside it, and another project opened through a layer.
 
 #include "LightActApiService.h"
 #include "net/SocketIo.h"
@@ -214,6 +215,9 @@ void readList() {
     const auto& commands = LightActApiService::controlMethods();
     check(commands.size() == 5 && commands.contains("timeline.play") && commands.contains("timeline.pause") && commands.contains("timeline.stop")
           && commands.contains("timeline.seek") && commands.contains("section.trigger"), "the command list is play, pause, stop and seek of a timeline and the trigger of a section, nothing else");
+    const auto& sends = LightActApiService::transferMethods();
+    check(sends.size() == 5 && sends.contains("project.save") && sends.contains("timeline.create") && sends.contains("layer.create")
+          && sends.contains("timeline.play") && sends.contains("timeline.delete"), "the transfer list is the save of a copy and the one timeline that opens a project");
 }
 
 void readsTheShow() {
@@ -994,6 +998,292 @@ void commandsNeverBlock() {
     check(worst < 500, "2000 commands to a LightAct that says nothing: none waits (" + String(worst, 1) + " ms)");
     check(refused > 1000, "... and the queue is not endless");
 }
+
+// ---- SEND TO OPEN LIGHTACT ----
+
+/** A show folder with a project, and a LightAct that has it open and does what 4.18.0 did. */
+struct Stage {
+    juce::File folder = juce::File::getSpecialLocation(juce::File::tempDirectory).getNonexistentChildFile("strukture_send", "", false);
+    juce::File show = folder.getChildFile("Northline.la"), copy = folder.getChildFile("Northline__curves_a.la"), out = folder.getChildFile("Northline__curves_b.la"),
+               layer = folder.getChildFile("open.lay");
+    Stage() {
+        folder.createDirectory();
+        show.replaceWithText("{}");
+        out.replaceWithText("{}");
+        layer.replaceWithText("{}");
+    }
+    static String saved(int n, const String& length) { return "{\n\t\"Timestamp\": \"29. Dec 26, 12:26:" + String(10 + n) + "\",\n\t\"Length\": " + length + "\n}"; }
+    ~Stage() { folder.deleteRecursively(); }
+    /** LightAct may answer with either slash */
+    static std::string slashes(const juce::File& f) { return f.getFullPathName().replaceCharacter('\\', '/').toStdString(); }
+};
+var transferOf(const LightActApiService& s) { return s.snapshot()["transfer"]; }
+bool ended(const LightActApiService& s) { const auto x = transferOf(s)["state"].toString(); return x == "done" || x == "failed"; }
+String told(const var& x) { return x["do"].toString() + " " + x["state"].toString() + (x["why"].toString().isEmpty() ? "" : ": " + x["why"].toString()); }
+var saveRequest(const Stage& st) {
+    auto* o = new juce::DynamicObject();
+    const var v(o);
+    o->setProperty("do", "save");
+    o->setProperty("project", String(Stage::slashes(st.show)));
+    o->setProperty("to", st.copy.getFullPathName());
+    return v;
+}
+var openRequest(const Stage& st) {
+    auto* o = new juce::DynamicObject();
+    const var v(o);
+    o->setProperty("do", "open");
+    o->setProperty("project", String(Stage::slashes(st.show)));
+    o->setProperty("layer", st.layer.getFullPathName());
+    o->setProperty("saved", st.copy.getFullPathName());
+    if (! st.copy.existsAsFile()) st.copy.replaceWithText(Stage::saved(0, "212.5"));      // the save that came first
+    o->setProperty("to", st.out.getFullPathName());
+    return v;
+}
+/** LightAct as it is with SEND: `opens` after how many looks at the project the new one is there (-1: never) */
+struct Sending {
+    explicit Sending(const Stage& st, int opensAfter = 0) : stage(st), opens(opensAfter) {}
+    bool operator()(FakeLightAct::Conn& c, const var& q) {
+        const auto method = q["method"].toString();
+        if (method == "project.save") { if (writes) juce::File(q["params"]["path"].toString()).replaceWithText(file(++saves)); c.answer(q, "{}"); return true; }
+        if (method == "timeline.create") { c.answer(q, "{\"id\":99}"); return true; }
+        if (method == "layer.create") { if (refusesLayer) c.error(q, -32000, "Template not found"); else c.answer(q, "{\"id\":100}"); return true; }
+        if (method == "timeline.delete") { c.answer(q, "{}"); return true; }
+        if (method == "timeline.play") { c.answer(q, "{}"); playing = true; return true; }
+        if (method == "project.getInfo" && playing && opens >= 0 && looks++ >= opens) c.owner.setProject(Stage::slashes(stage.out), "Northline__curves_b");
+        return false;
+    }
+    /** what LightAct writes on its first, second, ... save: the same project, with the time of the save in it */
+    std::function<String(int)> file = [](int n) { return Stage::saved(n, "212.5"); };
+    const Stage& stage;
+    int opens;
+    int looks = 0, saves = 0;
+    bool playing = false, writes = true, refusesLayer = false;
+};
+std::vector<std::string> sent(const FakeLightAct& la) {
+    std::vector<std::string> out;
+    for (const auto& m : la.asked()) if (LightActApiService::transferMethods().contains(String(m))) out.push_back(m);
+    return out;
+}
+
+void savesACopy() {
+    Stage st;
+    FakeLightAct la(Sending { st });
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    check(s.transfer(saveRequest(st))["error"].toString() == "not-connected", "a transfer needs the link");
+    s.start();
+    eventually([&] { return connected(s); });
+    check(transferOf(s).isVoid(), "no transfer is told before one was asked for");
+    check(taken(s.transfer(saveRequest(st))), "the save is taken");
+    check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "save done", "it ends as done (" + told(transferOf(s)) + ")");
+    check(joined(sent(la)) == "project.save" && st.copy.existsAsFile() && st.show.loadFileAsString() == "{}", "one project.save, to the copy: the show file is as it was");
+    check(s.transfer(saveRequest(st))["error"].toString() == "bad-request", "a file that is there is never saved over");
+}
+
+void saveIsChecked() {
+    Stage st;
+    Sending how { st };
+    how.writes = false;
+    FakeLightAct la(how);
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    auto bad = saveRequest(st);
+    bad.getDynamicObject()->setProperty("to", st.show.getFullPathName());
+    check(s.transfer(bad)["error"].toString() == "bad-request", "never over the show file itself");
+    bad.getDynamicObject()->setProperty("to", st.folder.getParentDirectory().getChildFile("strukture_elsewhere.la").getFullPathName());
+    check(s.transfer(bad)["error"].toString() == "bad-request", "only beside the project that is open");
+    bad.getDynamicObject()->setProperty("to", st.folder.getChildFile("Northline.txt").getFullPathName());
+    check(s.transfer(bad)["error"].toString() == "bad-request", "only a project file");
+    check(taken(s.transfer(saveRequest(st))) && eventually([&] { return ended(s); }) && told(transferOf(s)) == "save failed: not-written", "LightAct said yes and wrote nothing: that is no save (" + told(transferOf(s)) + ")");
+    la.setProject("C:/Shows/Other.la", "Other");
+    check(taken(s.transfer(saveRequest(st))) && eventually([&] { return ended(s); }) && told(transferOf(s)) == "save failed: project", "another project open by now: nothing is saved (" + told(transferOf(s)) + ")");
+    check(la.count("project.save") == 1, "... and nothing was sent for it");
+}
+
+void opensAProject() {
+    Stage st;
+    FakeLightAct la(Sending { st, 3 });
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    check(taken(s.transfer(openRequest(st))), "the open is taken");
+    check(s.transfer(openRequest(st))["error"].toString() == "busy", "one at a time");
+    check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open done", "it is done when LightAct has the new project open (" + told(transferOf(s)) + ")");
+    check(joined(sent(la)) == "project.save, timeline.create, layer.create, timeline.play", "saved once more to see that nothing changed, then a timeline of its own, the layer in it, played: each once (" + joined(sent(la)) + ")");
+    for (const auto& q : la.requests()) {
+        if (q["method"].toString() == "layer.create")
+            check(static_cast<int>(q["params"]["timelineId"]) == 99 && juce::File(q["params"]["template"].toString()) == st.layer && static_cast<double>(q["params"]["end"]) > 0, "the layer goes into that timeline, from its file");
+        if (q["method"].toString() == "timeline.play") check(static_cast<int>(q["params"]["id"]) == 99, "only that timeline is played");
+    }
+    check(eventually([&] { return s.snapshot()["project"]["name"].toString() == "Northline__curves_b"; }), "the link reads the new project on");
+}
+
+void opensAcrossALostConnection() {
+    Stage st;
+    Sending how { st, 0 };
+    std::atomic<bool> dropped { false };
+    FakeLightAct la([&how, &dropped](FakeLightAct::Conn& c, const var& q) {
+        if (how.playing && ! dropped && q["method"].toString() == "project.getInfo") { dropped = true; c.close(); return true; }
+        return how(c, q);
+    });
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    s.transfer(openRequest(st));
+    check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open done" && dropped, "LightAct hung up while it opened the project: the link comes back and sees it (" + told(transferOf(s)) + ")");
+    check(joined(sent(la)) == "project.save, timeline.create, layer.create, timeline.play", "... and nothing was sent twice (" + joined(sent(la)) + ")");
+}
+
+void changedMeanwhile() {
+    const auto run = [](std::function<String(int)> file, const char* wanted, const String& what, bool opens) {
+        Stage st;
+        Sending how { st };
+        how.file = std::move(file);
+        FakeLightAct la(how);
+        la.setProject(Stage::slashes(st.show), "Northline");
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s); });
+        const bool over = taken(s.transfer(openRequest(st))) && eventually([&] { return ended(s); });
+        check(over && told(transferOf(s)) == wanted, what + " (" + told(transferOf(s)) + ")");
+        check((la.count("timeline.create") == 1) == opens, opens ? "... it is opened" : "... nothing is made or opened in LightAct");
+        check(st.folder.getNumberOfChildFiles(juce::File::findFiles) == 4, "... and the saves made to compare are gone (" + String(st.folder.getNumberOfChildFiles(juce::File::findFiles)) + " files)");
+    };
+    run([](int n) { return Stage::saved(n, "212.5"); }, "open done", "the save tells another time and nothing else: nothing was changed", true);
+    run([](int n) { return Stage::saved(n, "99.0"); }, "open failed: changed", "something was changed in LightAct since the copy was saved: opening the new project would lose it", false);
+    run([](int n) { return Stage::saved(n, String(n)); }, "open done", "a project that is different on every save, by itself: that says nothing about a change", true);
+    run([](int) { return String(); }, "open failed: not-written", "LightAct wrote nothing to compare", false);
+}
+
+/** the same folder by another way (a junction here; a mapped drive is the same case): LightAct tells the path it was opened by */
+void sameFileByAnotherPath() {
+#if JUCE_WINDOWS
+    Stage st;
+    const auto other = st.folder.getSiblingFile(st.folder.getFileName() + "_link");
+    juce::ChildProcess mk;
+    if (! mk.start("cmd /c mklink /J \"" + other.getFullPathName() + "\" \"" + st.folder.getFullPathName() + "\"") || ! mk.waitForProcessToFinish(5000) || ! other.isDirectory()) { std::cout << "skipped: no junction could be made\n"; return; }
+    FakeLightAct la;
+    la.setProject(Stage::slashes(other.getChildFile("Northline.la")), "Northline");
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    const auto p = s.snapshot()["project"];
+    check(p["path"].toString() == String(Stage::slashes(other.getChildFile("Northline.la"))) && juce::File(p["file"].toString()) == juce::File(st.show), "the path LightAct says, and the file it is (" + p["file"].toString() + ")");
+    la.setProject("C:/Nowhere/Gone.la", "Gone");
+    check(eventually([&] { return s.snapshot()["project"]["file"].toString() == "C:/Nowhere/Gone.la"; }), "a file that cannot be looked up is the path as it is told");
+    s.stop();
+    juce::ChildProcess rm;
+    if (rm.start("cmd /c rmdir \"" + other.getFullPathName() + "\"")) rm.waitForProcessToFinish(5000);
+#endif
+}
+
+void lightactClosesWhileItOpens() {
+    Stage st;
+    Sending how { st, -1 };
+    auto la = std::make_unique<FakeLightAct>(how);
+    la->setProject(Stage::slashes(st.show), "Northline");
+    auto t = quick();
+    t.goneMs = 200;
+    LightActApiService s(la->port, t);
+    s.start();
+    eventually([&] { return connected(s); });
+    s.transfer(openRequest(st));
+    eventually([&] { return la->count("timeline.play") == 1; });
+    la.reset();
+    check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open failed: lost", "LightAct closed while it opened the project: said soon, not after the longest load (" + told(transferOf(s)) + ")");
+}
+
+void openThatFails() {
+    {
+        Stage st;
+        Sending how { st };
+        how.refusesLayer = true;
+        FakeLightAct la(how);
+        la.setProject(Stage::slashes(st.show), "Northline");
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s); });
+        s.transfer(openRequest(st));
+        check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open failed: refused" && transferOf(s)["detail"].toString() == "Template not found", "LightAct refused the layer: its words are told");
+        check(joined(sent(la)) == "project.save, timeline.create, layer.create, timeline.delete", "... and the timeline made for it is gone again (" + joined(sent(la)) + ")");
+    }
+    {
+        Stage st;
+        FakeLightAct la(Sending { st, -1 });
+        la.setProject(Stage::slashes(st.show), "Northline");
+        auto t = quick();
+        t.ignoredMs = 200;
+        LightActApiService s(la.port, t);
+        s.start();
+        eventually([&] { return connected(s); });
+        s.transfer(openRequest(st));
+        check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open failed: not-opened", "LightAct goes on with the old project: it did not open the new one (" + told(transferOf(s)) + ")");
+        check(joined(sent(la)) == "project.save, timeline.create, layer.create, timeline.play, timeline.delete", "... and the timeline made for it is gone again (" + joined(sent(la)) + ")");
+    }
+    {
+        Stage st;
+        FakeLightAct la(Sending { st });
+        la.setProject(Stage::slashes(st.show), "Northline");
+        la.setTimelines(R"([{"id":2,"name":"Glass Harbor","duration":212.5,"state":"playing","time":4.0}])");
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s); });
+        s.transfer(openRequest(st));
+        check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "open failed: playing" && transferOf(s)["detail"].toString() == "Glass Harbor", "a timeline plays in LightAct: no project is opened over it (" + told(transferOf(s)) + ")");
+        st.copy.deleteFile();
+        s.transfer(saveRequest(st));
+        check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "save failed: playing" && sent(la).empty(), "... nor its copy saved: nothing was sent");
+    }
+    {
+        Stage st;
+        FakeLightAct la(Sending { st });
+        la.setProject(Stage::slashes(st.show), "Northline");
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s); });
+        auto bad = openRequest(st);
+        bad.getDynamicObject()->setProperty("to", st.folder.getChildFile("nowhere.la").getFullPathName());
+        check(s.transfer(bad)["error"].toString() == "bad-request", "a project that is not there is not opened");
+        bad = openRequest(st);
+        bad.getDynamicObject()->setProperty("layer", st.folder.getChildFile("nowhere.lay").getFullPathName());
+        check(s.transfer(bad)["error"].toString() == "bad-request" && s.transfer({})["error"].toString() == "bad-request" && sent(la).empty(), "nor through a layer that is not there, nor on an empty request");
+    }
+}
+
+void transferOnStandby() {
+    Stage st;
+    FakeLightAct la(Sending { st });
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    std::atomic<bool> standby { true };
+    s.setHoldFlag(&standby);
+    s.start();
+    eventually([&] { return connected(s); });
+    check(s.transfer(saveRequest(st))["error"].toString() == "standby" && s.transfer(openRequest(st))["error"].toString() == "standby", "a STANDBY computer saves and opens nothing in LightAct");
+    sleepMs(100);
+    check(sent(la).empty(), "... nothing went out");
+}
+
+void transferEndsWithTheLink() {
+    Stage st;
+    FakeLightAct la([](FakeLightAct::Conn&, const var& q) { return LightActApiService::transferMethods().contains(q["method"].toString()); });      // no answer
+    la.setProject(Stage::slashes(st.show), "Northline");
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    s.transfer(saveRequest(st));
+    eventually([&] { return la.count("project.save") == 1; });
+    s.stop();
+    check(eventually([&] { return ended(s); }) && told(transferOf(s)) == "save failed: lost", "the link switched off in the middle: the transfer ended (" + told(transferOf(s)) + ")");
+    s.start();
+    eventually([&] { return connected(s); });
+    sleepMs(100);
+    check(la.count("project.save") == 1, "... and it is not sent again");
+}
 } // namespace
 
 int main() {
@@ -1032,6 +1322,16 @@ int main() {
     badCommands();
     switchedOffWithCommandsWaiting();
     commandsNeverBlock();
+    savesACopy();
+    saveIsChecked();
+    opensAProject();
+    opensAcrossALostConnection();
+    changedMeanwhile();
+    sameFileByAnotherPath();
+    lightactClosesWhileItOpens();
+    openThatFails();
+    transferOnStandby();
+    transferEndsWithTheLink();
     std::cout << (failures == 0 ? "all passed" : std::to_string(failures) + " failed") << std::endl;
     return failures == 0 ? 0 : 1;
 }

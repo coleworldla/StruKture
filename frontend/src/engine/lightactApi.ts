@@ -25,7 +25,8 @@ export interface ApiLink {
   reason: string;
   detail: string;
   stalled: boolean;
-  project: { path: string; name: string } | null;
+  /** `path` as LightAct says it; `file` the same without links and mapped drives [0.70.0] */
+  project: { path: string; name: string; file?: string } | null;
 }
 
 /** how a song got its timeline — `several`, `confirm` (a part of the name) and `none` have no timeline */

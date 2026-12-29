@@ -175,8 +175,19 @@
 .la-miles { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 4px; font-family: 'Red Hat Mono', monospace; font-size: 8px; color: var(--t-575d6d); }
 .la-miles .on { color: var(--t-6ee7b7); }
 .la-miles label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.la-foot { display: flex; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--k-1c1f27); }
-.la-foot .la-hint { flex: 1; }
+.la-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; padding-top: 6px; border-top: 1px solid var(--k-1c1f27); }
+.la-foot .la-hint { flex: 1 1 160px; min-width: 0; }
+/* SEND TO OPEN LIGHTACT: its line above the buttons, the whole width [0.70.0] */
+.la-send { order: -1; flex: 1 0 100%; box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 9px; line-height: 1.5; padding: 5px 8px; border-radius: 5px; border: 1px solid var(--k-7dd8ff55); color: var(--t-b6bccb); }
+.la-send > span:first-child { min-width: 0; }
+.la-send.warn { color: var(--t-ffc94d); border-color: var(--k-ffc94d88); }
+.la-send.ok { color: var(--t-6ee7b7); border-color: var(--k-6ee7b766); }
+.la-send.err { color: var(--t-f36f7c); border-color: var(--k-f36f7c66); }
+.la-send.ok, .la-send.err { flex-wrap: nowrap; }
+.la-send .rt-del { margin-left: auto; flex: none; }
+.la-step { font-family: 'Red Hat Mono', monospace; font-size: 8.5px; font-weight: 700; color: var(--t-575d6d); }
+.la-step.done { color: var(--t-6ee7b7); }
+.la-step.on { color: var(--t-7dd8ff); }
 .la-bind.wide { width: 300px; }
 .la-row.custom .la-verdict { color: var(--t-b6bccb); }
 .la-kind { flex: none; font-family: 'Red Hat Mono', monospace; font-size: 7px; letter-spacing: .05em; padding: 0 4px; border-radius: 3px; border: 1px solid var(--k-3a3f4d); color: var(--t-b6bccb); cursor: pointer; user-select: none; }
@@ -243,9 +254,9 @@
 .la-modal.inpanel > * { flex: none; }
 .la-modal.inpanel .la-sec.grow { flex: none; }
 .la-modal.inpanel .la-foot { position: sticky; bottom: 0; background: var(--k-0b0c10); padding-bottom: 4px; z-index: 2; }
-@container (max-width: 640px) { .lx { flex-direction: column; } }
-.lx { container-type: inline-size; }
-@container (max-width: 640px) { .lx-songs { width: auto; max-height: 150px; } }
+/* a narrow panel: the songs above their bindings. The box is asked for its width, not .lx: an element cannot ask itself [0.70.0] */
+.lx-box { height: 100%; container-type: inline-size; }
+@container (max-width: 640px) { .lx { flex-direction: column; } .lx-songs { width: auto; max-height: 210px; } .lx-songs > .la-hint { display: none; } }
 /* a CHOICE row: the objects a lane switches a Mapping between, band by band */
 .la-row.choice .la-verdict { color: var(--t-b48cff); }
 .la-choices { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 3px 0 1px 96px; }

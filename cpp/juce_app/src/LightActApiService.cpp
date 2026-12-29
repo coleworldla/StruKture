@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cmath>
 #include <deque>
+#include <filesystem>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -62,6 +63,7 @@ struct Position {
 struct Show {
     bool open = false;
     String path, name;
+    String file;                                      // the file at `path`, whichever way LightAct came to it
     std::vector<Timeline> timelines;
     std::vector<Section> sections;
     bool operator==(const Show& o) const {
@@ -88,6 +90,15 @@ struct Group {
     const Step& told(const Step& wrong) const { return steps.back().what == "play" ? steps.back() : wrong; }
     const Step& told() const { return told(steps.front()); }
 };
+/** SEND TO OPEN LIGHTACT: a copy saved, or another project opened. */
+struct Transfer {
+    int64 n = 0;                                      // 0: there was none
+    String what, project, to, layer, saved;
+    String state, why, detail;
+    int64 timeline = 0;                               // the one made to open the project, in the project that was open
+    double playedAt = 0;                              // it was played: LightAct may be opening the project, whatever the connection does
+    bool ended() const { return state == "done" || state == "failed"; }
+};
 struct Fault {
     int64 n = 0;
     Step step;
@@ -110,6 +121,51 @@ std::vector<Step> stepsOf(const var& list) {
         out.push_back(std::move(s));
     }
     return out;
+}
+
+bool sameFile(const String& a, const String& b) {
+    return juce::File::isAbsolutePath(a) && juce::File::isAbsolutePath(b) && juce::File(a) == juce::File(b);
+}
+/** `path` without the junctions, links and mapped drives in it: the one name the page knows the same file by. As it is when it cannot be looked up. */
+String realFile(const String& path) {
+    if (! juce::File::isAbsolutePath(path)) return path;
+    std::error_code error;
+    const auto real = std::filesystem::canonical(std::filesystem::path(path.toWideCharPointer()), error);
+    return error ? path : String(real.wstring().c_str());
+}
+
+/** a project LightAct saved, without the time it says it was saved at: the only thing that differs between two saves of an unchanged one */
+std::string withoutTime(const juce::File& saved) {
+    juce::MemoryBlock data;
+    if (! saved.loadFileAsData(data) || data.isEmpty()) return {};
+    std::string text(static_cast<const char*>(data.getData()), data.getSize());
+    const std::string key = "\"Timestamp\"";
+    for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + key.size())) {
+        const auto from = text.find('"', at + key.size());
+        const auto to = from == std::string::npos ? from : text.find('"', from + 1);
+        if (to != std::string::npos) text.erase(from + 1, to - from - 1);
+    }
+    return text;
+}
+
+String quoted(const String& text) { std::string out; net::appendJson(out, var(text)); return String::fromUTF8(out.data(), static_cast<int>(out.size())); }
+
+/** the transfer as the page asks for it; `what` is empty when it is none that may be done */
+Transfer transferOf(const var& request) {
+    Transfer x;
+    x.project = request["project"].toString();
+    x.to = request["to"].toString();
+    x.layer = request["layer"].toString();
+    x.saved = request["saved"].toString();
+    if (! juce::File::isAbsolutePath(x.project) || ! juce::File::isAbsolutePath(x.to)) return {};
+    const juce::File project(x.project), to(x.to);
+    if (! to.hasFileExtension("la") || to == project) return {};
+    const auto what = request["do"].toString();
+    const bool save = what == "save" && to.getParentDirectory() == project.getParentDirectory() && ! to.exists();
+    const bool open = what == "open" && to.existsAsFile() && juce::File::isAbsolutePath(x.layer) && juce::File(x.layer).existsAsFile()
+        && juce::File::isAbsolutePath(x.saved) && juce::File(x.saved).existsAsFile() && juce::File(x.saved).getParentDirectory() == project.getParentDirectory();
+    if (save || open) x.what = what;
+    return x;
 }
 
 std::vector<Timeline> timelinesOf(const var& list) {
@@ -161,6 +217,11 @@ const juce::StringArray& LightActApiService::controlMethods() {
     return methods;
 }
 
+const juce::StringArray& LightActApiService::transferMethods() {
+    static const juce::StringArray methods { "project.save", "timeline.create", "layer.create", "timeline.play", "timeline.delete" };
+    return methods;
+}
+
 struct LightActApiService::Impl {
     Impl(int p, Timing timing) : port(p), t(timing) {}
     ~Impl() { shutdown(); }
@@ -185,6 +246,7 @@ struct LightActApiService::Impl {
     std::deque<Group> waiting;
     std::deque<Fault> faults;
     int64 lastFault = 0;
+    Transfer handover;
     int64 turn = 0;
     // read by the worker between its waits
     std::atomic<bool> wanted { false }, tryNow { false };
@@ -235,6 +297,7 @@ struct LightActApiService::Impl {
         reason.clear();
         detail.clear();
         clearLocked();
+        endLocked("failed", "lost");
         if (worker != nullptr) worker->notify();
     }
     void shutdown() {
@@ -287,6 +350,35 @@ struct LightActApiService::Impl {
         return out;
     }
 
+    void endLocked(const char* how, const char* why = "", const String& what = {}) {
+        if (handover.n == 0 || handover.ended()) return;
+        handover.state = how;
+        handover.why = why;
+        handover.detail = what;
+    }
+    void end(const char* how, const char* why = "", const String& what = {}) { std::lock_guard<std::mutex> g(m); endLocked(how, why, what); }
+    Transfer handoverNow() const { std::lock_guard<std::mutex> g(m); return handover; }
+
+    var transfer(const var& request) {
+        auto* o = new juce::DynamicObject();
+        const var out(o);
+        const auto refuse = [&](const char* error) { o->setProperty("ok", false); o->setProperty("error", error); return out; };
+        auto next = transferOf(request);
+        // OUTPUT-GATE: G5 - a STANDBY computer changes nothing in LightAct
+        if (held()) { o->setProperty("held", "standby"); return refuse("standby"); }
+        std::lock_guard<std::mutex> g(m);
+        if (closing || state != "connected") return refuse("not-connected");
+        if (handover.n != 0 && ! handover.ended()) return refuse("busy");
+        if (next.what.isEmpty()) return refuse("bad-request");
+        next.n = handover.n + 1;
+        next.state = "waiting";
+        handover = std::move(next);
+        worker->notify();
+        o->setProperty("ok", true);
+        o->setProperty("n", handover.n);
+        return out;
+    }
+
     bool watched() const { std::lock_guard<std::mutex> g(m); return lookedAt > 0 && nowMs() - lookedAt < t.watchMs; }
     void notePositions(const var& list) {
         auto now = positionsOf(list);
@@ -329,6 +421,7 @@ struct LightActApiService::Impl {
             auto* p = new juce::DynamicObject();
             project = var(p);
             p->setProperty("path", show.path);
+            p->setProperty("file", show.file);
             p->setProperty("name", show.name);
         }
         o->setProperty("project", project);
@@ -343,6 +436,15 @@ struct LightActApiService::Impl {
             v->setProperty("detail", x.detail);
         }
         o->setProperty("faults", wrong);
+        if (handover.n != 0) {
+            auto* v = new juce::DynamicObject();
+            o->setProperty("transfer", var(v));
+            v->setProperty("n", handover.n);
+            v->setProperty("do", handover.what);
+            v->setProperty("state", handover.state);
+            v->setProperty("why", handover.why);
+            v->setProperty("detail", handover.detail);
+        }
         if (known == revision) return out;
         juce::Array<var> timelines, sections;
         timelines.ensureStorageAllocated(static_cast<int>(show.timelines.size()));
@@ -449,6 +551,152 @@ struct LightActApiService::Impl {
         }
     }
 
+    /** One step of a transfer, once. False: it is over, and told why. */
+    bool step(net::FnThread& th, Link& link, const String& method, const String& params, var& result) {
+        jassert(transferMethods().contains(method));
+        // OUTPUT-GATE: G5 - the last look before the bytes leave: this computer may have gone to STANDBY since
+        if (held()) { end("failed", "standby"); return false; }
+        String message;
+        const auto got = exchange(th, link, method, params, result, message);
+        if (got == Got::error) end("failed", "refused", message);
+        if (got == Got::over) end("failed", "lost", link.why);
+        return got == Got::answer;
+    }
+
+    /** The transfer that waits, or the project LightAct is still opening. False: the connection is over. */
+    bool handOver(net::FnThread& th, Link& link) {
+        Transfer x;
+        {
+            std::lock_guard<std::mutex> g(m);
+            if (handover.n == 0 || handover.ended()) return true;
+            handover.state = "running";
+            x = handover;
+        }
+        const auto alive = [&] { return link.why.isEmpty() && ! cancelled(*this, th); };
+        if (x.playedAt <= 0) {
+            var result;
+            String message;
+            const auto open = exchange(th, link, "project.getInfo", {}, result, message);
+            if (open == Got::over) { end("failed", "lost", link.why); return false; }
+            if (open == Got::error || ! sameFile(result["path"].toString(), x.project)) {
+                end("failed", "project", open == Got::error ? String() : result["path"].toString());
+                link.readNow = true;
+                return true;
+            }
+            const auto list = exchange(th, link, "timeline.list", {}, result, message);
+            if (list == Got::over) { end("failed", "lost", link.why); return false; }
+            if (list == Got::error) { end("failed", "refused", message); return true; }
+            const auto names = timelinesOf(result);
+            for (const auto& p : positionsOf(result))
+                if (p.state == "playing") {
+                    const auto it = std::find_if(names.begin(), names.end(), [&](const Timeline& y) { return y.id == p.id; });
+                    end("failed", "playing", it == names.end() ? String() : it->name);
+                    return true;
+                }
+            if (x.what == "save") {
+                if (! step(th, link, "project.save", "{\"path\":" + quoted(x.to) + "}", result)) return alive();
+                const bool written = juce::File(x.to).getSize() > 0;
+                end(written ? "done" : "failed", written ? "" : "not-written");
+                return true;
+            }
+            if (! unchanged(th, link, x) || ! beginOpen(th, link, x)) return alive();
+        }
+        return watchOpen(th, link, x);
+    }
+
+    /**
+     * Opening a project drops what was not saved in the one that is open, without a question. So LightAct saves once more
+     * and that is compared with the copy the export was made on: something the user changed since would be lost. A project
+     * that is different on every save (a value that moves by itself) cannot be compared, and is opened.
+     * False: it ended here, and the reason is told.
+     */
+    bool unchanged(net::FnThread& th, Link& link, const Transfer& x) {
+        const juce::File first(x.saved);
+        std::string now[2];
+        for (auto& text : now) {
+            const auto file = first.getSiblingFile(first.getFileNameWithoutExtension() + "_check.la").getNonexistentSibling(false);
+            var result;
+            const bool saved = step(th, link, "project.save", "{\"path\":" + quoted(file.getFullPathName()) + "}", result);
+            if (saved) text = withoutTime(file);
+            file.deleteFile();
+            if (! saved) return false;
+            if (text.empty()) { end("failed", "not-written"); return false; }
+            if (&text == now && text == withoutTime(first)) return true;
+        }
+        if (now[0] != now[1]) return true;
+        end("failed", "changed");
+        return false;
+    }
+
+    /** A timeline with the layer that opens the project, played. False: it did not come to that, and the reason is told. */
+    bool beginOpen(net::FnThread& th, Link& link, Transfer& x) {
+        var result;
+        String message;
+        if (! step(th, link, "timeline.create", R"({"name":"StruKture opens the export"})", result)) return false;
+        x.timeline = static_cast<int64>(number(result["id"], 0));
+        if (x.timeline <= 0) { end("failed", "refused", "timeline.create"); return false; }
+        const auto id = String(x.timeline);
+        if (! step(th, link, "layer.create", "{\"start\":0,\"end\":60,\"timelineId\":" + id + ",\"template\":" + quoted(x.layer) + "}", result)) {
+            if (link.why.isEmpty()) removeTimeline(th, link, x);
+            return false;
+        }
+        if (held()) { end("failed", "standby"); return false; }
+        {
+            // before it goes out: LightAct may open the project and close the connection without an answer to this one
+            std::lock_guard<std::mutex> g(m);
+            if (handover.n != x.n || handover.ended()) return false;
+            handover.timeline = x.timeline;
+            handover.playedAt = x.playedAt = nowMs();
+        }
+        jassert(transferMethods().contains("timeline.play"));
+        const auto played = exchange(th, link, "timeline.play", "{\"id\":" + id + "}", result, message);
+        if (played == Got::error) { end("failed", "refused", message); removeTimeline(th, link, x); return false; }
+        return played == Got::answer;
+    }
+
+    /** the timeline made for this goes again; its id is the old project's, so only while that one is open */
+    void removeTimeline(net::FnThread& th, Link& link, const Transfer& x) {
+        var result;
+        String message;
+        if (held()) return;
+        if (exchange(th, link, "project.getInfo", {}, result, message) != Got::answer || ! sameFile(result["path"].toString(), x.project)) return;
+        jassert(transferMethods().contains("timeline.delete"));
+        exchange(th, link, "timeline.delete", "{\"id\":" + String(x.timeline) + "}", result, message);
+    }
+
+    /** until LightAct has the new project open with its timelines. False: the connection is over (the next one goes on here). */
+    bool watchOpen(net::FnThread& th, Link& link, const Transfer& x) {
+        while (! cancelled(*this, th)) {
+            var info, list;
+            String message;
+            const auto got = exchange(th, link, "project.getInfo", {}, info, message);
+            if (got == Got::over) return false;
+            const auto path = got == Got::answer ? info["path"].toString() : String();
+            const bool there = sameFile(path, x.to);
+            const bool overdue = nowMs() - x.playedAt > t.ignoredMs;
+            if (there) {
+                const auto listed = exchange(th, link, "timeline.list", {}, list, message);
+                if (listed == Got::over) return false;
+                if (overdue || ! timelinesOf(list).empty()) {
+                    end("done");
+                    link.sectionsAt = 0;
+                    link.readNow = true;
+                    return true;
+                }
+            } else if (overdue && path.isNotEmpty()) {
+                end("failed", "not-opened", path);
+                removeTimeline(th, link, x);
+                link.readNow = true;
+                return link.why.isEmpty();
+            } else if (nowMs() - x.playedAt > t.openMs) {
+                end("failed", "not-opened");
+                return true;
+            }
+            th.wait(std::min(100, t.pollMs));
+        }
+        return false;
+    }
+
     /** One line to LightAct and its answer: `result`, or LightAct's own words in `message`. Never sent twice. */
     Got exchange(net::FnThread& th, Link& link, const String& method, const String& params, var& result, String& message) {
         const int64 id = ++link.lastId;
@@ -530,6 +778,7 @@ struct LightActApiService::Impl {
         if (got == Got::over) return false;
         s.open = got == Got::answer && result.isObject();
         s.path = s.open ? result["path"].toString() : String();
+        s.file = s.path == link.show.path ? link.show.file : realFile(s.path);
         s.name = s.open ? result["name"].toString() : String();
         return true;
     }
@@ -607,7 +856,7 @@ struct LightActApiService::Impl {
         const double until = nowMs() + t.pollMs;
         double look = nowMs();
         while (! cancelled(*this, th)) {
-            if (! sendCommands(th, link)) return false;
+            if (! sendCommands(th, link) || ! handOver(th, link)) return false;
             double left = until - nowMs();
             if (left <= 0 || std::exchange(link.readNow, false)) return true;
             if (link.show.open && watched()) {
@@ -639,12 +888,16 @@ struct LightActApiService::Impl {
 
     void run(net::FnThread& th) {
         int delay = t.retryFirstMs;
+        double nobodySince = 0;                       // nothing listens on LightAct's port
+        bool opening = false;
         while (! th.threadShouldExit()) {
             if (! wanted.load()) { delay = t.retryFirstMs; th.wait(1000); continue; }
             tryNow = false;
             Link link;
             if (session(th, link)) delay = t.retryFirstMs;
             link.socket.close();
+            if (link.why != "closed") nobodySince = 0;
+            else if (nobodySince <= 0) nobodySince = nowMs();
             if (cancelled(*this, th) || link.why.isEmpty()) continue;
             {
                 std::lock_guard<std::mutex> g(m);
@@ -653,11 +906,14 @@ struct LightActApiService::Impl {
                 reason = link.why;
                 detail = link.detail;
                 for (const auto& group : waiting) faultLocked(group.told(), "unsent", link.why);
+                // a project LightAct is opening is looked for again over the next connection
+                if (handover.playedAt <= 0 || nowMs() - handover.playedAt > t.openMs || (nobodySince > 0 && nowMs() - nobodySince > t.goneMs)) endLocked("failed", "lost", link.why);
+                opening = handover.playedAt > 0 && ! handover.ended();
                 clearLocked();
             }
             // LightAct said no, or cannot: only an update or a restart of LightAct changes that
             const bool final = link.why == "missing" || link.why == "refused";
-            pause(th, final ? t.retryMaxMs : delay);
+            pause(th, final ? t.retryMaxMs : opening ? std::min(delay, 2 * t.retryFirstMs) : delay);
             delay = std::min(delay * 2, t.retryMaxMs);
         }
     }
@@ -671,6 +927,7 @@ juce::var LightActApiService::start() { impl->start(); return impl->snapshot(-1,
 juce::var LightActApiService::stop() { impl->stop(); return impl->snapshot(-1, false); }
 juce::var LightActApiService::snapshot(juce::int64 known, bool watch) const { return impl->snapshot(known, watch); }
 juce::var LightActApiService::command(const juce::String& project, const juce::var& steps) { return impl->command(project, steps); }
+juce::var LightActApiService::transfer(const juce::var& request) { return impl->transfer(request); }
 void LightActApiService::drop() { impl->drop(); }
 void LightActApiService::setHoldFlag(const std::atomic<bool>* flag) { impl->holdFlag.store(flag); }
 void LightActApiService::shutdown() { impl->shutdown(); }

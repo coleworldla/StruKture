@@ -586,6 +586,8 @@ public:
     void lightactApiStop(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactApiCommand(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactApiDrop(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // SEND TO OPEN LIGHTACT: lightactApiTransfer([request]) has LightAct save a copy of its open project, or open another one (LightActApiService::transfer)
+    void lightactApiTransfer(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactApiStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
 
     // JUCE-owned local-file playback. The browser audio element remains a

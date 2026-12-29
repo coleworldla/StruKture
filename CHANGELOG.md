@@ -3,6 +3,22 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.70.0
+
+Your keyframes go straight into the LightAct that is open.
+
+**LIGHTACT BRIDGE**
+
+- **SEND TO OPEN LIGHTACT**, beside EXPORT ALL: every ticked song, with all its layers, goes into the project LightAct has
+  open on this computer, and LightAct opens the result. No file to look for and open by hand. What you had not saved in
+  LightAct comes along, and your show file stays as it is. It asks once more before it starts, and shows its four steps.
+  It does not start while a timeline plays in LightAct or while StruKture plays, because LightAct's picture stops while
+  it opens the new project. When something is changed in LightAct during the send, or a control a lane is bound to is gone,
+  LightAct keeps its project and the panel says why. For LightAct 4.18.0 on the same computer, with its API switched on.
+- **OPEN COPY IN LIGHTACT** is gone when LightAct has that project open already.
+- **The panel works when it is narrow.** Under 640 pixels wide, the bindings and the EXPORT ALL button were gone. The songs
+  are above them now, as they were meant to be.
+
 ## 0.69.2
 
 LightAct 4.18.

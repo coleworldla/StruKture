@@ -89,8 +89,11 @@ export interface LightActUiState {
   batch: BatchResult | null;
   job: { state: ExportJobState; progress: number; message: string } | null;
   result: ExportResult | null;
+  /** SEND TO OPEN LIGHTACT (lightactSend.ts): what it is doing, and how the last one ended */
+  send: { step: SendStep | null; said: { ok: boolean; text: string } | null };
   rev: number;
 }
+export type SendStep = 'saving' | 'reading' | 'exporting' | 'opening';
 
 /** Which project this song's bindings came from, when this one had none of its own, and how many landed. */
 export interface CarryNote { from: string; rows: number }
@@ -101,7 +104,7 @@ const EMPTY_SESSION: SongSession = { preset: null, parked: [], reports: {}, hint
 
 const INITIAL: LightActUiState = {
   notchOpen: false, notchBusy: false, notchError: '', profile: null, compositionGuid: '', profileDiff: null,
-  exportOpen: false, saved: null, helper: null, busy: '', error: '', catalog: null, reports: {}, preset: null, hints: [], healed: [], carried: null, parked: [], check: null, songId: null, sessions: {}, skipped: [], batch: null, job: null, result: null, rev: 0,
+  exportOpen: false, saved: null, helper: null, busy: '', error: '', catalog: null, reports: {}, preset: null, hints: [], healed: [], carried: null, parked: [], check: null, songId: null, sessions: {}, skipped: [], batch: null, job: null, result: null, send: { step: null, said: null }, rev: 0,
 };
 
 export const useLightAct = create<LightActUiState>(() => ({ ...INITIAL }));
@@ -381,6 +384,18 @@ function savePreset(preset: LightActExportPreset): void {
   markProjectDirty('song');
 }
 
+/** Every song forgets its bindings for one project file: the copy SEND TO OPEN LIGHTACT worked on, which is gone again. */
+export function forgetProject(path: string): void {
+  let some = false;
+  for (const song of useApp.getState().songs) {
+    const d = songDataFor(song.id), kept = (d.lightactPresets ?? []).filter((p) => !samePath(p.projectPath, path));
+    if (kept.length === (d.lightactPresets ?? []).length) continue;
+    d.lightactPresets = kept;
+    some = true;
+  }
+  if (some) markProjectDirty('song');
+}
+
 /**
  * The destination timeline's layers for a save [0.25.0], read by the export preview's ESTIMATE (lightactPreview) to
  * leave out the rows parked on the project's other timelines. From the catalog the preset is saved against: its
@@ -485,7 +500,7 @@ let onDisk: { path: string; size: number; mtimeMs: number } | null = null;
 let checking = false;
 
 /** Two paths of one show: the same folder and the same name once the exports' `__curves_<job>` tails are dropped. */
-function sameShow(a: string, b: string): boolean {
+export function sameShow(a: string, b: string): boolean {
   const x = projectLineage(a), y = projectLineage(b);
   return x.folder === y.folder && x.stem === y.stem;
 }
@@ -506,7 +521,8 @@ async function stampOf(path: string): Promise<{ size: number; mtimeMs: number } 
  */
 export async function checkLightActProject(): Promise<'none' | 'same' | 'saved' | 'copy'> {
   const s = useLightAct.getState();
-  if (checking || !s.exportOpen || !s.catalog || !onDisk) return 'none';
+  // SEND TO OPEN LIGHTACT writes copies of the show itself, and reads the last one when it is done
+  if (checking || !s.exportOpen || !s.catalog || !onDisk || s.send.step) return 'none';
   checking = true;
   try {
     const read = onDisk;
@@ -996,6 +1012,11 @@ export function cancelExport(): void { abort?.abort(); }
 // ---------- several songs ----------
 
 const sessionOf = (s: LightActUiState): SongSession => ({ preset: s.preset, parked: s.parked, reports: s.reports, hints: s.hints, healed: s.healed, carried: s.carried, check: s.check });
+
+/** One song as the panel has it now, in view or not. */
+export function songSession(id: string, s: LightActUiState = useLightAct.getState()): SongSession | undefined {
+  return id === s.songId ? sessionOf(s) : s.sessions[id];
+}
 
 /** Show another song's lanes and bindings. Nothing about playback changes: the song need not be the active one. */
 export function selectSong(id: string): Promise<void> { return inTurn(() => selectSongNow(id)); }

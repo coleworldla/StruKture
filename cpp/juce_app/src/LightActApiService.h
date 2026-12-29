@@ -4,7 +4,8 @@
 //
 // One worker thread, one TCP connection to 127.0.0.1:9899, one JSON object a line, one question at a time. LightAct
 // serves this API on 127.0.0.1 only (on the computer's other addresses the same port is its older web page server), so the
-// host is not a setting. It ASKS with readMethods() and COMMANDS with controlMethods(); it can send nothing else. No topic
+// host is not a setting. It ASKS with readMethods(), COMMANDS with controlMethods() and, for SEND TO OPEN LIGHTACT only, hands
+// a project over with transferMethods(); it can send nothing else. No topic
 // of the API tells that another project was opened or a timeline renamed, so the lists are read again on a timer.
 //
 // A command is sent once or not at all. It goes out ahead of the next question, after the open project was asked again
@@ -12,7 +13,11 @@
 // and forgotten: nothing is sent by a reconnect. On a STANDBY computer the hold flag stops every command here, below the
 // page (OUTPUT-GATE: G5).
 //
-// start(), stop(), command(), drop() and snapshot() never wait for LightAct (any thread).
+// A transfer saves a copy of the open project beside it (never over a file), or has LightAct open another project: LightAct
+// has no method for that, so a timeline of its own gets a layer whose Open Project File node does it. LightAct asks nothing
+// about what was not saved in the project that was open: the caller has a copy saved first. Each step goes out once.
+//
+// start(), stop(), command(), transfer(), drop() and snapshot() never wait for LightAct (any thread).
 
 #pragma once
 
@@ -43,6 +48,12 @@ public:
         int watchMs = 1500;
         /** the sections are read again this often, and at once when the project or its timelines changed */
         int sectionsMs = 5000;
+        /** LightAct answers this long with the old project after it was told to open another one: it did not open it */
+        int ignoredMs = 30000;
+        /** opening a project may take this long, a lost connection included */
+        int openMs = 180000;
+        /** nobody listens on LightAct's port for this long meanwhile: it is not loading, it is closed (it never hung up in 35 loads) */
+        int goneMs = 20000;
         /** the wait before the next attempt: the first, doubled after each failure up to the longest */
         int retryFirstMs = 1000;
         int retryMaxMs = 15000;
@@ -60,12 +71,14 @@ public:
     /** the connection closes and nothing is asked any more */
     juce::var stop();
     /**
-     * { state: 'off' | 'connecting' | 'connected' | 'down', reason, detail, stalled, version, project: {path, name} | null,
+     * { state: 'off' | 'connecting' | 'connected' | 'down', reason, detail, stalled, version, project: {path, name, file} | null,
      *   revision, timelines: [{id, name, duration}], sections: [{id, timelineId, name, start, end, cueX, cueY, cueZ}],
-     *   faults: [{n, do, id, why, detail}], clock: { age, timelines: [{id, state, time}] } }
+     *   faults: [{n, do, id, why, detail}], clock: { age, timelines: [{id, state, time}] },
+     *   transfer: { n, do, state: 'waiting' | 'running' | 'done' | 'failed', why, detail } (only once there was one) }
      * reason (down): 'closed' nothing listens there, 'not-api' something else answers, 'no-answer', 'lost' LightAct closed
      * the connection, 'bad-answer' LightAct's answer to a list is an error or cannot be read (detail: to what), 'missing' this LightAct lacks a
      * method (detail names it), 'refused' LightAct said no to the handshake (detail: its words).
+     * project.file is `path` without links and mapped drives: the same file has one name there.
      * `revision` goes up when the project, a timeline or a section changed; the two lists are left out while it is `known`.
      * faults: the last commands that went wrong, numbered from 1 up. why: 'refused' LightAct answered no (detail: its
      * words), 'unanswered' it was sent and the connection ended before an answer (detail: the reason), 'unsent' the
@@ -83,15 +96,27 @@ public:
      * STANDBY computer. Whether LightAct took it shows in `faults`.
      */
     juce::var command(const juce::String& projectPath, const juce::var& steps);
+    /**
+     * SEND TO OPEN LIGHTACT, one at a time, for the project at `project` (LightAct must have it open):
+     *   { do: 'save', project, to }          a copy of it as it is in LightAct, unsaved changes too, to the new file `to` beside it
+     *   { do: 'open', project, to, layer, saved }   the project file `to`, through the layer file `layer` (la_open_layer.py),
+     *                                        when LightAct's project is still what it was in the copy `saved`
+     * { ok } or { ok: false, error: 'not-connected' | 'bad-request' | 'busy' }, held: 'standby' on a STANDBY computer. How it
+     * went is the snapshot's `transfer`. why: 'project' another project is open, 'playing' a timeline plays there, 'refused'
+     * LightAct said no (detail: its words), 'not-written' it wrote no copy, 'changed' something was changed there since `saved`, 'not-opened' it went on with the old project,
+     * 'lost' the connection ended, 'standby'.
+     */
+    juce::var transfer(const juce::var& request);
     /** What still waits, and the rest of the group being sent, does not go out any more: the row is on OSC or on timecode from now on. */
     void drop();
     /** the OutputGate's flag: while it is up no command is taken or sent */
     void setHoldFlag(const std::atomic<bool>* flag);
     void shutdown();
 
-    /** every method this service can send: what it asks with, and what it commands with */
+    /** every method this service can send: what it asks with, what it commands with, what a transfer uses */
     static const juce::StringArray& readMethods();
     static const juce::StringArray& controlMethods();
+    static const juce::StringArray& transferMethods();
 
 private:
     struct Impl;

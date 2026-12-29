@@ -706,6 +706,31 @@ From 0.19.2 none of these blocks the export: a Notch identity is evidence on the
 
 A song that was never opened in this session and has no saved tempo map has to be opened once first: its beat length is only known from its analysis. The tick says whether **EXPORT ALL · n SONGS** takes the song: one export for the show — every ready song into its own timeline, ONE backup and ONE new project, and if one song cannot be written nothing is. A timeline takes one song. **THIS SONG ONLY** exports just the one in view, as before. The result lists every song with its timeline, its controls and keys.
 
+#### Send it to the LightAct that is open [0.70.0]
+
+**SEND TO OPEN LIGHTACT**, beside EXPORT ALL, does the whole export and has LightAct open the result: every ticked song, with all its layers, in one go. It needs LightAct 4.18.0 on the same computer, with its API switched on (steps 1 to 3 of *LightAct's API*, in this guide's LightAct section). The row there can be on OSC, on API or on TC CHASE.
+
+1. Bind the songs as for any export. The show's project has to be the one LightAct has open: the file this panel reads, or an export of it.
+2. Stop the timelines in LightAct, and StruKture. LightAct's picture stops for a few seconds while it opens the new project.
+3. Press **SEND TO OPEN LIGHTACT**. A line says what will happen, and the button turns into **SEND NOW** for 12 seconds. Press it again.
+4. Four steps show how far it is: LightAct saves a copy, StruKture reads it, the songs go in, LightAct opens the new project. Change nothing in LightAct until it is done.
+
+What you had not saved in LightAct is in the new project too. Your show file is not written: the new project is beside it, named like any export (`Show__curves_….la`), and it is the one LightAct has open from now on. The panel goes on with it, bindings included, so the next send starts from there. Each send leaves one new project and one backup beside the show, as EXPORT ALL does.
+
+When it cannot start, hover the button for the reason. When something goes wrong on the way, a red line says what:
+
+| It says | What to do |
+|---|---|
+| "Glass Harbor" plays in LightAct | Stop that timeline in LightAct, then send again. A project that starts its timelines by itself does so after every send. |
+| LightAct has another project open | Open the show there, or read the project LightAct has open in this panel. |
+| What LightAct has open does not fit. Night Signal: lane fade was bound to Opacity, which is not there any more | The control was renamed or deleted in LightAct since the lane was bound. Save in LightAct, read the project here and bind the lane again. Any other reason a song cannot be exported stands here too. Nothing was sent. |
+| Something was changed in LightAct meanwhile | LightAct would have lost that change, so it kept its project. Send again: the change comes along. |
+| StruKture plays | PLAY was pressed during the export. Stop, then send again. |
+| LightAct did not open the new project | LightAct goes on with the one it had. The new project is ready: open it yourself, or press **OPEN COPY IN LIGHTACT**. |
+| The connection to LightAct ended | LightAct closed. If the message says that the new project is ready, start LightAct on it with **OPEN COPY IN LIGHTACT**. If not, open the show in LightAct and send again. |
+
+When a project changes by itself all the time (a control that follows a live input), StruKture cannot tell your change from that, and sends without that check. No send starts by itself or a second time, and a STANDBY computer sends nothing. **Try it with your own show before you need it at one.** It was tried with small projects, one with a Notch block, and LightAct took 4 to 7 seconds to open them; a big show takes longer. A project with TouchDesigner layers was not tried: an older LightAct, 4.16.5, once froze when it opened one this way.
+
 #### Create timelines from the set list
 
 **CREATE TIMELINES…** (in the LIGHTACT BRIDGE panel, under SONGS) makes LightAct's timelines from your set list: one timeline per song, the song's sections as the timeline's **sections** — LightAct's cues — each named by its label and starting at the section's start, in seconds from the song's start, with the song's colour. LightAct's sections run back to back, so each lasts until the next one starts, and the last until the timeline's end. A song whose first section starts later gets a **Start** section before it, so the pickup has one too. The song's TC offset becomes the first section's **Start TC** (LightAct › the section's synced start; `01:15:00:00` is written as 4500 s). The panel switches to a plan of the whole show, and nothing is written until you press **CREATE TIMELINES**:

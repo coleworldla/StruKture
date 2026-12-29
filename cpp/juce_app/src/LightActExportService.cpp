@@ -50,7 +50,8 @@ bool LightActExportService::isSafeJobId(const String& jobId) {
 
 bool LightActExportService::isAllowedCommand(const String& command) {
     // curve-keys [0.57.0]: KEYS FROM LIGHTACT reads a control's keys out of the saved project - never writes it
-    return StringArray { "selftest", "catalog", "bindings", "notch-profile", "curve-keys", "validate", "export", "recover" }.contains(command);
+    // open-layer [0.70.0]: SEND TO OPEN LIGHTACT's layer file, written into the job folder
+    return StringArray { "selftest", "catalog", "bindings", "notch-profile", "curve-keys", "validate", "export", "recover", "open-layer" }.contains(command);
 }
 
 // Same rule as the transcript helper: only something that is plainly a Python interpreter may run the fixed worker.

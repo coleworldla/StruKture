@@ -149,6 +149,13 @@ describe('lightact_ tools', () => {
     expect((await call('lightact_export', { what: 'everything' })).value).toContain('song, all or package');
   });
 
+  it('lightact_export waits while SEND TO OPEN LIGHTACT runs: it would write from the copy that goes again', async () => {
+    await call('lightact_inspect', { project: LA });
+    useLightAct.setState({ send: { step: 'opening', said: null } });
+    try { for (const what of ['song', 'all', 'package']) expect((await call('lightact_export', { what })).value).toContain('SEND TO OPEN LIGHTACT'); }
+    finally { useLightAct.setState({ send: { step: null, said: null } }); }
+  });
+
   it('FOLLOW THE MODEL opens LIGHTACT BRIDGE on a write', async () => {
     resetFollowReads();
     usePrefs.setState({ mcpFollow: true });

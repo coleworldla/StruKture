@@ -110,7 +110,7 @@ int main() {
         const bool havePython = probe.start(version) && probe.waitForProcessToFinish(10000) && probe.getExitCode() == 0;
         if (havePython && sources.getChildFile("strukture_lightact.py").existsAsFile()) {
             helpers.getChildFile("lightact_adapter").createDirectory();
-            for (const auto* name : { "strukture_lightact.py", "la_transaction.py", "la_bindings.py", "la_reference.py", "la_timelines.py", "la_timeline_format.py", "notch_profile.py" })
+            for (const auto* name : { "strukture_lightact.py", "la_transaction.py", "la_bindings.py", "la_reference.py", "la_timelines.py", "la_timeline_format.py", "la_open_layer.py", "notch_profile.py" })
                 sources.getChildFile(name).copyFileTo(helpers.getChildFile(name));
             for (const auto* name : { "__init__.py", "curve_import.py", "strukture_native.py", "lightact.curve-import.v1.schema.json", "LICENSE" })
                 sources.getChildFile("lightact_adapter").getChildFile(name).copyFileTo(helpers.getChildFile("lightact_adapter").getChildFile(name));

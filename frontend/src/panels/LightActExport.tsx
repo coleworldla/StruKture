@@ -81,7 +81,7 @@ export function LightActExportPanel() {
   useEffect(() => { refreshChecks(); }, [kfRev]);
   useEffect(() => { if (s.catalog) void prepareAll(); }, [s.catalog, songs.length]);
   const view = songContext()?.id ?? null;
-  const running = !!s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state);
+  const running = !!s.send.step || (!!s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state));
   const sessions: Record<string, SongSession> = { ...s.sessions, ...(view ? { [view]: { preset: s.preset, parked: s.parked, reports: s.reports, hints: s.hints, healed: s.healed, carried: s.carried, check: s.check } } : {}) };
   // every song of the set list is listed, in its order [0.56.0]: a song without lanes is greyed and stays out of EXPORT
   // ALL, but it can be clicked — its timeline shows on the right, and CREATE LANES gives it its first lanes [0.59.2]
@@ -90,9 +90,9 @@ export function LightActExportPanel() {
   const timelines = useLightActTimelines((t) => t.open);
   const retime = useLightActTimelines((t) => t.mode === 'retime');
   // CREATE TIMELINES (and TIMECODE & ORDER [0.59.12]) take the whole panel: every song of the set list, not only the ones with lanes
-  if (timelines) return <div className="lx">{retime ? <LightActRetimeView /> : <LightActTimelinesView />}</div>;
+  if (timelines) return <div className="lx-box"><div className="lx">{retime ? <LightActRetimeView /> : <LightActTimelinesView />}</div></div>;
   return (
-    <div className="lx">
+    <div className="lx-box"><div className="lx">
       <div className="lx-songs">
         <div className="lx-h">SONGS <em>{laned.size} with lanes{rest ? ` · ${rest} without` : ''}</em></div>
         <div className={`cbtn cyan lx-create${running ? ' off' : ''}`} data-help-title="Create timelines" data-help="One LightAct timeline per song of the set list, its sections as cues at their exact times. Shows the whole plan — what is made, what is updated, every cue — before anything is written." onClick={() => { if (!running) showTimelines(true); }}>CREATE TIMELINES…</div>
@@ -119,6 +119,6 @@ export function LightActExportPanel() {
         <div className="la-hint">Click a song for its bindings — it need not be the one that is open. Each song goes into the timeline that carries its name; change it on the right. The tick says whether EXPORT ALL takes it; a song with NO LANES is greyed — open it and CREATE LANES makes its lanes from LightAct's params.</div>
       </div>
       <LightActExportBody />
-    </div>
+    </div></div>
   );
 }

@@ -277,7 +277,15 @@ while the row's host is another computer.
   and the other computer's LightAct plays on. A cue trigger the old LIVE computer fired is not fired again.
   For a backup LightAct that is in step at the takeover use timecode chase (§4) on both.
 - **The five control methods** are `timeline.play`, `timeline.pause`, `timeline.stop`, `timeline.seek` and
-  `section.trigger`. StruKture sends no other, and changes nothing in the project.
+  `section.trigger`. They change nothing in the project.
+- **SEND TO OPEN LIGHTACT** [0.70.0], a button in the LIGHTACT BRIDGE panel, is the only thing that sends more:
+  `project.save` to a copy beside the show, then `timeline.create`, `layer.create`, `timeline.play` and, when
+  LightAct did not open the project, `timeline.delete`. The API has no method that opens a project, so the layer
+  holds LightAct's own Open Project File node. That node drops what is not saved, without a question. So right
+  before it, one more `project.save` goes to a file that is deleted again: when it differs from the first copy in
+  more than its time stamp, the project is not opened (a project that differs on every save is). None of it goes
+  out on a STANDBY computer or while a timeline plays in LightAct, and nothing that failed is sent again. It works with the row on OSC, API or TC CHASE: it goes out on your click only.
+  Details: [LIGHTACT_EXPORT.md](LIGHTACT_EXPORT.md).
 
 ## 6. Checks
 

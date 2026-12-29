@@ -2299,6 +2299,7 @@ set(STRUKTURE_LIGHTACT_HELPER_FILES
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_transaction.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_bindings.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_curve_keys.py"
+    "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_open_layer.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_reference.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_timelines.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_timeline_format.py"

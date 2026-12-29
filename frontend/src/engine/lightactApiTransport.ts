@@ -120,7 +120,6 @@ export function apiFault(f: { do: string; id: number; why: string }): void {
     else if (note && f.why === 'unsent') note.owed = true;
   }
 }
-onApiFault(apiFault);
 
 function unsure(m: SongMatch | undefined, project: string): string {
   const pick = 'pick one under the row › ▾ SONGS (Settings › TRANSPORT)';
@@ -240,6 +239,8 @@ export function apiSeek(songId: string | null, sec: number, rate: number, jump: 
 
 /** While TRANSPORT OUT runs: a row that went over to OSC or to timecode, or off, takes back what still waits for LightAct. Returns the stop. */
 export function followApiRows(): () => void {
+  // (not when this file is read: lightactApiStore.ts and it import each other, and either may be read first)
+  onApiFault(apiFault);
   playing.clear();
   halted.clear();
   let was = driven().map((a) => a.id);

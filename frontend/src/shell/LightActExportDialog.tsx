@@ -20,6 +20,9 @@ import { LightActCreateLanes } from './LightActCreateLanes';
 import { exportLanes, findTimeline, optionLabel } from '@/engine/lightactExport';
 import { useKeyframes } from '@/engine/keyframes';
 import { useApp } from '@/store/app';
+import { LightActSend } from './LightActSend';
+import { openAlready } from '@/engine/lightactSend';
+import { useLightactApi } from '@/engine/lightactApiStore';
 import type { ExportJobState, LaDestination } from '@/engine/lightactTypes';
 
 const RUNNING: ExportJobState[] = ['evaluating', 'validating', 'backing_up', 'writing_copy'];
@@ -38,7 +41,9 @@ export function LightActExportBody() {
   const list = useRef<HTMLDivElement | null>(null);
 
   const { catalog, preset, check, reports, job, result } = s;
-  const running = !!job && RUNNING.includes(job.state);
+  const exporting = !!job && RUNNING.includes(job.state);
+  // SEND TO OPEN LIGHTACT reads and exports by itself: until it is done nothing else here may
+  const running = exporting || !!s.send.step;
   const d = preset?.destination;
   const group = catalog?.groups.find((g) => g.id === d?.groupId);
   const dest = catalog && preset ? findTimeline(catalog, preset.destination) : null;
@@ -47,6 +52,7 @@ export function LightActExportBody() {
   const lanes = exportLanes(ctx?.tracks ?? [], ctx?.groups ?? []);
   const ready = batchSongs(s);
   const batch = s.batch;
+  const isOpen = useLightactApi((link) => openAlready((result?.artifacts ?? batch?.artifacts)?.outputPath, link));
   const errors = check?.issues.filter((i) => i.severity === 'error') ?? [];
   const warnings = check?.issues.filter((i) => i.severity === 'warning') ?? [];
   const general = [...errors, ...warnings].filter((i) => !i.rowId && !i.trackId);
@@ -236,7 +242,7 @@ export function LightActExportBody() {
         {job && (
           <div className="la-sec">
             <div className="la-h">{STATE_TEXT[job.state] ?? job.state.toUpperCase()}</div>
-            {running && <div className="la-prog"><div style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>}
+            {exporting && <div className="la-prog"><div style={{ width: `${Math.round(job.progress * 100)}%` }} /></div>}
             <div className={`la-line${job.state === 'failed' || job.state === 'recovery_required' ? ' err' : ''}`}>{job.message}</div>
             {result?.artifacts && (
               <div className="la-result">
@@ -279,14 +285,15 @@ export function LightActExportBody() {
                 : <>in the way{errors.length > 1 ? ` (1 of ${errors.length})` : ''}: <b>{firstError?.message}</b></>
               : 'choose a saved project and a layer'}
           </div>
-          {running
+          {exporting
             ? <div className="cbtn" title="stops before the next file is published; a backup that was already written is kept" onClick={cancelExport}>CANCEL</div>
-            : <>
-                {(result?.state === 'complete' || batch?.state === 'complete') && <div className="cbtn cyan" title="starts LightAct on the new project. Nothing is closed and nothing plays until you press play there." onClick={() => void openCopy()}>OPEN COPY IN LIGHTACT</div>}
+            : running ? null : <>
+                {(result?.state === 'complete' || batch?.state === 'complete') && !isOpen && <div className="cbtn cyan" title="starts LightAct on the new project. Nothing is closed and nothing plays until you press play there." onClick={() => void openCopy()}>OPEN COPY IN LIGHTACT</div>}
                 <div className={`cbtn${check?.ok ? '' : ' off'}`} title="stage and validate the package only — no project is written: import pending" onClick={() => { if (check?.ok) void runExport('package'); }}>PACKAGE ONLY</div>
                 <div className={`cbtn${check?.ok ? '' : ' off'}`} title={check && !check.ok ? errors.map((i) => i.message).join('\n') : 'this song only: a verified backup first, then a new project beside the original'} onClick={() => { if (check?.ok) void runExport('export'); }}>THIS SONG ONLY</div>
                 <div className={`cbtn pink${ready.length ? '' : ' off'}`} title={ready.length ? `one export for the show — ${ready.length} song${ready.length === 1 ? '' : 's'}, each into its own timeline: one backup, one new project. If one song cannot be written, nothing is.` : 'no song is ready yet: a song needs a timeline, at least one binding and nothing in the way'} onClick={() => { if (ready.length) void runExportAll(); }}>EXPORT ALL · {ready.length} SONG{ready.length === 1 ? '' : 'S'}</div>
               </>}
+          <LightActSend running={running} songs={ready.length} />
         </div>
       </div>
       {pick && dest && preset && (

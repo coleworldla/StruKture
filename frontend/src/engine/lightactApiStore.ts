@@ -1,6 +1,6 @@
 /**
  * LIGHTACT API — the link while the app runs. It is wanted while a Settings › TRANSPORT row with the LightAct preset is on
- * and its host is this computer: then the native link (LightActApiService) connects to LightAct's API and the page asks it
+ * and its host is this computer, and while the LIGHTACT BRIDGE panel is open (SEND TO OPEN LIGHTACT, lightactSend.ts): then the native link (LightActApiService) connects to LightAct's API and the page asks it
  * once a second what it read, and which commands went wrong. Nothing here plays or moves anything in LightAct: a row set to
  * API is driven by lightactApiTransport.ts, and one set to OSC sends what it always did.
  */
@@ -40,6 +40,8 @@ export interface Reading { at: number; by: Map<number, { state: string; time: nu
 export const useLightactReading = create<{ reading: Reading | null }>(() => ({ reading: null }));
 
 let unsub: (() => void) | null = null;
+/** the LIGHTACT BRIDGE panel and its SEND keep the link while they need it, with no row on too */
+let holds = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 let wanted = false;
 /** an answer from before the link was last switched on or off is not taken */
@@ -63,6 +65,8 @@ function tell(s: LightactApiState): void {
   const now = s.state === 'connected' ? `connected · ${s.project ? s.project.name || 'a project not saved yet' : 'no project open in LightAct'}` : s.state === 'down' ? `not connected · ${apiDownWords(s.reason, s.detail)}` : '';
   if (!now || now === said) return;
   const lost = said.startsWith('connected') && s.state === 'down';
+  // only the open panel wants it: that LightAct is not there is no news
+  if (s.state === 'down' && !lost && !rows().some(rowIsHere)) return;
   said = now;
   log(lost ? 'warn' : 'info', 'lightact', `LIGHTACT API · ${now}`);
 }
@@ -112,7 +116,7 @@ async function call(name: 'lightactApiStart' | 'lightactApiStatus', args: unknow
 
 /** Starts or stops the link when a LightAct row on this computer came or went. */
 function follow(): void {
-  const want = rows().some(rowIsHere);
+  const want = holds > 0 || rows().some(rowIsHere);
   if (want === wanted) return;
   wanted = want;
   turn++;
@@ -143,6 +147,19 @@ export async function lightactApiTick(): Promise<void> {
   if (!wanted || asking) return;
   asking = true;
   try { await call('lightactApiStatus', [useLightactApi.getState().revision, ...(watchers ? [true] : [])]); } finally { asking = false; }
+}
+
+/** Keeps the link up until the end it returns is called. */
+export function holdLightactApi(): () => void {
+  let on = true;
+  holds++;
+  if (unsub) follow();
+  return () => {
+    if (!on) return;
+    on = false;
+    holds--;
+    if (unsub) follow();
+  };
 }
 
 let watchers = 0;

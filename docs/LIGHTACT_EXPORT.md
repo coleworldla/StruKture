@@ -397,8 +397,12 @@ Around it:
   inflation ratio, depth and node count. A resource export (video) is listed with its reason.
 - `la_timelines.py`, `la_timeline_format.py` — CREATE TIMELINES: the plan's checks, the write, the read-back; the one
   module that holds the timeline and section format (measured on LightAct 4.16.5, 4.17.0 and 4.18.0).
+- `la_open_layer.py` [0.70.0] — SEND TO OPEN LIGHTACT: the layer file that makes a running LightAct open a project (Run
+  Every → Open Project File; On Begin fires nothing). Its General and DMX settings are copied from a layer of the
+  project: without them LightAct 4.18.0 crashed when the layer was added. Command `open-layer`; it writes only the
+  `.lay` in the job folder, and refuses a project with no ordinary layer.
 - `strukture_lightact.py` — the single entry: `--request file --result file [--cancel-flag file]`,
-  commands `selftest catalog bindings notch-profile curve-keys validate export recover` (`curve-keys` [0.57.0]: a
+  commands `selftest catalog bindings notch-profile curve-keys validate export recover open-layer` (`curve-keys` [0.57.0]: a
   control's native keys read back for KEYS FROM LIGHTACT, `la_curve_keys.py`; never writes), progress as JSON
   lines on stdout, `{ ok, result }` or `{ ok: false, error: { code, message, detail } }`.
 
@@ -461,7 +465,8 @@ Not covered by the bound: repeated Saves, and LightAct's own arithmetic between 
 (`{ "$file": "package.json" }` values become paths inside the job folder; anything that is not a
 plain file name is refused) · `lightactJobStatus` · `lightactJobCancel` · `lightactOpenProject
 [exe, project]` (`-project "<path>"`; an existing exe the user pointed at; never closes a running
-LightAct, never plays). Interpreter: the stem engine's Python when installed, else
+LightAct, never plays) · `lightactApiTransfer [{ do: 'save' | 'open', project, to, layer?, saved? }]` [0.70.0]
+(SEND TO OPEN LIGHTACT; one at a time, its end in `lightactApiStatus`'s `transfer`). Interpreter: the stem engine's Python when installed, else
 `STRUKTURE_HELPER_PYTHON`, else `python`. Large data never rides a bridge completion.
 
 ## Tests

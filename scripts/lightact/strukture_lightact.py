@@ -22,6 +22,8 @@ Commands
     export          {project, package, job_id?, expected_project_sha256?, expected_blocks?, provenance?}
                     (the package may be a bundle with `timelines` beside `packages` / `references`: CREATE TIMELINES)
     recover         {project, job_id}
+    open-layer      {project, out}                       the layer that makes a running LightAct open it, into the job's own
+                                                         file `out` (a .lay that is already there) [0.70.0]
 """
 from __future__ import annotations
 
@@ -291,6 +293,16 @@ def cmd_export(request: dict, cancel_flag: Path | None) -> dict:
         progress=emit, cancelled=(lambda: cancel_flag is not None and cancel_flag.exists()))
 
 
+def cmd_open_layer(request: dict) -> dict:
+    import la_open_layer
+    project = _project(request)[2]
+    out = _path(request, "out")
+    if out.suffix.lower() != ".lay":
+        raise ExportError("INVALID_REQUEST", "The layer goes into a .lay file.")
+    out.write_text(json.dumps(la_open_layer.open_layer(project, _path(request, "project").as_posix()), ensure_ascii=False, allow_nan=False), encoding="utf-8")
+    return {"path": out.as_posix()}
+
+
 def cmd_recover(request: dict) -> dict:
     return la_transaction.recover(_path(request, "project"), str(request.get("job_id") or ""))
 
@@ -314,6 +326,8 @@ def run(request: dict, cancel_flag: Path | None = None) -> dict:
             result = cmd_export(request, cancel_flag)
         elif command == "recover":
             result = cmd_recover(request)
+        elif command == "open-layer":
+            result = cmd_open_layer(request)
         else:
             raise ExportError("INVALID_REQUEST", f"Unknown command {command!r}.")
         return {"ok": True, "command": command, "helper": HELPER_VERSION, "result": result}

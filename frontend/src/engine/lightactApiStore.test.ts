@@ -32,7 +32,7 @@ vi.mock('@/log/log', async (importOriginal) => ({
 const { useSettings, defaultSettings } = await import('@/settings/settings');
 const { useApp } = await import('@/store/app');
 const { songDataFor } = await import('./state');
-const { chooseVia, fillerMatches, onApiFault, lightactApiTick, matchOf, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi, useLightactReading, watchLightactTime } = await import('./lightactApiStore');
+const { chooseVia, fillerMatches, holdLightactApi, onApiFault, lightactApiTick, matchOf, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi, useLightactReading, watchLightactTime } = await import('./lightactApiStore');
 
 const la = () => useSettings.getState().set.transportApps.find((a) => a.id === 'tapp_lightact')!;
 const row = (patch: object) => useSettings.getState().updateTransportApp('tapp_lightact', patch);
@@ -70,6 +70,27 @@ describe('when the link is wanted', () => {
     addresses = ['10.0.1.50'];
     startLightactApi(); row({ on: true }); await settle();
     expect(names()).toContain('lightactApiStart');
+  });
+  it('while the LIGHTACT BRIDGE panel holds it, with no row on; a row that is on keeps it after', async () => {
+    startLightactApi(); await settle();
+    const first = holdLightactApi(), second = holdLightactApi(); await settle();
+    expect(names().filter((n) => n === 'lightactApiStart')).toHaveLength(1);
+    first(); first(); await settle();
+    expect(names()).not.toContain('lightactApiStop');
+    second(); await settle();
+    expect(names().at(-1)).toBe('lightactApiStop');
+    const again = holdLightactApi();
+    row({ on: true, host: '127.0.0.1' }); await settle();
+    calls.length = 0; again(); await settle();
+    expect(names()).not.toContain('lightactApiStop');
+  });
+  it('held by the panel only, a LightAct that is not there is not told in the LOG', async () => {
+    logged.length = 0; status = { ...CONNECTED, state: 'down', reason: 'closed', project: null };
+    startLightactApi(); const let_go = holdLightactApi(); await settle();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(useLightactApi.getState().state).toBe('down');
+    expect(logged).toEqual([]);
+    let_go();
   });
   it('another app\'s row on this computer does not', async () => {
     startLightactApi(); useSettings.getState().updateTransportApp('tapp_td', { on: true }); await settle();

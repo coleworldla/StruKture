@@ -265,6 +265,7 @@ export const LIGHTACT_TOOLS: McpTool[] = [
       const what = a.what === undefined ? 'song' : String(a.what);
       if (!['song', 'all', 'package'].includes(what)) throw new Error('what is song, all or package');
       const s = st.useLightAct.getState();
+      if (s.send.step) throw new Error('SEND TO OPEN LIGHTACT is running — wait for it');
       if (s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state)) throw new Error(`an export is running (${s.job.message}) — wait for it`);
       if (what === 'all') {
         if (!st.batchSongs(s).length) throw new Error('no song is ready for EXPORT ALL — a song needs a timeline, a binding and nothing in the way (lightact_status)');
