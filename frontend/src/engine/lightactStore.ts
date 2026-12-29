@@ -10,7 +10,7 @@ import { useApp } from '@/store/app';
 import { useMoods } from './moods';
 import { bumpKeyframes } from './keyframes';
 import { createParameters, newParamId, type NewParameter } from './parameterGroups';
-import { applyBlockRanges, autoBindRows, captureSnapshot, carryPreset, checkTimeline, exportLanes, findTimeline, healRows, isBindable, moodAmount, optionLabel, moodReach, newPreset, projectLineage, prunePreset, rowLayerId, samePath, type BindingHint, type CheckMood, type HealNote, type TimelineCheck, type TimelineLayer } from './lightactExport';
+import { applyBlockRanges, autoBindRows, captureSnapshot, carryPreset, checkTimeline, exportLanes, findTimeline, healRows, isBindable, laneValueOf, moodAmount, optionLabel, moodReach, newPreset, projectLineage, prunePreset, rangeText, rowLayerId, samePath, valueText, type BindingHint, type CheckMood, type HealNote, type TimelineCheck, type TimelineLayer } from './lightactExport';
 import { bakeInWorker, HelperError, runLightActBatch, runLightActExport, type BatchResult, type ExportResult, type HelperRunner } from './lightactJob';
 import { nativeHelper, openInLightAct } from './lightactHelper';
 import { bindingFor, compactProfile, diffProfiles, parameterUsable, storedNormalized, suggestedKind, type NotchComposition, type NotchParameter, type NotchProfile, type ProfileDiff } from './notchProfiles';
@@ -732,8 +732,7 @@ async function createLaneFromControlNow(variableId: number): Promise<string | nu
   const taken = new Set(E.kfTracks.map((t) => t.name.trim().toLowerCase()));
   const base = v.name.trim() || `control ${v.id}`;
   const label = [base, `${v.variable_group_name} ${base}`.trim(), `${base} ${v.id}`].find((n) => !taken.has(n.toLowerCase())) ?? `${base} ${v.id}`;
-  const saved = typeof v.current_value === 'number' && v.current_value >= 0 && v.current_value <= 1 ? v.current_value : 0;
-  const value = read?.keys[0]?.[1] ?? saved;
+  const value = read?.keys[0]?.[1] ?? laneValueOf(v);
   const out = createParameters([{ label, kind: 'float', components: [{ label: '', constantValue: value }] }]);
   const lane = out.created[0]?.components[0]?.scalarTrackId;
   if (!lane) { log('warn', 'keyframes', `no lane made for ${base}: ${out.skipped.join(' · ')}`); return null; }
@@ -754,11 +753,14 @@ async function createLaneFromControlNow(variableId: number): Promise<string | nu
 
 /** A control of the song's timeline as LIGHTACT BRIDGE › CREATE LANES lists it — the way UNREAL and DISGUISE list theirs. */
 export interface LightActParam {
+  /** the control — for a colour, a position or a size the whole of it, under its own id [0.71.0] */
   v: LaVariable;
+  /** what a lane is bound to: the control itself, or each value of a colour (R G B, A where it has one), a position, a size — and the lane that drives it */
+  parts: { v: LaVariable; lane: string | null }[];
   tl: TimelineLayer;
   /** the lane CREATE LANES makes: "Layer › Control" — "Layer › Group › Control" when the layer has two of that name */
   name: string;
-  /** the lane that drives it now: a control takes one lane */
+  /** the lane that drives it now: a control takes one lane (a colour, one for each of its values: null while one is free) */
   lane: string | null;
   /** why no lane can be made from it, in LightAct's words ('' = one can) */
   why: string;
@@ -780,26 +782,52 @@ export function lightActParams(): LightActParam[] {
   const out: LightActParam[] = [];
   for (const tl of timelineLayers()) {
     const layer = tl.layer.name.trim() || tl.label;
-    const named = new Map<string, number>();
-    for (const v of tl.layer.variables) { const k = v.name.trim().toLowerCase(); named.set(k, (named.get(k) ?? 0) + 1); }
+    // a colour's values come one after the other, each a control of its own: listed as the one control they are [0.71.0]
+    const listed: { v: LaVariable; parts: LaVariable[] }[] = [];
     for (const v of tl.layer.variables) {
+      const of = v.component_of;
+      const last = listed[listed.length - 1];
+      if (of && last?.parts[0].component_of?.variable_id === of.variable_id) last.parts.push(v);
+      else listed.push({ v: of ? { ...v, id: of.variable_id, name: of.name, curves: [] } : v, parts: [v] });
+    }
+    const named = new Map<string, number>();
+    for (const { v } of listed) { const k = v.name.trim().toLowerCase(); named.set(k, (named.get(k) ?? 0) + 1); }
+    for (const { v, parts: values } of listed) {
       const base = v.name.trim() || `control ${v.id}`;
       const twice = (named.get(v.name.trim().toLowerCase()) ?? 0) > 1 && v.variable_group_name.trim();
-      const held = rows.find((r) => r.variableId === v.id && !r.excluded);
+      const parts = values.map((x) => {
+        const held = rows.find((r) => r.variableId === x.id && !r.excluded);
+        return { v: x, lane: held ? (lanes.find((t) => t.id === held.sourceTrackId)?.name || 'a lane') : null };
+      });
       // a Mapping, a Blend mode, a Direction: a CHOICE lane, its 0…1 cut into one band per option [0.59.3]
       const choice = v.reference && v.reference.options.length ? v.reference.options : null;
       const why = v.reference && !choice ? 'LightAct lists nothing it can point at'
         : !v.reference && !v.import_supported ? (v.unsupported_reason || 'the export cannot write this control')
-        : v.curves.length !== 1 ? 'it is not one curve' : '';
+        : values.some((x) => x.curves.length !== 1) ? 'it is not one curve' : '';
       out.push({
-        v, tl, why, choice,
+        v, parts, tl, why, choice,
         name: twice ? `${layer} › ${v.variable_group_name.trim()} › ${base}` : `${layer} › ${base}`,
-        lane: held ? (lanes.find((t) => t.id === held.sourceTrackId)?.name || 'a lane') : null,
-        keys: !choice && playsKeys(v) ? v.lightact_keys!.keys : 0,
+        lane: parts.every((x) => x.lane) ? parts.map((x) => x.lane).join(', ') : null,
+        keys: choice ? 0 : Math.max(0, ...values.map((x) => (playsKeys(x) ? x.lightact_keys!.keys : 0))),
       });
     }
   }
   return out;
+}
+
+/** Each value of a colour, a position or a size as a param of its own — "Looks › Colour R" [0.71.0]; none for a control that is one value. */
+export function lightActValues(p: LightActParam): LightActParam[] {
+  if (!p.v.component_of) return [];
+  return p.parts.map((x) => ({ ...p, v: x.v, parts: [x], name: `${p.name} ${x.v.component_of!.label}`, lane: x.lane, keys: playsKeys(x.v) ? x.v.lightact_keys!.keys : 0 }));
+}
+
+/** The parameter a param's lanes make together, or null when each is a lane of its own: a colour is a color with its strip on. */
+function parameterOf(p: LightActParam): Pick<NewParameter, 'kind' | 'linkKeyEdits' | 'colorStrip' | 'colorSemantics'> | null {
+  const of = p.v.component_of;
+  if (!of || p.parts.length !== of.count || p.parts.some((x) => x.lane)) return null;
+  // (as + COLOR makes one; three values are a color without alpha, which KEYFRAMES keeps as a vec3 with the strip)
+  if (of.kind === 'color') return of.count === 4 ? { kind: 'color', linkKeyEdits: true, colorStrip: true, colorSemantics: { space: 'sRGB', alpha: 'straight' } } : { kind: 'vec3', linkKeyEdits: true, colorStrip: true };
+  return { kind: of.count === 2 ? 'vec2' : of.count === 3 ? 'vec3' : 'vec4' };
 }
 
 /**
@@ -822,17 +850,18 @@ async function createLightActLanesNow(variableIds: readonly number[]): Promise<n
   const left: string[] = [];
   const todo: LightActParam[] = [];
   for (const id of new Set(variableIds)) {
-    const p = params.find((x) => x.v.id === id);
+    const p = params.find((x) => x.v.id === id) ?? params.flatMap(lightActValues).find((x) => x.v.id === id);
     if (!p) left.push(`control ${id} (not on ${where} — REFRESH)`);
     else if (p.why) left.push(`${p.name} (${p.why})`);
     else if (p.lane) left.push(`${p.name} (${p.lane} drives it already)`);
-    else todo.push(p);
+    // a colour with a lane on one of its values already: the others get a lane each
+    else todo.push(...(parameterOf(p) || p.parts.length === 1 ? [p] : lightActValues(p).filter((x) => !x.lane)));
   }
   if (!todo.length) { log('info', 'keyframes', `CREATE LANES: no lane made — ${left.join(' · ') || 'nothing ticked'}`); return 0; }
   // the keys first, for the controls LightAct plays a curve on: read while nothing is made, so lanes and keys are one step
   const reads = new Map<number, LaneFromLightAct>();
   const notes: string[] = [];
-  const keyed = todo.filter((p) => p.keys > 0);
+  const keyed = todo.flatMap((p) => (p.choice ? [] : p.parts.filter((x) => playsKeys(x.v)).map((x) => ({ v: x.v, name: p.parts.length > 1 ? `${p.name} ${x.v.component_of!.label}` : p.name }))));
   if (keyed.length && !c.timing) notes.push(`${keyed.map((p) => p.name).join(', ')}: LightAct's keys not read — ${c.song.name}'s beats are not known yet (open the song once), so ${keyed.length === 1 ? 'it starts' : 'they start'} at the saved value`);
   else if (keyed.length && c.timing) {
     const songId = E.songId;
@@ -862,33 +891,35 @@ async function createLightActLanesNow(variableIds: readonly number[]): Promise<n
   }
   // a name a lane of the song has already takes the control's id
   const taken = new Set(E.kfTracks.map((t) => t.name.trim().toLowerCase()));
+  const laneNames = (p: LightActParam, label: string) => (p.parts.length > 1 ? p.parts.map((x) => `${label} ${x.v.component_of!.label}`) : [label]).map((n) => n.toLowerCase());
   const labels = todo.map((p) => {
-    const label = [p.name, `${p.name} ${p.v.id}`].find((n) => !taken.has(n.toLowerCase())) ?? `${p.name} ${p.v.id}`;
-    taken.add(label.toLowerCase());
+    const label = [p.name, `${p.name} ${p.v.id}`].find((n) => !laneNames(p, n).some((x) => taken.has(x))) ?? `${p.name} ${p.v.id}`;
+    for (const n of laneNames(p, label)) taken.add(n);
     return label;
   });
-  const saved = (v: LaVariable) => (typeof v.current_value === 'number' && v.current_value >= 0 && v.current_value <= 1 ? v.current_value : 0);
   // a CHOICE lane starts in the middle of the band of what the param points at now
-  const start = (p: LightActParam) => (p.choice ? choiceValue(p.choice.findIndex((o) => o.id === p.v.reference!.current), p.choice.length) : reads.get(p.v.id)?.keys[0]?.[1] ?? saved(p.v));
-  const out = createParameters(todo.map((p, i) => ({ label: labels[i], kind: 'float' as const, components: [{ label: '', constantValue: start(p) }] })));
+  const start = (p: LightActParam, v: LaVariable) => (p.choice ? choiceValue(p.choice.findIndex((o) => o.id === v.reference!.current), p.choice.length) : reads.get(v.id)?.keys[0]?.[1] ?? laneValueOf(v));
+  const out = createParameters(todo.map((p, i) => ({ label: labels[i], ...(parameterOf(p) ?? { kind: 'float' as const }), components: p.parts.map((x) => ({ label: p.parts.length > 1 ? x.v.component_of!.label : '', constantValue: start(p, x.v), ...(x.v.range ? { authoredRange: [x.v.range.min, x.v.range.max] as [number, number] } : {}) })) })));
   // inside the one step createParameters took: each lane takes its keys, then its binding
   const made: string[] = [];
   for (const g of out.created) {
     const i = labels.indexOf(g.label);
-    const lane = g.components[0]?.scalarTrackId;
-    const tr = lane ? E.kfTracks.find((t) => t.id === lane) : undefined;
-    if (i < 0 || !tr) continue;
+    if (i < 0) continue;
     const p = todo[i];
-    const read = reads.get(p.v.id);
-    if (read) tr.keys = read.keys.map((k) => [...k] as typeof k);
-    bindRow(tr.id, p.v.id);
-    if (p.choice) {
-      // every option LightAct lists, in its order: BINDINGS' choice editor narrows them
-      const row = useLightAct.getState().preset?.rows.find((r) => r.sourceTrackId === tr.id && r.variableId === p.v.id);
-      if (row) setRowChoices(row.id, p.choice.map((o) => ({ id: o.id, name: o.name })));
-      const now = p.choice.find((o) => o.id === p.v.reference!.current);
-      made.push(`"${tr.name}" a choice of ${p.choice.length}${now ? `, on ${optionLabel(p.v, now)}` : ''}`);
-    } else made.push(read ? `"${tr.name}" ${tr.keys.length} key${tr.keys.length === 1 ? '' : 's'}` : `"${tr.name}" at ${g.components[0].constantValue.toFixed(2)}`);
+    p.parts.forEach(({ v }, k) => {
+      const tr = E.kfTracks.find((t) => t.id === g.components[k]?.scalarTrackId);
+      if (!tr) return;
+      const read = reads.get(v.id);
+      if (read) tr.keys = read.keys.map((x) => [...x] as typeof x);
+      bindRow(tr.id, v.id);
+      if (p.choice) {
+        // every option LightAct lists, in its order: BINDINGS' choice editor narrows them
+        const row = useLightAct.getState().preset?.rows.find((r) => r.sourceTrackId === tr.id && r.variableId === v.id);
+        if (row) setRowChoices(row.id, p.choice.map((o) => ({ id: o.id, name: o.name })));
+        const now = p.choice.find((o) => o.id === v.reference!.current);
+        made.push(`"${tr.name}" a choice of ${p.choice.length}${now ? `, on ${optionLabel(v, now)}` : ''}`);
+      } else made.push(read ? `"${tr.name}" ${tr.keys.length} key${tr.keys.length === 1 ? '' : 's'}` : `"${tr.name}" at ${v.range ? `${valueText(v)} (${rangeText(v)})` : g.components[k].constantValue.toFixed(2)}`);
+    });
   }
   bumpKeyframes(); markDirty();
   if (out.skipped.length) left.push(...out.skipped);
@@ -1162,7 +1193,7 @@ export function oscLinkSongs(catalog: LaCatalog | null): OscLinkSong[] {
     return {
       id: song.id, name: song.name,
       lanes: tracks.map((t, i) => ({ id: t.id, name: t.name.trim() || `Track ${i + 1}`, color: t.color })),
-      bound: presets.flatMap((p) => p.rows.map((r) => ({ trackId: r.sourceTrackId, variableId: r.variableId, variableName: r.variableName }))),
+      bound: presets.flatMap((p) => p.rows.map((r) => ({ trackId: r.sourceTrackId, variableId: r.variableId, variableName: r.variableName, ...(r.choices ? { choices: r.choices.map((x) => x.id) } : {}) }))),
       timelineId: matchTimeline(catalog, song.name)?.timelineId ?? null,
     };
   });

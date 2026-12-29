@@ -7,7 +7,8 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { frameIndex, parseDmxAddr, routeArgType, routeKindChoice, routeLive, routeSources, type Mapping, type RouteSource } from '@/engine/routing';
+import { frameIndex, parseDmxAddr, routeArgType, routeIntsOf, routeKindChoice, routeLive, routeSources, type Mapping, type RouteSource } from '@/engine/routing';
+import { intShare, wholeNumber } from '@/engine/routeInts';
 // (the playhead, or a running FILLER's place in its loop [0.58.0]: an OVERRIDE starts at the OUT the row shows)
 import { engineNow as now } from '@/engine/fillers';
 import { overrideDmxSharers, releaseRouteOverride, setRouteOverride } from '@/engine/gateRuntime';
@@ -42,7 +43,7 @@ const isInt = (m: Mapping) => m.kind === 'OSC' && routeArgType(m) === 'i';
 
 /**
  * A row's live value: the meter, IN → OUT and (gated routes) the GATE state, all written by the frame loop. Double-click or
- * Enter toggles the OVERRIDE; while overridden, a drag along the meter sets it (an INT route snaps to 0 / 1; a MIDI NOTE
+ * Enter toggles the OVERRIDE; while overridden, a drag along the meter sets it (an INT route snaps to its whole numbers; a MIDI NOTE
  * route shows the value in its strip and plays it when the pointer lets go).
  */
 export function RouteReadout({ m, cg, ovr }: { m: Mapping; cg: CompiledGate | null; ovr: number | null }) {
@@ -60,7 +61,7 @@ export function RouteReadout({ m, cg, ovr }: { m: Mapping; cg: CompiledGate | nu
   const valueAt = (el: HTMLElement, x: number) => {
     const r = el.getBoundingClientRect();
     const v = r.width > 0 ? Math.min(1, Math.max(0, (x - r.left) / r.width)) : 0;
-    return isInt(m) ? Math.round(v) : r3(v);
+    return isInt(m) ? intShare(v, routeIntsOf(m)) : r3(v);
   };
   const onDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
@@ -154,7 +155,7 @@ export function RouteOverrideStrip({ m, ovr }: { m: Mapping; ovr: number }) {
         data-help-title="OVERRIDE value" data-help={OVR_VALUE_HELP}
         onChange={(e) => { setText(e.target.value); setErr(''); }} onKeyDown={onKey} onBlur={() => { setText(null); setErr(''); }} />
       {m.kind === 'DMX' && <span className="rt-ovr-eq">= {dmxLevel(v)}</span>}
-      {isInt(m) && <span className="rt-ovr-eq">= {Math.round(v)} (INT)</span>}
+      {isInt(m) && <span className="rt-ovr-eq">= {wholeNumber(v, routeIntsOf(m))} (INT)</span>}
       <span className="rt-ovr-what">sent instead of {m.src} until released · never saved · PANIC releases it</span>
       <button type="button" className="rt-ovr-x" aria-label="Release OVERRIDE" data-help={OVR_RELEASE_HELP} onClick={() => releaseRouteOverride(m.id, 'by hand')}>✕ RELEASE</button>
       {dmx && sharers.length > 0 && <div className="rt-ovr-note">U{dmx.universe} · Ch {dmx.ch} is shared with {sharers.map((s) => s.src).join(', ')} — the higher level goes out, so this OVERRIDE cannot pull it lower</div>}

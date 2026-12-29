@@ -242,7 +242,7 @@ export function applyBlockRanges(catalog: LaCatalog, reports: readonly (LaBindin
     }
     for (const v of layer.variables) {
       const ranges = found.get(v.id);
-      if (!ranges || v.native_type !== 2 || v.reference || v.curves.length !== 1) continue;
+      if (!ranges || v.native_type !== 2 || v.reference || v.import_supported || v.curves.length !== 1) continue;
       const r = ranges[0];
       const whole = Number.isInteger(r.min) && Number.isInteger(r.max);
       const now = typeof v.current_value === 'number' ? v.current_value : null;
@@ -262,6 +262,25 @@ export function applyBlockRanges(catalog: LaCatalog, reports: readonly (LaBindin
 /** How a choice reads: its name — or, for an entry of a numbered choice whose names LightAct keeps to itself, "Blend mode 17". */
 export function optionLabel(v: Pick<LaVariable, 'name'>, o: { id: number; name: string }): string {
   return /^-?\d+$/.test(o.name.trim()) ? `${v.name} ${o.name.trim()}` : o.name;
+}
+
+// a control's range [0.71.0]: a lane holds a share of it, 0…1; LightAct plays Min + share × (Max − Min) (la_controls.py)
+
+/** What a control is now, as a lane holds it: its share of the control's range. */
+export function laneValueOf(v: Pick<LaVariable, 'current_value' | 'range'>): number {
+  const now = v.current_value;
+  if (typeof now !== 'number' || !Number.isFinite(now)) return 0;
+  if (!v.range) return now >= 0 && now <= 1 ? now : 0;
+  return Math.max(0, Math.min(1, (now - v.range.min) / (v.range.max - v.range.min)));
+}
+const numberText = (n: number) => String(Number(n.toFixed(Math.abs(n) >= 100 ? 1 : 3)));
+/** What a control is now, as LightAct shows it: "90", "1920" — a 0…1 control as it has always read, "0.35". */
+export function valueText(v: Pick<LaVariable, 'current_value' | 'range'>): string {
+  return typeof v.current_value !== 'number' ? '—' : v.range ? numberText(v.current_value) : v.current_value.toFixed(2);
+}
+/** "-180 to 180" — '' for a control that is 0 to 1. */
+export function rangeText(v: Pick<LaVariable, 'range'>): string {
+  return v.range ? `${numberText(v.range.min)} to ${numberText(v.range.max)}` : '';
 }
 
 /** A control a lane can be bound to: one the Float writer takes, or a reference control (a Mapping) a CHOICE binding switches. */
@@ -447,6 +466,7 @@ export function checkExport(input: CheckInput): ExportCheck {
     // not proven is said, not refused: the curve is written to the control the user chose
     if (checked.verdict === 'unverified') warn('UNRESOLVED_NOTCH_BINDING', `${who} → ${checked.text}. The curve is written to this control all the same; check in LightAct that it moves what you expect.`, { rowId: row.id, trackId: row.sourceTrackId });
   }
+  for (const r of out.rows) if (r.variable?.range && r.verdict !== 'error' && !r.row.excluded) r.text += ` · the lane's 0 to 1 is ${rangeText(r.variable)} there${r.variable.range.whole ? ', in whole numbers' : ''}`;
   if (!live.length && input.laneCoverage !== false) err('UNRESOLVED_NOTCH_BINDING', 'Nothing is bound yet. Pick a LightAct control for at least one lane.');
 
   // a lane with no destination is simply not exported — like a source with no route — and is named: here, in the

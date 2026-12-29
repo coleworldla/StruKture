@@ -3,9 +3,26 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
-## 0.70.1
+## 0.71.0
 
-Arena gets its values back when you quit.
+Every control on a LightAct layer takes keyframes.
+
+**LIGHTACT BRIDGE**
+
+- **CREATE LANES takes sliders of any range, whole numbers, switches, menus and colours**, not only values from 0 to 1. All
+  the controls of a TouchDesigner component (a `.tox` on a LightAct layer) can be keyed. The lane is always 0 to 1 in
+  StruKture and LightAct gets the real number: 0.5 on a BPM of 40 to 240 is 140. The list shows the range.
+- **A colour becomes a color strip and a lane each for R, G and B, and for A where it has one.** Key the colour, or key one
+  value by itself.
+- **You can tell the lanes of one layer apart.** A lane header too narrow for "Layer › Param" shows the param now, not the
+  beginning of the layer's name. Hover it for the whole name.
+- **A menu with written entries lands on the right one.** Some entries in the middle of such a menu came out as the next
+  one in LightAct. If you exported a lane on a menu like that with an earlier version, export the song again.
+
+**OSC COMMANDS › LightAct project**
+
+- **LINK sends whole numbers as LightAct reads them.** A lane on a Width of 256 to 3840 sent 0 or 1; it sends 256 to 3840
+  now, and a menu's lane sends its entry. Remove such a route and LINK it again to get this.
 
 **RESOLUME TIMELINE**
 

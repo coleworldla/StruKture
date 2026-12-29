@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useState } from 'react';
-import { addMapping, addResolume, compiledGateOf, DEFAULT_TARGETS, destFor, parseDmxAddr, parseMidiAddr, removeMapping, resetMappingAddress, routeActive, routeArgType, routeKindChoice, routeSourceMissing, routeSources, setRouteArgType, setRouteGate, setRouteKind, setRouteResponse, setRouteScope, updateMapping, useRouting, type Mapping, type RouteKindChoice } from '@/engine/routing';
+import { addMapping, addResolume, compiledGateOf, DEFAULT_TARGETS, destFor, parseDmxAddr, parseMidiAddr, removeMapping, resetMappingAddress, routeActive, routeArgType, routeIntsOf, routeKindChoice, routeSourceMissing, routeSources, setRouteArgType, setRouteGate, setRouteKind, setRouteResponse, setRouteScope, updateMapping, useRouting, type Mapping, type RouteKindChoice } from '@/engine/routing';
+import { intText } from '@/engine/routeInts';
 import { groupPath, laneFlaggedBy } from '@/engine/kfGroups';
 import { artnetPortAddress, artnetPortLabel, artnetTarget, artnetUniverseCount } from '@/engine/artnet';
 import { useNotes } from '@/engine/notes';
@@ -204,10 +205,10 @@ export function RoutingPanel() {
                   {/* the OSC type the value leaves as — a choice on the row, never a side effect of the value being whole */}
                   <div className={`rt-argt${routeArgType(m) === 'i' ? ' int' : ''}`}
                     title={routeArgType(m) === 'i'
-                      ? 'sent as an OSC int32: the 0–1 value rounded to 0 or 1 (below 0.5 → 0, from 0.5 → 1) · click: FLOAT'
+                      ? routeIntsOf(m) ? `sent as an OSC int32: the lane's 0–1 as the control's own whole numbers, ${intText(routeIntsOf(m))} — read from the LightAct project when it was LINKed · click: FLOAT` : 'sent as an OSC int32: the 0–1 value rounded to 0 or 1 (below 0.5 → 0, from 0.5 → 1) · click: FLOAT'
                       : 'sent as an OSC float32, 0.0–1.0 — an exact 0 or 1 is still a float · click: INT (the value rounded to 0 or 1, as an OSC int32)'}
                     onClick={() => setRouteArgType(m.id, routeArgType(m) === 'i' ? 'f' : 'i')}>
-                    {routeArgType(m) === 'i' ? 'INT' : 'FLOAT'}
+                    {routeArgType(m) === 'i' ? (routeIntsOf(m) ? `INT ${intText(routeIntsOf(m))}` : 'INT') : 'FLOAT'}
                   </div>
                   {(() => {
                     const d = destFor(m.target);

@@ -75,8 +75,8 @@ const catalogOf = (path: string): LaCatalog => ({
   schema: 'lightact.curve-targets.v1', project_path: path.replace(/^Z:\//, 'C:/Shows/'), project_sha256: '1'.repeat(64), lightact_version: newer && path !== SHOW ? '9.9.9' : '4.18.0-0-g6cea7f2ce', writer_version: '4.18.0-0-g6cea7f2ce', notes: [],
   groups: [{ id: 1, name: 'Show', timelines: [['Glass Harbor', 10], ['Night Signal', 20]].filter(([name]) => name !== without[path]).map(([name, id]) => ({
     id, name, tracks: [{ id: Number(id) + 1, name: 'Track 1', index: 0, layers: [{ id: Number(id) * 10, name: 'Clip', start_seconds: 0, duration_seconds: 8, runtime_duration_seconds: 8,
-      variables: [{ id: Number(id) * 100 + (path !== SHOW && renamed.includes(String(name)) ? 5 : 0), name: path !== SHOW && renamed.includes(String(name)) ? 'Fader' : 'Opacity', variable_group_id: 1, variable_group_name: 'Render', native_type: 1, curves: [{ id: Number(id) * 100 + 1, index: 0, native_type: 1 }], import_supported: true, unsupported_reason: null, range: [0, 1], current_value: 1 },
-        { id: Number(id) * 100 + 10, name: 'Scale X', variable_group_id: 1, variable_group_name: 'Render', native_type: 1, curves: [{ id: Number(id) * 100 + 11, index: 0, native_type: 1 }], import_supported: true, unsupported_reason: null, range: [0, 1], current_value: 1 }] }] }],
+      variables: [{ id: Number(id) * 100 + (path !== SHOW && renamed.includes(String(name)) ? 5 : 0), name: path !== SHOW && renamed.includes(String(name)) ? 'Fader' : 'Opacity', variable_group_id: 1, variable_group_name: 'Render', native_type: 1, curves: [{ id: Number(id) * 100 + 1, index: 0, native_type: 1 }], import_supported: true, unsupported_reason: null, current_value: 1 },
+        { id: Number(id) * 100 + 10, name: 'Scale X', variable_group_id: 1, variable_group_name: 'Render', native_type: 1, curves: [{ id: Number(id) * 100 + 11, index: 0, native_type: 1 }], import_supported: true, unsupported_reason: null, current_value: 1 }] }] }],
   })) }],
 } as unknown as LaCatalog);
 const helper: HelperRunner = {

@@ -20,7 +20,8 @@ import { addTrack, bumpKeyframes, deleteTrack } from './keyframes';
 import { duration, now, pause, play, rate, seekTo, setLoopRange, setRateV, transportGuardWhy, useTransport, type TransportGuardAction } from './clock';
 import { setMoodWeight, useMoods } from './moods';
 import { allWords, songLyrics, timeLyricsToVoice, useLyrics, voiceTimingAvailability, writeLyricsCsv, type LyricsCsvMode } from './lyrics';
-import { addMapping, autoAddressFor, compiledGateOf, destFor, duplicatePlan, duplicateRoute, MAX_ROUTE_COPIES, removeMapping, routeActive, routeArgType, routeKindChoice, routeScope, routeSourceMissing, routeSourceMuted, routeSources, routesReading, setMappings, useRouting, warnRoutesLosingSource, type Mapping, type RouteSource } from './routing';
+import { addMapping, autoAddressFor, compiledGateOf, destFor, duplicatePlan, duplicateRoute, MAX_ROUTE_COPIES, removeMapping, routeActive, routeArgType, routeIntsOf, routeKindChoice, routeScope, routeSourceMissing, routeSourceMuted, routeSources, routesReading, setMappings, useRouting, warnRoutesLosingSource, type Mapping, type RouteSource } from './routing';
+import { intText } from './routeInts';
 import { validateRouteResponse, type RouteResponse } from './routeResponse';
 // BEAT GATES + LIVE OVERRIDE [0.42.0]: a route's GATE, its state, MIDI NOTE routes and the OVERRIDE commands
 import { compileGate, formatMidiNoteAddr, gateSourceProblem, isMidiNoteAddr, newGateDraft, parseMidiNoteAddr, validateRouteGate, type RouteGate } from './routeGate';
@@ -132,7 +133,7 @@ function routeRow(m: Mapping) {
   const n = m.kind === 'MIDI' && isMidiNoteAddr(m.addr) ? parseMidiNoteAddr(m.addr) : null;
   return {
     // sourceMuted [0.49.0]: its lane sits in a MUTEd KEYFRAMES group — it sends nothing until that group is unmuted
-    id: m.id, source: m.src, sourceKey: m.curve, sourceMissing: active && routeSourceMissing(m.curve), ...(active && routeSourceMuted(m.curve) ? { sourceMuted: true } : {}), kind: m.kind, kindChoice: routeKindChoice(m), target: m.target, addr: m.addr, addrAuto: m.addrAuto !== false, argType: m.kind === 'OSC' ? routeArgType(m) : null, on: m.on, song: m.songId ?? null, scope: routeScope(m), active, response: m.response ?? null,
+    id: m.id, source: m.src, sourceKey: m.curve, sourceMissing: active && routeSourceMissing(m.curve), ...(active && routeSourceMuted(m.curve) ? { sourceMuted: true } : {}), kind: m.kind, kindChoice: routeKindChoice(m), target: m.target, addr: m.addr, addrAuto: m.addrAuto !== false, argType: m.kind === 'OSC' ? routeArgType(m) : null, ...(routeIntsOf(m) ? { sendsWholeNumbers: intText(routeIntsOf(m)) } : {}), on: m.on, song: m.songId ?? null, scope: routeScope(m), active, response: m.response ?? null,
     gate: m.gate ?? null, gateLabel: cg?.label ?? null, gateImplicit: !!cg?.implicit, override: routeOverrideOf(m.id), midiNote: n ? { note: n.note, channel: n.ch + 1 } : null,
   };
 }
@@ -747,7 +748,7 @@ export const TOOLS: McpTool[] = [
     },
   },
   {
-    name: 'get_routes', description: 'Routing panel routes: source, target kind, address, on/off, and for OSC routes argType — the OSC type the value is sent as: "f" float32 (the default, an exact 0 or 1 included) or "i" int32 (the value rounded to 0 / 1); null for MIDI / DMX. sourceMissing (judged for the routes of the active song) = the lane, track or band the route reads is gone: such a route sends nothing until set_route gives it a source. addrAuto = the address is renamed when the source changes. gate (its own GATE or null), gateLabel (what opens it, how long, how it sends — an ON· source\'s or a MIDI NOTE route\'s own included), override (a LIVE OVERRIDE value or null), midiNote ({note, channel} for MIDI NOTE routes).',
+    name: 'get_routes', description: 'Routing panel routes: source, target kind, address, on/off, and for OSC routes argType — the OSC type the value is sent as: "f" float32 (the default, an exact 0 or 1 included) or "i" int32 (the value rounded to 0 / 1, or - sendsWholeNumbers - turned into the LightAct control\'s own whole numbers); null for MIDI / DMX. sourceMissing (judged for the routes of the active song) = the lane, track or band the route reads is gone: such a route sends nothing until set_route gives it a source. addrAuto = the address is renamed when the source changes. gate (its own GATE or null), gateLabel (what opens it, how long, how it sends — an ON· source\'s or a MIDI NOTE route\'s own included), override (a LIVE OVERRIDE value or null), midiNote ({note, channel} for MIDI NOTE routes).',
     inputSchema: obj({}),
     run: () => useRouting.getState().mappings.map(routeRow),
   },

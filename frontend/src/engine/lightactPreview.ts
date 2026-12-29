@@ -44,7 +44,7 @@ import type { ExportIssue, LaBindingReport, LaCatalog, LightActExportPreset } fr
  * many value rows of that layer the bake stands for — EXPORT writes its keys once per row, one package component each,
  * and the helper's 2,000,000 counts every copy [0.25.0].
  */
-export interface LaneTarget { id: string; kind: 'value' | 'choice'; estimate: boolean; label: string; layerId?: number; rowId?: string; durationSeconds: number; options?: BakeOptions; count?: number; names?: string[]; entries?: { ids: number[]; enumRange?: { min: number; max: number } }; issues: ExportIssue[]; controls?: number }
+export interface LaneTarget { id: string; kind: 'value' | 'choice'; estimate: boolean; label: string; layerId?: number; rowId?: string; durationSeconds: number; options?: BakeOptions; count?: number; names?: string[]; entries?: { ids: number[]; enumRange?: { min: number; max: number; menu?: boolean } }; issues: ExportIssue[]; controls?: number }
 export interface SongTargetsInput {
   catalog: LaCatalog | null; preset: LightActExportPreset | null; report: LaBindingReport | null; reports: Record<number, LaBindingReport | null>; tracks: readonly KfTrack[]; groups: readonly ParameterGroup[]; durationSeconds: number; moods?: readonly CheckMood[];
   /**
@@ -148,7 +148,7 @@ export function songTargetsFrom(input: SongTargetsInput): SongTargets {
         bind(r.row.sourceTrackId, {
           id: `c:${r.row.id}`, kind: 'choice', estimate: false, label: `${l.label} · ${r.variable.name}`, layerId: l.layerId, rowId: r.row.id,
           durationSeconds: a.durationSeconds, count: a.count, names: r.row.choices.map((c) => optionLabel(r.variable!, ref.options.find((o) => o.id === c.id) ?? c)),
-          entries: { ids: r.row.choices.map((c) => c.id), ...(ref.kind === 'enum' ? { enumRange: { min: ref.min ?? 0, max: ref.max ?? 1 } } : {}) },
+          entries: { ids: r.row.choices.map((c) => c.id), ...(ref.kind === 'enum' ? { enumRange: { min: ref.min ?? 0, max: ref.max ?? 1, ...(ref.menu ? { menu: true } : {}) } } : {}) },
           issues: aboutRows([r.row.id]),
         });
       }
@@ -324,7 +324,7 @@ export function laneHash(snapshot: EvalSnapshot, trackId: string, targets: reado
     num(t.count);
     num(t.controls);
     for (const id of t.entries?.ids ?? []) num(id);
-    num(t.entries?.enumRange?.min); num(t.entries?.enumRange?.max);
+    num(t.entries?.enumRange?.min); num(t.entries?.enumRange?.max); num(t.entries?.enumRange?.menu ? 1 : 0);
   }
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 }

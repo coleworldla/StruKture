@@ -2,6 +2,7 @@
 import { REUSE_APPLICATION_BYTES, REUSE_APPLICATION_CAP, REUSE_ENTRY_KEY_CAP, REUSE_FILE_BYTES, REUSE_LIBRARY_KEY_CAP, REUSE_SNAPSHOT_CAP, type ProjectReuseLibrary, type ReuseApplication, type SongReuseData } from './reuseTypes';
 import { validateRouteResponse } from './routeResponse';
 import { validateRouteGate } from './routeGate';
+import { validateRouteInts } from './routeInts';
 
 type Obj = Record<string, unknown>;
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -118,7 +119,7 @@ function profile(value: unknown): void {
 function template(value: unknown): number {
   const t = obj(value); metadata(t); const tr = tracks(t.tracks); groups(t.groups, tr.ids); bool(t.includesKeys); arr(t.profiles).forEach(profile);
   const rs = arr(t.routes); unique(rs);
-  for (const x of rs) { const r = obj(x); str(r.sourceKey); str(r.sourceName); if (r.sourceLaneId !== undefined && !tr.ids.has(id(r.sourceLaneId))) fail('Route refers to a missing lane'); const m = obj(r.route); for (const k of ['src', 'color', 'target', 'addr']) str(m[k]); if (!['OSC', 'MIDI', 'DMX'].includes(str(m.kind))) fail('Unknown route kind'); bool(m.on); if ('songId' in m || 'id' in m || 'curve' in m) fail('Template routes use local source identities'); if (m.response !== undefined) { const response = validateRouteResponse(m.response); if (!response.ok) fail(`Invalid template response: ${response.error}`); } if (m.gate !== undefined) { const g = validateRouteGate(m.gate); if (!g.ok) fail(`Invalid template gate: ${g.error}`); } }
+  for (const x of rs) { const r = obj(x); str(r.sourceKey); str(r.sourceName); if (r.sourceLaneId !== undefined && !tr.ids.has(id(r.sourceLaneId))) fail('Route refers to a missing lane'); const m = obj(r.route); for (const k of ['src', 'color', 'target', 'addr']) str(m[k]); if (!['OSC', 'MIDI', 'DMX'].includes(str(m.kind))) fail('Unknown route kind'); bool(m.on); if ('songId' in m || 'id' in m || 'curve' in m) fail('Template routes use local source identities'); if (m.response !== undefined) { const response = validateRouteResponse(m.response); if (!response.ok) fail(`Invalid template response: ${response.error}`); } if (m.ints !== undefined && !validateRouteInts(m.ints)) fail('Invalid template whole numbers'); if (m.gate !== undefined) { const g = validateRouteGate(m.gate); if (!g.ok) fail(`Invalid template gate: ${g.error}`); } }
   const bs = arr(t.bindings); unique(bs); bs.forEach((b) => binding(b, tr.ids)); return tr.keys;
 }
 function snapshot(value: unknown): void {

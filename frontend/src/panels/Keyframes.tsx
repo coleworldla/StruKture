@@ -9,6 +9,7 @@ import { keysOnBeat, openPanelBeside } from '@/shell/KfMenus';
 import { useKfCurveDropTarget } from './kfCurveDrop';
 import { useKfMoveDropTarget } from './kfMoveDrop';
 import { useFooterRow } from './kfFooterRow';
+import { nameEnd } from './kfNameEnd';
 import { isMoveDragging, refreshMoveDrag } from '@/shell/moveDrag';
 import { isCurveDragging, refreshCurveDrag } from '@/shell/curveDrag';
 import { bendMode, bendTau, easeMode, slopesOfMode } from '@/engine/parameterEvaluation';
@@ -1922,7 +1923,7 @@ export function KeyframesPanel() {
                   <div key={g.id} className={`kf-group${row.collapsed ? ' closed' : ''}${row.locked ? ' locked' : ''}${hasStrip(g) ? ' strip' : ''}`} style={{ height: row.h / uiScale, ...(row.depth ? { paddingLeft: 6 + row.depth * KF_INDENT_PX } : {}) }}
                     onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); if (row.tracks[0]) setKfMenu({ x: wsX(e.clientX), y: wsY(e.clientY), trId: row.tracks[0].id, groupId: g.id, target: 'parameter', from: 'list' }); }}>
                     <div className="kf-gtoggle" data-help-title={row.collapsed ? 'Open parameter' : 'Collapse parameter'} title={row.collapsed ? 'open: edit the lanes' : 'collapse: the lanes overlaid in one row'} onClick={() => { patchGroup(g.id, { collapsed: !row.collapsed }, false); pruneKfSelection(); }}>{row.collapsed ? '▸' : '▾'}</div>
-                    <input className="kf-gname" value={g.label} readOnly={!!row.locked} spellCheck={false} title={`${g.kind} · ${g.components.map((c) => c.label || '·').join(' ')}${g.notchBinding ? ' · one Notch property' : ''}${row.locked ? ' · LOCKED' : ''}`} onChange={(e) => { if (!row.locked) patchGroup(g.id, { label: e.target.value }, false); }} />
+                    <input className="kf-gname" value={g.label} ref={(el) => nameEnd(el)} onBlur={(e) => { const el = e.currentTarget; requestAnimationFrame(() => nameEnd(el)); }} readOnly={!!row.locked} spellCheck={false} title={`${g.label} · ${g.kind} · ${g.components.map((c) => c.label || '·').join(' ')}${g.notchBinding ? ' · one Notch property' : ''}${row.locked ? ' · LOCKED' : ''}`} onChange={(e) => { if (!row.locked) patchGroup(g.id, { label: e.target.value }, false); }} />
                     {/* the COLOR STRIP [0.65.0]: off, the kind badge turns it on — the narrow row has no room for a button more */}
                     {canStrip(g) && !hasStrip(g)
                       ? <span className="kf-gkind strip" data-strip="" role="button" data-help-title="Show as a color strip"
@@ -1964,7 +1965,7 @@ export function KeyframesPanel() {
                       data-help={locked ? 'This lane sits in a LOCKED group: it stays where it is until the group is unlocked. A click selects it.' : "Drag this lane by its dot onto a group's header to put it in that group, or onto another lane to put it in that lane's group (the top level for a lane in none) — a vector parameter moves whole. A click selects the lane."}
                       onPointerDown={(e) => { if (locked) return; startListDrag(e, { lane: tr.id }); }} onPointerMove={moveListDrag} onPointerUp={endListDrag} onPointerCancel={cancelListDrag} onClick={(e) => { if (!locked) e.stopPropagation(); }} />
                     {comp && <input className="kf-clabel" value={c!.label} readOnly={locked} placeholder={String((row.componentIndex ?? 0) + 1)} spellCheck={false} title="component label — yours to name: nothing is inferred from the channel order" onClick={(e) => e.stopPropagation()} onChange={(e) => { if (!locked) patchComponent(row.group!.id, c!.id, { label: e.target.value }); }} />}
-                    <input className="kf-name" value={tr.name} readOnly={locked} placeholder={`Track ${row.index + 1}`} spellCheck={false} onChange={(e) => { if (locked) return; tr.name = e.target.value; bumpKeyframes(); }} />
+                    <input className="kf-name" value={tr.name} title={tr.name.includes(' › ') ? tr.name : undefined} ref={(el) => nameEnd(el)} onBlur={(e) => { const el = e.currentTarget; requestAnimationFrame(() => nameEnd(el)); }} readOnly={locked} placeholder={`Track ${row.index + 1}`} spellCheck={false} onChange={(e) => { if (locked) return; tr.name = e.target.value; bumpKeyframes(); }} />
                     {c?.notchBinding && <span className="kf-bound" title={`bound to the Notch property\n${c.notchBinding.propertyUniqueId}\nchannel ${c.notchBinding.componentIndex} · block ${c.notchBinding.blockSha256.slice(0, 12)}…`}>N</span>}
                     {/* EXPORT COST: what LightAct gets for this lane when a saved value row binds it — outlined ≈ an estimate,
                         solid the exact count after PREVIEW EXPORT; nothing on a lane no row binds (a mini row keeps it, compact) */}

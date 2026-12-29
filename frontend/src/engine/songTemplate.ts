@@ -27,7 +27,7 @@ function same(a: unknown, b: unknown): boolean {
   return ka.length === kb.length && ka.every((k, i) => k === kb[i] && same(x[k], y[k]));
 }
 const newest = (presets: readonly LightActExportPreset[]) => [...presets].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).pop();
-const routeSignature = (r: Mapping) => JSON.stringify([r.songId, r.curve, r.src, r.color, r.target, r.addr, r.kind, r.on, r.addrAuto, r.argType ?? 'f', r.response, r.gate ?? null]);
+const routeSignature = (r: Mapping) => JSON.stringify([r.songId, r.curve, r.src, r.color, r.target, r.addr, r.kind, r.on, r.addrAuto, r.argType ?? 'f', r.ints ?? null, r.response, r.gate ?? null]);
 
 export function captureTemplate(source: TemplateTarget, o: { id: string; name: string; includeKeys?: boolean; now: number }): SongTemplate {
   const ids = new Set(source.tracks.map((t) => t.id));

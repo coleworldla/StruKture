@@ -39,6 +39,7 @@ import { compileRouteResponse, responseValue, validateRouteResponse, type Compil
 import { runUndoTransaction } from './notes';
 import { artnetFrames, artnetTarget, artnetUniverseCount, dmxLevel, sendDmxFrames, setDmxRouteInfo, type DmxFrame, type DmxRouteInfo } from './artnet';
 import { compileGate, gateSourceProblem, isMidiNoteAddr, isValidatedGate, midiAddrChannel, ON_PREFIX, ON_SOURCES, parseMidiNoteAddr, pluginLaneKind, setPluginLaneKind, validateRouteGate, type CompiledGate, type GateCarries, type RouteGate } from './routeGate';
+import { intShare, intText, wholeNumber, type RouteInts } from './routeInts';
 import { gateViewOf, type GateClosedWhy } from './gateState';
 import { routeOverrideOf } from './routeOverride';
 import { midiNoteAddr, nextFreeNote, NOTE_DEFAULT_CH1, NOTE_DEFAULT_NOTE } from './noteOut';
@@ -77,6 +78,8 @@ export interface Mapping {
    * every route made before the chip is a float route. INT rounds the 0–1 value to 0 or 1.
    */
   argType?: OscArgType;
+  /** INT, LINKed to a LightAct whole number [0.71.0]: the control's own numbers, for this address only (`routeIntsOf`) */
+  ints?: RouteInts;
   /** Frozen scalar processing for live outputs only. Absent/disabled is the original exact bypass. */
   response?: RouteResponse;
   /** BEAT GATES [0.42.0]: when the route opens and closes on the beat. Frozen; validated at load, in templates and by every writer. */
@@ -101,8 +104,13 @@ export function routeArgType(m: Pick<Mapping, 'argType'>): OscArgType {
  * keyframe cut to 0 / 1 stuck at the last in-between value. FLOAT sends the value as it is, INT
  * sends it rounded (0–0.499 → 0, 0.5–1 → 1).
  */
-export function routeArg(v: number, type: OscArgType = 'f'): RouteArg {
-  return type === 'i' ? { i: Math.round(v) } : { f: v };
+export function routeArg(v: number, type: OscArgType = 'f', ints?: RouteInts): RouteArg {
+  return type === 'i' ? { i: wholeNumber(v, ints) } : { f: v };
+}
+
+/** The numbers an INT route sends instead of 0 / 1, while it still goes to the address they were read for [0.71.0]. */
+export function routeIntsOf(m: Pick<Mapping, 'kind' | 'argType' | 'ints' | 'addr'>): RouteInts | undefined {
+  return m.kind === 'OSC' && m.argType === 'i' && m.ints?.addr === m.addr ? m.ints : undefined;
 }
 
 /** The number a typed argument carries. */
@@ -477,9 +485,10 @@ export function routeLive(m: Mapping, t: number, fi: number, blackout = isBlacko
     if (v !== null) v = !open ? 0 : cg.carry === 'live' && cg.carries !== 'edges' && cg.carries !== 'notes' ? v : (view!.value ?? 0);
   }
   const int = m.kind === 'OSC' && routeArgType(m) === 'i';
-  if (v !== null && int) v = Math.round(v);
+  const ints = int ? routeIntsOf(m) : undefined;
+  if (v !== null && int) v = intShare(v, ints);
   const beforeOverride = v;
-  if (ov !== null) v = int ? Math.round(ov) : ov;     // an override applies with the source MISSING too (D9)
+  if (ov !== null) v = int ? intShare(ov, ints) : ov;     // an override applies with the source MISSING too (D9)
   if (blackout && v !== null) v = 0;                  // BLACKOUT wins over everything
   const note = m.kind === 'MIDI' && isMidiNoteAddr(m.addr);
   const inStream = !note && (!cg || cg.carries === 'stream' || cg.carries === 'level');
@@ -490,7 +499,7 @@ export function routeLive(m: Mapping, t: number, fi: number, blackout = isBlacko
 const gateSigs = new WeakMap<Mapping, string>();
 export function routeGateSig(m: Mapping): string {
   let s = gateSigs.get(m);
-  if (s === undefined) { s = `${m.kind}|${m.addr}|${m.target}|${m.curve}|${m.songId ?? ''}|${routeArgType(m)}|${JSON.stringify(m.gate ?? null)}`; gateSigs.set(m, s); }
+  if (s === undefined) { s = `${m.kind}|${m.addr}|${m.target}|${m.curve}|${m.songId ?? ''}|${routeArgType(m)}|${JSON.stringify(routeIntsOf(m) ?? null)}|${JSON.stringify(m.gate ?? null)}`; gateSigs.set(m, s); }
   return s;
 }
 
@@ -550,7 +559,7 @@ export function setRouteArgType(id: string, type: OscArgType): void {
   const m = all.find((x) => x.id === id);
   if (!m || routeArgType(m) === type) return;
   setMappings(all.map((x) => (x.id === id ? { ...x, argType: type } : x)));
-  log('info', 'routing', `${m.src} → ${m.addr} · sent as ${type === 'i' ? 'OSC int32 (rounded to 0 / 1)' : 'OSC float32'}`);
+  log('info', 'routing', `${m.src} → ${m.addr} · sent as ${type === 'i' ? `OSC int32 (${routeIntsOf({ ...m, argType: 'i' }) ? intText(m.ints) : 'rounded to 0 / 1'})` : 'OSC float32'}`);
 }
 
 /**
@@ -1138,7 +1147,7 @@ export function collectOutputs(t: number, fi: number, opts: { natOsc: boolean; b
     const v = L.value;
     if (m.kind === 'OSC') {
       // the value as it leaves: an INT route shows and reports the rounded 0 / 1, not the source level
-      const arg = routeArg(v, routeArgType(m));
+      const arg = routeArg(v, routeArgType(m), routeIntsOf(m));
       shown.push({ addr: m.addr, v: routeArgValue(arg), type: routeArgType(m) });
       routeValues.set(m.id, routeArgValue(arg));
       const d = to;
@@ -1252,7 +1261,7 @@ export function zeroPackets(natOsc: boolean): OscPacket[] {
   for (const m of mappings()) {
     if (m.kind !== 'OSC') continue;
     const d = destFor(m.target);
-    if (d && m.addr.startsWith('/')) packets.push({ host: d.host, port: d.port, address: m.addr, args: [routeArg(0, routeArgType(m))] });
+    if (d && m.addr.startsWith('/')) packets.push({ host: d.host, port: d.port, address: m.addr, args: [routeArg(0, routeArgType(m), routeIntsOf(m))] });
   }
   const d = destFor('');
   if (d && natOsc) {

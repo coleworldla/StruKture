@@ -57,6 +57,17 @@ them (measured: the Play Notch pin kept its rangeless Min / Max, nothing else mo
 that range. Refused: a control that already has another usable range (its user's is never replaced), a saved
 value outside the asked range (then the block's range is not this control's), a range of fewer than 2 or
 more than 64 entries.
+
+A MENU WITH NAMES (0.71.0) - SrcData.Mode 1, its entries' names in Labels: a TouchDesigner component's menu, a layer's
+Resolution mode. Its height is NOT a share of Min..Max, which LightAct leaves at -100..100 or rangeless on many of them.
+Measured in LightAct 4.18.0 (2026-12-29), 41 heights on four such menus (3 to 6 names; Enumerator 0 and -1, Min/Max
+0..2, -100..100 and rangeless): the entry played is round(height x the number of names), the last one at most, counted from
+0 - no miss. Mode 0 with the same Labels follows Min..Max, as above; Mode 1 without Labels always plays 0. So entry i is
+written at i / names. Until 0.71.0 such a menu was written over Min..Max, and an entry in its middle could play the next one.
+
+A SWITCH (0.71.0) - Type 3, a component's toggle or a layer's Flip - is written as a choice of two, Off and On. Measured in
+LightAct 4.18.0 (2026-12-29), keys of this very layout on four switches: heights 0, 0.1 and 0.25 play Off, 0.5 and 1 On. It
+stores no Min / Max; its height is 0 or 1. A layer's own switches (Disabled) are not offered: la_controls.own_setting.
 """
 from __future__ import annotations
 
@@ -69,6 +80,7 @@ from lightact_adapter.strukture_native import SENTINEL, serialize_coordinate
 
 REFERENCE_TYPE = 89
 ENUM_TYPE = 2
+SWITCH_TYPE = 3
 END_KEY = [1.0, 0.5, SENTINEL, 2]
 MAX_REFERENCE_KEYS = 20_000
 MAX_ENUM_OPTIONS = 64
@@ -113,13 +125,28 @@ def reference_options(project: dict) -> list[dict]:
 
 def _enum_variables(project: dict):
     for obj in adapter._objects(project):
-        if obj.get("Type") == ENUM_TYPE and "VariableCurve" in obj and type(obj.get("LAId")) is int:
+        if obj.get("Type") in (ENUM_TYPE, SWITCH_TYPE) and "VariableCurve" in obj and type(obj.get("LAId")) is int:
             yield obj
+
+
+def is_menu(var: dict) -> bool:
+    """A menu with names: its entries are its Labels, whatever its Min and Max say."""
+    return var.get("Type") == ENUM_TYPE and ((var.get("Data") or {}).get("SrcData") or {}).get("Mode") == 1
+
+
+def menu_names(var: dict) -> list:
+    labels = ((var.get("Data") or {}).get("SrcData") or {}).get("Labels")
+    return labels if isinstance(labels, list) else []
 
 
 def enum_range(var: dict) -> tuple[int, int] | None:
     """(Min, Max) of a numbered-choice control, or None when it is not one this writer takes."""
     src = (var.get("Data") or {}).get("SrcData") or {}
+    if var.get("Type") == SWITCH_TYPE:
+        return (0, 1) if type(src.get("Value")) is bool else None
+    if is_menu(var):
+        names = menu_names(var)
+        return (0, len(names) - 1) if 2 <= len(names) <= MAX_ENUM_OPTIONS else None
     low, high = src.get("Min"), src.get("Max")
     if not (isinstance(low, list) and isinstance(high, list) and len(low) == 1 and len(high) == 1):
         return None
@@ -130,6 +157,8 @@ def enum_range(var: dict) -> tuple[int, int] | None:
 
 
 def enum_options(var: dict) -> list[dict]:
+    if var.get("Type") == SWITCH_TYPE:
+        return [{"id": 0, "name": "Off"}, {"id": 1, "name": "On"}] if enum_range(var) else []
     low, high = enum_range(var) or (0, -1)
     src = (var.get("Data") or {}).get("SrcData") or {}
     labels = src.get("Labels") if isinstance(src.get("Labels"), list) else []
@@ -149,12 +178,17 @@ def enum_options(var: dict) -> list[dict]:
 
 def annotate_catalog(project: dict, catalog: dict) -> None:
     """Mark the reference controls of a catalog: what they may point at, and what they point at now."""
-    enums = {v["LAId"]: v for v in _enum_variables(project) if enum_range(v)}
-    unranged = {}
+    import la_controls
+    own = {var["LAId"] for _t, _l, vgroup, var in la_controls.controls(project) if var.get("Type") == SWITCH_TYPE and la_controls.own_setting(vgroup, var)}
+    enums = {v["LAId"]: v for v in _enum_variables(project) if enum_range(v) and v["LAId"] not in own}
+    unranged, menus = {}, {}
     for v in _enum_variables(project):
         src = (v.get("Data") or {}).get("SrcData") or {}
         low, high = src.get("Min"), src.get("Max")
-        if not enum_range(v) and isinstance(low, list) and isinstance(high, list) and len(low) == 1 and len(high) == 1 and type(low[0]) is int and type(high[0]) is int:
+        if is_menu(v):
+            if not enum_range(v):
+                menus[v["LAId"]] = len(menu_names(v))
+        elif not enum_range(v) and isinstance(low, list) and isinstance(high, list) and len(low) == 1 and len(high) == 1 and type(low[0]) is int and type(high[0]) is int:
             unranged[v["LAId"]] = (low[0], high[0])
     for group in catalog["groups"]:
         for timeline in group["timelines"]:
@@ -166,12 +200,15 @@ def annotate_catalog(project: dict, catalog: dict) -> None:
                             low, high = unranged[variable["id"]]
                             variable["unsupported_reason"] = (f"A whole number with no usable range ({low} to {high}): LightAct stores a key of it as a height over that range. "
                                                               "Give it a Min and a Max in LightAct (0 and 3, say), save the project and refresh - it then binds as a choice of its values.")
-                        if not var or variable.get("native_type") != ENUM_TYPE or len(variable.get("curves") or []) != 1 or layer["start_seconds"] != 0:
+                        if not var and variable["id"] in menus and layer["start_seconds"] == 0:
+                            count = menus[variable["id"]]
+                            variable["unsupported_reason"] = "A menu with one entry: there is nothing to switch to." if count == 1 else f"A menu of {count} entries: a choice is made of 2 to {MAX_ENUM_OPTIONS}."
+                        if not var or variable.get("native_type") != var.get("Type") or len(variable.get("curves") or []) != 1 or layer["start_seconds"] != 0:
                             continue
                         low, high = enum_range(var)
                         value = ((var.get("Data") or {}).get("SrcData") or {}).get("Value")
-                        variable["reference"] = {"kind": "enum", "options": enum_options(var), "current": value if type(value) is int else None,
-                                                 "keyed": _plays_curve(var), "min": low, "max": high}
+                        variable["reference"] = {"kind": "enum", "options": enum_options(var), "current": int(value) if type(value) in (int, bool) else None,
+                                                 "keyed": _plays_curve(var), "min": low, "max": high, **({"menu": True} if is_menu(var) else {})}
     options = reference_options(project)
     current = {v["LAId"]: ((v.get("Data") or {}).get("SrcData") or {}).get("Parent") for v in _mapping_variables(project)}
     keyed = {v["LAId"]: _plays_curve(v) for v in _mapping_variables(project)}
@@ -234,7 +271,7 @@ def apply(project: dict, references: list, *, project_sha256: str) -> tuple[dict
         variable = next((v for v in layer["variables"] if v["id"] == ref.get("variable_id")), None)
         if not variable:
             raise ExportError("AMBIGUOUS_DESTINATION", f"{name}: control {ref.get('variable_id')} is not on layer {layer['id']}.")
-        if variable.get("native_type") != (ENUM_TYPE if enum else REFERENCE_TYPE) or len(variable["curves"]) != 1 or variable["curves"][0]["id"] != ref.get("curve_id"):
+        if variable.get("native_type") not in ((ENUM_TYPE, SWITCH_TYPE) if enum else (REFERENCE_TYPE,)) or len(variable["curves"]) != 1 or variable["curves"][0]["id"] != ref.get("curve_id"):
             raise ExportError("UNSUPPORTED_NATIVE_TYPE", f"{name}: control {variable['name']} is not {'a numbered-choice' if enum else 'a reference'} control with the one curve {ref.get('curve_id')}.")
         if variable["id"] in seen:
             raise ExportError("DUPLICATE_DESTINATION", f"{variable['name']} ({variable['id']}) is written twice in this export.")
@@ -246,7 +283,7 @@ def apply(project: dict, references: list, *, project_sha256: str) -> tuple[dict
             raise ExportError("INVALID_REQUEST", f"{name}: only a numbered choice takes a range.")
         if enum:
             span = _requested_range(name, ref.get("range"), project, variable)
-            planned.append((name, layer, variable, _enum_keys(name, keys, duration, project, variable, span), ENUM_TYPE, span))
+            planned.append((name, layer, variable, _enum_keys(name, keys, duration, project, variable, span), variable["native_type"], span))
             continue
         native, last_x = [], -1.0
         for index, key in enumerate(keys):
@@ -278,7 +315,7 @@ def apply(project: dict, references: list, *, project_sha256: str) -> tuple[dict
         var["InputSource"] = (source | 1) if type(source) is int and 0 <= source <= 3 else 3
         curve["Keys"] = native
         change = {"parameter": name, "component": "reference", "variable_id": variable["id"], "curve_id": curve["LAId"],
-                  "layer_id": layer["id"], "duration_seconds": layer["runtime_duration_seconds"], "kind": "enum" if native_type == ENUM_TYPE else "reference"}
+                  "layer_id": layer["id"], "duration_seconds": layer["runtime_duration_seconds"], "kind": "reference" if native_type == REFERENCE_TYPE else "enum"}
         if span is not None:
             # the range a rangeless whole number is given: exactly what LightAct changed when its user typed a Min and a
             # Max by hand - the variable's own SrcData.Min / Max, as one-item integer lists; the Play Notch pin keeps its own
@@ -304,6 +341,8 @@ def _requested_range(name: str, requested, project: dict, variable: dict):
     if var is None:
         raise ExportError("UNSUPPORTED_NATIVE_TYPE", f"{name}: control {variable['name']} is not a whole number.")
     own = enum_range(var)
+    if own is None and is_menu(var):
+        raise ExportError("UNSUPPORTED_NATIVE_TYPE", f"{name}: {variable['name']} is a menu; its entries are its names, not a range.")
     if own is not None:
         if list(own) != requested:
             raise ExportError("AMBIGUOUS_DESTINATION", f"{name}: {variable['name']} has the range {own[0]} to {own[1]} in LightAct; it is not replaced by {requested[0]} to {requested[1]}. Refresh the project.")
@@ -321,7 +360,9 @@ def _enum_keys(name: str, keys: list, duration: float, project: dict, variable: 
     if not span:
         raise ExportError("UNSUPPORTED_NATIVE_TYPE", f"{name}: control {variable['name']} is not a numbered choice with a range of 2 to {MAX_ENUM_OPTIONS} entries.")
     low, high = span
-    height = lambda index: serialize_coordinate((index - low) / (high - low))
+    # a menu counts its names, every other choice is a share of its range (the docstring has both measurements)
+    whole = high - low + 1 if is_menu(var) else high - low
+    height = lambda index: serialize_coordinate((index - low) / whole)
     native, last_x, last_y = [], -1.0, None
     for index, key in enumerate(keys):
         if not isinstance(key, list) or len(key) != 2 or any(isinstance(n, bool) or not isinstance(n, (int, float)) for n in key):

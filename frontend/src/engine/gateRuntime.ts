@@ -17,7 +17,8 @@
  * (resendStandingOverrides).
  */
 import { routeSourceMuted } from './routing';
-import { collectDmx, compiledGateOf, destFor, frameIndex, mappings, midiCcOut, noteRouteSend, onRoutesChanged, oscMonitor, parseDmxAddr, parseMidiAddr, routeActive, routeArg, routeArgType, routeArgValue, routeGateSig, routeKindChoice, routeLive, routeOutputValue, routeSourceMissing, routeVal, routeValues, routingStreaming, sendRoutePackets, sendRoutesOnce, type Mapping, type OscPacket } from './routing';
+import { collectDmx, compiledGateOf, destFor, frameIndex, mappings, midiCcOut, noteRouteSend, onRoutesChanged, oscMonitor, parseDmxAddr, parseMidiAddr, routeActive, routeArg, routeArgType, routeArgValue, routeIntsOf, routeGateSig, routeKindChoice, routeLive, routeOutputValue, routeSourceMissing, routeVal, routeValues, routingStreaming, sendRoutePackets, sendRoutesOnce, type Mapping, type OscPacket } from './routing';
+import { intShare, wholeNumber } from './routeInts';
 import { advanceGates, closeGates, startGateEdges, type GateReader, type GateRouteInput } from './gateEdges';
 import { deckSourceValOn } from './deckWave';
 import { deckEssValOn } from './deckEssentia';
@@ -46,7 +47,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 function wireOf(m: Mapping): GateWire | null {
   if (m.kind === 'OSC') {
     const d = destFor(m.target);
-    return d && m.addr.startsWith('/') ? { kind: 'osc', host: d.host, port: d.port, address: m.addr, argType: routeArgType(m), dest: d.name } : null;
+    return d && m.addr.startsWith('/') ? { kind: 'osc', host: d.host, port: d.port, address: m.addr, argType: routeArgType(m), ints: routeIntsOf(m), dest: d.name } : null;
   }
   if (m.kind === 'MIDI') {
     if (isMidiNoteAddr(m.addr)) {
@@ -67,7 +68,7 @@ function wireOf(m: Mapping): GateWire | null {
  * grid: where that deck's clock has it), its wire and why it has none
  */
 export const gateReader: GateReader = {
-  shape: (m, x) => { const v = routeOutputValue(m, x, false); return m.kind === 'OSC' && routeArgType(m) === 'i' ? Math.round(v) : v; },
+  shape: (m, x) => { const v = routeOutputValue(m, x, false); return m.kind === 'OSC' && routeArgType(m) === 'i' ? intShare(v, routeIntsOf(m)) : v; },
   // [0.45.0] a deck's ESSENTIA sources too (DECK n·RMS …): read as the deck clock has the deck, not at its status
   input: (m, sec, deck) => (deck ? deckSourceValOn(m.curve, deck) ?? deckEssValOn(m.curve, deck) : null) ?? routeVal(m.curve, sec, frameIndex(sec)),
   wire: wireOf,
@@ -160,7 +161,7 @@ export function sendGateEdges(edges: readonly GateEdge[], nowMs = performance.no
     routeValues.set(e.routeId, e.value);
     if (w.kind !== 'dmx') noteRouteSend(e.routeId, nowMs);          // (a DMX frame counts its routes as it is collected)
     if (w.kind === 'osc') {
-      const arg = routeArg(e.value, w.argType);
+      const arg = routeArg(e.value, w.argType, w.ints);
       packets.push({ host: w.host, port: w.port, address: w.address, args: [arg] });
       dests.push(w.dest);
       prov.push({ routeId: e.routeId, source: e.src, input: e.value, output: routeArgValue(arg), response: '', blackout, gate: e.edge });
@@ -189,7 +190,7 @@ export function sendRouteNow(m: Mapping, value: number, owner: 'ovr' | 'gate', n
   if (!w || (w.kind === 'cc' && !midiCcOut())) return null;
   switch (w.kind) {
     case 'osc': {
-      const arg = routeArg(value, w.argType);
+      const arg = routeArg(value, w.argType, w.ints);
       const ovr = owner === 'ovr' && routeOverrides.has(m.id);
       sendRoutePackets([{ host: w.host, port: w.port, address: w.address, args: [arg] }], [w.dest],
         [{ routeId: m.id, source: m.src, input: value, output: routeArgValue(arg), response: '', blackout: isBlackout(), ...(ovr ? { override: true } : {}) }], nowMs, timedFor(new Set([w.dest])));
@@ -233,7 +234,7 @@ export function overrideText(m: Mapping, v: number): string {
     }
     return `CC ${Math.round(v * 127)}`;
   }
-  return routeArgType(m) === 'i' ? `${Math.round(v)} (INT)` : v.toFixed(3);
+  return routeArgType(m) === 'i' ? `${wholeNumber(v, routeIntsOf(m))} (INT)` : v.toFixed(3);
 }
 
 /** the value an OVERRIDE sends now: 0 under BLACKOUT (it comes back when BLACKOUT is released) */

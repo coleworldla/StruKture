@@ -59,7 +59,7 @@ export const INT_AS_FLOAT: RouteResponse = {
 /** A route as it can go to Notch: FLOAT. A Notch receiver reads an OSC int32 as 0, whatever was sent (measured). */
 export function floatRoute<T extends Pick<Mapping, 'argType' | 'response'>>(m: T): T {
   if (m.argType !== 'i') return m;
-  const { argType: _, ...rest } = m;
+  const { argType: _, ints: _ints, ...rest } = m as T & Pick<Mapping, 'ints'>;
   return { ...rest, response: m.response?.enabled ? m.response : INT_AS_FLOAT } as T;
 }
 

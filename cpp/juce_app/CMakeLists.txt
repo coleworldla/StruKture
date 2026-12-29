@@ -2298,6 +2298,7 @@ set(STRUKTURE_LIGHTACT_HELPER_FILES
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/strukture_lightact.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_transaction.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_bindings.py"
+    "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_controls.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_curve_keys.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_open_layer.py"
     "${STRUKTURE_LIGHTACT_HELPER_DIR}/la_reference.py"

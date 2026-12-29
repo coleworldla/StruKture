@@ -75,3 +75,11 @@ describe('the control picker', () => {
     expect(closed).toHaveBeenCalled();
   });
 });
+
+describe('a control with its own range [0.71.0]', () => {
+  it('shows what it is now in LightAct and what a lane\'s 0 to 1 covers', async () => {
+    const wide = layer(1, 100, 'Looks', [variable(1001, 'Orbit', 'TD Looks', { current_value: 90, range: { min: -180, max: 180, whole: false } }), variable(1003, 'Opacity', 'Render', { current_value: 0.35 })]);
+    await act(async () => root.render(<ControlPicker target={{ mode: 'bind', trackId: 'a', title: 'lane → which control?', x: 10, y: 10 }} layers={[wide]} reports={{}} rows={[]} laneName={(id) => id} onPick={picked} onClose={closed} />));
+    expect([...host.querySelectorAll('.la-pickid')].map((x) => x.textContent)).toEqual(['1001 · now 90, -180 to 180', '1003 · now 0.35']);
+  });
+});

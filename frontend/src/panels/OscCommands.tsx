@@ -15,6 +15,7 @@ import { oscInRate } from '@/engine/oscIn';
 import { copyText, fetchResolumeComposition, oscValueHint, resolumeHostFromSettings, setResolumeTarget, useResolume, type ResolumeParam } from '@/engine/resolume';
 import { addMappingTo, addRoutes, defaultTarget, destFor, useRouting } from '@/engine/routing';
 import { planOscLinks, routesForLinks, type OscLinkRow } from '@/engine/lightactOsc';
+import { intText } from '@/engine/routeInts';
 import { oscLinkSongs, readOscProject, useLightActOsc } from '@/engine/lightactStore';
 import { useSettings } from '@/settings/settings';
 import { useApp } from '@/store/app';
@@ -543,7 +544,7 @@ function LightActProjectView() {
                 <div className="rz-addr" title={`${r.entry.address}\nclick to copy`} onClick={() => { void copyOne(r.entry.address); }}>{r.entry.address}</div>
                 <div className="rz-meta">
                   <div className="rz-lbl" title={`${r.entry.layer ?? ''} › ${r.entry.variable_group ?? ''} › ${r.entry.variable ?? ''}`}>{r.entry.layer ? `${r.entry.layer} › ${r.entry.variable}` : r.entry.label || 'not on a layer'}{r.lane ? ` ← ${r.lane.name}${r.by === 'binding' ? ' (bound in EXPORT)' : ''}` : ''}</div>
-                  <div className="rz-hint" title={why}>{r.argType === 'i' ? 'int' : 'float 0–1'}{typeof r.entry.current_value === 'number' ? ` · now ${Math.round(r.entry.current_value * 1000) / 1000}` : ''}{r.route ? ` · ${r.route.src}` : ''}</div>
+                  <div className="rz-hint" title={why}>{r.argType === 'i' ? `int ${intText(r.ints)}` : 'float 0–1'}{typeof r.entry.current_value === 'number' ? ` · now ${Math.round(r.entry.current_value * 1000) / 1000}` : ''}{r.route ? ` · ${r.route.src}` : ''}</div>
                 </div>
                 <div className={`rz-btn${flash === r.entry.address ? ' done' : ''}`} onClick={() => { void copyOne(r.entry.address); }}>{flash === r.entry.address ? '✓' : 'COPY'}</div>
                 {r.status === 'ready'

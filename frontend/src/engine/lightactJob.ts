@@ -313,7 +313,7 @@ export async function runLightActBatch(input: BatchJobInput): Promise<BatchResul
         if (r.verdict === 'choice') {
           // a switch list has no error to bound: what was written is the predicted tuples, object ids and all, or it is not
           const ref = r.variable!.reference!;
-          const want = ref.kind === 'enum' ? enumNativeKeys(p.choices.get(r.row.id)!, r.row.choices!.map((c) => c.id), ref.min ?? 0, ref.max ?? 1) : choiceNativeKeys(p.choices.get(r.row.id)!, r.row.choices!.map((c) => c.id));
+          const want = ref.kind === 'enum' ? enumNativeKeys(p.choices.get(r.row.id)!, r.row.choices!.map((c) => c.id), ref.min ?? 0, ref.max ?? 1, ref.menu) : choiceNativeKeys(p.choices.get(r.row.id)!, r.row.choices!.map((c) => c.id));
           const got = doc.components.find((c) => c.variable_id === r.row.variableId && c.curve_id === r.row.curveId);
           const same = !!got && nativeKeysMatch(want, got.keys) && nativeKeysMatch(savedKeys(want), got.keys_after_one_save);
           p.out.audits.push({ trackId: r.row.sourceTrackId, lane: r.variable?.name ?? r.row.variableName, nativeKeys: got?.keys.length ?? 0, written: same, maxErrorAsWritten: 0, maxErrorAfterOneSave: 0, steps: 0, maxStepArrivalError: 0, switches: p.choices.get(r.row.id)!.switches.length });

@@ -9,7 +9,8 @@ import { applyLoop, duration, isScrubbing, now, onReachedEnd, useTransport } fro
 import { E } from './state';
 import { specBuilding } from './bands';
 import { trackValueAt } from './keyframes';
-import { compiledGateOf, frameIndex, mappings, oscMonitor, routeLive, routingStreaming, routingTick } from './routing';
+import { compiledGateOf, frameIndex, mappings, oscMonitor, routeIntsOf, routeLive, routingStreaming, routingTick } from './routing';
+import { wholeNumber } from './routeInts';
 import { gateFrame } from './gateRuntime';
 import { gateWhyShort } from './gateState';
 import { logOnce } from '@/log/log';
@@ -292,7 +293,7 @@ function tick() {
       const L = routeLive(m, tlTime, gfi);
       const out = L.value ?? 0;
       if (el) setMeter(el, out);
-      if (io) setText(io, `IN ${(L.input ?? 0).toFixed(3)} → OUT ${out.toFixed(3)}`);
+      if (io) setText(io, `IN ${(L.input ?? 0).toFixed(3)} → OUT ${routeIntsOf(m) ? wholeNumber(out, routeIntsOf(m)) : out.toFixed(3)}`);
       if (g) {
         // only what changed: the state and its words, never a colour (the CSS reads data-state)
         const state = L.gate?.open ? 'open' : 'closed';

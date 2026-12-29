@@ -18,7 +18,7 @@ import type { EvalSnapshot, SegmentMode } from './parameterEvaluation';
 
 export type BakeEachJob =
   | { id: string; kind: 'value'; trackId: string; options: BakeOptions }
-  | { id: string; kind: 'choice'; trackId: string; durationSeconds: number; count: number; entries?: { ids: number[]; enumRange?: { min: number; max: number } } };
+  | { id: string; kind: 'choice'; trackId: string; durationSeconds: number; count: number; entries?: { ids: number[]; enumRange?: { min: number; max: number; menu?: boolean } } };
 export interface BakeEachRequest { type: 'bakeEach'; snapshot: EvalSnapshot; jobs: BakeEachJob[] }
 /** Every number of a BakedComponent — no key arrays — plus where the steps and the merged jumps are (seconds). */
 export interface ValueSummary { name: string; sourceKeyCount: number; nativeKeyCount: number; modes: SegmentMode[]; tolerance: number; maxErrorInitial: number; maxErrorAfterOneSave: number; modelSamples: number; modelMaxDifference: number; attempts: number; constant: boolean; steps: number; stepRampSeconds: number; maxStepArrivalError: number; timedChords: number; timingSeconds: number; keysAfterEnd: number; mergedJumps: number; stepWindows: { t0: number; t1: number; at: number }[]; mergedAt: number[] }
@@ -58,7 +58,7 @@ function choiceJob(snapshot: EvalSnapshot, job: Extract<BakeEachJob, { kind: 'ch
   if (!ids.length) return { id: job.id, ok: true, kind: 'choice', switches: choice.switches, nativeKeys: range ? 2 * S : S + 1, nativeExact: false };
   if (!range) return { id: job.id, ok: true, kind: 'choice', switches: choice.switches, nativeKeys: choiceNativeKeys(choice, ids).length, nativeExact: true };
   try {
-    return { id: job.id, ok: true, kind: 'choice', switches: choice.switches, nativeKeys: enumNativeKeys(choice, ids, range.min, range.max).length, nativeExact: true };
+    return { id: job.id, ok: true, kind: 'choice', switches: choice.switches, nativeKeys: enumNativeKeys(choice, ids, range.min, range.max, range.menu).length, nativeExact: true };
   } catch (e) {
     // two switches too close for LightAct's time grid: the export refuses this row — the switches still show where they are
     if (!(e instanceof BakeError)) throw e;

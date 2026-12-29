@@ -16,7 +16,8 @@ import { useApp } from '@/store/app';
 import { useSettings } from '@/settings/settings';
 import { lightactCueAddr, sendsOverApi, TRANSPORT_CMDS, type TransportApp, type TransportCmd } from '@/settings/transportPresets';
 import { songLayer, transportAddress } from './transportOut';
-import { compiledGateOf, destFor, mappings, routeActive, routeArgType, type MapKind, type Mapping } from './routing';
+import { compiledGateOf, destFor, mappings, routeActive, routeArgType, routeIntsOf, type MapKind, type Mapping } from './routing';
+import { intText } from './routeInts';
 import { isMidiNoteAddr, parseMidiNoteAddr } from './routeGate';
 import { RT_LANES } from './realtime';
 import { E } from './state';
@@ -66,7 +67,7 @@ function routeHint(m: Mapping): string {
     return n ? `MIDI NOTE ${n.note} ch ${n.ch + 1}: note-on as the GATE opens, note-off as it closes` : 'MIDI NOTE — address not understood';
   }
   const int = m.kind === 'OSC' && routeArgType(m) === 'i';
-  const base = m.kind === 'OSC' ? (int ? 'int 0 / 1 (the value rounded — INT in ROUTING)' : 'float 0–1') : m.kind === 'MIDI' ? 'MIDI CC value 0–127' : 'Art-Net channel 0–255';
+  const base = m.kind === 'OSC' ? (int ? (routeIntsOf(m) ? `int ${intText(routeIntsOf(m))} (the lane's 0–1 as LightAct's own whole numbers)` : 'int 0 / 1 (the value rounded — INT in ROUTING)') : 'float 0–1') : m.kind === 'MIDI' ? 'MIDI CC value 0–127' : 'Art-Net channel 0–255';
   const cg = compiledGateOf(m);
   if (!cg) return base;
   if (cg.carries === 'edges') return `${m.kind === 'OSC' ? (int ? 'int' : 'float') : 'MIDI CC'} value as the GATE opens, 0 as it closes — ${cg.label}`;

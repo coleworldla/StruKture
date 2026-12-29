@@ -9,7 +9,7 @@ import type { McpTool } from './mcp';
 import { E } from './state';
 import { notchNorm } from './notchBridge';
 import type { LightActParam } from './lightactStore';
-import type { LaCatalog, LaReferenceOption } from './lightactTypes';
+import type { LaCatalog, LaReferenceOption, LaVariable } from './lightactTypes';
 
 const obj = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const str = (description: string) => ({ type: 'string', description });
@@ -62,9 +62,12 @@ function findLane(want: string): { id: string; name: string } {
 
 /**
  * A param of the song's timeline: { id } — or { param, layer? }: the param as "Name", "Group › Name" or its lane name
- * "Layer › Name"; the layer as its name, "T3" or "Track 3". One match, or an error that says why.
+ * "Layer › Name"; the layer as its name, "T3" or "Track 3". One match, or an error that says why. One value of a colour,
+ * a position or a size goes by its own name, "Colour R" [0.71.0].
  */
-function findParam(params: LightActParam[], want: Record<string, unknown>): LightActParam {
+function findParam(st: Store, want: Record<string, unknown>): LightActParam {
+  const whole = st.lightActParams();
+  const params = [...whole, ...whole.flatMap(st.lightActValues)];
   if (typeof want.id === 'number' || (typeof want.id === 'string' && /^\d+$/.test(want.id))) {
     const p = params.find((x) => x.v.id === Number(want.id));
     if (!p) throw new Error(`no param ${String(want.id)} on the song's timeline`);
@@ -98,13 +101,18 @@ function pickChoices(p: LightActParam, list: unknown): LaReferenceOption[] | nul
   });
 }
 
+const valueOf = (v: LaVariable) => (typeof v.current_value === 'number' ? v.current_value : null);
+
 /** One param as a model reads it. */
 function paramView(p: LightActParam) {
   const now = p.choice?.find((o) => o.id === p.v.reference?.current);
+  const range = p.v.range;
   return {
     id: p.v.id, param: `${p.v.variable_group_name ? `${p.v.variable_group_name} › ` : ''}${p.v.name}`, laneName: p.name,
-    kind: p.choice ? 'choice' : 'value',
-    ...(p.choice ? { options: p.choice.map((o) => o.name), now: now?.name ?? null } : { value: typeof p.v.current_value === 'number' ? p.v.current_value : null }),
+    kind: p.choice ? 'choice' : p.v.component_of?.kind ?? 'value',
+    ...(p.choice ? { options: p.choice.map((o) => o.name), now: now?.name ?? null }
+      : p.v.component_of ? { values: p.parts.map((x) => ({ id: x.v.id, name: x.v.name, value: valueOf(x.v), lane: x.lane })) } : { value: valueOf(p.v) }),
+    ...(range ? { range: { min: range.min, max: range.max, ...(range.whole ? { wholeNumbers: true } : {}) } } : {}),
     ...(p.keys ? { keysInLightAct: p.keys } : {}),
     lane: p.lane, canMakeLane: !p.why && !p.lane, ...(p.why ? { why: p.why } : {}),
   };
@@ -159,7 +167,7 @@ export const LIGHTACT_TOOLS: McpTool[] = [
   },
   {
     name: 'lightact_inspect',
-    description: 'Read a SAVED LightAct project (only read — LightAct\'s unsaved changes are not in it) and list the active song\'s timeline as LIGHTACT BRIDGE › CREATE LANES does: each track › layer › param with its id, the lane name CREATE LANES gives it ("Layer › Param"), its kind — value (a number 0…1: opacities, levels, crops) or choice (a Mapping\'s mapping objects, a Blend mode\'s modes, Outputs, Direction …: its options and the one in use) —, its saved value, the keys LightAct plays on it, the lane that drives it, and why it cannot take a lane (colours, positions, switches, whole numbers and numbers outside 0…1 cannot yet). project: the .la path (default the one the panel has); timeline: the song\'s timeline (id, "Group › Timeline" or name; default the one named like the song, or the one picked before); filter: letters a track, layer or param contains ("t3", "strobe", "opacity"); all: also list the params that cannot take a lane.',
+    description: 'Read a SAVED LightAct project (only read — LightAct\'s unsaved changes are not in it) and list the active song\'s timeline as LIGHTACT BRIDGE › CREATE LANES does: each track › layer › param with its id, the lane name CREATE LANES gives it ("Layer › Param"), its kind — value (a number; range says its min and max in LightAct when they are not 0…1, and a lane\'s 0…1 is a share of that range), color or vector (values: R G B, A where it has one, or X Y …, each with its own id, a lane for each), choice (a Mapping\'s mapping objects, a Blend mode\'s modes, a switch\'s Off and On …: its options and the one in use) —, its saved value in LightAct\'s own units, the keys LightAct plays on it, the lane that drives it, and why it cannot take a lane (a layer\'s own start and length, a text, a picture, a number LightAct gives no range). project: the .la path (default the one the panel has); timeline: the song\'s timeline (id, "Group › Timeline" or name; default the one named like the song, or the one picked before); filter: letters a track, layer or param contains ("t3", "strobe", "opacity"); all: also list the params that cannot take a lane.',
     inputSchema: obj({ project: str('path of a saved LightAct project (.la)'), timeline: str('the song\'s timeline: id, "Group › Timeline" or name'), filter: str('only tracks / layers / params whose names contain this'), all: bool('also list the params that cannot take a lane') }),
     run: async (a) => {
       only(a, ['project', 'timeline', 'filter', 'all']);
@@ -192,7 +200,7 @@ export const LIGHTACT_TOOLS: McpTool[] = [
   },
   {
     name: 'lightact_create_lanes',
-    description: 'LIGHTACT BRIDGE › CREATE LANES and BINDINGS for the active song (it must be the open song). create: [{ layer, param } | { id }, choices?] makes a KEYFRAMES lane per param, named "Layer › Param", bound to it so the export writes it back there — a value param starts with the keys LightAct plays on it, else its saved value; a choice param (a Mapping, a Blend mode …) becomes a CHOICE lane, its 0…1 cut into one band per option (every option, or choices: option names in band order), sitting on the one in use — all in ONE undo step. links: [{ lane (id or name), layer?, param | id, choices? }] binds lanes the song has to params (a param takes one lane: one another lane holds moves). unlink: lane ids or names whose bindings go. layer: a layer name, "T3" or "Track 3"; param: "Name", "Group › Name" or the lane name "Layer › Name". project / timeline as lightact_inspect. The project is only read.',
+    description: 'LIGHTACT BRIDGE › CREATE LANES and BINDINGS for the active song (it must be the open song). create: [{ layer, param } | { id }, choices?] makes a KEYFRAMES lane per param, named "Layer › Param", bound to it so the export writes it back there — a value param starts with the keys LightAct plays on it, else its saved value, both as 0…1 of its range; a color makes one parameter with the color strip on and a lane each for R, G, B (and A), one of its values alone goes by its name ("Colour R"); a choice param (a Mapping, a Blend mode, a switch …) becomes a CHOICE lane, its 0…1 cut into one band per option (every option, or choices: option names in band order), sitting on the one in use — all in ONE undo step. links: [{ lane (id or name), layer?, param | id, choices? }] binds lanes the song has to params (a param takes one lane: one another lane holds moves). unlink: lane ids or names whose bindings go. layer: a layer name, "T3" or "Track 3"; param: "Name", "Group › Name" or the lane name "Layer › Name". project / timeline as lightact_inspect. The project is only read.',
     inputSchema: obj({
       create: { type: 'array', items: obj({ layer: str('layer name, "T3" or "Track 3"'), param: str('"Name", "Group › Name" or "Layer › Name"'), id: num('the param\'s id (lightact_inspect)'), choices: names }) },
       links: { type: 'array', items: obj({ lane: str('lane id or name'), layer: str('layer name, "T3" or "Track 3"'), param: str('"Name", "Group › Name" or "Layer › Name"'), id: num('the param\'s id'), choices: names }, ['lane']) },
@@ -220,8 +228,9 @@ export const LIGHTACT_TOOLS: McpTool[] = [
       for (const l of Array.isArray(a.links) ? a.links as Record<string, unknown>[] : []) {
         try {
           const lane = findLane(String(l.lane));
-          const p = findParam(st.lightActParams(), l);
+          const p = findParam(st, l);
           if (p.why) throw new Error(`${p.name} cannot take a lane: ${p.why}`);
+          if (p.parts.length > 1) { const n = p.parts.map((x) => x.v.name); throw new Error(`${p.name} holds ${n.length} values and a lane drives one: name ${n.slice(0, -1).join(', ')} or ${n[n.length - 1]}`); }
           const choices = pickChoices(p, l.choices);
           st.bindRow(lane.id, p.v.id);
           const row = rowOf(lane.id, p.v.id);
@@ -233,7 +242,7 @@ export const LIGHTACT_TOOLS: McpTool[] = [
       const want: { p: LightActParam; choices: LaReferenceOption[] | null }[] = [];
       for (const c of Array.isArray(a.create) ? a.create as Record<string, unknown>[] : []) {
         try {
-          const p = findParam(st.lightActParams(), c);
+          const p = findParam(st, c);
           if (p.why) throw new Error(`${p.name} cannot take a lane: ${p.why}`);
           if (p.lane) throw new Error(`${p.name}: ${p.lane} drives it already (a param takes one lane — links moves it)`);
           want.push({ p, choices: pickChoices(p, c.choices) });
@@ -244,12 +253,12 @@ export const LIGHTACT_TOOLS: McpTool[] = [
         await st.createLightActLanes(want.map((w) => w.p.v.id));
         for (const t of E.kfTracks.filter((x) => !before.has(x.id))) {
           const row = st.useLightAct.getState().preset?.rows.find((r) => r.sourceTrackId === t.id);
-          const w = row ? want.find((x) => x.p.v.id === row.variableId) : undefined;
+          const w = row ? want.find((x) => x.p.parts.some((y) => y.v.id === row.variableId)) : undefined;
           if (row && w?.choices) st.setRowChoices(row.id, w.choices.map((o) => ({ id: o.id, name: o.name })));
           created.push(t.name);
         }
         const made = new Set(E.kfTracks.filter((x) => !before.has(x.id)).map((t) => st.useLightAct.getState().preset?.rows.find((r) => r.sourceTrackId === t.id)?.variableId));
-        for (const w of want) if (!made.has(w.p.v.id)) problems.push(`${w.p.name}: no lane made — the LOG says why`);
+        for (const w of want) if (!w.p.parts.some((x) => made.has(x.v.id))) problems.push(`${w.p.name}: no lane made — the LOG says why`);
       }
       const view = await status(st);
       return { created, linked, unlinked, problems, bindings: view.bindings, ready: view.ready, inTheWay: view.inTheWay };

@@ -202,6 +202,9 @@ def cmd_catalog(request: dict) -> dict:
     import la_curve_keys
     la_curve_keys.annotate_catalog(project, catalog)
     catalog["osc_in"] = osc_in(project, catalog)
+    # every numeric control [0.71.0]: sliders of any range, whole numbers, each value of a colour as a control of its own
+    import la_controls
+    la_controls.annotate_catalog(project, catalog)
     # what each timeline's transport listens on (Control by OSC > Timeline control), and the master rows [0.26.0]
     catalog["playctrl"] = playctrl(project, catalog)
     catalog["master"] = master_control(project)
@@ -220,6 +223,7 @@ def cmd_catalog(request: dict) -> dict:
 
 
 def cmd_bindings(request: dict) -> dict:
+    import la_controls
     path, _data, project, digest = _project(request)
     layer_ids = request.get("layer_ids")
     if layer_ids is not None:
@@ -230,8 +234,8 @@ def cmd_bindings(request: dict) -> dict:
         for n, one in enumerate(layer_ids):
             emit(0.2 + 0.7 * n / len(layer_ids), "binding", f"reading the node graph of layer {one} ({n + 1} of {len(layer_ids)})")
             try:
-                reports.append(la_bindings.inspect_bindings(project, project_sha256=digest, project_dir=path.parent, layer_id=one,
-                                                            block_index=notch_profile.block_index))
+                reports.append(la_controls.expand_bindings(project, la_bindings.inspect_bindings(
+                    project, project_sha256=digest, project_dir=path.parent, layer_id=one, block_index=notch_profile.block_index)))
             except ValueError as exc:
                 raise ExportError("AMBIGUOUS_DESTINATION", f"Layer {one}: {exc}") from exc
         return {"schema": "strukture.lightact-bindings-set.v1", "project_sha256": digest, "reports": reports}
@@ -240,8 +244,8 @@ def cmd_bindings(request: dict) -> dict:
         raise ExportError("INVALID_REQUEST", "layer_id must be the layer's native id.")
     emit(0.3, "binding", "reading the layer's node graph")
     try:
-        return la_bindings.inspect_bindings(project, project_sha256=digest, project_dir=path.parent, layer_id=layer_id,
-                                            block_index=notch_profile.block_index)
+        return la_controls.expand_bindings(project, la_bindings.inspect_bindings(
+            project, project_sha256=digest, project_dir=path.parent, layer_id=layer_id, block_index=notch_profile.block_index))
     except ValueError as exc:
         raise ExportError("AMBIGUOUS_DESTINATION", str(exc)) from exc
 

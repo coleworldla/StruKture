@@ -6,7 +6,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LightActCreateLanes } from './LightActCreateLanes';
-import { chooseDestination, closeLightActExport, openLightActExport, readProject, selectSong, setLightActRunner, useLightAct } from '@/engine/lightactStore';
+import { chooseDestination, closeLightActExport, openLightActExport, readProject, selectSong, setLightActRunner, unbindRow, useLightAct } from '@/engine/lightactStore';
 import { float32 } from '@/engine/lightactBake';
 import { E, setActiveSong, songDataFor } from '@/engine/state';
 import { useApp } from '@/store/app';
@@ -106,6 +106,26 @@ describe('CREATE LANES in LIGHTACT BRIDGE', () => {
     const row = useLightAct.getState().preset!.rows.find((r) => r.sourceTrackId === lane.id)!;
     expect([row.variableId, row.choices]).toEqual([5303, [{ id: 71, name: 'NATIVE_OUTPUT1' }, { id: 72, name: 'NATIVE_OUTPUT2' }]]);
     expect(useLightAct.getState().check!.rows.find((r) => r.row.id === row.id)!.verdict).toBe('choice');
+  });
+
+  it('a wide slider shows its real value and range; a colour is one row with its colour, and says which of its values have a lane [0.71.0]', async () => {
+    const chaser = useLightAct.getState().catalog!.groups[0].timelines[0].tracks[0].layers[0];
+    const value = (id: number, label: string, index: number, current: number) => v(id, 'Look', `Colour ${label}`, current, { curves: [{ id, index: 0, native_type: 1 }], component_of: { variable_id: 3600, name: 'Colour', kind: 'color', label, index, count: 3 } });
+    chaser.variables.push(v(3510, 'Look', 'Orbit', 90, { range: { min: -180, max: 180, whole: false } }), value(3601, 'R', 0, 1), value(3602, 'G', 1, 0.5), value(3603, 'B', 2, 0));
+    await render();
+    const row = (name: string) => [...host.querySelectorAll('.lcl-param')].find((r) => r.querySelector('.lcl-pname')!.textContent === name)!;
+    expect([row('Look › Orbit').querySelector('.lcl-pval')!.textContent, row('Look › Orbit').querySelector('.lcl-chip.range')!.textContent]).toEqual(['90', '-180 to 180']);
+    expect(row('Look › Colour').querySelector('.lcl-pval')!.textContent).toBe('#ff8000');
+    expect((row('Look › Colour').querySelector('.lcl-swatch') as HTMLElement).style.background).toBe('rgb(255, 128, 0)');
+    expect(row('Look › Colour').querySelector('.lcl-chip.color')!.textContent).toBe('COLOR · R G B');
+    await click(row('Look › Colour'));
+    expect(button(/^CREATE LANES/).textContent).toBe('CREATE LANES (3)');
+    await click(button(/^CREATE LANES/));
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+    expect(E.kfTracks.map((t) => t.name)).toEqual(['Pixel map chaser › Colour R', 'Pixel map chaser › Colour G', 'Pixel map chaser › Colour B']);
+    expect(rows()).toContain('Look › Colour (bound)');
+    await act(async () => { unbindRow(useLightAct.getState().preset!.rows[1].id); });
+    expect(row('Look › Colour').textContent).toContain('G has no lane');
   });
 
   it('two ticks before the list re-renders both count', async () => {

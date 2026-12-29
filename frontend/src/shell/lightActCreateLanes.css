@@ -24,6 +24,9 @@
 .lcl-chip { font: 700 7.5px 'Red Hat Mono', monospace; letter-spacing: .06em; border: 1px solid var(--k-262a35); border-radius: 3px; padding: 0 4px; color: var(--t-8b91a0); white-space: nowrap; flex: none; }
 .lcl-chip.keys { border-color: var(--k-2a5f4a); color: var(--t-6ee7b7); }
 .lcl-chip.no { border-color: var(--k-6b5a2a); color: var(--t-ffc94d); }
+.lcl-chip.range { color: var(--t-8a90a0); }
+.lcl-chip.color { color: var(--t-7dd8ff); }
+.lcl-swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; border: 1px solid var(--k-3a3f4d); margin-right: 5px; vertical-align: -1px; }
 .lcl-chip.choice { border-color: var(--k-262a35); color: var(--t-b48cff); }
 .lcl-plane { color: var(--t-ff4d8f); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }
 .lcl-why { color: var(--t-575d6d); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 1; }

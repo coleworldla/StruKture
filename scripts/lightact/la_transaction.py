@@ -537,6 +537,7 @@ def plan(project_bytes: bytes, package_bytes: bytes) -> tuple[dict, dict, dict, 
     digest = adapter._sha(project_bytes)
     # every package is validated by the vendored adapter against the SAVED project's fingerprint and applied to
     # the result of the one before it; two packages never share a layer or a curve
+    import la_controls
     updated, reports, layers, curves = project, [], set(), set()
     for one in packages:
         target = one.get("target") if isinstance(one.get("target"), dict) else {}
@@ -545,7 +546,14 @@ def plan(project_bytes: bytes, package_bytes: bytes) -> tuple[dict, dict, dict, 
             raise ExportError("DUPLICATE_DESTINATION", f"Two packages of this export address layer {layer_id}. A layer takes one package.")
         layers.add(layer_id)
         try:
-            updated, report = adapter.plan_import(updated, one, project_sha256=digest)
+            # a 0..1 Float is the vendored adapter's; a wide slider, a whole number, a value of a colour are la_controls' [0.71.0]
+            rest, mine = la_controls.split(updated, one)
+            report = None
+            if rest is not None:
+                updated, report = adapter.plan_import(updated, rest, project_sha256=digest)
+            if mine:
+                updated, own = la_controls.apply(updated, one, mine, project_sha256=digest)
+                report = la_controls.merge(report, own)
         except (ValueError, KeyError, TypeError, OverflowError) as exc:
             message = str(exc) if not isinstance(exc, KeyError) else f"The project or package is missing the field {exc}"
             if len(packages) > 1:
@@ -671,7 +679,8 @@ def run_export(project_path: Path, package_path: Path, *, job_id: str | None = N
     encoded = adapter._encode(updated)
     progress(0.35, "validating", "proving that only the selected curves change")
     curve_ids = {c["curve_id"] for c in report["changes"]}
-    variable_ids = {c["variable_id"] for c in report["changes"]}
+    # (one value of a colour is named by its curve; what is switched to play is the control it belongs to)
+    variable_ids = {c.get("owner_id", c["variable_id"]) for c in report["changes"]}
     range_ids = {c["variable_id"] for c in report["changes"] if c.get("range")}
     allowed = report.get("timeline_paths") or {}
     decoded = adapter._decode(encoded)

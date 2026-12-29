@@ -8,7 +8,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { LaBindingReport, LaBindingRow, LaVariable } from '@/engine/lightactTypes';
-import { isBindable, type TimelineLayer } from '@/engine/lightactExport';
+import { isBindable, rangeText, valueText, type TimelineLayer } from '@/engine/lightactExport';
 import { playsKeys } from '@/engine/lightactKeys';
 
 export interface ControlPickTarget {
@@ -110,7 +110,7 @@ export function ControlPicker({ target, layers, reports, rows, laneName, onPick,
                 title={i.v.reference ? (target.mode === 'create' ? 'a lane is not made from a control that points at an object — bind a lane to it instead' : `${i.v.reference.kind === 'enum' ? (i.v.reference.fromBlock ? `a numbered choice — LightAct gave it no range, the Notch block says ${i.v.reference.min}–${i.v.reference.max}; the export sets that on the control` : 'a numbered choice') : 'points at an object'}, not a value (now: ${i.v.reference.options.find((o) => o.id === i.v.reference!.current)?.name ?? 'none'}) — the lane switches it between the ${i.v.name.toLowerCase()}s you choose on its row`) : !i.v.import_supported ? (i.v.unsupported_reason ?? 'this control cannot take imported curves') : i.holder && target.mode === 'create' ? `already driven by ${i.holder}` : i.holder && !i.current ? `driven by ${i.holder} now — picking it moves it to this lane (a control takes one lane)` : i.drives || 'nothing in the layer\'s graph reads this control'}
                 onMouseEnter={() => { const k = pickable.indexOf(i); if (k >= 0) setAt(k); }} onClick={() => choose(i)}>
                 <div className="la-pickname">{i.v.name}</div>
-                <div className="la-pickid">{i.v.id}{playsKeys(i.v) && i.v.import_supported ? ` · ${i.v.lightact_keys!.keys} keys in LightAct` : typeof i.v.current_value === 'number' ? ` · now ${i.v.current_value.toFixed(2)}` : ''}</div>
+                <div className="la-pickid">{i.v.id}{playsKeys(i.v) && i.v.import_supported ? ` · ${i.v.lightact_keys!.keys} keys in LightAct` : typeof i.v.current_value === 'number' ? ` · now ${valueText(i.v)}${i.v.range ? `, ${rangeText(i.v)}` : ''}` : ''}</div>
                 <div className="la-pickdrives">{i.v.reference ? `⇉ a choice of ${i.v.reference.options.length} · now ${i.v.reference.options.find((o) => o.id === i.v.reference!.current)?.name ?? 'none'}` : !i.v.import_supported ? 'cannot take curves' : i.drives ? `→ ${i.drives}` : ''}</div>
                 {i.holder && <div className={`la-pickheld${i.current ? ' cur' : ''}`}>{i.current ? 'THIS ROW' : i.holder}</div>}
               </div>
@@ -118,7 +118,7 @@ export function ControlPicker({ target, layers, reports, rows, laneName, onPick,
           })}
           {!shown.length && <div className="srcpick-empty">no control of this timeline matches</div>}
         </div>
-        <div className={`srcpick-addr la-pickfoot${all ? ' keep' : ''}`} onClick={() => setAll(!all)} title="the controls the writer cannot take yet — colours, integers, switches, other ranges — are left out of the list until you search for them or switch this on">
+        <div className={`srcpick-addr la-pickfoot${all ? ' keep' : ''}`} onClick={() => setAll(!all)} title="the controls that cannot take a curve — a layer's own start and length, a text, a picture, a number with no range — are left out of the list until you search for them or switch this on">
           <span className="srcpick-addrchip">{all || words.length ? 'ALL CONTROLS' : 'CAN TAKE CURVES'}</span>
           <span className="srcpick-addrval">{pickable.length} to pick from · {items.length} on {layers.length === 1 ? 'this layer' : `${layers.length} layers`}{words.length ? ' · a search looks through all of them' : ''}</span>
         </div>

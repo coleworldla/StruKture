@@ -28,6 +28,13 @@ export interface LaVariable {
   /** the value saved in the project (helper addition): what a lane made from this control starts at */
   current_value?: number | null;
   /**
+   * its Min and Max in LightAct when they are not 0 to 1 [0.71.0] (helper addition, scripts/lightact/la_controls.py): a
+   * lane's 0…1 is a share of this range, there and back. whole: LightAct plays the nearest whole number.
+   */
+  range?: { min: number; max: number; whole: boolean };
+  /** one value of a colour, a position or a size [0.71.0]: `id` is its curve's own, and this says whose value it is */
+  component_of?: { variable_id: number; name: string; kind: 'color' | 'vector'; label: string; index: number; count: number };
+  /**
    * KEYS FROM LIGHTACT [0.57.0] (helper addition, scripts/lightact/la_curve_keys.py): a float control's curve — how many
    * keys it holds, whether LightAct plays it (InputSource), whether its value changes. null: not a float control of one curve.
    */
@@ -39,6 +46,8 @@ export interface LaVariable {
     options: LaReferenceOption[]; current: number | null; keyed?: boolean; min?: number; max?: number;
     /** the range is the Notch BLOCK's, not the control's: LightAct made the control rangeless, and the export sets Min / Max on it */
     fromBlock?: boolean;
+    /** a menu with written names (a TouchDesigner component's): LightAct counts its names, so entry i's height is i / names, not a share of min…max [0.71.0] */
+    menu?: boolean;
   };
 }
 /** an object a reference control may point at (a mapping): LightAct's own id and name */

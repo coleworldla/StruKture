@@ -18,7 +18,9 @@ The modes are passed on as numbers; the frontend (engine/lightactKeys.ts) says w
 place. A control plays its curve only when bit 0 of its InputSource is set (3 on a control of LightAct's own, 1 on a
 Notch parameter keyed by hand - la_reference.py); one that does not plays its saved value, whatever keys it holds.
 
-Only a float control with one curve is read: the controls a lane drives. A Mapping, a Blend mode, a colour - no.
+Read: the controls a lane drives - a float control, a whole number with a long range, and each value of a colour or a
+position by its own curve's id [0.71.0, la_controls.py]. A height is a share of the control's range in all of them, which
+is what a lane holds. A Mapping, a Blend mode, a switch - no.
 """
 from __future__ import annotations
 
@@ -51,10 +53,12 @@ def plays_curve(var: dict) -> bool:
 
 def _float_curve(var: dict) -> dict | None:
     """The one curve of a float control, or None when the control is not one (a reference, an enum, a vector, a colour)."""
-    if var.get("Type") != 1:
+    import la_reference
+    whole = var.get("Type") == 2 and la_reference.enum_range(var) is None and not la_reference.is_menu(var)      # a long range is a slider, a short one a choice
+    if var.get("Type") != 1 and not whole:
         return None
     curves = (var.get("VariableCurve") or {}).get("Curves")
-    if not isinstance(curves, list) or len(curves) != 1 or not isinstance(curves[0], dict) or curves[0].get("Type") != 1:
+    if not isinstance(curves, list) or len(curves) != 1 or not isinstance(curves[0], dict) or curves[0].get("Type") != var["Type"]:
         return None
     return curves[0]
 
@@ -77,8 +81,12 @@ def _layout(keys) -> str | None:
 
 
 def summary(var: dict) -> dict | None:
-    """What the catalog says about a float control's keys: how many, whether LightAct plays them, whether they vary."""
-    curve = _float_curve(var)
+    """What the catalog says about a control's keys: how many, whether LightAct plays them, whether they vary."""
+    return summary_of(var, _float_curve(var))
+
+
+def summary_of(var: dict, curve: dict | None) -> dict | None:
+    """The same of one curve of a control: a value of a colour or a position [0.71.0]."""
     keys = curve.get("Keys") if curve else None
     if not curve or _layout(keys) is not None:
         return None
@@ -112,14 +120,18 @@ def read_keys(project: dict, variable_ids: list) -> list[dict]:
     if not isinstance(variable_ids, list) or not variable_ids or len(variable_ids) > MAX_CONTROLS \
             or not all(type(i) is int for i in variable_ids):
         raise KeysError("INVALID_REQUEST", f"variable_ids must be a list of 1 to {MAX_CONTROLS} native control ids.")
+    import la_controls
     where = {var["LAId"]: (layer, var) for layer, var in _variables(project)}
     out = []
     for variable_id in variable_ids:
+        found = None if variable_id in where else la_controls.find(project, variable_id)
+        if found:
+            where[variable_id] = found[:2]
         if variable_id not in where:
             raise KeysError("STALE_PROJECT", f"Control {variable_id} is not in the project any more - read it again (REFRESH).")
         layer, var = where[variable_id]
         name = var.get("Name") or f"control {variable_id}"
-        curve = _float_curve(var)
+        curve = found[2] if found else _float_curve(var)
         if curve is None:
             raise KeysError("UNSUPPORTED_NATIVE_TYPE", f"{name} is not a float control with one curve - its keys cannot become a lane.")
         if curve.get("Abs") is not True:

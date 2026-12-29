@@ -6,12 +6,13 @@
 import type { OscArgType } from './routing';
 import type { MidiSendPort } from './noteOut';
 import type { GateTrigger } from './routeGate';
+import type { RouteInts } from './routeInts';
 
 export type GateClosedWhy = 'between' | 'stopped' | 'scrubbing' | 'switching' | 'no-song' | 'no-grid' | 'deck-stopped'
   | 'deck-no-grid' | 'blackout' | 'override' | 'no-trigger' | 'no-output' | 'bad-address' | 'missing';
 /** where an opening went — its close goes to the same place, whatever the route says by then */
 export type GateWire =
-  | { kind: 'osc'; host: string; port: number; address: string; argType: OscArgType; dest: string }
+  | { kind: 'osc'; host: string; port: number; address: string; argType: OscArgType; ints?: RouteInts; dest: string }
   | { kind: 'cc'; ch: number; cc: number }
   | { kind: 'note'; port: MidiSendPort; ch: number; note: number }
   | { kind: 'dmx'; universe: number; ch: number };

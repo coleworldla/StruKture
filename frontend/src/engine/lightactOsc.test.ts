@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { laneForEntry, oscArgTypeFor, planOscLinks, routesForLinks, type OscLinkSong } from './lightactOsc';
 import { addRoutes, mappings, setMappings, type Mapping } from './routing';
-import type { LaOscIn } from './lightactTypes';
+import type { LaOscIn, LaVariable } from './lightactTypes';
 
 const entry = (address: string, variable_id: number | null, variable: string | null, o: Partial<LaOscIn> = {}): LaOscIn => ({
   address, label: '', variable_id, component: 0, regenerate: true, group_id: 749, timeline_id: 1036, timeline: 'Strata', track_id: 1040, layer_id: 12162, layer: 'Notch',
@@ -68,5 +68,26 @@ describe('LightAct OSC IN → routes', () => {
     expect(again.filter((r) => r.status === 'ready')).toEqual([]);
     expect(addRoutes(routesForLinks(again, 'LightAct show'))).toEqual([]);
     expect(mappings()).toHaveLength(4);
+  });
+
+  it('LINK gives a whole number the control\'s own numbers: LightAct takes 1200, not a share of its range [0.71.0]', () => {
+    const variable = (id: number, o: Partial<LaVariable>): LaVariable => ({ id, name: `v${id}`, variable_group_id: 1, variable_group_name: 'TD', native_type: 2, curves: [], import_supported: true, unsupported_reason: null, ...o });
+    const options = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i, name: `e${i}` }));
+    const vars = [variable(1, { range: { min: 256, max: 3840, whole: true } }), variable(2, { reference: { kind: 'enum', options: options(3), current: 0, min: 0, max: 2, menu: true } }),
+      variable(3, { native_type: 3, reference: { kind: 'enum', options: options(2), current: 0, min: 0, max: 1 } }), variable(4, { native_type: 1, range: { min: -180, max: 180, whole: false } }), variable(5, {})];
+    const names = ['Width', 'Surface', 'Play', 'Orbit', 'Loose'];
+    const osc_in = names.map((n, i) => entry(`/pop/${n.toLowerCase()}`, i + 1, n, { native_type: vars[i].native_type }));
+    const groups = [{ id: 749, name: 'G', timelines: [{ id: 1036, name: 'Strata', tracks: [{ id: 1040, name: 'T', index: 0, layers: [{ id: 12162, name: 'Notch', start_seconds: 0, duration_seconds: 8, runtime_duration_seconds: 8, variables: vars }] }] }] }];
+    const song: OscLinkSong = { ...strata, lanes: names.map((n, i) => ({ id: `k${i + 1}`, name: n, color: '#fff' })), bound: [] };
+    const made = (s: OscLinkSong) => routesForLinks(planOscLinks({ osc_in, groups }, [s], []), 'LightAct show').map((m) => [m.src, m.argType, m.ints]);
+    expect(made(song)).toEqual([
+      ['KEY·Width', 'i', { addr: '/pop/width', min: 256, max: 3840 }],
+      ['KEY·Surface', 'i', { addr: '/pop/surface', pick: [0, 1, 2] }],
+      ['KEY·Play', 'i', undefined],                                            // a switch: 0 / 1, as an INT route sends by itself
+      ['KEY·Orbit', undefined, undefined],                                     // a wide slider takes the lane's own 0 to 1
+      ['KEY·Loose', 'i', undefined],
+    ]);
+    // a lane bound to some of the entries, in its own order, sends those
+    expect(made({ ...song, bound: [{ trackId: 'k2', variableId: 2, variableName: 'Surface', choices: [2, 0] }] })[1]).toEqual(['KEY·Surface', 'i', { addr: '/pop/surface', pick: [2, 0] }]);
   });
 });

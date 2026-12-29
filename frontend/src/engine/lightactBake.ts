@@ -761,10 +761,12 @@ export const ENUM_GAP = 2e-7;
  * The native tuples of a choice lane on a NUMBERED-CHOICE control (a Blend mode), exactly as the helper writes them:
  * the entry is the key's height, (entry − min) / (max − min) — measured from a Blend mode keyed by hand — and every
  * switch is TWO keys a hair apart (the old value just before, the new one at the switch), so every stretch between
- * switches is flat whatever LightAct does between two keys; the end key holds the last value.
+ * switches is flat whatever LightAct does between two keys; the end key holds the last value. A `menu` with written names
+ * counts them instead: entry i sits at i / names (measured in LightAct 4.18.0, la_reference.py) [0.71.0].
  */
-export function enumNativeKeys(baked: BakedChoice, entries: readonly number[], min: number, max: number): NativeKey[] {
-  const height = (entry: number) => serializeCoordinate((entry - min) / (max - min));
+export function enumNativeKeys(baked: BakedChoice, entries: readonly number[], min: number, max: number, menu = false): NativeKey[] {
+  const whole = menu ? max - min + 1 : max - min;
+  const height = (entry: number) => serializeCoordinate((entry - min) / whole);
   const keys: NativeKey[] = [];
   let lastX = -1, lastY = 0;
   baked.switches.forEach((s, i) => {

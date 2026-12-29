@@ -121,7 +121,7 @@ export function LightActExportBody() {
               {dest.layers.map((tl) => {
                 const rep = reports[tl.layer.id];
                 const n = (preset?.rows ?? []).filter((r) => r.layerId === tl.layer.id).length;
-                const can = tl.layer.variables.filter((v) => v.import_supported || v.reference).length;
+                const can = new Set(tl.layer.variables.filter((v) => v.import_supported || v.reference).map((v) => v.component_of?.variable_id ?? v.id)).size;
                 return (
                   <div key={tl.layer.id} className={`la-layer${n ? ' on' : ''}${can ? '' : ' off'}`} title={can ? `${tl.breadcrumb} · layer ${tl.layer.id}` : `${tl.breadcrumb} · layer ${tl.layer.id}\n${tl.layer.start_seconds !== 0 ? `starts at ${tl.layer.start_seconds} s — only a layer that starts at 0 can take curves: nothing is shifted to fit` : 'none of its controls can take curves yet'}`}>
                     <b>{tl.label}</b> · {tl.layer.runtime_duration_seconds.toFixed(3)} s{tl.layer.start_seconds !== 0 ? ` · starts at ${tl.layer.start_seconds} s` : ''} · {can} control{can === 1 ? '' : 's'}
@@ -149,7 +149,7 @@ export function LightActExportBody() {
                 <input value={laneQ} onChange={(e) => setLaneQ(e.target.value)} placeholder="find lane or control…" spellCheck={false} />
                 <span className="rt-searchx" data-help-title="Clear lane search" data-help="Empty the lane search, so every lane of this song shows in BINDINGS again." onClick={() => setLaneQ('')}>✕</span>
               </div>
-              <div className="la-hint">values are 0–1 of the control's range (0–1 = 0–100 %) · new lanes from LightAct's params: CREATE LANES above</div>
+              <div className="la-hint">a lane's 0–1 is the control's own range in LightAct, its Min to its Max · new lanes from LightAct's params: CREATE LANES above</div>
             </div>
             {s.carried && (
               <div className="la-note ok" title={`from ${s.carried.from}\n\nAn export never writes the project it read: it writes a new file beside it, and saving under another name in LightAct makes one too. The bindings are kept per file, so this song had none for the file that is open. They were brought over and re-pointed at the control of their name (or the Notch property they are proven to feed) in THIS project — every row below says what it proves, exactly as a saved one does.`}>

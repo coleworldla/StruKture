@@ -323,6 +323,11 @@ describe('choice lanes — a control that points at an object (a layer\'s Mappin
     expect(enumNativeKeys(bakeChoiceLane(snap(lane([])), 'a', D, 2), [5, 9], 0, 20).map((k) => [k[0], k[1]])).toEqual([[0, 0.25], [1, 0.25]]);   // an empty lane: the first pick, flat
   });
 
+  it('a menu with names counts its names: entry i sits at i / names, not on a share of the range [0.71.0]', () => {
+    const b = bakeChoiceLane(snap(lane([[0, 0, 'hold'], [60, 0.5, 'hold'], [90, 1, 'hold']]), { timing }), 'a', D, 3);
+    expect(enumNativeKeys(b, [0, 1, 2], 0, 2, true).map((k) => k[1])).toEqual([0, 0, 1 / 3, 1 / 3, 2 / 3, 2 / 3].map((v) => serializeCoordinate(v)));
+  });
+
   it('an eased lane switches where it crosses a band edge; a lane that never leaves a band is one key', () => {
     const b = bakeChoiceLane(snap(lane([[0, 0, 'linear'], [60, 1, 'linear'], [120, 0]]), { timing }), 'a', D, 4);
     expect(b.switches.map((s) => s.band)).toEqual([0, 1, 2, 3, 2, 1, 0]);

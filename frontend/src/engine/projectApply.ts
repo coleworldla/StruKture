@@ -25,6 +25,7 @@ import { sanitizeAbletonOrigin } from './abletonOrigin';
 import { isLegacyDefaultDmxRoute, routeArgType, setMappings, useRouting, type Mapping } from './routing';
 import { validateRouteResponse } from './routeResponse';
 import { validateRouteGate } from './routeGate';
+import { validateRouteInts } from './routeInts';
 import { setEngines, useTimecode, type TcEngine } from './timecode';
 import { useCurvePresets, type CurvePreset } from './curves';
 import { emptyReuseLibrary, getReuseLibrary, setProjectReuseLibrary } from './reuseLibraryStore';
@@ -290,6 +291,7 @@ export function applyProjectWide(parts: Partial<Record<PartKey, unknown>>, o: Ap
         if (parsed.ok) next.response = parsed.response;
         else { delete next.response; log('warn', 'project', `${m.src || m.id} — invalid RESPONSE removed: ${parsed.error}`); }
       }
+      if (next.ints !== undefined) { const ints = validateRouteInts(next.ints); if (ints) next.ints = ints; else delete next.ints; }
       if (next.gate !== undefined) {
         const g = validateRouteGate(next.gate);
         if (g.ok) next.gate = g.gate;
