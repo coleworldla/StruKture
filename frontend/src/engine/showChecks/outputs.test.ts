@@ -459,8 +459,8 @@ describe('out-lightact-play-address', () => {
 
 describe('out-lightact-api-timelines', () => {
   const SONG_C = fxSong({ id: 'song_c', name: 'Song C' });
-  const api = (over: Partial<{ none: string[]; several: string[]; confirm: string[]; drives: boolean }> | null, ...overs: DeepPartial<ShowCtx>[]) =>
-    show({ songs: { list: [fxSong(), SONG_B, SONG_C] }, integrations: { lightactApi: over && { none: [], several: [], confirm: [], drives: false, ...over } } }, ...overs);
+  const api = (over: Partial<{ none: string[]; several: string[]; confirm: string[]; cues: string[]; drives: boolean }> | null, ...overs: DeepPartial<ShowCtx>[]) =>
+    show({ songs: { list: [fxSong(), SONG_B, SONG_C] }, integrations: { lightactApi: over && { none: [], several: [], confirm: [], cues: [], drives: false, ...over } } }, ...overs);
 
   it('is not in use until LightAct\'s API answered with an open project', () => {
     expect(result('out-lightact-api-timelines', show())).toBe('n/a');
@@ -480,6 +480,19 @@ describe('out-lightact-api-timelines', () => {
     expect(f.severity).toBe('warning');
     expect(f.detail).toBe('In the project LightAct has open, no timeline is named like Song One. The LightAct row is set to API, so nothing plays in LightAct for this song.');
     expect(finding('out-lightact-api-timelines', api({ none: [FX_SONG_ID], several: ['song_b'], drives: true })).detail).toContain('nothing plays in LightAct for these songs.');
+  });
+  it('a cue trigger that fires no section: a warning, beside the songs with no timeline or alone', () => {
+    const f = finding('out-lightact-api-timelines', api({ cues: ['song_b'], drives: true }));
+    expect(f.severity).toBe('warning');
+    expect(f.title).toBe('1 song has a cue trigger that fires nothing in LightAct');
+    expect(f.detail).toBe('The LightAct row is set to API, where a cue trigger fires the one section with its cue number. In the project LightAct has open, no single section fits a cue trigger of Song B.');
+    expect(f.subjects?.map((s) => s.id)).toEqual(['song:song_b']);
+    expect(f.fix!.help).toContain('▾ CUES');
+    const both = finding('out-lightact-api-timelines', api({ none: [FX_SONG_ID], cues: [FX_SONG_ID, 'song_b'], drives: true }));
+    expect(both.title).toBe('1 song has no sure LightAct timeline');
+    expect(both.detail).toContain('so nothing plays in LightAct for this song. A cue trigger fires the one section with its cue number');
+    expect(both.fix!.help).toContain('▾ CUES');
+    expect(both.subjects?.map((s) => s.id)).toEqual([`song:${FX_SONG_ID}`, 'song:song_b']);
   });
   it('one kind only: one sentence', () => {
     const f = finding('out-lightact-api-timelines', api({ several: ['song_b'] }));

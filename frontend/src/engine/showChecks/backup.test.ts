@@ -174,7 +174,7 @@ describe('the other areas on a STANDBY: what it holds by design is not judged th
     ds: { on: true, join: true },
     routes: { all: [...factoryRoutes(), fxRoute({ kind: 'OSC', target: 'Wall' }), fxRoute({ kind: 'DMX' })], apps: [fxApp({ preset: 'lightact', name: 'LightAct' })] },
     tc: { health: [{ id: 'ltc', name: 'LTC', what: 'LTC out', on: true, hidden: false, clock: 'page', measured: 'model', sync: 'ok', label: '', reason: '', badForMs: 0, realigns60: 0, lastRealign: '', reseeks60: 0 }] },
-    integrations: { lightactApi: { none: ['song_fx0000000001'], several: [], confirm: [], drives: false }, arena: { connected: true, arranged: ['song_fx0000000001'] }, notch: { live: true }, unreal: { live: true } },
+    integrations: { lightactApi: { none: ['song_fx0000000001'], several: [], confirm: [], cues: [], drives: false }, arena: { connected: true, arranged: ['song_fx0000000001'] }, notch: { live: true }, unreal: { live: true } },
     decks: { snap: { state: 'listening', running: true, enabled: true, joined: false, devices: 2, decks: [] } },
     machine: { streamedMs: 60_000 },
   };

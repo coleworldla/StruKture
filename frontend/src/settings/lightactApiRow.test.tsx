@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useApp } from '@/store/app';
-import { useLightactApi } from '@/engine/lightactApiStore';
+import { useLightactApi, useLightactReading } from '@/engine/lightactApiStore';
 import { defaultSettings, useSettings } from './settings';
 import { SettingsOverlay } from './SettingsOverlay';
 
@@ -50,6 +50,19 @@ describe('the LightAct row\'s API line', () => {
     expect(line()!.textContent).toContain('Enable REST & WebUI');
     expect(button('TRY NOW')!.dataset.help).toMatch(/\.$/);
     expect(button('▾ SONGS')).toBeUndefined();
+  });
+});
+
+describe('LightAct\'s own time', () => {
+  const time = () => box.querySelector<HTMLElement>('.la-api .la-api-time');
+  afterEach(() => useLightactReading.setState({ reading: null }));
+  it('of the song\'s timeline, beside StruKture\'s; not for a song without one, nor with LightAct gone', async () => {
+    await act(async () => { useApp.setState({ activeSong: 0 }); useLightactReading.setState({ reading: { at: performance.now(), by: new Map([[2, { state: 'paused', time: 62.5 }]]) } }); });
+    expect(time()!.textContent).toBe('Glass Harbor · LIGHTACT 1:02.50 · STRUKTURE 0:00.00 · 62.5 s ahead');
+    await act(async () => useApp.setState({ activeSong: 3 }));
+    expect(time()).toBeNull();
+    await act(async () => { useApp.setState({ activeSong: 0 }); useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] }); });
+    expect(time()).toBeNull();
   });
 });
 
@@ -134,6 +147,49 @@ describe('OSC or API', () => {
     expect(shown()).toEqual(['TC CHASE']);
     await click(half('OSC'));
     expect(shown()).toContain('PLAY');
+  });
+  describe('cue triggers on API', () => {
+    const SECTIONS = [{ id: 31, timelineId: 2, name: 'Verse', start: 3, end: 8, cueX: 1, cueY: 2, cueZ: 3 }, { id: 34, timelineId: 5, name: 'House lights', start: 0, end: 9, cueX: 9, cueY: 0, cueZ: 0 }, { id: 37, timelineId: 2, name: 'No number', start: 9, end: 12, cueX: -1, cueY: -1, cueZ: -1 }];
+    const song = (name: string) => [...box.querySelectorAll<HTMLElement>('.la-api-song')].find((e) => e.querySelector('.lbl')!.textContent === name)!;
+    const act2 = (el: HTMLElement, label: string) => [...el.querySelectorAll<HTMLElement>('.st-act')].find((e) => e.textContent!.startsWith(label));
+    const cues = () => box.querySelector<HTMLElement>('.la-cues')!;
+    const pickIn = (sel: HTMLSelectElement, value: string) => act(async () => { sel.value = value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    beforeEach(async () => {
+      await act(async () => { useLightactApi.setState({ sections: SECTIONS }); useSettings.getState().updateTransportApp('tapp_lightact', { songCues: { a: [{ id: 'c1', at: 3, cue: '1.2.3' }, { id: 'c2', at: 9, cue: '8.8.8' }] } }); });
+      await click(half('API')); await click(button('▾ SONGS'));
+    });
+
+    it('each says which section it fires, or why none', async () => {
+      expect(act2(song('Glass Harbor'), '▾ CUES')!.textContent).toBe('▾ CUES · 2');
+      expect(act2(song('Changeover'), '▾ CUES')).toBeUndefined();
+      await click(act2(song('Glass Harbor'), '▾ CUES'));
+      expect(cues().textContent).toContain('→ Verse');
+      expect(cues().textContent).toContain('no section has this cue number in Northline');
+      expect(cues().textContent).not.toContain('/la/playctrl');
+    });
+    it('a section of the project can be picked: its cue number is taken', async () => {
+      await click(act2(song('Glass Harbor'), '▾ CUES'));
+      const sel = [...cues().querySelectorAll<HTMLSelectElement>('select')].at(-1)!;
+      expect([...sel.options].map((o) => o.textContent)).toEqual(['section…', '1.2.3 · Verse', '9.0.0 · House lights (Low Tide Live)']);
+      await pickIn(sel, '34');
+      expect(la().songCues!.a[1]).toEqual({ id: 'c2', at: 9, cue: '9.0.0' });
+      expect(cues().textContent).toContain('→ House lights · Low Tide Live');
+    });
+    it('in a LightAct project never saved none is fired', async () => {
+      await act(async () => useLightactApi.setState({ project: { path: '', name: '' } }));
+      await click(act2(song('Glass Harbor'), '▾ CUES'));
+      expect(cues().textContent).not.toContain('→ Verse');
+      expect(cues().textContent).toContain('save the project in LightAct first');
+    });
+    it('can be added and typed while LightAct is not there', async () => {
+      await act(async () => useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [], sections: [] }));
+      expect(button('▴ SONGS')).toBeDefined();
+      expect(song('Low Tide').querySelector('select')).toBeNull();
+      await click(act2(song('Low Tide'), '▾ CUES'));
+      await click(act2(cues(), '+ CUE TRIGGER'));
+      expect(la().songCues!.b).toHaveLength(1);
+      expect(cues().textContent).toContain('LightAct is not connected');
+    });
   });
   it('on API the fillers are listed too: one without a timeline is no fault', async () => {
     await click(half('API')); await click(button('▾ SONGS'));

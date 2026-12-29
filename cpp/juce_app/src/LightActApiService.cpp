@@ -52,6 +52,12 @@ struct Section {
             && cueX == o.cueX && cueY == o.cueY && cueZ == o.cueZ;
     }
 };
+/** Where one timeline stands, as LightAct said last. */
+struct Position {
+    int64 id = 0;
+    String state;
+    double time = 0;
+};
 /** What LightAct has open. */
 struct Show {
     bool open = false;
@@ -65,11 +71,12 @@ struct Show {
 
 /** One command to LightAct. */
 struct Step {
-    String what;                                      // play, pause, stop, seek
+    String what;                                      // play, pause, stop, seek - of a timeline; trigger - of a section
     int64 id = 0;
     double time = -1;                                 // a seek's position in seconds
     double rate = 0;                                  // ... which runs on at this speed until it is sent
     bool seeks() const { return what == "seek"; }
+    bool triggers() const { return what == "trigger"; }
 };
 /** What one press means, sent in order: "stop, then back to 0". */
 struct Group {
@@ -87,7 +94,7 @@ struct Fault {
     String why, detail;
 };
 
-/** the steps as the page gives them; empty when one of them is no play, pause, stop or seek of a timeline */
+/** the steps as the page gives them; empty when one of them is no play, pause, stop or seek of a timeline and no trigger of a section */
 std::vector<Step> stepsOf(const var& list) {
     std::vector<Step> out;
     const auto* items = list.getArray();
@@ -98,7 +105,7 @@ std::vector<Step> stepsOf(const var& list) {
         s.id = static_cast<int64>(number(v["id"], 0));
         s.time = number(v["time"], -1);
         s.rate = std::max(0.0, number(v["rate"], 0));
-        const bool known = s.what == "play" || s.what == "pause" || s.what == "stop" || s.seeks();
+        const bool known = s.what == "play" || s.what == "pause" || s.what == "stop" || s.seeks() || s.triggers();
         if (! known || s.id <= 0 || (s.seeks() && s.time < 0)) return {};
         out.push_back(std::move(s));
     }
@@ -114,6 +121,15 @@ std::vector<Timeline> timelinesOf(const var& list) {
             t.name = v["name"].toString();
             t.duration = number(v["duration"], 0);
             if (t.id != 0) out.push_back(std::move(t));
+        }
+    return out;
+}
+std::vector<Position> positionsOf(const var& list) {
+    std::vector<Position> out;
+    if (const auto* items = list.getArray())
+        for (const auto& v : *items) {
+            const auto id = static_cast<int64>(number(v["id"], 0));
+            if (id != 0) out.push_back({ id, v["state"].toString(), number(v["time"], 0) });
         }
     return out;
 }
@@ -141,7 +157,7 @@ const juce::StringArray& LightActApiService::readMethods() {
     return methods;
 }
 const juce::StringArray& LightActApiService::controlMethods() {
-    static const juce::StringArray methods { "timeline.play", "timeline.pause", "timeline.stop", "timeline.seek" };
+    static const juce::StringArray methods { "timeline.play", "timeline.pause", "timeline.stop", "timeline.seek", "section.trigger" };
     return methods;
 }
 
@@ -160,6 +176,11 @@ struct LightActApiService::Impl {
     bool stalled = false;
     Show show;
     int64 revision = 0;
+    /** where the timelines stood at `positionsAt`; not a part of the show, whose lists are only told when they change */
+    std::vector<Position> positions;
+    double positionsAt = 0;
+    /** somebody looked at them last (0: nobody yet) */
+    double lookedAt = 0;
     /** commands on their way, in order; none is ever kept across a connection */
     std::deque<Group> waiting;
     std::deque<Fault> faults;
@@ -189,6 +210,7 @@ struct LightActApiService::Impl {
         stalled = false;
         waiting.clear();
         version.clear();
+        positions.clear();
         if (! (show == Show {})) { show = {}; ++revision; }
     }
 
@@ -237,7 +259,7 @@ struct LightActApiService::Impl {
     double reached(int64 id) const {
         std::lock_guard<std::mutex> g(m);
         for (const auto& group : waiting)
-            if (group.steps.front().id == id) return group.at;
+            if (! group.steps.front().triggers() && group.steps.front().id == id) return group.at;
         return nowMs();
     }
 
@@ -265,10 +287,37 @@ struct LightActApiService::Impl {
         return out;
     }
 
-    var snapshot(int64 known) const {
+    bool watched() const { std::lock_guard<std::mutex> g(m); return lookedAt > 0 && nowMs() - lookedAt < t.watchMs; }
+    void notePositions(const var& list) {
+        auto now = positionsOf(list);
+        std::lock_guard<std::mutex> g(m);
+        positions = std::move(now);
+        positionsAt = nowMs();
+    }
+
+    var snapshot(int64 known, bool watch) {
         std::lock_guard<std::mutex> g(m);
         auto* o = new juce::DynamicObject();
         const var out(o);
+        if (watch) {
+            const double before = std::exchange(lookedAt, nowMs());
+            if ((before <= 0 || lookedAt - before >= t.watchMs) && worker != nullptr) worker->notify();      // the first look: it asks now
+            if (state == "connected" && ! positions.empty()) {
+                auto* c = new juce::DynamicObject();
+                o->setProperty("clock", var(c));
+                c->setProperty("age", lookedAt - positionsAt);
+                juce::Array<var> list;
+                list.ensureStorageAllocated(static_cast<int>(positions.size()));
+                for (const auto& x : positions) {
+                    auto* v = new juce::DynamicObject();
+                    list.add(var(v));
+                    v->setProperty("id", x.id);
+                    v->setProperty("state", x.state);
+                    v->setProperty("time", x.time);
+                }
+                c->setProperty("timelines", list);
+            }
+        }
         o->setProperty("state", state);
         o->setProperty("reason", reason);
         o->setProperty("detail", detail);
@@ -384,13 +433,15 @@ struct LightActApiService::Impl {
                 continue;
             }
             for (const auto& step : group.steps) {
-                const String method = "timeline." + step.what;
+                const String method = step.triggers() ? String("section.trigger") : "timeline." + step.what;
                 jassert(controlMethods().contains(method));
                 String params = "{\"id\":" + String(step.id);
+                if (step.triggers()) params << ",\"play\":true";
                 if (step.seeks()) params << ",\"time\":" << String(step.time + step.rate * (reached(step.id) - group.at) / 1000.0, 4);
                 // OUTPUT-GATE: G5 - the last look before the bytes leave: this computer may have gone to STANDBY since
                 if (held()) { fault(group.told(step), "standby"); break; }
                 if (dropped(group)) { fault(group.told(step), "dropped"); break; }
+                if (step.triggers() && nowMs() - group.at > t.cueMs) { fault(step, "late"); break; }
                 const auto got = exchange(th, link, method, params + "}", result, message);
                 if (got == Got::over) { if (link.why.isNotEmpty()) fault(group.told(step), "unanswered", link.why); return false; }
                 if (got == Got::error) { fault(group.told(step), "refused", message); break; }
@@ -504,6 +555,7 @@ struct LightActApiService::Impl {
             if (s.open) {
                 var list;
                 if (! readList(th, link, "timeline.list", list)) return false;
+                notePositions(list);
                 s.timelines = timelinesOf(list);
                 const bool same = link.sectionsAt > 0 && link.show.path == s.path && link.show.timelines == s.timelines;
                 if (same && nowMs() - link.sectionsAt < t.sectionsMs) s.sections = link.show.sections;
@@ -553,10 +605,23 @@ struct LightActApiService::Impl {
     /** waits for the next reading; a command goes out as soon as it is given. False: the connection is over. */
     bool untilNextPoll(net::FnThread& th, Link& link) {
         const double until = nowMs() + t.pollMs;
+        double look = nowMs();
         while (! cancelled(*this, th)) {
             if (! sendCommands(th, link)) return false;
-            const double left = until - nowMs();
+            double left = until - nowMs();
             if (left <= 0 || std::exchange(link.readNow, false)) return true;
+            if (link.show.open && watched()) {
+                const double due = look + t.clockMs - nowMs();
+                if (due <= 0) {
+                    var list;
+                    if (! readList(th, link, "timeline.list", list)) return false;
+                    look = nowMs();
+                    if (! (timelinesOf(list) == link.show.timelines)) return true;       // other timelines, maybe of another project: all of it again
+                    notePositions(list);
+                    continue;
+                }
+                left = std::min(left, due);
+            }
             th.wait(std::max(1, static_cast<int>(left)));      // notify() ends it, also one that came before the wait
         }
         return true;
@@ -602,9 +667,9 @@ LightActApiService::LightActApiService() : LightActApiService(kPort, Timing {}) 
 LightActApiService::LightActApiService(int port, Timing timing) : impl(std::make_unique<Impl>(port, timing)) {}
 LightActApiService::~LightActApiService() = default;
 
-juce::var LightActApiService::start() { impl->start(); return impl->snapshot(-1); }
-juce::var LightActApiService::stop() { impl->stop(); return impl->snapshot(-1); }
-juce::var LightActApiService::snapshot(juce::int64 known) const { return impl->snapshot(known); }
+juce::var LightActApiService::start() { impl->start(); return impl->snapshot(-1, false); }
+juce::var LightActApiService::stop() { impl->stop(); return impl->snapshot(-1, false); }
+juce::var LightActApiService::snapshot(juce::int64 known, bool watch) const { return impl->snapshot(known, watch); }
 juce::var LightActApiService::command(const juce::String& project, const juce::var& steps) { return impl->command(project, steps); }
 void LightActApiService::drop() { impl->drop(); }
 void LightActApiService::setHoldFlag(const std::atomic<bool>* flag) { impl->holdFlag.store(flag); }

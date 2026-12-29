@@ -2705,7 +2705,7 @@ void WebBridge::lightactApiDrop(const Array<var>&, WebBrowserComponent::NativeFu
     completion(var(makeObj({{"ok", true}}).get()));
 }
 void WebBridge::lightactApiStatus(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    completion(lightactApi.snapshot(args.isEmpty() ? int64(-1) : static_cast<int64>(args[0])));
+    completion(lightactApi.snapshot(args.isEmpty() ? int64(-1) : static_cast<int64>(args[0]), args.size() > 1 && static_cast<bool>(args[1])));
 }
 void WebBridge::resolumeTimelineThumbnail(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     const String clipId = args.size() > 0 ? args[0].toString() : String();

@@ -437,15 +437,17 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
   }
   // LIGHTACT API: the timelines of the project LightAct has open, as the link last read them, and the rows set to API that cannot reach it
   if (c.native) {
-    const { rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
+    const { cueMatch, rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
     const { apiBlocked } = await import('./lightactApiTransport');
     const here = (c.S.transportApps || []).filter((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
     const row = here.find((a) => sendsOverApi(a) && !a.chase) ?? here[0];
     out.lightactApiBlocked = (c.S.transportApps || []).filter((a) => a.on && !a.chase && sendsOverApi(a)).map((a) => ({ appId: a.id, name: a.name.trim() || 'LightAct', why: apiBlocked(a) })).filter((x) => x.why);
     const link = useLightactApi.getState();
     if (row && link.state === 'connected' && link.project && link.timelines.length) {
+      const drives = sendsOverApi(row) && !row.chase;
+      const cues = drives ? c.songs.list.filter((s) => row.songCues?.[s.id]?.some((x) => x.cue.trim() && !cueMatch(row, s.id, x.cue).section)).map((s) => s.id) : [];
       const matches = songMatches(row), of = (how: string) => matches.filter((m) => m.how === how).map((m) => m.songId);
-      out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm'), drives: sendsOverApi(row) && !row.chase };
+      out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm'), cues, drives };
     }
   }
   c.integrations = out;

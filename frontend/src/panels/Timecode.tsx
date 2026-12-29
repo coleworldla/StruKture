@@ -7,6 +7,8 @@
  * panel no longer shows the slots as rows — the first switched-on Generator is the SHOW CLOCK tile, an input slot shows
  * only while it is switched on (+ ADD INPUT switches one on, ✕ switches it off), and switching an output on makes sure the
  * show clock runs (ensureShowClock), so "no Generator switched on" is one button here instead of a row to find.
+ *
+ * With a LightAct row on for this computer (Settings › TRANSPORT) a LIGHTACT tile shows LightAct's own time, read over its API.
  */
 import { useEffect, useRef, useState } from 'react';
 import { addInputEngine, engineStatus, ensureShowClock, inputTiles, isBeta, lastGeneratorSample, lastMtcOut, mtcOutName, noteMtcOutOff, openTcSetupGuide, outClockText, outputEngineIndex, OWN_MTC_PORT, removeInputEngine, TC_INPUT_SRCS, TC_RATE_OPTS, tcSrcName, updateEngine, useTimecode, type TcEngine } from '@/engine/timecode';
@@ -24,6 +26,10 @@ import { useMidi } from '@/engine/midi';
 import { useApp } from '@/store/app';
 import { useTcHealth, type TcOutId } from '@/engine/tcHealth';
 import { smpte } from '@/time/smpte';
+import { lightactRowHere, timeDifference, timelineTime, useLightactTime } from '@/engine/lightactApiClock';
+import { useLightactApi } from '@/engine/lightactApiStore';
+import { Readout } from '@/shell/Readout';
+import { sendsOverApi } from '@/settings/transportPresets';
 
 /**
  * The generator readout the frame loop writes, handed over by one ref callback made once: an inline `(el) => registerRef(…)`
@@ -216,6 +222,35 @@ function OutTile({ id, open, onOpen, setOpen }: { id: TcOutId; open: boolean; on
   );
 }
 
+/** LIGHTACT: where the song's timeline stands by LightAct's own clock, and how far that is from StruKture. To look at only. */
+function LightactTile() {
+  const app = lightactRowHere(useSettings((s) => s.set.transportApps) ?? []);
+  const { song, timeline, state: runs } = useLightactTime(app);
+  const link = useLightactApi();
+  const fps = useSettings((s) => s.set.fps);
+  const up = link.state === 'connected';
+  // (a show over OSC or timecode does without the API: nothing is wrong when it is not there)
+  if (!app || link.state === 'off' || (!up && !sendsOverApi(app))) return null;
+  const state: TileState = link.state === 'down' ? 'bad' : timeline && runs === 'playing' && !link.stalled ? 'live' : 'armed';
+  const chip = link.state === 'down' ? 'NOT CONNECTED' : !up ? 'CONNECTING' : link.stalled ? 'NOT ANSWERING' : !timeline ? 'NO TIMELINE' : (runs || '…').toUpperCase();
+  return (
+    <div className={`tc-tile tck-la tcs-${state}`} data-help-title="LIGHTACT"
+      onClick={() => { const a = useApp.getState(); a.setSettingsTab('transport'); a.openSettings(true); }}
+      data-help={`LightAct's own time: where the song's timeline stands by LightAct's clock, counted like the SHOW CLOCK, and how far it is from StruKture. Only shown: nothing is corrected by it. After a play the two run free, a few hundredths of a second apart; TC CHASE locks LightAct to the frame. Click the tile for Settings › TRANSPORT, where LightAct's row is.`}>
+      <div className="tc-tile-hd">
+        <span className="tc-tile-name">LIGHTACT</span>
+        <span className={`tc-chip tcs-${state}`}>{chip}</span>
+      </div>
+      <Readout className="tc-digits" read={() => { const t = timeline && timelineTime(timeline.id); return t ? smpte(t.time, fps, song?.tcOffset) : NO_TC; }} />
+      <div className="tc-where">
+        {!up ? 'its API does not answer' : !link.project ? 'no project open in LightAct' : !song ? 'no song loaded'
+          : !timeline ? `${song.name} has no ${song.filler ? '' : 'sure '}timeline in ${link.project.name || 'the open project'}`
+          : <>{timeline.name}{!song.filler && <>{' · '}<Readout read={() => timeDifference(timeline.id, song.id)} /></>}</>}
+      </div>
+    </div>
+  );
+}
+
 const IN_NAME: Record<string, string> = {
   'LTC (audio in)': 'LTC IN', 'MTC (MIDI device)': 'MTC IN', 'Art-Net': 'ART-NET IN', 'Pro DJ Link': 'PRO DJ LINK', 'StageLinQ': 'STAGELINQ', 'External CHOP': 'EXT FEED',
 };
@@ -364,6 +399,7 @@ export function TimecodePanel() {
         {(['ltc', 'mtc', 'artnet'] as const).map((id) => (
           <OutTile key={id} id={id} open={open === id} onOpen={flip(id)} setOpen={(o) => setOpenId(o ? id : null)} />
         ))}
+        <LightactTile />
       </div>
       {openOut && <TcDrawer title={OUT_DRAWER[openOut].title} sections={[openOut]} omit={OUT_DRAWER[openOut].omit} onClose={() => setOpenId(null)} />}
       <div className="tc-sec">IN<span>follow another clock</span></div>

@@ -12,6 +12,7 @@ import { fmt, fmtShort, smpte } from '@/time/smpte';
 import { log, logRepeat } from '@/log/log';
 import { invoke, isNative } from '@/bridge/juce';
 import { useSettings } from '@/settings/settings';
+import { sendsOverApi } from '@/settings/transportPresets';
 import { useApp } from '@/store/app';
 import { useTransport } from './clock';
 import { deckSyncEngaged } from './deckSyncState';
@@ -64,7 +65,7 @@ export function lightactTriggerTwins(songId: string, moved: readonly { name: str
       const m = moved.find((x) => Math.abs(tr.at - x.from) <= 0.01 + 1e-9 && (!tr.name || tr.name === x.name || (x.was != null && tr.name === x.was)));
       if (!m) continue;
       const what = m.was != null && m.was !== m.name ? `"${m.was}" (now "${m.name}")` : `"${m.name}"`;
-      out.push(`LightAct cue trigger ${tr.cue || '(no cue id)'} still fires at ${fmt(tr.at)} — ${what} moved to ${fmt(m.to)} (Settings › TRANSPORT › ${app.name} › PER-SONG)`);
+      out.push(`LightAct cue trigger ${tr.cue || '(no cue id)'} still fires at ${fmt(tr.at)} — ${what} moved to ${fmt(m.to)} (Settings › TRANSPORT › ${app.name} › ${sendsOverApi(app) ? '▾ SONGS' : 'PER-SONG'})`);
     }
   }
   return out;

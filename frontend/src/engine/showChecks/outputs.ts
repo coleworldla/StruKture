@@ -455,15 +455,15 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
     },
   },
   {
-    // LIGHTACT API: only information while the row is on OSC, which does not use it; on API such a song plays nothing there
+    // LIGHTACT API: only information while the row is on OSC, which does not use it; on API such a song plays nothing there, and a cue trigger with no section fires nothing
     id: 'out-lightact-api-timelines', area: 'OUTPUTS', title: 'Songs with no sure LightAct timeline', severity: 'info', reads: ['songs', 'integrations'],
     gate: (c) => !!c.integrations.lightactApi && !backupStandsDown(c),
     run: (c) => {
       const api = c.integrations.lightactApi;
       if (!api) return null;
       const of = (ids: string[]) => c.songs.list.filter((s) => ids.includes(s.id));
-      const none = of(api.none), several = of(api.several), confirm = of(api.confirm), all = [...none, ...several, ...confirm];
-      if (!all.length) return null;
+      const none = of(api.none), several = of(api.several), confirm = of(api.confirm), all = [...none, ...several, ...confirm], cues = of(api.cues);
+      if (!all.length && !cues.length) return null;
       const names = (l: typeof all) => nameList(l.map((s) => s.name), 3);
       const parts = [
         none.length ? `no timeline is named like ${names(none)}` : '',
@@ -471,12 +471,20 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
         confirm.length ? `only part of a name fits ${names(confirm)}` : '',
       ].filter(Boolean);
       const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
+      const cueWords = cues.length ? `cue trigger fires the one section with its cue number. In the project LightAct has open, no single section fits a cue trigger of ${nameList(cues.map((s) => s.name), 3)}.` : '';
+      if (!all.length) return {
+        severity: 'warning' as const,
+        title: `${plural(cues.length, 'song has', 'songs have')} a cue trigger that fires nothing in LightAct`,
+        detail: `The LightAct row is set to API, where a ${cueWords}`,
+        subjects: cues.map((s) => songSubject(s)),
+        fix: openSettings('transport', 'each cue trigger says why under the LightAct row › ▾ SONGS › ▾ CUES'),
+      };
       return {
         ...(api.drives && { severity: 'warning' as const }),
         title: `${plural(all.length, 'song has', 'songs have')} no sure LightAct timeline`,
-        detail: `In the project LightAct has open, ${list}. ${api.drives ? `The LightAct row is set to API, so nothing plays in LightAct for ${all.length === 1 ? 'this song' : 'these songs'}.` : 'What StruKture sends LightAct does not depend on it.'}`,
-        subjects: all.map((s) => songSubject(s)),
-        fix: openSettings('transport', 'each song\'s timeline is confirmed or picked under the LightAct row › ▾ SONGS'),
+        detail: `In the project LightAct has open, ${list}. ${api.drives ? `The LightAct row is set to API, so nothing plays in LightAct for ${all.length === 1 ? 'this song' : 'these songs'}.` : 'What StruKture sends LightAct does not depend on it.'}${cueWords && ` A ${cueWords}`}`,
+        subjects: [...all, ...cues.filter((s) => !all.includes(s))].map((s) => songSubject(s)),
+        fix: openSettings('transport', `each song's timeline is confirmed or picked under the LightAct row › ▾ SONGS${cues.length ? ', and its cue triggers are under ▾ CUES there' : ''}`),
       };
     },
   },

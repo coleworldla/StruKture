@@ -113,8 +113,8 @@ function TransportAppRow({ app }: { app: TransportApp }) {
       <div className="st-dest">
         <Toggle on={app.on} onClick={() => store.updateTransportApp(app.id, { on: !app.on })} label={`${appName} transport on / off`}
           help={app.on
-            ? api ? `Stop driving ${appName} over its API — play, pause, stop and seek.` : `Stop sending ${appName} transport messages — play, pause, stop, seek, song name, tempo and cue triggers.`
-            : api ? `Drive ${appName} over its API: play, pause, stop and seek of each song's timeline.${app.chase ? ' TC CHASE is on, so nothing goes out until it is off.' : ''}`
+            ? api ? `Stop driving ${appName} over its API — play, pause, stop, seek and cue triggers.` : `Stop sending ${appName} transport messages — play, pause, stop, seek, song name, tempo and cue triggers.`
+            : api ? `Drive ${appName} over its API: play, pause, stop and seek of each song's timeline, and its cue triggers.${app.chase ? ' TC CHASE is on, so nothing goes out until it is off.' : ''}`
             : `Send ${appName} play, pause, stop and seek as OSC on the addresses under ▾ ADDRESSES, plus song name, tempo and cue triggers where set.${app.chase ? ' TC CHASE is on, so nothing goes out until it is off.' : ''}`} />
         <input className="name" value={app.name} spellCheck={false} onChange={(e) => store.updateTransportApp(app.id, { name: e.target.value })} />
         <select className="st-select" value={app.preset} onChange={(e) => store.setTransportPreset(app.id, e.target.value as TransportPreset)} title="address preset">
@@ -131,7 +131,7 @@ function TransportAppRow({ app }: { app: TransportApp }) {
       {isLa && app.on && <LightactApiRow app={app} />}
       {open && (
         <div className="st-tapp-addrs">
-          <div className="st-note">{api ? `${appName} is driven over its API: every song plays its own timeline (▾ SONGS), and so does a filler that has one. The OSC addresses, per-song values, cue triggers and filler cues typed for this row are kept, and used again when it is set to OSC.` : preset.note}</div>
+          <div className="st-note">{api ? `${appName} is driven over its API: every song plays its own timeline (▾ SONGS), and so does a filler that has one. A song's cue triggers are there too. The OSC addresses, per-song values and filler cues typed for this row are kept, and used again when it is set to OSC.` : preset.note}</div>
           {!api && <div className="st-tapp-addr">
             <div className="lbl">PER-SONG</div>
             <Toggle on={!!app.perSong} onClick={() => store.setTransportPerSong(app.id, !app.perSong)} label="PER-SONG" help={perSongHelp} />

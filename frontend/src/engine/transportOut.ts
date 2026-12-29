@@ -20,7 +20,7 @@ import { clockSong } from './transportReading';
 import { useSettings } from '@/settings/settings';
 import { lightactCueAddr, resolveSongAddress, sendsOverApi, songAddressToken, SONG_TOKEN, TRANSPORT_PRESETS, type CueTrigger, type TransportApp, type TransportCmd, type TransportPreset } from '@/settings/transportPresets';
 import { fillerTempo, useFillers } from './fillers';
-import { apiHalt, apiPlay, apiSeek, followApiRows } from './lightactApiTransport';
+import { apiCues, apiHalt, apiPlay, apiSeek, followApiRows } from './lightactApiTransport';
 import { fmt } from '@/time/smpte';
 import { useApp } from '@/store/app';
 import { isNative } from '@/bridge/juce';
@@ -266,8 +266,8 @@ let lastFillerTempo = 0;
 
 /**
  * Cue triggers whose time the playhead crossed between `prevT` and `t` (prevT < at ≤ t), for every
- * enabled app that is not chasing timecode (a cue during chase puts LightAct into Ignoring TC) — over OSC only: a LightAct
- * row set to API gets none.
+ * enabled app that is not chasing timecode (a cue during chase puts LightAct into Ignoring TC) — over OSC only: those of a
+ * LightAct row set to API are fired by lightactApiTransport.ts.
  */
 export function cueTriggerPackets(prevT: number, t: number, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = clockSongId()): { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } {
   const out: { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } = { packets: [], fired: [] };
@@ -339,7 +339,7 @@ function cueTick(t: number, playing: boolean): void {
   const song = clockSongId(), run = playRun();
   const end = song === cueSong && run.ended?.id === cueRun && (run.ended.why === 'end' || run.ended.why === 'loop') ? run.ended : null;
   if (end) {
-    fireCues(end.why === 'loop' ? end.at - 1e-6 : end.at, song);
+    fireCues(end.why === 'loop' ? end.at - 1e-6 : end.at, song, true);
     cueT = Math.max(cueT, end.at);
     // still armed: the run ended in this very frame, and `t` is its position — the next one is the next tick's
     if (cueArmed && playing) return;
@@ -356,12 +356,14 @@ function cueTick(t: number, playing: boolean): void {
 /** a run that began this long before the tick that arms it was not started by the play or the seek it follows */
 const CUE_ARM_SEC = 1;
 
-function fireCues(to: number, song: string | null): void {
+/** `ended`: the last of a run that ended (the song's end, a loop's OUT) */
+function fireCues(to: number, song: string | null, ended = false): void {
   if (!(to > cueT)) return;
   // the handover's floor: what the old LIVE computer fired is not fired again
   const from = cueFloor ? Math.max(cueT, cueFloor.sec) : cueT;
   const { packets, fired } = cueTriggerPackets(from, to, undefined, song);
   cueT = to;
+  apiCues(from, to, song, ended);
   if (!packets.length) return;
   send(packets);
   if (!outputsHeld('osc')) for (const f of fired) log('info', 'transport', `→ ${f.app.name} · cue ${f.trig.cue.trim()}${f.trig.name ? ` (${f.trig.name})` : ''} @ ${fmt(f.trig.at)}`);

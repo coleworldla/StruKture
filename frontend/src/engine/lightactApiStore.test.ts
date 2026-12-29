@@ -32,7 +32,7 @@ vi.mock('@/log/log', async (importOriginal) => ({
 const { useSettings, defaultSettings } = await import('@/settings/settings');
 const { useApp } = await import('@/store/app');
 const { songDataFor } = await import('./state');
-const { chooseVia, fillerMatches, onApiFault, lightactApiTick, matchOf, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi } = await import('./lightactApiStore');
+const { chooseVia, fillerMatches, onApiFault, lightactApiTick, matchOf, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi, useLightactReading, watchLightactTime } = await import('./lightactApiStore');
 
 const la = () => useSettings.getState().set.transportApps.find((a) => a.id === 'tapp_lightact')!;
 const row = (patch: object) => useSettings.getState().updateTransportApp('tapp_lightact', patch);
@@ -128,6 +128,57 @@ describe('reading it', () => {
       'warn LIGHTACT API · LightAct gave no answer to play "Low Tide Live": it may not have done it, and it is not sent again',
       'warn LIGHTACT API · stop timeline 99 was not sent: LightAct closed the connection — trying again',
       'warn LIGHTACT API · play "Glass Harbor" was not sent: LightAct has another project open',
+    ]);
+  });
+  it('LightAct\'s own time is asked for four times a second while somebody shows it, and only then', async () => {
+    await connect();
+    const asks = () => calls.filter(([n]) => n === 'lightactApiStatus').map(([, a]) => a);
+    calls.length = 0;
+    await vi.advanceTimersByTimeAsync(3000); await settle();
+    expect(asks()).toEqual([[3], [3], [3]]);
+    expect(useLightactReading.getState().reading).toBeNull();
+    status = { ...CONNECTED, clock: { age: 40, timelines: [{ id: 2, state: 'playing', time: 12.5 }] } };
+    calls.length = 0;
+    const a = watchLightactTime(), b = watchLightactTime();
+    await settle();
+    expect(asks()).toEqual([[3, true]]);                               // at once
+    const { reading } = useLightactReading.getState();
+    expect(reading!.at).toBeCloseTo(performance.now() - 40, 0);
+    expect(reading!.by.get(2)).toEqual({ state: 'playing', time: 12.5 });
+    a(); calls.length = 0;
+    await vi.advanceTimersByTimeAsync(1000); await settle();
+    expect(asks().length).toBeGreaterThanOrEqual(4);
+    expect(asks().every((x) => x[1] === true)).toBe(true);
+    b(); b(); calls.length = 0;
+    await vi.advanceTimersByTimeAsync(2000); await settle();
+    expect(asks()).toEqual([[3], [3]]);
+  });
+  it('a time is not kept once the link is lost or switched off', async () => {
+    status = { ...CONNECTED, clock: { age: 0, timelines: [{ id: 2, state: 'paused', time: 1 }] } };
+    await connect();
+    const stop = watchLightactTime(); await settle();
+    expect(useLightactReading.getState().reading).not.toBeNull();
+    status = { ...CONNECTED, state: 'down', reason: 'lost', project: null, revision: 5, timelines: [], sections: [] };
+    await vi.advanceTimersByTimeAsync(300); await settle();
+    expect(useLightactReading.getState().reading).toBeNull();
+    status = { ...CONNECTED, clock: { age: 0, timelines: [{ id: 2, state: 'paused', time: 1 }] } };
+    await vi.advanceTimersByTimeAsync(300); await settle();
+    expect(useLightactReading.getState().reading).not.toBeNull();
+    row({ on: false }); await settle();
+    expect(useLightactReading.getState().reading).toBeNull();
+    stop();
+  });
+  it('a cue that went wrong is told by its section\'s name', async () => {
+    logged.length = 0;
+    const sections = [{ id: 2, timelineId: 5, name: 'Drop', start: 1, end: 2, cueX: 1, cueY: 2, cueZ: 3 }];
+    status = { ...CONNECTED, sections, faults: [] };
+    await connect();
+    status = { ...CONNECTED, sections, faults: [{ n: 1, do: 'trigger', id: 2, why: 'refused', detail: 'Section not found' }, { n: 2, do: 'trigger', id: 44, why: 'unsent', detail: 'lost' }, { n: 3, do: 'trigger', id: 2, why: 'late', detail: '' }] };
+    await vi.advanceTimersByTimeAsync(3000); await settle();
+    expect(logged.filter((l) => l.startsWith('warn LIGHTACT API'))).toEqual([
+      'warn LIGHTACT API · LightAct refused cue "Drop": Section not found',
+      'warn LIGHTACT API · cue of section 44 was not sent: LightAct closed the connection — trying again',
+      'warn LIGHTACT API · cue "Drop" was not fired: LightAct did not answer when it was due, and by now it would jump back in the song',
     ]);
   });
   it('one meant for the project before is told by the name it had there; one taken back says so', async () => {

@@ -11,9 +11,11 @@ import type { TransportApp } from '@/settings/transportPresets';
 import { useApp, type Song } from '@/store/app';
 import { log, logRepeat } from '@/log/log';
 import { allSongData } from './state';
-import { apiDownWords, isThisComputer, matchSongs, pickFor, projectKey, withPick, type ApiLink, type ApiSection, type ApiTimeline, type SongMatch, type TimelinePick } from './lightactApi';
+import { apiDownWords, isThisComputer, matchCue, matchSongs, pickFor, projectKey, withPick, type ApiLink, type ApiSection, type ApiTimeline, type CueMatch, type SongMatch, type TimelinePick } from './lightactApi';
 
 const POLL_MS = 1000;
+/** ... and this often while somebody looks at LightAct's own time (watchLightactTime) */
+const WATCH_MS = 250;
 /** this computer's addresses are read again this often while a LightAct row names a network address */
 const ADDRESSES_MS = 30_000;
 
@@ -27,10 +29,15 @@ interface LightactApiState extends ApiLink {
 }
 /** a command that went wrong, as the native link numbers them (LightActApiService.h) */
 export interface Fault { n: number; do: string; id: number; why: string; detail: string }
-type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[]; faults?: Fault[] };
+type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[]; faults?: Fault[]; clock?: { age: number; timelines: { id: number; state: string; time: number }[] } };
 
 const OFF = { state: 'off' as const, reason: '', detail: '', stalled: false, project: null, revision: -1, timelines: [], sections: [] };
 export const useLightactApi = create<LightactApiState>(() => ({ ...OFF, own: [] }));
+
+/** Where LightAct's timelines stood (`time` in seconds) at `at`, performance.now ms: what LightAct said last. lightactApiClock.ts reads it. */
+export interface Reading { at: number; by: Map<number, { state: string; time: number }> }
+/** null: nobody looks (watchLightactTime), or the link has none */
+export const useLightactReading = create<{ reading: Reading | null }>(() => ({ reading: null }));
 
 let unsub: (() => void) | null = null;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -42,8 +49,8 @@ let addressesAt = -Infinity;
 let said = '';
 /** the last fault that was told; null = none read since the link was switched on (what went wrong before is no news) */
 let lastFault: number | null = null;
-/** the timelines' names, kept while the link is down */
-const names = new Map<number, string>();
+/** the timelines' and the sections' names, kept while the link is down */
+const names = new Map<number, string>(), sectionNames = new Map<number, string>();
 let hearFault: (f: Pick<Fault, 'do' | 'id' | 'why'>) => void = () => {};
 /** lightactApiTransport.ts remembers which timeline plays, and hears here of a command that went wrong. */
 export function onApiFault(fn: typeof hearFault): void { hearFault = fn; }
@@ -65,11 +72,13 @@ function tellFaults(faults: readonly Fault[]): void {
   const news = lastFault === null ? [] : faults.filter((f) => f.n > lastFault!);
   lastFault = Math.max(lastFault ?? 0, ...faults.map((f) => f.n));
   for (const f of news) {
-    const what = `${f.do} ${names.has(f.id) ? `"${names.get(f.id)}"` : `timeline ${f.id}`}`;
+    const cue = f.do === 'trigger', name = (cue ? sectionNames : names).get(f.id);
+    const what = cue ? `cue ${name ? `"${name}"` : `of section ${f.id}`}` : `${f.do} ${name ? `"${name}"` : `timeline ${f.id}`}`;
     const words = f.why === 'refused' ? `LightAct refused ${what}${f.detail ? `: ${f.detail}` : ''}`
       : f.why === 'unanswered' ? `LightAct gave no answer to ${what}: it may not have done it, and it is not sent again`
       : f.why === 'unsent' ? `${what} was not sent: ${apiDownWords(f.detail, '')}`
       : f.why === 'project' ? `${what} was not sent: LightAct has another project open`
+      : f.why === 'late' ? `${what} was not fired: LightAct did not answer when it was due, and by now it would jump back in the song`
       : f.why === 'dropped' ? `${what} was not sent: the row is no longer driven over the API`
       : '';                                       // 'standby': the BACKUP says so itself
     if (words) logRepeat('warn', 'transport', `la-api-fault:${f.why}:${f.do}:${f.id}`, `LIGHTACT API · ${words}`);
@@ -79,8 +88,12 @@ function tellFaults(faults: readonly Fault[]): void {
 
 function take(r: Snapshot | null | undefined): void {
   if (!r || typeof r !== 'object' || !r.state) return;
+  const clock = r.state === 'connected' ? r.clock : undefined;
+  if (clock || useLightactReading.getState().reading)
+    useLightactReading.setState({ reading: clock ? { at: performance.now() - clock.age, by: new Map(clock.timelines.map((t) => [t.id, { state: t.state, time: t.time }])) } : null });
   tellFaults(r.faults ?? []);                     // before the names: one meant for the project before is told by its name there
   for (const t of r.timelines ?? []) names.set(t.id, t.name);
+  for (const s of r.sections ?? []) sectionNames.set(s.id, s.name);
   const had = useLightactApi.getState();
   const reason = r.reason ?? '', detail = r.detail ?? '', stalled = !!r.stalled, project = r.project ?? null, revision = r.revision ?? -1;
   // asked every second: what is the same draws nothing (the project and the lists only change with the revision)
@@ -108,6 +121,7 @@ function follow(): void {
   if (want) void call('lightactApiStart');
   else {
     useLightactApi.setState(OFF);
+    useLightactReading.setState({ reading: null });
     void invoke('lightactApiStop').catch(() => {});
   }
 }
@@ -128,7 +142,23 @@ export async function lightactApiTick(): Promise<void> {
   void readAddresses();
   if (!wanted || asking) return;
   asking = true;
-  try { await call('lightactApiStatus', [useLightactApi.getState().revision]); } finally { asking = false; }
+  try { await call('lightactApiStatus', [useLightactApi.getState().revision, ...(watchers ? [true] : [])]); } finally { asking = false; }
+}
+
+let watchers = 0;
+let fast: ReturnType<typeof setInterval> | null = null;
+/** While something shows LightAct's own time it is read four times a second. Returns the end of it. */
+export function watchLightactTime(): () => void {
+  let on = true;
+  if (!watchers++) fast = setInterval(() => void lightactApiTick(), WATCH_MS);
+  void lightactApiTick();
+  return () => {
+    if (!on) return;
+    on = false;
+    if (--watchers || !fast) return;
+    clearInterval(fast);
+    fast = null;
+  };
 }
 
 export function startLightactApi(): void {
@@ -153,6 +183,7 @@ export function stopLightactApi(): void {
   turn++;
   said = '';
   useLightactApi.setState({ ...OFF, own: [] });
+  useLightactReading.setState({ reading: null });
 }
 
 /** TRY NOW: connect at once instead of waiting out the delay between attempts. */
@@ -164,6 +195,12 @@ export const songMatches = (app: Pick<TransportApp, 'songTimelines'>): SongMatch
 export const fillerMatches = (app: Pick<TransportApp, 'songTimelines'>): SongMatch[] => matchesOf(app, (s) => !!s.filler);
 /** The same for one song or filler. */
 export const matchOf = (app: Pick<TransportApp, 'songTimelines'>, id: string): SongMatch | undefined => matchesOf(app, (s) => s.id === id)[0];
+
+/** The section a song's cue trigger fires in the open project; `timelineId`: the timeline that plays for the song, when it is not the one it has now. */
+export function cueMatch(app: Pick<TransportApp, 'songTimelines'>, songId: string, cue: string, timelineId = matchOf(app, songId)?.timeline?.id): CueMatch {
+  const { project, sections } = useLightactApi.getState();
+  return matchCue(cue, sections, timelineId, project?.name || 'the open project');
+}
 
 function matchesOf(app: Pick<TransportApp, 'songTimelines'>, which: (s: Song) => boolean): SongMatch[] {
   const { project, timelines } = useLightactApi.getState();

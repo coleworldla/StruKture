@@ -3,6 +3,37 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.69.0
+
+StruKture talks to LightAct over LightAct's own API.
+
+**SETTINGS › TRANSPORT, LIGHTACT**
+
+- **StruKture sees what LightAct has open.** With LightAct 4.18 or newer on the same computer and its API switched on
+  (LightAct's Edit › Preferences › Enable REST & WebUI, then a restart), the LightAct row says which project is open and
+  how many songs have a timeline in it. **▾ SONGS** lists each song with its timeline. One that is not certain is never
+  used by itself: you confirm it, or pick another.
+- **OSC or API.** A LightAct row set to **API** sends play, pause, stop and seek to the song's own timeline, with no OSC
+  addresses to set up; fillers too. OSC is still the default and unchanged. API can only be chosen when LightAct runs on
+  StruKture's computer, because LightAct answers it nowhere else.
+- **Cue triggers fire LightAct's sections.** On an API row a cue trigger plays the section with its cue number, in the
+  song's own timeline first. **▾ CUES** says which section each trigger fires, or why none does, and a list picks one.
+- **Nothing is guessed, sent twice or sent late.** No timeline, no section with the number or two of them, a lost
+  connection, another project open: nothing goes out and the LOG says why. StruKture never changes from API to OSC by
+  itself. A cue LightAct could not take within half a second is not fired later.
+- **TC CHASE** on still means that nothing is sent. A **STANDBY** computer sends LightAct nothing; after a takeover the new
+  LIVE computer's own LightAct starts at the next play, song change or cue trigger.
+
+**TIMECODE**
+
+- **LightAct's own time beside StruKture's.** The new **LIGHTACT** tile, and a line under the LightAct row, show where the
+  song's timeline stands by LightAct's clock and how far it is ahead or behind, whichever way the row drives it. It is
+  only shown: StruKture sends no seek to correct it. Frame lock is still TC CHASE's job.
+
+**SHOW CHECK**
+
+- A LightAct row on API is checked: its connection, songs without a timeline, and cue triggers that fire no section.
+
 ## 0.68.0
 
 A panel for EZY Stage Design's lights, and one look for every waveform.

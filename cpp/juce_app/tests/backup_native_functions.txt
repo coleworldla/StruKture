@@ -162,7 +162,7 @@ resolumeTimelineDisconnect	two-way	read-only connection to Arena
 resolumeTimelineThumbnail	read	a thumbnail
 lightactApiStart	local	the link to the LightAct on this computer; it reads, and sends nothing by itself
 lightactApiStop	local	closes that link
-lightactApiCommand	refused-when-held	play, pause, stop and seek in LightAct; the service looks at the hold flag again before it sends
+lightactApiCommand	refused-when-held	play, pause, stop, seek and cue triggers in LightAct; the service looks at the hold flag again before it sends
 lightactApiDrop	local	takes back the commands not sent to LightAct yet; sends nothing
 lightactApiStatus	read	what that link read
 nativeAudioLoad	local	a local file

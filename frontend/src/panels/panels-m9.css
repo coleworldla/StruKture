@@ -284,6 +284,10 @@
 .la-api-line { display: flex; align-items: center; gap: 8px; }
 .la-api-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .la-api-text { font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-8a90a0); line-height: 1.5; min-width: 0; }
+.la-api-time { margin-left: 14px; font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-8a90a0); font-variant-numeric: tabular-nums; }
+.la-api .la-cues { margin: 4px 0 8px 12px; }
+.la-api .la-cues .st-select { width: 130px; }
+.la-api .la-cues .st-select ~ .desc { flex: 1; }
 .la-api-via > div { padding: 2px 8px; font-size: 8px; }
 .la-api-via > div[aria-disabled] { opacity: .4; cursor: default; }
 .la-api .st-select { width: 180px; font-size: 8.5px; }

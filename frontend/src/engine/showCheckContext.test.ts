@@ -196,7 +196,7 @@ describe('readShowContext', () => {
       useLightactApi.setState(link);
       const ids = useApp.getState().songs.filter((s) => !s.filler).map((s) => s.id);
       expect(ids.length).toBeGreaterThan(0);
-      expect(await read()).toEqual({ none: ids, several: [], confirm: [], drives: false });
+      expect(await read()).toEqual({ none: ids, several: [], confirm: [], cues: [], drives: false });
       rowAt('10.0.1.50');
       expect(await read()).toBeNull();
       rowAt('127.0.0.1');
@@ -204,7 +204,7 @@ describe('readShowContext', () => {
       expect(await read()).toBeNull();
       useLightactApi.setState({ project: null });
       expect(await read()).toBeNull();
-    } finally { useLightactApi.setState({ state: 'off', project: null, timelines: [] }); }
+    } finally { useLightactApi.setState({ state: 'off', project: null, timelines: [], sections: [] }); }
   });
 
   it('LIGHTACT API: a row set to API sends no OSC, and is told of while nothing can go to it', async () => {
@@ -220,6 +220,14 @@ describe('readShowContext', () => {
       expect(r.lightact).toBeNull();
       expect(r.lightactApi?.drives).toBe(true);
       expect(r.lightactApiBlocked).toEqual([]);
+      // the cue triggers of a row on API fire a section by its cue number
+      const id = useApp.getState().songs.find((s) => !s.filler)!.id, cue = (n: string) => rowIs({ songCues: { [id]: [{ id: 'c1', at: 1, cue: n }, { id: 'c2', at: 2, cue: '' }] } });
+      useLightactApi.setState({ sections: [{ id: 31, timelineId: 2, name: 'Verse', start: 0, end: 9, cueX: 1, cueY: 2, cueZ: 3 }] });
+      cue('1.2.3'); expect((await read()).lightactApi?.cues).toEqual([]);
+      cue('4.5.6'); expect((await read()).lightactApi?.cues).toEqual([id]);
+      rowIs({ via: undefined, songCues: { [id]: [{ id: 'c1', at: 1, cue: '4.5.6' }] } });
+      expect((await read()).lightactApi?.cues).toEqual([]);
+      rowIs({});
       useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] });
       r = await read();
       expect(r.lightactApiBlocked).toEqual([{ appId: r.app.id, name: r.app.name, why: expect.stringContaining('not connected') }]);
@@ -227,7 +235,7 @@ describe('readShowContext', () => {
       expect((await read()).lightactApiBlocked[0].why).toContain('another computer');
       rowIs({ chase: true });
       expect((await read()).lightactApiBlocked).toEqual([]);
-    } finally { useLightactApi.setState({ state: 'off', reason: '', project: null, timelines: [] }); }
+    } finally { useLightactApi.setState({ state: 'off', reason: '', project: null, timelines: [], sections: [] }); }
   });
 
   it('disguise LIVE counts as on while it waits for a song that can run it: a Designer that is gone is still named [0.64.0]', async () => {

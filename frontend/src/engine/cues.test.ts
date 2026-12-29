@@ -131,6 +131,9 @@ describe('adopted and imported cues [0.40.0]', () => {
         'LightAct cue trigger 83.69.67 still fires at 1:02.40 — "D · Drop" moved to 2:31.10 (Settings › TRANSPORT › LightAct › PER-SONG)',
         'LightAct cue trigger (no cue id) still fires at 1:02.41 — "D · Drop" moved to 2:31.10 (Settings › TRANSPORT › LightAct › PER-SONG)',
       ]);
+      useSettings.getState().replace({ ...defaultSettings(), transportApps: [{ ...app, via: 'api' as const }] });
+      expect(lightactTriggerTwins('s1', [{ name: 'D · Drop', from: 62.4, to: 151.1 }])[0]).toContain('(Settings › TRANSPORT › LightAct › ▾ SONGS)');
+      useSettings.getState().replace({ ...defaultSettings(), transportApps: [app] });
       expect(lightactTriggerTwins('s2', [{ name: 'D · Drop', from: 62.4, to: 151.1 }])).toEqual([]);
       expect(lightactTriggerTwins('s1', [])).toEqual([]);
       // REAPER renamed the marker as it moved it: the trigger still has the old name [0.40.0 review, 15]

@@ -580,8 +580,8 @@ public:
     void resolumeTimelineArm(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void resolumeTimelineDisconnect(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void resolumeTimelineThumbnail(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    // LIGHTACT API: the link to the LightAct on this computer. lightactApiCommand([projectPath, steps]) is play, pause, stop and seek of its timelines,
-    // lightactApiDrop() takes back those not sent yet; lightactApiStatus([revision]) leaves the lists out while they are that revision's
+    // LIGHTACT API: the link to the LightAct on this computer. lightactApiCommand([projectPath, steps]) is play, pause, stop and seek of its timelines and the trigger of a section,
+    // lightactApiDrop() takes back those not sent yet; lightactApiStatus([revision, watch]) leaves the lists out while they are that revision's; watch: with where the timelines stand
     void lightactApiStart(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactApiStop(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     void lightactApiCommand(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);

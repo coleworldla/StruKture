@@ -6,10 +6,11 @@
  * A song takes a timeline by itself only when it is certain: the one the user picked, the one LIGHTACT BRIDGE writes the
  * song to in this project, or the only one of the song's name. A timeline whose name merely contains the song's (or the
  * other way round) is offered, never taken: over the API the wrong one would play. LIGHTACT BRIDGE does take such a one by
- * itself, so its word does not count there. Timeline ids belong to one project, so a pick is kept per project file; the
+ * itself, so its word does not count there. A cue trigger is the same: it fires the one section with its cue number, or
+ * nothing. Timeline ids belong to one project, so a pick is kept per project file; the
  * copy an export wrote takes the picks of the file it came from while the timeline has the same id and the same name.
  */
-import type { TimelinePick } from '@/settings/transportPresets';
+import { LIGHTACT_CUE_PREFIX, type TimelinePick } from '@/settings/transportPresets';
 import { projectLineage } from './lightactExport';
 import { timelineNameFor } from './lightactTimelines';
 
@@ -72,6 +73,26 @@ export function matchSongs(songs: readonly MatchSong[], timelines: readonly ApiT
     const part = keyed.filter(({ key }) => Math.min(key.length, want.length) >= MIN_PART && (key.includes(want) || want.includes(key))).map((t) => t.timeline);
     return { songId: song.id, how: part.length ? 'confirm' : 'none', timeline: null, candidates: part, ...lost };
   });
+}
+
+/** A section's cue number as LightAct writes it in the cue's OSC address, "1.2.3"; '' = it has none. */
+export const cueNumber = (s: Pick<ApiSection, 'cueX' | 'cueY' | 'cueZ'>): string => (Math.min(s.cueX, s.cueY, s.cueZ) < 0 ? '' : `${s.cueX}.${s.cueY}.${s.cueZ}`);
+
+export interface CueMatch { section: ApiSection | null; /** why there is none, in words; '' for a trigger with no cue typed yet */ why: string }
+/**
+ * The section a cue trigger fires: the one with its cue number in the song's own timeline, else the only one of the project
+ * (a cue may live in a timeline of its own). LightAct lists no markers over the API: a marker's cue number fires over OSC only.
+ */
+export function matchCue(cue: string, sections: readonly ApiSection[], timelineId: number | undefined, project: string): CueMatch {
+  const typed = cue.trim(), want = typed.startsWith(LIGHTACT_CUE_PREFIX) ? typed.slice(LIGHTACT_CUE_PREFIX.length).trim() : typed;
+  if (!want) return { section: null, why: '' };
+  if (want.startsWith('/')) return { section: null, why: 'over the API a cue goes by its section\'s cue number (1.2.3), not by an address of your own' };
+  const all = sections.filter((s) => cueNumber(s) === want), own = all.filter((s) => s.timelineId === timelineId);
+  if (own.length === 1 || (!own.length && all.length === 1)) return { section: own[0] ?? all[0], why: '' };
+  const names = (l: readonly ApiSection[]) => l.slice(0, 3).map((s) => s.name).join(', ');
+  if (own.length) return { section: null, why: `${own.length} sections of the song's timeline have this cue number (${names(own)})` };
+  if (all.length) return { section: null, why: `${all.length} sections have this cue number in ${project} (${names(all)}), and none is in the song's own timeline` };
+  return { section: null, why: `no section has this cue number in ${project}` };
 }
 
 /** A project file as a key: one file however its path is written. */

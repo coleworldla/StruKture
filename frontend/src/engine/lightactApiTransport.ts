@@ -1,6 +1,6 @@
 /**
  * LIGHTACT API — a LightAct row set to API in Settings › TRANSPORT: play, pause, stop and seek go to one timeline by its id,
- * through the native link (LightActApiService). transportOut.ts calls this beside what it sends the other rows over OSC, at
+ * and a cue trigger to one section by its id, through the native link (LightActApiService). transportOut.ts calls this beside what it sends the other rows over OSC, at
  * the same moments, and the rules are the same: the song that ran is stopped on its own timeline, pause and stop go only to
  * the timeline that received play, TC CHASE sends nothing. A row set to API sends no OSC, also while LightAct cannot be
  * reached: which way is used is the user's to change.
@@ -11,22 +11,34 @@
  */
 import { invoke } from '@/bridge/juce';
 import { useSettings } from '@/settings/settings';
-import { sendsOverApi, type TransportApp } from '@/settings/transportPresets';
+import { sendsOverApi, type CueTrigger, type TransportApp } from '@/settings/transportPresets';
 import { useApp } from '@/store/app';
 import { log, logRepeat } from '@/log/log';
 import { fmt } from '@/time/smpte';
 import { isStandbyNow, outputsHeld } from './backupGate';
 import { RUN_NUDGE_SEC } from './clock';
 import { apiDownWords, type SongMatch } from './lightactApi';
-import { matchOf, onApiFault, rowIsHere, useLightactApi } from './lightactApiStore';
+import { cueMatch, matchOf, onApiFault, rowIsHere, useLightactApi } from './lightactApiStore';
 
-interface Step { do: 'play' | 'pause' | 'stop' | 'seek'; id: number; time?: number; /** the position runs on at this speed until it is sent (0: it stands) */ rate?: number }
+interface Step { do: 'play' | 'pause' | 'stop' | 'seek' | /** a section's id: LightAct goes to its start and plays */ 'trigger'; id: number; time?: number; /** the position runs on at this speed until it is sent (0: it stands) */ rate?: number }
 /** The timeline of a row that received play, for which song or filler, and where it was put when (`at`: performance.now ms). */
-interface Playing { forId: string; /** 0 = that play could not go out, so no pause or stop follows it */ id: number; name: string; project: string; pos: number; at: number }
+interface Playing {
+  forId: string;
+  /** 0 = that play could not go out, so no pause or stop follows it */
+  id: number; name: string; project: string; pos: number; at: number;
+  /** a cue put it this far (s) ahead of the song's position, until the next play or jump */
+  ahead?: number;
+  /** the section that cue fired, and what was before it (undefined: nothing was known of a play): that again when LightAct did not do it */
+  cue?: { id: number; before: Playing | undefined };
+}
 const playing = new Map<string, Playing>();
 const UNPLAYED = { id: 0, name: '', project: '', pos: 0, at: 0 };
 /** a row's timelines that were told to pause or stop, by id; `owed`: that did not go out, so it may still run — it gets its stop at the next press */
 const halted = new Map<string, Map<number, Playing & { owed?: boolean }>>();
+
+let moved = -Infinity;
+/** When the transport last played, stopped or jumped, or a cue fired (performance.now ms): where LightAct stood before that says nothing. Told for every way a row is driven. */
+export const movedAt = (): number => moved;
 
 const nameOf = (songId: string) => useApp.getState().songs.find((s) => s.id === songId)?.name || 'the song';
 const quiet = () => isStandbyNow() || outputsHeld('osc');
@@ -55,11 +67,12 @@ const warn = (app: TransportApp, key: string, words: string) => { if (!quiet()) 
 function send(app: TransportApp, project: string, steps: Step[], said = '', untaken = () => {}): void {
   if (quiet()) return;
   if (said) log('info', 'transport', `→ ${app.name} · ${said} (API)`);
+  const step = steps[steps.length - 1].do, last = step === 'trigger' ? 'cue' : step;
   void invoke<{ ok?: boolean; held?: string; error?: string }>('lightactApiCommand', [project, steps]).then((r) => {
     if (r?.ok || r?.held) return;
     untaken();
-    warn(app, 'untaken', `${steps[steps.length - 1].do} not sent: ${r?.error === 'busy' ? 'LightAct is not answering, and too much waits already' : 'the connection is gone'}`);
-  }, () => warn(app, 'untaken', `${steps[steps.length - 1].do} not sent: StruKture's own link did not answer`));
+    warn(app, 'untaken', `${last} not sent: ${r?.error === 'busy' ? 'LightAct is not answering, and too much waits already' : 'the connection is gone'}`);
+  }, () => warn(app, 'untaken', `${last} not sent: StruKture's own link did not answer`));
 }
 
 /** The timeline is in the project LightAct has open: the same file, or that one saved under another name (the same id and name). */
@@ -87,12 +100,19 @@ function sendOwed(app: TransportApp, project: string, playsNow = 0): void {
   }
 }
 
+/** A cue that came to nothing: what played before it plays still. */
+function uncue(app: TransportApp, now: Playing): void {
+  if (!now.cue || playing.get(app.id) !== now) return;
+  if (now.cue.before) playing.set(app.id, now.cue.before); else playing.delete(app.id);
+}
+
 /** The native link could not send a command it had taken (lightactApiStore.ts tells the LOG). */
 export function apiFault(f: { do: string; id: number; why: string }): void {
   for (const app of rows()) {
     const now = playing.get(app.id), note = halted.get(app.id)?.get(f.id);
     // (one LightAct did not answer may have been done)
-    if (f.do === 'play') { if (now?.id === f.id && f.why !== 'unanswered') now.id = 0; }
+    if (f.do === 'trigger') { if (now?.cue?.id === f.id && f.why !== 'unanswered') uncue(app, now); }
+    else if (f.do === 'play') { const it = now?.cue ? now.cue.before : now; if (it?.id === f.id && f.why !== 'unanswered') it.id = 0; }
     else if (note && f.why === 'unsent') note.owed = true;
   }
 }
@@ -107,6 +127,7 @@ function unsure(m: SongMatch | undefined, project: string): string {
 
 /** The song's (or filler's) timeline starts at `sec`; `rate` is the speed StruKture's position runs at. */
 export function apiPlay(songId: string | null, sec: number, rate: number): void {
+  moved = performance.now();
   for (const app of rows()) {
     const why = apiBlocked(app), had = playing.get(app.id);
     if (had?.id) noteHalt(app, had, true);                       // it never got a stop: it gets it now, or when one can go out
@@ -132,6 +153,7 @@ export function apiPlay(songId: string | null, sec: number, rate: number): void 
 
 /** Pause or stop for the song (or filler) that plays: its timeline that received play, whatever the song has by now. */
 export function apiHalt(cmd: 'pause' | 'stop', songId: string): void {
+  moved = performance.now();
   for (const app of rows()) {
     const why = apiBlocked(app), had = playing.get(app.id);
     if (had && had.forId !== songId) continue;
@@ -153,21 +175,62 @@ export function apiHalt(cmd: 'pause' | 'stop', songId: string): void {
 }
 
 /**
+ * The song's cue triggers between two moments of the playhead (`from` < at ≤ `to`). One in the song's own timeline is a play of
+ * it as well: that timeline gets the next pause or stop. One in another timeline starts that one, and like over OSC nothing
+ * here stops it again. A cue that cannot go out is said, and not fired later. `ended`: these are what the run still had when the
+ * song ended or a loop jumped back: the stop or the jump of the song's own timeline comes with that, before or after this, so a
+ * cue in that timeline is left out.
+ */
+export function apiCues(from: number, to: number, songId: string | null, ended = false): void {
+  if (!songId) return;
+  const dueIn = (app: TransportApp) => (app.songCues?.[songId] ?? []).filter((c) => c.cue.trim() && c.at > from && c.at <= to).sort((a, b) => a.at - b.at);
+  if ((useSettings.getState().set.transportApps || []).some((a) => a.on && dueIn(a).length)) moved = performance.now();
+  for (const app of rows()) {
+    const due = dueIn(app);
+    if (due.length) fireCues(app, songId, due, ended);
+  }
+}
+function fireCues(app: TransportApp, songId: string, due: readonly CueTrigger[], ended: boolean): void {
+  const blocked = apiBlocked(app), { project } = useLightactApi.getState();
+  for (const c of due) {
+    const had = playing.get(app.id), ran = had?.id && had.forId === songId && isThere(had) ? had : undefined;
+    const own = ran ?? matchOf(app, songId)?.timeline;
+    const { section, why } = blocked ? { section: null, why: blocked } : cueMatch(app, songId, c.cue, own?.id);
+    if (!section) { warn(app, `cue:${c.cue.trim()}`, `cue ${c.cue.trim()} not fired: ${why}`); continue; }
+    const inOwn = own?.id === section.timelineId;
+    if (inOwn && ended) continue;
+    sendOwed(app, project!.path, section.timelineId);
+    halted.get(app.id)?.delete(section.timelineId);
+    let undo = () => {};
+    if (inOwn) {
+      if (had) had.cue = undefined;                              // one step back is enough
+      const now: Playing = { forId: songId, id: own!.id, name: own!.name, project: project!.path, pos: section.start, at: performance.now(), ahead: section.start - c.at, cue: { id: section.id, before: had } };
+      playing.set(app.id, now);
+      undo = () => uncue(app, now);
+    }
+    send(app, project!.path, [{ do: 'trigger', id: section.id }], `cue ${c.cue.trim()}${c.name || section.name ? ` (${c.name || section.name})` : ''} @ ${fmt(c.at)}`, undo);
+  }
+}
+
+/**
  * The song's timeline goes to `sec`; rate 0 = StruKture stands. `jump` false: StruKture only corrected itself a little (a
  * follower, TEMPO) — LightAct plays at its own steady speed and every seek shows in the picture, so a timeline that plays is
  * set right only once the two are RUN_NUDGE_SEC apart.
  */
 export function apiSeek(songId: string | null, sec: number, rate: number, jump: boolean): void {
+  if (jump) moved = performance.now();
   if (!songId) return;
   for (const app of rows()) {
     if (apiBlocked(app)) continue;
     const had = playing.get(app.id), at = performance.now();
     const own = had?.id && had.forId === songId && isThere(had) ? had : undefined;
-    if (!jump && (!own || Math.abs(own.pos + (at - own.at) / 1000 - sec) <= RUN_NUDGE_SEC)) continue;
+    const to = jump ? sec : sec + (own?.ahead ?? 0);
+    if (!jump && (!own || Math.abs(own.pos + (at - own.at) / 1000 - to) <= RUN_NUDGE_SEC)) continue;
     const id = own?.id ?? matchOf(app, songId)?.timeline?.id;
     if (!id) continue;
-    if (own) { own.pos = sec; own.at = at; }
-    send(app, useLightactApi.getState().project!.path, [{ do: 'seek', id, time: sec, rate }]);
+    if (own) { own.pos = to; own.at = at; if (jump) own.ahead = 0; }
+    moved = at;
+    send(app, useLightactApi.getState().project!.path, [{ do: 'seek', id, time: to, rate }]);
   }
 }
 

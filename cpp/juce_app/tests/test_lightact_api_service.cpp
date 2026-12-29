@@ -153,7 +153,7 @@ private:
 LightActApiService::Timing quick() {
     LightActApiService::Timing t;
     // silentMs and answerMs are long: a busy machine must not reach them, and a test that is about them sets them short
-    t.connectMs = 1000; t.silentMs = 5000; t.answerMs = 20000; t.pollMs = 30; t.sectionsMs = 90; t.retryFirstMs = 40; t.retryMaxMs = 160;
+    t.connectMs = 1000; t.silentMs = 5000; t.answerMs = 20000; t.cueMs = 20000; t.pollMs = 30; t.sectionsMs = 90; t.retryFirstMs = 40; t.retryMaxMs = 160;
     return t;
 }
 String stateOf(const LightActApiService& s) { return s.snapshot()["state"].toString(); }
@@ -212,8 +212,8 @@ void readList() {
     for (const auto& r : reads) for (const auto* c : kControls) controls = controls || r.startsWith(c);
     check(! controls, "the read list names no method that plays, moves or changes LightAct");
     const auto& commands = LightActApiService::controlMethods();
-    check(commands.size() == 4 && commands.contains("timeline.play") && commands.contains("timeline.pause") && commands.contains("timeline.stop")
-          && commands.contains("timeline.seek"), "the command list is play, pause, stop and seek of a timeline, nothing else");
+    check(commands.size() == 5 && commands.contains("timeline.play") && commands.contains("timeline.pause") && commands.contains("timeline.stop")
+          && commands.contains("timeline.seek") && commands.contains("section.trigger"), "the command list is play, pause, stop and seek of a timeline and the trigger of a section, nothing else");
 }
 
 void readsTheShow() {
@@ -640,10 +640,11 @@ void positionRunsOn() {
     eventually([&] { return told(la).size() == 1; });
     const double from = nowMs();
     s.command(kShow, steps({ { "seek", 2, 10.0, 1.0 }, { "play", 2 } }));
+    s.command(kShow, steps({ { "trigger", 2 } }));                             // section 2 is not timeline 2: that one's position runs on
     s.command(kShow, steps({ { "seek", 7, 10.0 } }));
     sleepMs(400);
     hold = false;
-    eventually([&] { return told(la).size() >= 4; });
+    eventually([&] { return told(la).size() >= 5; });
     const double most = (nowMs() - from) / 1000.0 + 10.0;
     double rolling = 0, still = 0;
     for (const auto& q : la.requests())
@@ -796,6 +797,106 @@ void lightactRefuses() {
     check(connected(s) && la.connections == 1, "... and the connection stays");
 }
 
+/** a cue: LightAct jumps to the section and plays it - by its id, in turn with the other commands */
+void triggersASection() {
+    FakeLightAct la(obeys([](FakeLightAct::Conn& c, const var& q) {
+        if (static_cast<int>(q["params"]["id"]) != 99) return false;
+        c.error(q, -32000, "Section not found"); return true;
+    }));
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    s.command(kShow, steps({ { "seek", 2, 0.0 }, { "play", 2 } }));
+    check(taken(s.command(kShow, steps({ { "trigger", 31 } }))), "a section's trigger is taken");
+    check(eventually([&] { return told(la).size() >= 3; }) && joined(told(la)) == "seek 2 0.00, play 2, section.trigger 31", "... and goes out after the play before it (" + joined(told(la)) + ")");
+    const auto r = la.requests();
+    const auto at = std::find_if(r.begin(), r.end(), [](const var& q) { return q["method"].toString() == "section.trigger"; });
+    check(at != r.end() && compact((*at)["params"]) == R"({"id":31,"play":true})", "... with the section's id, to play");
+    s.command(kShow, steps({ { "trigger", 99 } }));
+    check(eventually([&] { return faultsOf(s).size() == 1; }) && faultsOf(s)[0] == "trigger 99: refused", "one LightAct refuses is told (" + faultsOf(s).joinIntoString(", ") + ")");
+    sleepMs(100);
+    check(told(la).size() == 4 && connected(s), "... and not sent again");
+}
+
+/** LightAct stands still while a cue is due: fired by the time it answers, the cue would jump back in the song */
+void lateCue() {
+    std::atomic<bool> hold { false };
+    FakeLightAct* self = nullptr;
+    FakeLightAct la(obeys([&](FakeLightAct::Conn&, const var& q) {
+        if (q["method"].toString() == "timeline.pause") while (hold && ! self->stopping) sleepMs(2);
+        return false;
+    }));
+    self = &la;
+    auto t = quick();
+    t.cueMs = 200;
+    LightActApiService s(la.port, t);
+    s.start();
+    eventually([&] { return connected(s); });
+    hold = true;
+    s.command(kShow, steps({ { "pause", 7 } }));
+    eventually([&] { return told(la).size() == 1; });
+    s.command(kShow, steps({ { "trigger", 31 } }));
+    s.command(kShow, steps({ { "seek", 2, 5.0 }, { "play", 2 } }));
+    sleepMs(400);
+    hold = false;
+    check(eventually([&] { return told(la).size() >= 3; }) && joined(told(la)) == "pause 7, seek 2 5.00, play 2", "a cue that waited too long is not fired; the play after it is sent (" + joined(told(la)) + ")");
+    check(eventually([&] { return faultsOf(s).size() == 1; }) && faultsOf(s)[0] == "trigger 31: late", "... and it is told (" + faultsOf(s).joinIntoString(", ") + ")");
+}
+
+/** where LightAct's timelines stand: asked often only while somebody looks, and never as a change of the show */
+void watchedClock() {
+    const auto at = [](double t, const char* state) {
+        return R"([{"id":2,"name":"Glass Harbor","duration":212.5,"state":")" + std::string(state) + R"(","time":)" + std::to_string(t) + R"(},{"id":7,"name":"Night Signal","duration":180.0,"state":"stopped","time":0.0}])";
+    };
+    std::atomic<bool> silent { false };
+    FakeLightAct la([&](FakeLightAct::Conn&, const var&) { return silent.load(); });
+    auto t = quick();
+    t.pollMs = 60000; t.clockMs = 20; t.watchMs = 300;
+    LightActApiService s(la.port, t);
+    s.start();
+    eventually([&] { return connected(s); });
+    sleepMs(200);
+    const int before = la.count("timeline.list");
+    check(before == 1 && ! s.snapshot().hasProperty("clock"), "nobody looks: the timelines are read with the show, no more often, and no clock is told");
+
+    la.setTimelines(at(12.5, "playing"));
+    const auto clock = [&] { return s.snapshot(-1, true)["clock"]; };
+    const auto first = [&](const char* key) { const auto c = clock(); return c["timelines"].size() > 0 ? c["timelines"][0][key] : var(); };
+    check(eventually([&] { return static_cast<double>(first("time")) == 12.5; }) && first("state").toString() == "playing" && static_cast<int>(first("id")) == 2,
+          "looked at: the timeline's own time and play state, soon");
+    check(static_cast<double>(clock()["age"]) >= 0 && static_cast<double>(clock()["age"]) < 2000, "... and how long ago LightAct said so");
+    const auto revision = static_cast<juce::int64>(s.snapshot()["revision"]);
+    la.setTimelines(at(13.0, "paused"));
+    check(eventually([&] { return static_cast<double>(first("time")) == 13.0; }) && static_cast<juce::int64>(s.snapshot()["revision"]) == revision && la.count("project.getInfo") == 2,
+          "a time that runs is no change of the show: no list is read again for it");
+
+    silent = true;
+    sleepMs(120);
+    const double a = clock()["age"];
+    sleepMs(120);
+    const double b = clock()["age"];
+    check(b - a >= 90 && static_cast<double>(first("time")) == 13.0, "LightAct does not answer: the last time stays, and its age grows (" + String(a, 0) + ", " + String(b, 0) + " ms)");
+}
+
+void watchEnds() {
+    FakeLightAct la;
+    auto t = quick();
+    t.pollMs = 60000; t.clockMs = 20; t.watchMs = 200;
+    LightActApiService s(la.port, t);
+    s.start();
+    eventually([&] { return connected(s); });
+    s.snapshot(-1, true);
+    check(eventually([&] { return la.count("timeline.list") >= 4; }), "looked at once: the time is read again and again");
+    sleepMs(600);
+    const int n = la.count("timeline.list");
+    sleepMs(300);
+    check(la.count("timeline.list") == n, "... until nobody looked for a while");
+    s.snapshot(-1, true);
+    la.setTimelines(R"([{"id":2,"name":"Glass Harbor 2","duration":212.5,"state":"paused","time":0.0}])");
+    check(eventually([&] { return s.snapshot()["timelines"].size() == 1; }), "a timeline renamed or gone is seen at that look, not at the next reading of the show");
+    onlyReads(la, "looking at the time");
+}
+
 /** a STANDBY computer sends no control command: not taken, not sent when it was taken before, none by a reconnect or a takeover */
 void standbySendsNothing() {
     std::atomic<bool> held { true }, hold { false }, cut { false };
@@ -827,10 +928,10 @@ void standbySendsNothing() {
     s.command(kShow, steps({ { "pause", 7 } }));
     eventually([&] { return told(la).size() == 1; });
     s.command(kShow, steps({ { "seek", 2, 3.0 }, { "play", 2 } }));
-    s.command(kShow, steps({ { "stop", 7 } }));
+    s.command(kShow, steps({ { "trigger", 31 } }));
     held = true;
     hold = false;
-    check(eventually([&] { return faultsOf(s).size() == 2; }) && faultsOf(s)[0] == "play 2: standby" && faultsOf(s)[1] == "stop 7: standby", "what still waited at the change to STANDBY is dropped (" + faultsOf(s).joinIntoString(", ") + ")");
+    check(eventually([&] { return faultsOf(s).size() == 2; }) && faultsOf(s)[0] == "play 2: standby" && faultsOf(s)[1] == "trigger 31: standby", "what still waited at the change to STANDBY is dropped (" + faultsOf(s).joinIntoString(", ") + ")");
     held = false;
     sleepMs(150);
     check(joined(told(la)) == "pause 7", "... and stays dropped (" + joined(told(la)) + ")");
@@ -847,9 +948,9 @@ void badCommands() {
     o->setProperty("do", "seek"); o->setProperty("id", 2); o->setProperty("time", nan);
     bool all = true;
     for (const auto& v : { steps({ { "save", 2 } }), steps({ { "timeline.play", 2 } }), steps({ { "play", 0 } }), steps({ { "seek", 2 } }), steps({}), odd, var(), var("play"),
-                           steps({ { "play", 2 }, { "section.trigger", 31 } }) })
+                           steps({ { "play", 2 }, { "section.trigger", 31 } }), steps({ { "trigger", 0 } }) })
         all = all && s.command(kShow, v)["error"].toString() == "bad-command";
-    check(all && s.command({}, steps({ { "play", 2 } }))["error"].toString() == "bad-command", "anything but play, pause, stop and seek of a timeline of a named project is refused");
+    check(all && s.command({}, steps({ { "play", 2 } }))["error"].toString() == "bad-command", "anything but play, pause, stop and seek of a timeline and the trigger of a section, in a named project, is refused");
     sleepMs(120);
     check(told(la).empty(), "... whole: nothing of it goes out");
 }
@@ -923,6 +1024,10 @@ int main() {
     notWhileDisconnected();
     otherProject();
     lightactRefuses();
+    triggersASection();
+    lateCue();
+    watchedClock();
+    watchEnds();
     standbySendsNothing();
     badCommands();
     switchedOffWithCommandsWaiting();

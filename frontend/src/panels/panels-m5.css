@@ -143,6 +143,7 @@ button.kf-snap[aria-expanded="true"] { border-color: var(--k-7dd8ff); }
 .tc-tile.tck-ltc { border-top-color: var(--k-ff8a3d); }
 .tc-tile.tck-mtc { border-top-color: var(--k-b48cff); }
 .tc-tile.tck-artnet { border-top-color: var(--k-7dd8ff); }
+.tc-tile.tck-la { border-top-color: var(--k-ffc94d); }
 .tc-tile.tck-in { border-top-color: var(--k-ff4d8f); }
 .tc-tile.tcs-off { border-top-color: var(--k-3a3f4d); }
 .tc-tile-hd { display: flex; align-items: center; gap: 6px; min-height: 17px; }

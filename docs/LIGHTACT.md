@@ -37,7 +37,8 @@ properties of the cue in LightAct; the address must match its window exactly). I
 song's ▾ TIMELINE detail (§3) lists that song's cue triggers: a cue id and a song time, typed, taken
 from the playhead (◉ NOW) or from the song's cue sheet. A trigger fires once, with int 1, as the
 playhead crosses its time while playing; a seek past it does not fire it, a cue at 0:00.00 fires
-when play starts from the top [0.17.21], and nothing fires while TC CHASE is on [0.17.18].
+when play starts from the top [0.17.21], and nothing fires while TC CHASE is on [0.17.18]. A row set to
+API (§5) fires the section with that cue number instead.
 
 Seek and streamed time are not sent to LightAct (its OSC control has no position input; see §4).
 Song name and BPM are not sent either (no LightAct address for them). The LOG's `transport` lines
@@ -186,7 +187,8 @@ is this computer (`127.0.0.1`, `localhost` or one of its own addresses), the lin
 A timeline whose name holds only part of the song's (*Glass Harbor* and *Glass Harbor Intro*) is never
 taken by itself: **CONFIRM** it, or pick another. Two timelines of the song's name are not guessed
 either. On a row set to API the FILLER slots are in the list too. SHOW CHECK › OUTPUTS names the songs with
-no sure timeline: as information on OSC, as a warning on API, where such a song plays nothing in LightAct.
+no sure timeline: as information on OSC, as a warning on API, where such a song plays nothing in LightAct. On
+API it also names the songs with a cue trigger that fires no section.
 
 StruKture reads the project again every second and the sections about every five, so another project
 opened or a timeline renamed shows by itself. While LightAct opens a project it may not answer, or answer
@@ -196,11 +198,24 @@ before yours. The link reads with
 five methods: `system.hello`, `system.describe`, `project.getInfo`, `timeline.list` and `section.list`.
 With BACKUP on, each computer reads the LightAct on itself.
 
+**LightAct's own time.** While the link is connected, StruKture shows where the active song's timeline stands
+by LightAct's clock, and how far that is from StruKture's playhead: in the **LIGHTACT** tile of the TIMECODE
+panel, counted like the SHOW CLOCK, and on the line under the LightAct row in Settings › TRANSPORT. It works
+the same for a row on OSC, on API or on TC CHASE.
+
+- *0.03 s behind* or *0.25 s ahead* is LightAct against StruKture, *in step* less than 0.005 s. *LightAct
+  stands still* and *LightAct plays on* mean that only one of the two is playing.
+- *…* means not known at this moment: just after a play, a jump or a cue, or while LightAct does not answer.
+- **It is only shown. StruKture corrects nothing by it**: the two clocks run free after a play, and each
+  correcting seek could be a visible jump. To lock LightAct to the frame, use timecode chase (§4).
+- While one of the two is on screen StruKture asks `timeline.list` four times a second, and lets LightAct's
+  time run on between two answers. For a filler only LightAct's time is shown.
+
 ### Driving LightAct over the API
 
-Set the LightAct row to **API**. The row keeps its OSC addresses, per-song values and cue triggers for the
-day it is set back to OSC; none of them goes out meanwhile. API cannot be chosen while the row's host is
-another computer.
+Set the LightAct row to **API**. The row keeps its OSC addresses and per-song values for the day it is set back
+to OSC; none of them goes out meanwhile. Its cue triggers fire over the API instead. API cannot be chosen
+while the row's host is another computer.
 
 | When | What the song's timeline gets |
 |---|---|
@@ -209,6 +224,7 @@ another computer.
 | Stop (pause at the very start or end of the song) | `timeline.stop`, then `timeline.seek` to 0: LightAct's stop leaves the playhead where it is |
 | The song changes while its timeline runs | the old song's timeline gets the stop, on its own id |
 | A seek, a loop jumping back, a deck jump | `timeline.seek` |
+| The playhead crosses a cue trigger | `section.trigger` for the section with that cue number: LightAct goes to its start and plays |
 | A FILLER starts / ends | seek to 0 and play on the filler's timeline / stop on it. A filler with no timeline of its name plays nothing |
 
 - **Pause and stop go only to the timeline that received play**, also when another one was picked for the
@@ -221,7 +237,7 @@ another computer.
 - **Set to OSC, to TC CHASE or off**, the row takes back the commands still waiting for a busy LightAct.
 - **A lost connection is not replaced by OSC.** The row says that nothing goes to LightAct, SHOW CHECK
   makes it a problem, and it is yours to switch to OSC. After a reconnect StruKture reads the project
-  again and sends nothing by itself: LightAct joins at the next play, and a seek moves its playhead.
+  again and sends nothing by itself: LightAct joins at the next play or cue trigger, and a seek moves its playhead.
 - **Another project opened in LightAct** drops the commands meant for the one before. The same project saved
   under another name goes on: its timelines have the same numbers and names. A project never saved cannot be
   driven: save it once.
@@ -234,14 +250,28 @@ another computer.
   itself, since every seek is a jump in the picture. It is in place again at the next play, seek or song
   change, or when DECK SYNC corrects StruKture's own position and the two are more than half a second apart.
   For a picture that must follow the pitch use timecode chase (§4).
-- **Cue triggers** (§1) go out over OSC only: a row set to API sends none.
+- **Cue triggers** are the same ones as over OSC (§1), per song: a cue number and a song time. On an API row
+  they are under **▾ SONGS › ▾ CUES**, where each says which section it fires, or why none. **section…** takes
+  the cue number from a section of the open project. They fire by the same rules: once, as the playhead crosses
+  the time while playing; a seek past one does not fire it.
+  - **Which section**: the one whose cue number (Cue X, Y and Z in LightAct) is the trigger's, in the song's own
+    timeline, else the only one in the project. Two of the same number are not guessed: nothing is fired, and
+    the LOG and SHOW CHECK say so. LightAct does not list markers over the API, so a marker's cue number, and an
+    address of your own, fire over OSC only.
+  - A section in the song's own timeline moves that timeline to the section's start. It stays there, also when
+    the section starts somewhere else than the song is, until the next play, seek or song change puts it back at
+    StruKture's position.
+  - A section in **another** timeline starts that timeline. StruKture does not pause or stop it with the song,
+    as over OSC.
+  - A cue that cannot go out (not connected, no section, or LightAct not answering for more than half a second)
+    is said in the LOG and not fired later: by then it would jump back in the song.
 - **BACKUP.** The API answers only on LightAct's own computer, so each StruKture can reach only the LightAct
   beside it. A STANDBY sends its LightAct no command. At a takeover nothing is sent by itself either: the
-  LightAct beside the new LIVE computer stays where it stood until the next play or song change,
-  and the other computer's LightAct plays on. For a backup LightAct that is in step at the takeover use
-  timecode chase (§4) on both.
-- **The four control methods** are `timeline.play`, `timeline.pause`, `timeline.stop` and
-  `timeline.seek`. StruKture sends no other, and changes nothing in the project.
+  LightAct beside the new LIVE computer stays where it stood until the next play, song change or cue trigger,
+  and the other computer's LightAct plays on. A cue trigger the old LIVE computer fired is not fired again.
+  For a backup LightAct that is in step at the takeover use timecode chase (§4) on both.
+- **The five control methods** are `timeline.play`, `timeline.pause`, `timeline.stop`, `timeline.seek` and
+  `section.trigger`. StruKture sends no other, and changes nothing in the project.
 
 ## 6. Checks
 
@@ -250,6 +280,8 @@ another computer.
   9899. A row set to OSC works either way; one set to API sends nothing until it is connected.
 - **A row set to API, and a song plays nothing in LightAct.** The LOG says why: no timeline of its name, two
   of it, or only part of it (▾ SONGS), or the project was never saved.
+- **A row set to API, and a cue does nothing.** ▾ SONGS › ▾ CUES says which section the trigger fires, or why
+  none. The section needs its cue number in LightAct (Cue X, Y and Z), and only one section may have it.
 - **Messages arrive but nothing plays.** The number in the address is not that timeline's Address
   column number, or the timeline is in a group whose play control is locked to timecode.
 - **The previous timeline keeps running after a switch.** Update to 0.17.16 or later.

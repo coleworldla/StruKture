@@ -661,8 +661,8 @@ export interface ShowIntegrations {
   oscIn: { prefOn: boolean; on: boolean; port: number; portOpen: boolean };
   /** LightAct play addresses — only while a LightAct transport app is on (else null): `read` = a LightAct project was read this session, `mismatched` = song ids whose timeline listens elsewhere */
   lightact: { read: boolean; mismatched: string[] } | null;
-  /** LIGHTACT API — only while the link has a project open (else null): the set-list songs with no timeline there, with several of their name, and with one that has only part of it (to confirm); `drives` = the row is set to API, so such a song plays nothing in LightAct */
-  lightactApi: { none: string[]; several: string[]; confirm: string[]; drives: boolean } | null;
+  /** LIGHTACT API — only while the link has a project open (else null): the set-list songs with no timeline there, with several of their name, and with one that has only part of it (to confirm); `cues`: with a cue trigger that fires no section (on a row set to API); `drives` = the row is set to API, so such a song plays nothing in LightAct */
+  lightactApi: { none: string[]; several: string[]; confirm: string[]; cues: string[]; drives: boolean } | null;
   /** LIGHTACT API — the rows set to API (on, no TC CHASE) that nothing can go to now, with why (apiBlocked) */
   lightactApiBlocked: { appId: string; name: string; why: string }[];
   /**

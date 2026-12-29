@@ -27,10 +27,11 @@ const { defaultSettings, useSettings } = await import('@/settings/settings');
 const { lightactAddr, newTransportApp, SONG_TOKEN } = await import('@/settings/transportPresets');
 const { useApp } = await import('@/store/app');
 const { allSongData, setActiveSong, songDataFor } = await import('./state');
-const { applyLoop, asTransportMirror, now, pause, play, resetPositionForActivation, seekTo, setLoopRange, setRateV, useTransport, withJumpCause } = await import('./clock');
+const { applyLoop, asTransportMirror, now, onReachedEnd, pause, play, resetPositionForActivation, seekTo, setLoopRange, setRateV, useTransport, withJumpCause } = await import('./clock');
 const { endSongSwitch, noteSongSwitch } = await import('./transportReading');
-const { fillerCuePackets, sendTestPlay, sendTestStop, setTransportSender, startTransportOut, transportOutTick, transportPackets, cueTriggerPackets } = await import('./transportOut');
-const { useLightactApi } = await import('./lightactApiStore');
+const { fillerCuePackets, sendTestPlay, sendTestStop, setTransportSender, startTransportOut, transportOutTick, transportPackets, cueTriggerPackets, setCueFloor } = await import('./transportOut');
+const { useLightactApi, useLightactReading } = await import('./lightactApiStore');
+const { timelineTime, timeDifference } = await import('./lightactApiClock');
 const { apiFault } = await import('./lightactApiTransport');
 const { useFillers } = await import('./fillers');
 const { gateAnalysis, pageRole, perfClock } = await import('@/test/gateTestKit');
@@ -377,6 +378,225 @@ describe('a filler', () => {
     expect(told()).toEqual([]);
     expect(osc()).toEqual([]);
     expect(lines.filter((l) => l.startsWith('warn'))).toEqual([]);
+  });
+});
+
+describe('cue triggers', () => {
+  const sec = (id: number, timelineId: number, name: string, start: number, cue: [number, number, number]) => ({ id, timelineId, name, start, end: start + 5, cueX: cue[0], cueY: cue[1], cueZ: cue[2] });
+  const SECTIONS = [sec(31, 2, 'Verse', 3, [1, 2, 3]), sec(32, 2, 'Drop', 20, [1, 2, 4]), sec(33, 7, 'Verse', 0, [1, 2, 3]), sec(34, 9, 'House lights', 0, [9, 0, 0]), sec(35, 7, 'Twice', 1, [5, 5, 5]), sec(36, 9, 'Twice', 1, [5, 5, 5]), sec(37, 2, 'No number', 40, [-1, -1, -1])];
+  const cue = (at: number, id: string, name?: string) => ({ id: `c${at}`, at, cue: id, ...(name && { name }) });
+  const cues = (...list: ReturnType<typeof cue>[]) => rows(la({ songCues: { [A]: list } }));
+  const run = async (ms: number) => { for (; ms > 0; ms -= 100) step(Math.min(ms, 100)); await settle(); };
+  const warned = () => lines.filter((l) => l.startsWith('warn'));
+  beforeEach(() => { useLightactApi.setState({ ...LINK, sections: SECTIONS }); });
+
+  it('fires the section with its cue number, in the song\'s own timeline, by its id — once, and no OSC', async () => {
+    cues(cue(3, '1.2.3', 'Verse'));
+    play(); await settle(); await run(2000); told();
+    await run(1100);
+    expect(calls).toEqual([{ project: SHOW, steps: [{ do: 'trigger', id: 31 }] }]);
+    told(); step(1000); step(1000); await settle();
+    expect(told()).toEqual([]);
+    expect(osc()).toEqual([]);
+    expect(lines).toContain('info → LightAct · cue 1.2.3 (Verse) @ 0:03.00 (API)');
+  });
+  it('one at the start of the song fires after its play', async () => {
+    cues(cue(0, '1.2.3'));
+    play(); await settle(); step(); await settle();
+    expect(told()).toEqual(['seek 2 0, play 2', 'trigger 31']);
+  });
+  it('the full OSC address of a cue is the same cue', async () => {
+    cues(cue(3, ' /la/playctrl/cue/1.2.4 '));
+    play(); await settle(); told(); await run(3100);
+    expect(told()).toEqual(['trigger 32']);
+  });
+  it('a seek past one does not fire it', async () => {
+    cues(cue(3, '1.2.3'));
+    play(); await settle(); step(1000); seekTo(10); await settle(); told(); step(1000); await settle();
+    expect(told()).toEqual([]);
+  });
+  it('a cue in another timeline is fired there; the song\'s own still gets its pause', async () => {
+    cues(cue(3, '9.0.0'));
+    play(); await settle(); told(); await run(3100);
+    expect(told()).toEqual(['trigger 34']);
+    step(1000); pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('no section of that number, several of it, or an address of its own: nothing is fired, and the LOG says why', async () => {
+    cues(cue(1, '8.8.8'), cue(2, '5.5.5'), cue(3, '/my/cue'), cue(4, ''), cue(5, '-1.-1.-1'));
+    play(); await settle(); told();
+    for (let i = 0; i < 6; i++) { step(1000); await settle(); }
+    expect(told()).toEqual([]);
+    expect(warned()).toEqual([
+      'warn LightAct · cue 8.8.8 not fired: no section has this cue number in Northline',
+      'warn LightAct · cue 5.5.5 not fired: 2 sections have this cue number in Northline (Twice, Twice), and none is in the song\'s own timeline',
+      'warn LightAct · cue /my/cue not fired: over the API a cue goes by its section\'s cue number (1.2.3), not by an address of your own',
+      'warn LightAct · cue -1.-1.-1 not fired: no section has this cue number in Northline',
+    ]);
+  });
+  it('two of one number in the song\'s own timeline: neither', async () => {
+    useLightactApi.setState({ sections: [...SECTIONS, sec(38, 2, 'Verse 2', 30, [1, 2, 3])] });
+    cues(cue(1, '1.2.3'));
+    play(); await settle(); told(); await run(1100);
+    expect(told()).toEqual([]);
+    expect(warned()).toEqual(['warn LightAct · cue 1.2.3 not fired: 2 sections of the song\'s timeline have this cue number (Verse, Verse 2)']);
+  });
+  it('while the link is down: not fired, not later either, and said', async () => {
+    cues(cue(3, '1.2.3'));
+    play(); await settle(); told();
+    useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [], sections: [] });
+    await run(3100);
+    useLightactApi.setState({ ...LINK, sections: SECTIONS }); step(1000); await settle();
+    expect(told()).toEqual([]);
+    expect(warned().some((l) => l.includes('cue 1.2.3 not fired: not connected'))).toBe(true);
+  });
+  it('with TC CHASE on, on a row that is off, and from a STANDBY computer: none', async () => {
+    for (const patch of [{ chase: true }, { on: false }]) {
+      rows(la({ songCues: { [A]: [cue(3, '1.2.3')] }, ...patch }));
+      seekTo(0); play(); await settle(); await run(3100); pause(); await settle();
+      expect(told()).toEqual([]);
+    }
+    cues(cue(3, '1.2.3')); seekTo(0); await settle(); told();
+    pageRole('standby');
+    asTransportMirror(() => play()); await settle(); await run(3100);
+    expect(told()).toEqual([]);
+    expect(warned()).toEqual([]);
+  });
+  it('at a handover the old LIVE computer\'s cues are not fired again; the next one is', async () => {
+    cues(cue(3, '1.2.3'), cue(6, '1.2.4'));
+    pageRole('standby');
+    asTransportMirror(() => { seekTo(2.9); play(); }); await settle(); step(20); await settle();
+    setCueFloor({ songId: A, sec: 3.2 }); pageRole('live');
+    step(200); await settle();
+    expect(told()).toEqual([]);
+    await run(3000);
+    expect(told()).toEqual(['trigger 32']);
+  });
+  it('it is the song\'s play too: a timeline whose play had nowhere to go gets its pause', async () => {
+    cues(cue(3, '1.2.3'));
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [], sections: [] });
+    play(); await settle();
+    useLightactApi.setState({ ...LINK, sections: SECTIONS });
+    await run(3100); step(1000); pause(); await settle();
+    expect(told()).toEqual(['trigger 31', 'pause 2']);
+  });
+  it('one LightAct refused is no play', async () => {
+    cues(cue(3, '1.2.3'));
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [], sections: [] });
+    play(); await settle();
+    useLightactApi.setState({ ...LINK, sections: SECTIONS });
+    await run(3100); told();
+    apiFault({ do: 'trigger', id: 31, why: 'refused' });
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+  });
+  it('a follower\'s small correction does not undo a cue that put LightAct elsewhere than the song; a jump does', async () => {
+    cues(cue(3, '1.2.4'));                                            // the section starts at 20 s
+    play(); await settle(); await run(3100); told();
+    for (let i = 0; i < 4; i++) { step(1000); withJumpCause('deck', () => seekTo(now() + 0.1)); await settle(); }
+    expect(told()).toEqual([]);
+    for (let i = 0; i < 2; i++) { step(1000); withJumpCause('deck', () => seekTo(now() + 0.1)); await settle(); }
+    const [fix] = told();                                             // half a second apart: set right, 17 s ahead of the song as the cue put it
+    expect(Number(fix?.split(' ')[2]) - now()).toBeCloseTo(16.9, 0);
+    seekTo(10); await settle();
+    expect(told()).toEqual(['seek 2 10']);
+  });
+  it('a play and a cue that both came to nothing: no pause; a cue refused in a song that plays: its pause', async () => {
+    cues(cue(1, '1.2.3'), cue(3, '1.2.4'));
+    play(); await settle(); await run(1100); told();
+    apiFault({ do: 'play', id: 2, why: 'unsent' }); apiFault({ do: 'trigger', id: 31, why: 'unsent' });
+    pause(); await settle();
+    expect(told()).toEqual([]);
+    seekTo(0); play(); await settle(); await run(3100); told();
+    apiFault({ do: 'trigger', id: 32, why: 'late' });
+    pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('a row set from OSC to API while the song plays: a cue LightAct refused does not cost the timeline its pause', async () => {
+    const songCues = { [A]: [cue(3, '1.2.3')] };
+    rows(la({ via: undefined, songCues }));
+    play(); await settle(); await run(1000);
+    useSettings.getState().updateTransportApp('la', { via: 'api' }); told();
+    await run(2100);
+    expect(told()).toEqual(['trigger 31']);
+    apiFault({ do: 'trigger', id: 31, why: 'refused' });
+    pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('a timeline a cue plays again is not stopped for a pause that failed before', async () => {
+    cues(cue(3, '1.2.3'));
+    play(); await settle(); await run(2000); pause(); await settle();
+    useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [], sections: [] });
+    play(); await settle(); told();
+    useLightactApi.setState({ ...LINK, sections: SECTIONS });
+    await run(1100);
+    expect(told()).toEqual(['trigger 31']);
+    apiFault({ do: 'pause', id: 2, why: 'unsent' });                  // told only now
+    pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('one in the very last moment of the song, or of a loop at its end, does not come after the stop or the jump back', async () => {
+    cues(cue(59.99, '1.2.3'), cue(59.99, '9.0.0'));
+    seekTo(59); play(); await settle(); await run(900); told();
+    // the audio ends between two frames: the stop goes out first, the frame after it finds what the run still had
+    perf.step(200); onReachedEnd(); await settle();
+    const first = told();
+    transportOutTick(now(), useTransport.getState().playing); await settle();
+    expect(first).toEqual(['stop 2, seek 2 0']);
+    expect(told()).toEqual(['trigger 34']);                           // the one in another timeline still fires
+  });
+  it('a timeline still owed its stop gets it before a cue plays the next song\'s', async () => {
+    rows(la({ songCues: { [B]: [cue(3, '1.2.3')] } }));
+    play(); await settle(); step(4000); told();
+    useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [], sections: [] });
+    switchTo(B, 1); play(); await settle();
+    useLightactApi.setState({ ...LINK, sections: SECTIONS });
+    await run(3100);
+    expect(told()).toEqual(['stop 2, seek 2 0', 'trigger 33']);
+  });
+});
+
+describe('LightAct\'s own time beside StruKture\'s', () => {
+  const heard = (time: number, state = 'playing', age = 0) => useLightactReading.setState({ reading: { at: performance.now() - age, by: new Map([[2, { state, time }]]) } });
+  afterEach(() => useLightactReading.setState({ reading: null }));
+
+  it('runs on from the last reading while it plays, stands while it does not, and stops when LightAct says nothing for a second', () => {
+    heard(12.5, 'playing', 100);
+    expect(timelineTime(2)).toMatchObject({ state: 'playing' });
+    expect(timelineTime(2)!.time).toBeCloseTo(12.6, 5);
+    perf.step(300);
+    expect(timelineTime(2)!.time).toBeCloseTo(12.9, 5);
+    perf.step(5000);
+    expect(timelineTime(2)!.time).toBe(12.5);
+    expect(timeDifference(2)).toBe('…');
+    heard(3, 'paused'); perf.step(500);
+    expect(timelineTime(2)!.time).toBe(3);
+    expect(timelineTime(99)).toBeNull();
+  });
+  it('the difference is LightAct less StruKture, in words', async () => {
+    seekTo(10); play(); await settle(); step(1000);
+    heard(10.97); expect(timeDifference(2)).toBe('0.03 s behind');
+    perf.step(200); expect(timeDifference(2)).toBe('0.03 s behind');
+    heard(now() + 0.25); expect(timeDifference(2)).toBe('0.25 s ahead');
+    heard(now() + 0.003); expect(timeDifference(2)).toBe('in step');
+    heard(now() - 75.26); expect(timeDifference(2)).toBe('75.3 s behind');
+    heard(5, 'paused'); expect(timeDifference(2)).toBe('LightAct stands still');
+    step(1000); pause(); await settle(); perf.step(500);
+    heard(5); expect(timeDifference(2)).toBe('LightAct plays on');
+    heard(now(), 'paused'); expect(timeDifference(2)).toBe('in step');
+  });
+  it('right after a play, a jump or a cue there is none: what LightAct said is from before it', async () => {
+    rows(la({ via: undefined, songCues: { [A]: [{ id: 'c1', at: 31, cue: '1.2.3' }] } }));      // an OSC row the same
+    play(); await settle(); step(1000); heard(1); expect(timeDifference(2)).toBe('in step');
+    seekTo(30); await settle();
+    expect(timeDifference(2)).toBe('…');
+    step(50); heard(1.05); expect(timeDifference(2)).toBe('…');
+    step(200); heard(30.2); expect(timeDifference(2)).toBe('0.05 s behind');
+    for (let i = 0; i < 8; i++) step(100);
+    heard(31.05); expect(timeDifference(2)).toBe('…');                // the cue at 31
+    perf.step(300); heard(now() - 0.02); expect(timeDifference(2)).toBe('0.02 s behind');
+    withJumpCause('deck', () => seekTo(now() + 0.1)); await settle();
+    expect(timeDifference(2)).toBe('0.12 s behind');                  // a follower's small correction is no jump
   });
 });
 

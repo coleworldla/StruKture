@@ -6,6 +6,8 @@ import { resetTcHealthForTest, useTcHealth, type TcOutHealth, type TcOutId } fro
 import type { TcDotState } from '@/engine/showChecks/types';
 import { DEFAULT_ENGINES, outputEngineIndex, useTimecode } from '@/engine/timecode';
 import { defaultSettings, useSettings } from '@/settings/settings';
+import { useLightactApi, useLightactReading } from '@/engine/lightactApiStore';
+import { useApp } from '@/store/app';
 import { newProject } from '@/engine/project';
 import { setFileStore } from '@/persist/fs';
 import { MemoryFileStore } from '@/persist/fsMemory';
@@ -53,6 +55,44 @@ const tile = (cls: string) => host.querySelector<HTMLElement>(`.tc-tile.tck-${cl
 const tiles = () => [...host.querySelectorAll<HTMLElement>('.tc-tile:not(.tck-add)')].map((t) => t.querySelector('.tc-tile-name')!.textContent);
 const click = (el: Element) => act(() => { (el as HTMLElement).click(); });
 const set = () => useSettings.getState().set;
+
+describe('the LIGHTACT tile', () => {
+  const LINK = { state: 'connected' as const, reason: '', detail: '', stalled: false, revision: 1, project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, sections: [], own: [], timelines: [{ id: 2, name: 'Glass Harbor', duration: 200 }] };
+  const row = (patch: object) => useSettings.getState().updateTransportApp('tapp_lightact', patch);
+  beforeEach(() => {
+    useApp.setState({ songs: [{ id: 'a', name: 'Glass Harbor', tcOffset: '01:00:00:00' }, { id: 'b', name: 'Night Signal' }] as never, activeSong: 0 });
+    useLightactApi.setState(LINK);
+    useLightactReading.setState({ reading: { at: performance.now(), by: new Map([[2, { state: 'paused', time: 62 }]]) } });
+    row({ on: true, host: '127.0.0.1' });
+  });
+  afterEach(() => { useApp.setState({ songs: [], activeSong: 0 }); useLightactApi.setState({ ...LINK, state: 'off', project: null, timelines: [], revision: -1 }); useLightactReading.setState({ reading: null }); });
+
+  it('shows LightAct\'s own time as the show clock counts, and how far it is from StruKture', () => {
+    act(() => root.render(<TimecodePanel />));
+    expect(tiles()).toEqual(['SHOW CLOCK', 'LTC OUT', 'MTC OUT', 'ART-NET OUT', 'LIGHTACT']);
+    expect(tile('la').querySelector('.tc-digits')!.textContent).toBe('01:01:02:00');
+    expect(tile('la').querySelector('.tc-where')!.textContent).toBe('Glass Harbor · 62.0 s ahead');
+    expect(tile('la').querySelector('.tc-chip')!.textContent).toBe('PAUSED');
+    click(tile('la'));
+    expect(useApp.getState()).toMatchObject({ settingsOpen: true, stTab: 'transport' });
+    act(() => useApp.getState().openSettings(false));
+  });
+  it('a song without a timeline, LightAct not there: it says so; a row that is off or another computer\'s has no tile', () => {
+    act(() => { useApp.setState({ activeSong: 1 }); root.render(<TimecodePanel />); });
+    expect(tile('la').querySelector('.tc-digits')!.textContent).toBe('--:--:--:--');
+    expect(tile('la').querySelector('.tc-where')!.textContent).toBe('Night Signal has no sure timeline in Northline');
+    act(() => useLightactApi.setState({ stalled: true }));
+    expect(tile('la').querySelector('.tc-chip')!.textContent).toBe('NOT ANSWERING');
+    act(() => useLightactApi.setState({ state: 'down', stalled: false, reason: 'closed', project: null, timelines: [] }));
+    expect(tile('la')).toBeNull();                                    // over OSC the show does not need it
+    act(() => row({ via: 'api' }));
+    expect(tile('la').querySelector('.tc-chip')!.textContent).toBe('NOT CONNECTED');
+    act(() => row({ host: '10.0.1.50' }));
+    expect(tile('la')).toBeNull();
+    act(() => row({ host: '127.0.0.1', on: false }));
+    expect(tile('la')).toBeNull();
+  });
+});
 
 describe('TIMECODE tiles', () => {
   it('a new project: the show clock and the three outputs, no input until one is added', () => {
