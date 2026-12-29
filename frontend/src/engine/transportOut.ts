@@ -4,20 +4,23 @@
  * position) is mirrored to the apps enabled in Settings › TRANSPORT:
  * TouchDesigner, Notch, disguise, LightAct, Resolume, QLab… Each app has a
  * preset address map (generic `/strukture/transport/*`, Resolume tempo
- * controller, disguise show control, QLab) that stays editable.
+ * controller, disguise show control, QLab) that stays editable. A LightAct row
+ * set to API gets no OSC at all: lightactApiTransport.ts drives it at the same
+ * moments, by timeline id.
  *
  * A STANDBY computer (BACKUP [0.43.0]) runs all of it — it really plays, so its cue cursor and the song its targets
  * played are right by construction — but its sends are held (oscSend) and it writes none of these LOG lines. At a
  * handover the new LIVE computer gets a cue floor: the cues the old one already fired are not fired again.
  */
-import { useTransport, now, playRun, RUN_NUDGE_SEC, runsOn } from './clock';
+import { useTransport, now, playRun, rate, RUN_NUDGE_SEC, runsOn } from './clock';
 import { outputsHeld } from './backupGate';
 import { bpmAt } from './tempoMap';
 import { E, onActiveSong } from './state';
 import { clockSong } from './transportReading';
 import { useSettings } from '@/settings/settings';
-import { lightactCueAddr, resolveSongAddress, songAddressToken, SONG_TOKEN, TRANSPORT_PRESETS, type CueTrigger, type TransportApp, type TransportCmd, type TransportPreset } from '@/settings/transportPresets';
+import { lightactCueAddr, resolveSongAddress, sendsOverApi, songAddressToken, SONG_TOKEN, TRANSPORT_PRESETS, type CueTrigger, type TransportApp, type TransportCmd, type TransportPreset } from '@/settings/transportPresets';
 import { fillerTempo, useFillers } from './fillers';
+import { apiHalt, apiPlay, apiSeek, followApiRows } from './lightactApiTransport';
 import { fmt } from '@/time/smpte';
 import { useApp } from '@/store/app';
 import { isNative } from '@/bridge/juce';
@@ -103,6 +106,7 @@ export function transportPackets(cmd: TransportCmd, value?: number | string, app
   const nameToken = songId ? songAddressToken(useApp.getState().songs.find((s) => s.id === songId)?.name || '') : '';
   for (const a of apps) {
     if (!a.on || a.chase) continue; // TC CHASE: the timecode owns this app, nothing is sent
+    if (sendsOverApi(a)) continue;
     if (hasTransportOwner(a)) continue;
     if (!isSendableHost(a.host)) continue; // a host still being typed in Settings
     const address = transportAddress(a, cmd, songId, nameToken);
@@ -218,7 +222,7 @@ export function fillerCuePackets(cmd: 'play' | 'stop', fillerId: string, apps: T
   const token = songAddressToken(name);
   const out: OutPacket[] = [];
   for (const a of apps) {
-    if (!a.on || !isSendableHost(a.host) || hasTransportOwner(a)) continue;
+    if (!a.on || sendsOverApi(a) || !isSendableHost(a.host) || hasTransportOwner(a)) continue;
     if (a.chase && !fillerCueTyped(a, fillerId)) continue;
     const address = fillerCueAddress(a, fillerId, cmd, token);
     if (!address.startsWith('/')) continue;
@@ -236,6 +240,7 @@ export function fillerCuePackets(cmd: 'play' | 'stop', fillerId: string, apps: T
 let fillerPlayed: string | null = null;
 
 function sendFillerCue(cmd: 'play' | 'stop', fillerId: string): void {
+  if (cmd === 'play') apiPlay(fillerId, 0, 1); else apiHalt('stop', fillerId);
   const packets = fillerCuePackets(cmd, fillerId);
   send(packets);
   const name = useApp.getState().songs.find((s) => s.id === fillerId)?.name || 'filler';
@@ -251,19 +256,24 @@ export function sendSongInfo(): void {
   if (song && !song.filler) sendTransport('layer', undefined, true);
 }
 
+/** Settings › TRANSPORT › TEST: play and stop to every app that is on, a LightAct row set to API too. */
+export function sendTestPlay(): void { sendSongInfo(); sendTransport('play'); apiPlay(clockSongId(), now(), useTransport.getState().playing ? rate() : 0); }
+export function sendTestStop(): void { sendTransport('stop'); const song = clockSongId(); if (song) apiHalt('stop', song); }
+
 let lastTime = 0;
 let lastTempo = '';
 let lastFillerTempo = 0;
 
 /**
  * Cue triggers whose time the playhead crossed between `prevT` and `t` (prevT < at ≤ t), for every
- * enabled app that is not chasing timecode (a cue during chase puts LightAct into Ignoring TC).
+ * enabled app that is not chasing timecode (a cue during chase puts LightAct into Ignoring TC) — over OSC only: a LightAct
+ * row set to API gets none.
  */
 export function cueTriggerPackets(prevT: number, t: number, apps: TransportApp[] = useSettings.getState().set.transportApps || [], songId: string | null = clockSongId()): { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } {
   const out: { packets: OutPacket[]; fired: { app: TransportApp; trig: CueTrigger }[] } = { packets: [], fired: [] };
   if (!songId || !(t > prevT)) return out;
   for (const a of apps) {
-    if (!a.on || a.chase || !isSendableHost(a.host)) continue;
+    if (!a.on || a.chase || sendsOverApi(a) || !isSendableHost(a.host)) continue;
     for (const trig of a.songCues?.[songId] || []) {
       if (!(trig.at > prevT && trig.at <= t)) continue;
       const address = lightactCueAddr(trig.cue);
@@ -400,8 +410,11 @@ export function startTransportOut(): () => void {
   let basePos = useTransport.getState().posRev;
   let pending = false;
   let toggled = false;
+  /** the clock's run at the last look: a follower's small correction goes on from it (LightAct's API) */
+  let lastRunId = playRun().id;
   playedSong = null;
-  const sendPlay = () => { sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); };
+  const unsubApi = followApiRows();
+  const sendPlay = () => { sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); apiPlay(playedSong, now(), rate()); };
   const sendHalt = (cmd: 'pause' | 'stop') => {
     const song = clockSongId();
     // FILLER [0.58.0]: an app an address is typed for in the filler that takes over is handed to it — the song's halt
@@ -410,6 +423,7 @@ export function startTransportOut(): () => void {
     const packets = transportPackets(cmd, undefined, enabledTransportApps().filter((a) => (!a.perSong || playedSong === song) && !handedTo(a, run)), song);
     send(packets);
     if (packets.length && !outputsHeld('osc')) log('info', 'transport', `→ ${packets.length} app${packets.length === 1 ? '' : 's'} · ${cmd}`);
+    if (playedSong) apiHalt(cmd, playedSong);
     playedSong = null;
   };
   const flush = () => {
@@ -431,7 +445,10 @@ export function startTransportOut(): () => void {
     } else if (seeked) {
       sendCurrentTempo(now());
       sendTransport('seek', now(), true);
+      // (a filler's timeline runs from its own start)
+      if (!clockSong()?.filler) apiSeek(clockSongId(), now(), s.playing ? rate() : 0, !s.playing || (playRun().id !== lastRunId && !runsOn(playRun(), lastRunId)));
     }
+    lastRunId = playRun().id;
     // (TEMPO moved: the apps are told to re-locate, but it is the same run — nothing was jumped over)
     if (seeked && playRun().id !== cueRun) resetCueTriggers();
     if (!seeked && s.playing === basePlaying) sendCurrentTempo(now());
@@ -460,6 +477,7 @@ export function startTransportOut(): () => void {
       const packets = transportPackets('stop', undefined, enabledTransportApps().filter((a) => a.perSong && halts(a)), prev);
       send(packets);
       if (packets.length && !outputsHeld('osc')) log('info', 'transport', `→ ${packets.length} app${packets.length === 1 ? '' : 's'} · stop (the previous song's own target)`);
+      apiHalt('stop', prev);
       playedSong = null;
     }
     if (id) sendSongInfo();
@@ -481,5 +499,5 @@ export function startTransportOut(): () => void {
     const id = s.running;
     if (id) queueMicrotask(() => { if (useFillers.getState().running === id && fillerPlayed !== id) { sendFillerCue('play', id); fillerPlayed = id; } });
   });
-  return () => { unsubT(); unsubA(); unsubE(); unsubF(); };
+  return () => { unsubT(); unsubA(); unsubE(); unsubF(); unsubApi(); };
 }

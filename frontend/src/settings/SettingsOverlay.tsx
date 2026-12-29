@@ -1,7 +1,7 @@
 import { log } from '@/log/log';
 import { useEffect, useReducer, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react';
 import { SETTINGS_TABS, SETTINGS_TITLES, settingsRows, useSettings, type SettingsRow } from './settings';
-import { lightactAddr, lightactTimeline, resolveSongAddress, songAddressToken, SONG_TOKEN, TRANSPORT_CMDS, TRANSPORT_PRESETS, type TransportApp, type TransportPreset } from './transportPresets';
+import { lightactAddr, lightactTimeline, resolveSongAddress, sendsOverApi, songAddressToken, SONG_TOKEN, TRANSPORT_CMDS, TRANSPORT_PRESETS, type TransportApp, type TransportPreset } from './transportPresets';
 import { useApp } from '@/store/app';
 import { LightactApiRow } from './LightactApiRow';
 import { LightactSongDetail } from './LightactSongDetail';
@@ -98,6 +98,8 @@ function TransportAppRow({ app }: { app: TransportApp }) {
   const preset = TRANSPORT_PRESETS[app.preset] || TRANSPORT_PRESETS.custom;
   const appName = app.name.trim() || 'this app';
   const isLa = app.preset === 'lightact';
+  // LIGHTACT API: the row sends no OSC then, so its addresses are out of the way — kept for the day it is set back to OSC
+  const api = sendsOverApi(app);
   // FILLER slots [0.58.0]: the per-song list leaves the fillers out — each has its row under FILLER CUES
   const hasFillers = songs.some((sg) => sg.filler);
   const fillersApart = hasFillers ? ' The fillers are not in that list: FILLER CUES below sets what each one gets.' : '';
@@ -111,7 +113,8 @@ function TransportAppRow({ app }: { app: TransportApp }) {
       <div className="st-dest">
         <Toggle on={app.on} onClick={() => store.updateTransportApp(app.id, { on: !app.on })} label={`${appName} transport on / off`}
           help={app.on
-            ? `Stop sending ${appName} transport messages — play, pause, stop, seek, song name, tempo and cue triggers.`
+            ? api ? `Stop driving ${appName} over its API — play, pause, stop and seek.` : `Stop sending ${appName} transport messages — play, pause, stop, seek, song name, tempo and cue triggers.`
+            : api ? `Drive ${appName} over its API: play, pause, stop and seek of each song's timeline.${app.chase ? ' TC CHASE is on, so nothing goes out until it is off.' : ''}`
             : `Send ${appName} play, pause, stop and seek as OSC on the addresses under ▾ ADDRESSES, plus song name, tempo and cue triggers where set.${app.chase ? ' TC CHASE is on, so nothing goes out until it is off.' : ''}`} />
         <input className="name" value={app.name} spellCheck={false} onChange={(e) => store.updateTransportApp(app.id, { name: e.target.value })} />
         <select className="st-select" value={app.preset} onChange={(e) => store.setTransportPreset(app.id, e.target.value as TransportPreset)} title="address preset">
@@ -119,21 +122,21 @@ function TransportAppRow({ app }: { app: TransportApp }) {
         </select>
         <input className="host" value={app.host} spellCheck={false} onChange={(e) => store.updateTransportApp(app.id, { host: e.target.value })} />
         <input className="port" value={app.port} spellCheck={false} onChange={(e) => store.updateTransportApp(app.id, { port: e.target.value })} />
-        <div className="st-act" data-help-title={open ? 'Hide addresses' : 'Show addresses'}
-          data-help={open ? `Fold ${appName}’s address settings away.` : `Show ${appName}’s settings — PER-SONG, TC CHASE, ${hasFillers ? 'FILLER CUES (what it gets when each filler starts), ' : ''}the OSC address for each transport command and STREAM POSITION${isLa ? ', and with PER-SONG on each song’s LightAct ▾ TIMELINE' : ''}.`}
-          onClick={() => setOpen(!open)}>{open ? '▴ ADDRESSES' : '▾ ADDRESSES'}{app.chase ? ' · TC CHASE' : ''}</div>
+        <div className="st-act" data-help-title={api ? (open ? 'Hide options' : 'Show options') : open ? 'Hide addresses' : 'Show addresses'}
+          data-help={api ? (open ? `Fold ${appName}’s options away.` : `Show ${appName}’s options: TC CHASE. Its OSC addresses are not used while it is driven over its API.`) : open ? `Fold ${appName}’s address settings away.` : `Show ${appName}’s settings — PER-SONG, TC CHASE, ${hasFillers ? 'FILLER CUES (what it gets when each filler starts), ' : ''}the OSC address for each transport command and STREAM POSITION${isLa ? ', and with PER-SONG on each song’s LightAct ▾ TIMELINE' : ''}.`}
+          onClick={() => setOpen(!open)}>{open ? '▴' : '▾'} {api ? 'OPTIONS' : 'ADDRESSES'}{app.chase ? ' · TC CHASE' : ''}</div>
         <div className="del" data-help-title="Remove transport app" data-help={`Remove ${appName} from TRANSPORT, with its addresses and per-song values. It gets no more transport messages.`} onClick={() => store.removeTransportApp(app.id)}>✕</div>
       </div>
       <HostWarning host={app.host} />
       {isLa && app.on && <LightactApiRow app={app} />}
       {open && (
         <div className="st-tapp-addrs">
-          <div className="st-note">{preset.note}</div>
-          <div className="st-tapp-addr">
+          <div className="st-note">{api ? `${appName} is driven over its API: every song plays its own timeline (▾ SONGS), and so does a filler that has one. The OSC addresses, per-song values, cue triggers and filler cues typed for this row are kept, and used again when it is set to OSC.` : preset.note}</div>
+          {!api && <div className="st-tapp-addr">
             <div className="lbl">PER-SONG</div>
             <Toggle on={!!app.perSong} onClick={() => store.setTransportPerSong(app.id, !app.perSong)} label="PER-SONG" help={perSongHelp} />
             <div className="desc">{app.preset === 'lightact' ? 'every set-list song drives its own LightAct timeline: the address takes the song\'s name (Bend and Break → /la/playctrl/timeline/bendandbreak/play) unless you type a value below; play / pause / stop go to the active song\'s' : app.preset === 'notch' ? 'every set-list song selects its Notch layer: type the layer index (from 0) below — /notch/transport/layer goes out when the song becomes active and before play' : `put ${SONG_TOKEN} in an address and each song\'s name (as an address token) or the value typed below replaces it`}</div>
-          </div>
+          </div>}
           <div className="st-tapp-addr">
             <div className="lbl">TC CHASE</div>
             <Toggle on={!!app.chase} onClick={() => store.updateTransportApp(app.id, { chase: !app.chase })} label="TC CHASE"
@@ -142,6 +145,7 @@ function TransportAppRow({ app }: { app: TransportApp }) {
               ? 'this app follows timecode (ENG 1 Art-Net / MTC out, or the house LTC): every transport message to it is muted — a play, pause or cue during chase puts LightAct into Ignoring TC'
               : 'switch on while the app chases timecode: no play / pause / stop / seek go out to it, the clock owns it'}</div>
           </div>
+          {!api && <>
           {app.perSong && songs.filter((sg) => !sg.filler).map((sg) => {
             const v = app.songValues?.[sg.id] ?? '';
             const token = songAddressToken(sg.name);
@@ -232,6 +236,7 @@ function TransportAppRow({ app }: { app: TransportApp }) {
               help={app.streamTime ? `Stop streaming the song position to ${appName}.` : `While playing, send the song position in seconds to the TIME address every ${store.set.oscMs} ms. Nothing goes out while TIME is empty.`} />
             <div className="desc">send TIME every {store.set.oscMs} ms while playing</div>
           </div>
+          </>}
         </div>
       )}
     </div>

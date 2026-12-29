@@ -404,6 +404,27 @@ describe('out-app-not-reaching', () => {
   });
 });
 
+describe('a LightAct row set to API', () => {
+  const row = (over: Partial<ReturnType<typeof fxApp>> = {}) => fxApp({ name: 'LightAct', preset: 'lightact', api: true, sends: [], ...over });
+  const blocked = (why: string) => ({ integrations: { lightactApiBlocked: [{ appId: 'fx_app', name: 'LightAct', why }] } });
+
+  it('that nothing can go to is a problem, with why, once it lasts', () => {
+    const f = finding('out-app-not-reaching', show({ routes: { apps: [row()] } }, blocked('not connected — LightAct closed the connection')));
+    expect(f).toMatchObject({ severity: 'problem', title: 'LightAct will not get play / stop', fix: { show: { settings: 'transport' } } });
+    expect(f.detail).toBe('LightAct is set to API and gets no play, pause, stop or seek: not connected — LightAct closed the connection.');
+    const grace = def('out-app-not-reaching').graceMs as (f: RawFinding) => number;
+    expect(grace(f)).toBe(5000);
+    // an app that cannot be reached at all is said at once, as ever
+    expect(grace(finding('out-app-not-reaching', show({ routes: { apps: [fxApp({ host: '', hostProblem: 'no host' })] } })))).toBe(0);
+  });
+  it('that is connected is fine: no address, port or OSC host of it is judged', () => {
+    const c = show({ routes: { apps: [row({ port: 9000, portText: 'x', host: '10.0.0.9' })] } });
+    expect(result('out-app-not-reaching', c)).toBeNull();
+    expect(result('out-port-invalid', show({ S: { dests: [] }, routes: { apps: [row({ portText: 'x' })] } }))).toBe('n/a');
+    expect(result('out-lightact-play-address', c)).toBe('n/a');
+  });
+});
+
 describe('out-lightact-play-address', () => {
   const la = (lightact: { read: boolean; mismatched: string[] } | null, ...over: DeepPartial<ShowCtx>[]) =>
     show({ routes: { apps: [fxApp({ preset: 'lightact' })] }, integrations: { lightact } }, ...over);
@@ -438,8 +459,8 @@ describe('out-lightact-play-address', () => {
 
 describe('out-lightact-api-timelines', () => {
   const SONG_C = fxSong({ id: 'song_c', name: 'Song C' });
-  const api = (over: Partial<{ none: string[]; several: string[]; confirm: string[] }> | null, ...overs: DeepPartial<ShowCtx>[]) =>
-    show({ songs: { list: [fxSong(), SONG_B, SONG_C] }, integrations: { lightactApi: over && { none: [], several: [], confirm: [], ...over } } }, ...overs);
+  const api = (over: Partial<{ none: string[]; several: string[]; confirm: string[]; drives: boolean }> | null, ...overs: DeepPartial<ShowCtx>[]) =>
+    show({ songs: { list: [fxSong(), SONG_B, SONG_C] }, integrations: { lightactApi: over && { none: [], several: [], confirm: [], drives: false, ...over } } }, ...overs);
 
   it('is not in use until LightAct\'s API answered with an open project', () => {
     expect(result('out-lightact-api-timelines', show())).toBe('n/a');
@@ -453,6 +474,12 @@ describe('out-lightact-api-timelines', () => {
     expect(f.detail).toBe('In the project LightAct has open, no timeline is named like Song One, more than one is named like Song B and only part of a name fits Song C. What StruKture sends LightAct does not depend on it.');
     expect(f.subjects?.map((s) => s.id)).toEqual([`song:${FX_SONG_ID}`, 'song:song_b', 'song:song_c']);
     expect(f.fix).toMatchObject({ label: 'OPEN SETTINGS › TRANSPORT', show: { settings: 'transport' } });
+  });
+  it('a warning on a row set to API: such a song plays nothing in LightAct', () => {
+    const f = finding('out-lightact-api-timelines', api({ none: [FX_SONG_ID], drives: true }));
+    expect(f.severity).toBe('warning');
+    expect(f.detail).toBe('In the project LightAct has open, no timeline is named like Song One. The LightAct row is set to API, so nothing plays in LightAct for this song.');
+    expect(finding('out-lightact-api-timelines', api({ none: [FX_SONG_ID], several: ['song_b'], drives: true })).detail).toContain('nothing plays in LightAct for these songs.');
   });
   it('one kind only: one sentence', () => {
     const f = finding('out-lightact-api-timelines', api({ several: ['song_b'] }));

@@ -262,7 +262,7 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
   },
   {
     id: 'out-port-invalid', area: 'OUTPUTS', title: 'A receiver has a port that is not 1–65535', severity: 'warning', reads: ['routes', 'settings'],
-    gate: (c) => c.routes.oscTargets.some((t) => t.dest) || c.routes.apps.some((a) => a.on && !a.chase),
+    gate: (c) => c.routes.oscTargets.some((t) => t.dest) || c.routes.apps.some((a) => a.on && !a.chase && !a.api),
     run: (c) => {
       const hits: { id: string; name: string; port: string; kind: 'nan' | 'range'; fix: ShowFix }[] = [];
       for (const t of c.routes.oscTargets) {
@@ -271,7 +271,7 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
         if (kind) hits.push({ id: `dest:${t.name}`, name: t.name, port: t.portText, kind, fix: { ...targetFix(t), mcp: `set_destination ${JSON.stringify({ destination: t.name })}` } });
       }
       for (const a of c.routes.apps) {
-        if (!a.on || a.chase) continue;
+        if (!a.on || a.chase || a.api) continue;
         const kind = portProblem(a.portText);
         if (kind) hits.push({ id: `app:${a.id}`, name: a.name, port: a.portText, kind, fix: appFix(a) });
       }
@@ -396,14 +396,21 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
     },
   },
   {
-    id: 'out-app-not-reaching', area: 'OUTPUTS', title: 'A transport app will not get play / stop', severity: 'problem', reads: ['routes', 'songs'],
+    id: 'out-app-not-reaching', area: 'OUTPUTS', title: 'A transport app will not get play / stop', severity: 'problem', reads: ['routes', 'songs', 'integrations'],
+    // LightAct's API is connecting, or LightAct opening a project: that passes
+    graceMs: (f) => (f.reason?.split(',').every((r) => r.endsWith(':api')) ? 5000 : 0),
     // every app a new project carries ships off
     gate: (c) => c.routes.apps.some((a) => a.on && !a.chase) && !backupStandsDown(c),
     run: (c) => {
       const songName = (id: string | null) => (id ? c.songs.list.find((s) => s.id === id)?.name ?? id : 'no song');
-      const hits: { a: ShowTransportApp; problem: boolean; sentence: string }[] = [];
+      const hits: { a: ShowTransportApp; problem: boolean; why?: 'api'; sentence: string }[] = [];
       for (const a of c.routes.apps) {
         if (!a.on || a.chase) continue;
+        if (a.api) {
+          const b = c.integrations.lightactApiBlocked.find((x) => x.appId === a.id);
+          if (b) hits.push({ a, problem: true, why: 'api', sentence: `${a.name} is set to API and gets no play, pause, stop or seek: ${b.why}.` });
+          continue;
+        }
         if (a.hostProblem !== '') {
           const host = a.host.trim();
           hits.push({ a, problem: true, sentence: host ? `${a.name}'s host "${host}" cannot be sent to (${a.hostProblem}), so play, pause, stop, seek and cues never reach it.` : `${a.name} has no host, so play, pause, stop, seek and cues never reach it.` });
@@ -422,7 +429,7 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
         severity: hits[0].problem ? 'problem' : 'warning',
         title: `${nameList(hits.map((h) => h.a.name))} will not get play / stop`,
         detail: hits.slice(0, 3).map((h) => h.sentence).join(' ') + (hits.length > 3 ? ` ${plural(hits.length - 3, 'more app')} too.` : ''),
-        reason: hits.map((h) => `${h.a.id}:${h.problem ? 'host' : 'empty'}`).sort().join(','),
+        reason: hits.map((h) => `${h.a.id}:${h.why ?? (h.problem ? 'host' : 'empty')}`).sort().join(','),
         subjects: hits.map((h) => subject('app', h.a.id, h.a.name, appFix(h.a))),
         fix: appFix(hits[0].a),
       };
@@ -430,7 +437,7 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
   },
   {
     id: 'out-lightact-play-address', area: 'OUTPUTS', title: 'LightAct will not hear play / stop for some songs', severity: 'problem', reads: ['routes', 'songs', 'integrations'],
-    gate: (c) => c.routes.apps.some((a) => a.on && !a.chase && a.preset === 'lightact') && !backupStandsDown(c),
+    gate: (c) => c.routes.apps.some((a) => a.on && !a.chase && !a.api && a.preset === 'lightact') && !backupStandsDown(c),
     run: (c) => {
       const la = c.integrations.lightact;
       if (!la || !la.read) return skip('LightAct play addresses — read the LightAct project in LIGHTACT BRIDGE (↻) to check them', OPEN_LIGHTACT);
@@ -448,7 +455,7 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
     },
   },
   {
-    // LIGHTACT API: only information — the link reads, and what goes to LightAct over OSC does not use it
+    // LIGHTACT API: only information while the row is on OSC, which does not use it; on API such a song plays nothing there
     id: 'out-lightact-api-timelines', area: 'OUTPUTS', title: 'Songs with no sure LightAct timeline', severity: 'info', reads: ['songs', 'integrations'],
     gate: (c) => !!c.integrations.lightactApi && !backupStandsDown(c),
     run: (c) => {
@@ -465,8 +472,9 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
       ].filter(Boolean);
       const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0];
       return {
+        ...(api.drives && { severity: 'warning' as const }),
         title: `${plural(all.length, 'song has', 'songs have')} no sure LightAct timeline`,
-        detail: `In the project LightAct has open, ${list}. What StruKture sends LightAct does not depend on it.`,
+        detail: `In the project LightAct has open, ${list}. ${api.drives ? `The LightAct row is set to API, so nothing plays in LightAct for ${all.length === 1 ? 'this song' : 'these songs'}.` : 'What StruKture sends LightAct does not depend on it.'}`,
         subjects: all.map((s) => songSubject(s)),
         fix: openSettings('transport', 'each song\'s timeline is confirmed or picked under the LightAct row › ▾ SONGS'),
       };

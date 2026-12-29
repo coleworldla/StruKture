@@ -14,7 +14,7 @@
 import { create } from 'zustand';
 import { useApp } from '@/store/app';
 import { useSettings } from '@/settings/settings';
-import { lightactCueAddr, TRANSPORT_CMDS, type TransportApp, type TransportCmd } from '@/settings/transportPresets';
+import { lightactCueAddr, sendsOverApi, TRANSPORT_CMDS, type TransportApp, type TransportCmd } from '@/settings/transportPresets';
 import { songLayer, transportAddress } from './transportOut';
 import { compiledGateOf, destFor, mappings, routeActive, routeArgType, type MapKind, type Mapping } from './routing';
 import { isMidiNoteAddr, parseMidiNoteAddr } from './routeGate';
@@ -94,6 +94,8 @@ export function oscCommands(opts: { songId?: string | null } = {}): OscCommand[]
 
   for (const a of set.transportApps || []) {
     const port = Number(a.port) || 9000;
+    // (a LightAct row set to API sends none of them)
+    const osc = a.on && !a.chase && !sendsOverApi(a);
     const songIds: (string | null)[] = a.perSong && songs.length ? songs.map((s) => s.id) : [activeId];
     const seen = new Set<string>();
     for (const sid of songIds) {
@@ -108,7 +110,7 @@ export function oscCommands(opts: { songId?: string | null } = {}): OscCommand[]
         out.push({
           address, group: 'transport', label: `${a.name} · ${name}`,
           hint: cmd === 'layer' ? `int ${songLayer(a, sid)} (the PER-SONG value)` : transportHint(a, cmd),
-          host: a.host, port, on: a.on && !a.chase && (cmd !== 'time' || !!a.streamTime),
+          host: a.host, port, on: osc && (cmd !== 'time' || !!a.streamTime),
           song: perSong && sid ? nameOf(sid) : 'every song', app: a.name, kind: 'OSC',
         });
       }
@@ -117,7 +119,7 @@ export function oscCommands(opts: { songId?: string | null } = {}): OscCommand[]
         if (!address) continue;
         out.push({
           address, group: 'cue', label: `${a.name} · CUE ${c.name || c.cue} at ${fmtSec(c.at)}`, hint: 'int 1 when the playhead reaches it',
-          host: a.host, port, on: a.on && !a.chase, song: sid ? nameOf(sid) : 'every song', app: a.name, kind: 'OSC',
+          host: a.host, port, on: osc, song: sid ? nameOf(sid) : 'every song', app: a.name, kind: 'OSC',
         });
       }
     }

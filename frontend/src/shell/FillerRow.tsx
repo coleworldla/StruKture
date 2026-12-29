@@ -7,7 +7,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useApp, type Song } from '@/store/app';
 import { useSettings } from '@/settings/settings';
-import { songAddressToken, SONG_TOKEN } from '@/settings/transportPresets';
+import { sendsOverApi, songAddressToken, SONG_TOKEN } from '@/settings/transportPresets';
 import { songDataFor } from '@/engine/state';
 import { mappings, useRouting } from '@/engine/routing';
 import { useKeyframes } from '@/engine/keyframes';
@@ -89,6 +89,13 @@ function FillerEditor({ sg }: { sg: Song }) {
         <div className="note">what each app switched on in Settings › TRANSPORT gets when it starts; when it ends, a typed …/play sends its …/stop; with nothing typed, a PER-SONG app its own {SONG_TOKEN} stop</div>
       </div>
       {apps.map((a) => {
+        // LIGHTACT API: no address goes out, the filler plays the timeline that has its name (or the one picked for it)
+        if (sendsOverApi(a)) return (
+          <div key={a.id} className="frow">
+            <div className="app" title={a.name}>{a.name || 'app'}</div>
+            <div className="note">{`its own timeline over LightAct's API: the one named ${sg.name}, or the one picked for it in Settings › TRANSPORT › ▾ SONGS${a.chase ? ' (muted: TC CHASE)' : ''}`}</div>
+          </div>
+        );
         const typed = a.songAddr?.[sg.id]?.play;
         const def = fillerCueAddress({ ...a, songAddr: undefined }, sg.id, 'play', token);
         const now = fillerCueAddress(a, sg.id, 'play', token);

@@ -2695,6 +2695,15 @@ void WebBridge::lightactApiStart(const Array<var>&, WebBrowserComponent::NativeF
 void WebBridge::lightactApiStop(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
     completion(lightactApi.stop());
 }
+void WebBridge::lightactApiCommand(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    // OUTPUT-GATE: G5 - a STANDBY computer plays, pauses, stops and moves nothing in LightAct (the service looks again before it sends)
+    if (! backupRoles.jobsAllowed()) { completion(standbyRefusal(backupRoles, outputGate, "LightAct playback")); return; }
+    completion(lightactApi.command(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1] : var()));
+}
+void WebBridge::lightactApiDrop(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    lightactApi.drop();
+    completion(var(makeObj({{"ok", true}}).get()));
+}
 void WebBridge::lightactApiStatus(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     completion(lightactApi.snapshot(args.isEmpty() ? int64(-1) : static_cast<int64>(args[0])));
 }

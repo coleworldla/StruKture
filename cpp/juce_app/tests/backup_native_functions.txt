@@ -160,8 +160,10 @@ resolumeTimelineTransport	two-way	the clock anchor; the worker writes only while
 resolumeTimelineArm	refused-when-held	LIVE ON refused while held; adopt at a takeover
 resolumeTimelineDisconnect	two-way	read-only connection to Arena
 resolumeTimelineThumbnail	read	a thumbnail
-lightactApiStart	local	read-only link to the LightAct on this computer; it can send no control command
+lightactApiStart	local	the link to the LightAct on this computer; it reads, and sends nothing by itself
 lightactApiStop	local	closes that link
+lightactApiCommand	refused-when-held	play, pause, stop and seek in LightAct; the service looks at the hold flag again before it sends
+lightactApiDrop	local	takes back the commands not sent to LightAct yet; sends nothing
 lightactApiStatus	read	what that link read
 nativeAudioLoad	local	a local file
 nativeAudioTransport	refused-when-held	native playback (dormant)

@@ -13,6 +13,8 @@ export interface TransportApp {
   on: boolean;
   name: string;
   preset: TransportPreset;
+  /** LIGHTACT API: 'api' = this LightAct row is driven over LightAct's own API and sends no OSC (sendsOverApi); absent = OSC */
+  via?: 'api';
   host: string;
   port: string;
   addr: TransportAddr;
@@ -44,6 +46,9 @@ export interface TransportApp {
   /** LIGHTACT API: the timeline the user picked for a song, keyed by song id then project file (projectKey: timeline ids belong to one project) */
   songTimelines?: Record<string, Record<string, TimelinePick>>;
 }
+
+/** The row is driven over LightAct's API: play, pause, stop and seek by timeline id (lightactApiTransport.ts), and no OSC at all. */
+export const sendsOverApi = (a: Pick<TransportApp, 'preset' | 'via'>): boolean => a.preset === 'lightact' && a.via === 'api';
 
 /** A LightAct timeline by its id, with the name it had when it was picked. */
 export interface TimelinePick { id: number; name: string }

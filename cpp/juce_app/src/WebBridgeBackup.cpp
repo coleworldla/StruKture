@@ -73,6 +73,7 @@ void WebBridge::wireBackup() {
                            MessageManager::callAsync([alive, fn = std::move(fn)] { if (*alive && fn) fn(); });
                        });
     resolumeTimeline.setHoldFlag(outputGate.flag(bk::OutPath::roles));
+    lightactApi.setHoldFlag(outputGate.flag(bk::OutPath::roles));       // OUTPUT-GATE: G5 - LightAct's API: a STANDBY computer reads, and commands nothing
     // SHOTZ BRIDGE [0.51.0]: added whether or not BACKUP is on (it can be switched on later); after the roles, before the
     // page's holds. A notification that leaves `held` as it was changes nothing there
     shotzGateListener = outputGate.addListener([this](bool held, int64) { shotzBridge.setGateHeld(held); });   // OUTPUT-GATE: G5 - the SHOTZ BRIDGE: a held computer serves mirror, never transport [0.51.0]

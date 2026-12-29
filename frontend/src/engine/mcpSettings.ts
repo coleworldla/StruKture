@@ -46,7 +46,7 @@ async function destRow(d: OscDest, index: number) {
 }
 async function appRow(a: TransportApp) {
   const { hostProblem } = await import('./oscHost');
-  return { id: a.id, name: a.name, on: a.on, preset: a.preset, host: a.host, port: Number(a.port) || a.port, hostProblem: hostProblem(a.host) || null, streamPosition: a.streamTime, perSong: !!a.perSong, tcChase: !!a.chase, booleans: a.bools ?? 'int', addresses: a.addr };
+  return { id: a.id, name: a.name, on: a.on, preset: a.preset, host: a.host, port: Number(a.port) || a.port, hostProblem: hostProblem(a.host) || null, streamPosition: a.streamTime, perSong: !!a.perSong, tcChase: !!a.chase, booleans: a.bools ?? 'int', ...(a.preset === 'lightact' && { sendOver: a.via === 'api' ? 'api' : 'osc' }), addresses: a.addr };
 }
 
 /** A destination by index or by name (case-insensitive); refused when the name is ambiguous. */
@@ -188,10 +188,10 @@ export const SETTINGS_TOOLS: McpTool[] = [
     },
   },
   {
-    name: 'set_transport_app', description: `Change one Settings › TRANSPORT app (where play / stop / seek / time go), as its row does. app = its id or name from get_settings (the TouchDesigner app is off by default). Fields: on, name, host, port, preset (${PRESETS.join(', ')}; resets the addresses), streamPosition (STREAM POSITION: send time every send interval while playing), perSong (PER-SONG), tcChase (TC CHASE: send it nothing, it chases timecode), booleans ("int" or "osc"), addresses ({play: "/address", …}; "" = not sent). create: true adds an app named app when none matches; remove: true removes it. Logged in the LOG.`,
-    inputSchema: obj({ app: str('transport app id or name'), create: bool('add an app with this name when none matches'), remove: bool('remove this app'), on: bool('send to this app'), name: str('new name'), host: str('IP or host name'), port: { type: 'number', description: '1–65535' }, preset: { type: 'string', enum: PRESETS }, streamPosition: bool('STREAM POSITION'), perSong: bool('PER-SONG'), tcChase: bool('TC CHASE'), booleans: { type: 'string', enum: ['int', 'osc'] }, addresses: { type: 'object', description: `{${CMDS.join(', ')}}: an OSC address each, "" = not sent` } }, ['app']),
+    name: 'set_transport_app', description: `Change one Settings › TRANSPORT app (where play / stop / seek / time go), as its row does. app = its id or name from get_settings (the TouchDesigner app is off by default). Fields: on, name, host, port, preset (${PRESETS.join(', ')}; resets the addresses), streamPosition (STREAM POSITION: send time every send interval while playing), perSong (PER-SONG), tcChase (TC CHASE: send it nothing, it chases timecode), booleans ("int" or "osc"), sendOver (a LightAct app only: "osc", or "api" = LightAct's own API on this computer, by timeline, with no OSC), addresses ({play: "/address", …}; "" = not sent). create: true adds an app named app when none matches; remove: true removes it. Logged in the LOG.`,
+    inputSchema: obj({ app: str('transport app id or name'), create: bool('add an app with this name when none matches'), remove: bool('remove this app'), on: bool('send to this app'), name: str('new name'), host: str('IP or host name'), port: { type: 'number', description: '1–65535' }, preset: { type: 'string', enum: PRESETS }, streamPosition: bool('STREAM POSITION'), perSong: bool('PER-SONG'), tcChase: bool('TC CHASE'), booleans: { type: 'string', enum: ['int', 'osc'] }, sendOver: { type: 'string', enum: ['osc', 'api'] }, addresses: { type: 'object', description: `{${CMDS.join(', ')}}: an OSC address each, "" = not sent` } }, ['app']),
     run: async (a) => {
-      only(a, ['app', 'create', 'remove', 'on', 'name', 'host', 'port', 'preset', 'streamPosition', 'perSong', 'tcChase', 'booleans', 'addresses']);
+      only(a, ['app', 'create', 'remove', 'on', 'name', 'host', 'port', 'preset', 'streamPosition', 'perSong', 'tcChase', 'booleans', 'sendOver', 'addresses']);
       isBool(a, ['create', 'remove', 'on', 'streamPosition', 'perSong', 'tcChase']);
       const store = await settings();
       let app = findApp(store.getState().set.transportApps || [], a.app);
@@ -210,6 +210,7 @@ export const SETTINGS_TOOLS: McpTool[] = [
       if (a.streamPosition !== undefined) patch.streamTime = a.streamPosition as boolean;
       if (a.tcChase !== undefined) patch.chase = a.tcChase as boolean;
       if (a.booleans !== undefined) { if (a.booleans !== 'int' && a.booleans !== 'osc') throw new Error('booleans must be int or osc'); patch.bools = a.booleans; }
+      if (a.sendOver !== undefined && a.sendOver !== 'osc' && a.sendOver !== 'api') throw new Error('sendOver must be osc or api');
       if (a.preset !== undefined && !PRESETS.includes(a.preset as TransportPreset)) throw new Error(`preset must be one of ${PRESETS.join(', ')}`);
       let addr: Partial<Record<TransportCmd, string>> | undefined;
       if (a.addresses !== undefined) {
@@ -221,6 +222,9 @@ export const SETTINGS_TOOLS: McpTool[] = [
           addr[k as TransportCmd] = v.trim();
         }
       }
+      // LightAct's API: whether the row can have it depends on the preset and the host it ends up with
+      if (a.sendOver !== undefined && (app || a.create === true) && (a.preset ?? app?.preset) !== 'lightact') throw new Error('sendOver is for a LightAct app');
+      if (a.sendOver === 'api' && !(await import('./lightactApiStore')).rowIsHere({ host: patch.host ?? app?.host ?? '127.0.0.1' })) throw new Error('sendOver api needs the app\'s host to be this computer: LightAct\'s API answers only on its own');
       let created = false;
       if (!app) {
         if (a.create !== true) throw new Error(`no transport app "${String(a.app)}" — get_settings lists them; create: true adds one`);
@@ -231,12 +235,13 @@ export const SETTINGS_TOOLS: McpTool[] = [
         app = store.getState().set.transportApps.find((x) => x.id === made.id)!;
         created = true;
       } else if (a.create === true) throw new Error(`a transport app "${app.name}" exists already — leave create out to change it`);
-      if (!created && a.preset === undefined && a.perSong === undefined && !addr && !Object.keys(patch).length) throw new Error('nothing to change');
+      if (!created && a.preset === undefined && a.perSong === undefined && a.sendOver === undefined && !addr && !Object.keys(patch).length) throw new Error('nothing to change');
       const id = app.id;
       // the preset replaces the addresses, PER-SONG rewrites LightAct's: both before addresses typed in the same call
       if (a.preset !== undefined) store.getState().setTransportPreset(id, a.preset as TransportPreset);
       if (a.perSong !== undefined) store.getState().setTransportPerSong(id, a.perSong as boolean);
       if (addr || Object.keys(patch).length) store.getState().updateTransportApp(id, { ...patch, ...(addr ? { addr: addr as TransportApp['addr'] } : {}) });
+      if (a.sendOver !== undefined) (await import('./lightactApiStore')).chooseVia(id, a.sendOver);
       const now = store.getState().set.transportApps.find((x) => x.id === id)!;
       const said = [now.on ? 'on' : 'off', `${now.host}:${now.port}`, a.preset !== undefined ? `preset ${now.preset}` : '', a.streamPosition !== undefined ? `stream position ${now.streamTime ? 'on' : 'off'}` : '',
         a.tcChase !== undefined ? `TC chase ${now.chase ? 'on' : 'off'}` : '', addr ? `addresses ${Object.entries(addr).map(([k, v]) => `${k} ${v || '(not sent)'}`).join(', ')}` : ''].filter(Boolean);

@@ -24,12 +24,15 @@ vi.mock('@/bridge/juce', async (importOriginal) => ({
 }));
 
 const logged: string[] = [];
-vi.mock('@/log/log', async (importOriginal) => ({ ...await importOriginal<typeof import('@/log/log')>(), log: (level: string, _src: string, msg: string) => { logged.push(`${level} ${msg}`); } }));
+vi.mock('@/log/log', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/log/log')>(),
+  log: (level: string, _src: string, msg: string) => { logged.push(`${level} ${msg}`); }, logRepeat: (level: string, _src: string, _key: string, msg: string) => { logged.push(`${level} ${msg}`); },
+}));
 
 const { useSettings, defaultSettings } = await import('@/settings/settings');
 const { useApp } = await import('@/store/app');
 const { songDataFor } = await import('./state');
-const { lightactApiTick, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi } = await import('./lightactApiStore');
+const { chooseVia, fillerMatches, onApiFault, lightactApiTick, matchOf, pickTimeline, retryLightactApi, startLightactApi, stopLightactApi, songMatches, useLightactApi } = await import('./lightactApiStore');
 
 const la = () => useSettings.getState().set.transportApps.find((a) => a.id === 'tapp_lightact')!;
 const row = (patch: object) => useSettings.getState().updateTransportApp('tapp_lightact', patch);
@@ -104,11 +107,44 @@ describe('reading it', () => {
     go(); await settle();
     expect(useLightactApi.getState()).toMatchObject({ state: 'off', project: null });
   });
-  it('calls nothing but its own three functions and the address list', async () => {
+  it('by itself calls nothing but its own three functions and the address list', async () => {
     await connect();
     retryLightactApi(); await settle();
     row({ on: false }); await settle();
     expect(new Set(names().filter((n) => /lightact/i.test(n)))).toEqual(new Set(['lightactApiStart', 'lightactApiStatus', 'lightactApiStop']));
+  });
+  it('a command that went wrong is told once, in words; what went wrong before the link was up is no news', async () => {
+    const lines = () => logged.filter((l) => l.startsWith('warn LIGHTACT API'));
+    logged.length = 0;
+    const old = { n: 4, do: 'play', id: 2, why: 'unanswered', detail: 'lost' };
+    status = { ...CONNECTED, faults: [old] };
+    await connect();
+    expect(lines()).toEqual([]);
+    status = { ...CONNECTED, faults: [old, { n: 5, do: 'seek', id: 2, why: 'refused', detail: 'Timeline not found' }, { n: 6, do: 'play', id: 5, why: 'unanswered', detail: 'no-answer' },
+      { n: 7, do: 'stop', id: 99, why: 'unsent', detail: 'lost' }, { n: 8, do: 'play', id: 2, why: 'project', detail: 'C:/Shows/Low Tide.la' }, { n: 9, do: 'play', id: 2, why: 'standby', detail: '' }] };
+    await vi.advanceTimersByTimeAsync(3000); await settle();
+    expect(lines()).toEqual([
+      'warn LIGHTACT API · LightAct refused seek "Glass Harbor": Timeline not found',
+      'warn LIGHTACT API · LightAct gave no answer to play "Low Tide Live": it may not have done it, and it is not sent again',
+      'warn LIGHTACT API · stop timeline 99 was not sent: LightAct closed the connection — trying again',
+      'warn LIGHTACT API · play "Glass Harbor" was not sent: LightAct has another project open',
+    ]);
+  });
+  it('one meant for the project before is told by the name it had there; one taken back says so', async () => {
+    logged.length = 0;
+    status = { ...CONNECTED, faults: [] };
+    const heard: string[] = [];
+    onApiFault((f) => heard.push(`${f.do} ${f.id} ${f.why}`));
+    await connect();
+    status = { ...CONNECTED, revision: 9, project: { path: 'C:/Shows/Low Tide.la', name: 'Low Tide' }, timelines: [{ id: 2, name: 'Paper Moons', duration: 9 }],
+      faults: [{ n: 1, do: 'play', id: 2, why: 'project', detail: 'C:/Shows/Low Tide.la' }, { n: 2, do: 'stop', id: 2, why: 'dropped', detail: '' }] };
+    await vi.advanceTimersByTimeAsync(3000); await settle();
+    expect(logged.filter((l) => l.startsWith('warn LIGHTACT API'))).toEqual([
+      'warn LIGHTACT API · play "Glass Harbor" was not sent: LightAct has another project open',
+      'warn LIGHTACT API · stop "Glass Harbor" was not sent: the row is no longer driven over the API',
+    ]);
+    expect(heard).toEqual(['play 2 project', 'stop 2 dropped']);
+    onApiFault(() => {});
   });
   it('the LOG says a change once, not every second', async () => {
     const lines = () => logged.filter((l) => l.includes('LIGHTACT API ·'));
@@ -165,5 +201,34 @@ describe('songs and timelines', () => {
     songDataFor('b').lightactPresets = [{ projectPath: 'c:\\shows\\northline.la', destination: { timelineId: 5 } }] as never;
     expect(songMatches(la())[1]).toMatchObject({ how: 'confirm', timeline: null });
     songDataFor('b').lightactPresets = [];
+  });
+});
+
+describe('OSC or API, the row\'s choice', () => {
+  beforeEach(() => { useLightactApi.setState({ ...CONNECTED, state: 'connected' as const, own: [] }); row({ on: true, host: '127.0.0.1' }); });
+  it('is OSC until the user says API, is kept on the row, and goes back', () => {
+    expect(la().via).toBeUndefined();
+    expect(chooseVia('tapp_lightact', 'api')).toBe(true);
+    expect(la().via).toBe('api');
+    expect(chooseVia('tapp_lightact', 'osc')).toBe(true);
+    expect(la().via).toBeUndefined();
+  });
+  it('cannot be API while the row\'s host is another computer, or on another app\'s row', () => {
+    row({ host: '10.0.1.50' });
+    expect(chooseVia('tapp_lightact', 'api')).toBe(false);
+    expect(chooseVia('tapp_td', 'api')).toBe(false);
+    expect(useSettings.getState().set.transportApps.some((a) => a.via)).toBe(false);
+  });
+  it('another preset takes the choice away', () => {
+    chooseVia('tapp_lightact', 'api');
+    useSettings.getState().setTransportPreset('tapp_lightact', 'generic');
+    expect(la().via).toBeUndefined();
+  });
+  it('a filler has a timeline by its name too, apart from the songs', () => {
+    useLightactApi.setState({ timelines: [...CONNECTED.timelines, { id: 9, name: 'Changeover', duration: 600 }] });
+    expect(songMatches(la()).map((m) => m.songId)).toEqual(['a', 'b']);
+    expect(fillerMatches(la())).toMatchObject([{ songId: 'f', how: 'name', timeline: { id: 9 } }]);
+    expect(matchOf(la(), 'f')?.timeline?.id).toBe(9);
+    expect(matchOf(la(), 'nobody')).toBeUndefined();
   });
 });

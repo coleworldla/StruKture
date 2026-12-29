@@ -26,7 +26,7 @@ import { setLightactExe, usePrefs } from '@/persist/prefs';
 import { basename, dirname, fs } from '@/persist/fs';
 import { log } from '@/log/log';
 import { useSettings } from '@/settings/settings';
-import type { TransportApp } from '@/settings/transportPresets';
+import { sendsOverApi, type TransportApp } from '@/settings/transportPresets';
 import { transportAddress } from './transportOut';
 import { noteOwnLightactPath } from './backupOverlay';
 import type { ExportIssue, ExportJobState, LaBindingReport, LaBindingRow, LaCatalog, LaDestination, LaReferenceOption, LaVariable, LightActExportPreset } from './lightactTypes';
@@ -229,7 +229,7 @@ interface AddressMismatch { cmd: 'play' | 'pause' | 'stop'; sent: string; heard:
  * /la/playctrl/timeline/anchor/play to a LightAct listening on …/bendandbreak/play, and nothing plays. Only an address in
  * the NAME form that differs is a mismatch: the id form (/la/playctrl/timeline/<id>/play) is LightAct answering its own
  * id, and whether it also answers the name form is not in the file. Enabled LightAct apps only — a chasing app has
- * nothing sent to it (TC CHASE), an override of '' is not sent — and two apps sending one address are said once.
+ * nothing sent to it (TC CHASE), one set to API is driven without addresses, an override of '' is not sent — and two apps sending one address are said once.
  */
 function addressMismatches(songId: string, catalog: LaCatalog, timelineId: number, apps: readonly TransportApp[]): AddressMismatch[] {
   const timeline = catalog.groups.flatMap((g) => g.timelines).find((t) => t.id === timelineId);
@@ -240,7 +240,7 @@ function addressMismatches(songId: string, catalog: LaCatalog, timelineId: numbe
     const heard = heardRows.find((c) => c.command === cmd)?.address;
     if (!heard || heard === `/la/playctrl/timeline/${timelineId}/${cmd}`) continue;
     for (const a of apps) {
-      if (a.preset !== 'lightact' || !a.on || a.chase) continue;
+      if (a.preset !== 'lightact' || !a.on || a.chase || sendsOverApi(a)) continue;
       const sent = transportAddress(a, cmd, songId);
       if (!sent.startsWith('/') || sent === heard || out.some((m) => m.cmd === cmd && m.sent === sent)) continue;
       out.push({ cmd, sent, heard, timeline: timeline.name });

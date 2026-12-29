@@ -109,7 +109,7 @@ const CMDS: TransportCmd[] = ['play', 'pause', 'stop', 'seek', 'time', 'bpm', 's
 /** A TRANSPORT app: on, a generic app at 127.0.0.1:9000 sending /strukture/transport/<cmd> for the fixture's song. */
 export function fxApp(over: Partial<ShowTransportApp> = {}): ShowTransportApp {
   const addresses = Object.fromEntries(CMDS.map((c) => [c, `/strukture/transport/${c}`])) as Record<TransportCmd, string>;
-  return { id: 'fx_app', name: 'App', preset: 'generic', on: true, chase: false, host: '127.0.0.1', hostProblem: '', port: 9000, portText: '9000', perSong: false, streamTime: false, owned: false, sends: [{ songId: FX_SONG_ID, addresses }], ...over };
+  return { id: 'fx_app', name: 'App', preset: 'generic', on: true, chase: false, host: '127.0.0.1', hostProblem: '', port: 9000, portText: '9000', perSong: false, streamTime: false, api: false, owned: false, sends: [{ songId: FX_SONG_ID, addresses }], ...over };
 }
 
 function freshShow(): ShowCtx {

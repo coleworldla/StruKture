@@ -196,7 +196,7 @@ describe('readShowContext', () => {
       useLightactApi.setState(link);
       const ids = useApp.getState().songs.filter((s) => !s.filler).map((s) => s.id);
       expect(ids.length).toBeGreaterThan(0);
-      expect(await read()).toEqual({ none: ids, several: [], confirm: [] });
+      expect(await read()).toEqual({ none: ids, several: [], confirm: [], drives: false });
       rowAt('10.0.1.50');
       expect(await read()).toBeNull();
       rowAt('127.0.0.1');
@@ -205,6 +205,29 @@ describe('readShowContext', () => {
       useLightactApi.setState({ project: null });
       expect(await read()).toBeNull();
     } finally { useLightactApi.setState({ state: 'off', project: null, timelines: [] }); }
+  });
+
+  it('LIGHTACT API: a row set to API sends no OSC, and is told of while nothing can go to it', async () => {
+    fakeHost();
+    const { useLightactApi } = await import('./lightactApiStore');
+    const rowIs = (over: object) => useSettings.getState().replace({ ...defaultSettings(), transportApps: defaultTransportApps().map((a) => (a.preset === 'lightact' ? { ...a, on: true, host: '127.0.0.1', via: 'api' as const, ...over } : a)) });
+    const read = async () => { const c = await readShowContext(opts); return { ...c.integrations, app: c.routes.apps.find((a) => a.preset === 'lightact')! }; };
+    const link = { state: 'connected' as const, reason: '', project: { path: 'C:/Shows/Northline.la', name: 'Northline' }, timelines: [{ id: 2, name: 'No song of this set', duration: 9 }] };
+    try {
+      rowIs({}); useLightactApi.setState(link);
+      let r = await read();
+      expect(r.app).toMatchObject({ api: true, sends: [] });
+      expect(r.lightact).toBeNull();
+      expect(r.lightactApi?.drives).toBe(true);
+      expect(r.lightactApiBlocked).toEqual([]);
+      useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] });
+      r = await read();
+      expect(r.lightactApiBlocked).toEqual([{ appId: r.app.id, name: r.app.name, why: expect.stringContaining('not connected') }]);
+      rowIs({ host: '10.0.1.50' });
+      expect((await read()).lightactApiBlocked[0].why).toContain('another computer');
+      rowIs({ chase: true });
+      expect((await read()).lightactApiBlocked).toEqual([]);
+    } finally { useLightactApi.setState({ state: 'off', reason: '', project: null, timelines: [] }); }
   });
 
   it('disguise LIVE counts as on while it waits for a song that can run it: a Designer that is gone is still named [0.64.0]', async () => {

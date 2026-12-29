@@ -258,11 +258,12 @@ export async function removeFiller(id: string, by?: FillerBy | string): Promise<
   if (own.length) setMappings(mappings().filter((m) => m.songId !== id));
   const set = useSettings.getState();
   for (const a of set.set.transportApps || []) {
-    if (!a.songAddr?.[id] && !a.songValues?.[id] && !a.songCues?.[id]) continue;
+    if (!a.songAddr?.[id] && !a.songValues?.[id] && !a.songCues?.[id] && !a.songTimelines?.[id]) continue;
     const songAddr = { ...(a.songAddr ?? {}) }; delete songAddr[id];
     const songValues = { ...(a.songValues ?? {}) }; delete songValues[id];
     const songCues = { ...(a.songCues ?? {}) }; delete songCues[id];
-    set.updateTransportApp(a.id, { songAddr, songValues, songCues });
+    const songTimelines = { ...(a.songTimelines ?? {}) }; delete songTimelines[id];
+    set.updateTransportApp(a.id, { songAddr, songValues, songCues, ...(a.songTimelines && { songTimelines }) });
   }
   // [0.58.0] its learned MIDI button (filler:<id>) goes too: nothing it could start is left
   const button = forgetFillerMidi(id);

@@ -1,15 +1,15 @@
 /**
- * LIGHTACT API — the read-only link while the app runs. It is wanted while a Settings › TRANSPORT row with the LightAct
- * preset is on and its host is this computer: then the native link (LightActApiService) connects to LightAct's API and the
- * page asks it once a second what it read. Nothing here plays, moves or changes anything in LightAct, and OSC goes out as
- * it always did: what the link knows is shown, not used.
+ * LIGHTACT API — the link while the app runs. It is wanted while a Settings › TRANSPORT row with the LightAct preset is on
+ * and its host is this computer: then the native link (LightActApiService) connects to LightAct's API and the page asks it
+ * once a second what it read, and which commands went wrong. Nothing here plays or moves anything in LightAct: a row set to
+ * API is driven by lightactApiTransport.ts, and one set to OSC sends what it always did.
  */
 import { create } from 'zustand';
 import { invoke, isNative } from '@/bridge/juce';
 import { useSettings } from '@/settings/settings';
 import type { TransportApp } from '@/settings/transportPresets';
-import { useApp } from '@/store/app';
-import { log } from '@/log/log';
+import { useApp, type Song } from '@/store/app';
+import { log, logRepeat } from '@/log/log';
 import { allSongData } from './state';
 import { apiDownWords, isThisComputer, matchSongs, pickFor, projectKey, withPick, type ApiLink, type ApiSection, type ApiTimeline, type SongMatch, type TimelinePick } from './lightactApi';
 
@@ -25,7 +25,9 @@ interface LightactApiState extends ApiLink {
   /** this computer's network addresses */
   own: string[];
 }
-type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[] };
+/** a command that went wrong, as the native link numbers them (LightActApiService.h) */
+export interface Fault { n: number; do: string; id: number; why: string; detail: string }
+type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[]; faults?: Fault[] };
 
 const OFF = { state: 'off' as const, reason: '', detail: '', stalled: false, project: null, revision: -1, timelines: [], sections: [] };
 export const useLightactApi = create<LightactApiState>(() => ({ ...OFF, own: [] }));
@@ -38,6 +40,13 @@ let turn = 0;
 let asking = false;
 let addressesAt = -Infinity;
 let said = '';
+/** the last fault that was told; null = none read since the link was switched on (what went wrong before is no news) */
+let lastFault: number | null = null;
+/** the timelines' names, kept while the link is down */
+const names = new Map<number, string>();
+let hearFault: (f: Pick<Fault, 'do' | 'id' | 'why'>) => void = () => {};
+/** lightactApiTransport.ts remembers which timeline plays, and hears here of a command that went wrong. */
+export function onApiFault(fn: typeof hearFault): void { hearFault = fn; }
 
 const rows = () => (useSettings.getState().set.transportApps || []).filter((a) => a.on && a.preset === 'lightact');
 export const rowIsHere = (app: Pick<TransportApp, 'host'>): boolean => isThisComputer(app.host, useLightactApi.getState().own);
@@ -51,8 +60,27 @@ function tell(s: LightactApiState): void {
   log(lost ? 'warn' : 'info', 'lightact', `LIGHTACT API · ${now}`);
 }
 
+/** The commands that went wrong since the last look. None is sent again. */
+function tellFaults(faults: readonly Fault[]): void {
+  const news = lastFault === null ? [] : faults.filter((f) => f.n > lastFault!);
+  lastFault = Math.max(lastFault ?? 0, ...faults.map((f) => f.n));
+  for (const f of news) {
+    const what = `${f.do} ${names.has(f.id) ? `"${names.get(f.id)}"` : `timeline ${f.id}`}`;
+    const words = f.why === 'refused' ? `LightAct refused ${what}${f.detail ? `: ${f.detail}` : ''}`
+      : f.why === 'unanswered' ? `LightAct gave no answer to ${what}: it may not have done it, and it is not sent again`
+      : f.why === 'unsent' ? `${what} was not sent: ${apiDownWords(f.detail, '')}`
+      : f.why === 'project' ? `${what} was not sent: LightAct has another project open`
+      : f.why === 'dropped' ? `${what} was not sent: the row is no longer driven over the API`
+      : '';                                       // 'standby': the BACKUP says so itself
+    if (words) logRepeat('warn', 'transport', `la-api-fault:${f.why}:${f.do}:${f.id}`, `LIGHTACT API · ${words}`);
+    hearFault(f);
+  }
+}
+
 function take(r: Snapshot | null | undefined): void {
   if (!r || typeof r !== 'object' || !r.state) return;
+  tellFaults(r.faults ?? []);                     // before the names: one meant for the project before is told by its name there
+  for (const t of r.timelines ?? []) names.set(t.id, t.name);
   const had = useLightactApi.getState();
   const reason = r.reason ?? '', detail = r.detail ?? '', stalled = !!r.stalled, project = r.project ?? null, revision = r.revision ?? -1;
   // asked every second: what is the same draws nothing (the project and the lists only change with the revision)
@@ -76,6 +104,7 @@ function follow(): void {
   wanted = want;
   turn++;
   said = '';
+  lastFault = null;
   if (want) void call('lightactApiStart');
   else {
     useLightactApi.setState(OFF);
@@ -129,15 +158,31 @@ export function stopLightactApi(): void {
 /** TRY NOW: connect at once instead of waiting out the delay between attempts. */
 export function retryLightactApi(): void { if (wanted) void call('lightactApiStart'); }
 
-/** Each set-list song's timeline in the project LightAct has open ([] with none open, or one with no timelines yet: LightAct is opening it). The fillers have no timeline of their own here. */
-export function songMatches(app: Pick<TransportApp, 'songTimelines'>): SongMatch[] {
+/** Each set-list song's timeline in the project LightAct has open ([] with none open, or one with no timelines yet: LightAct is opening it). The fillers are apart (fillerMatches). */
+export const songMatches = (app: Pick<TransportApp, 'songTimelines'>): SongMatch[] => matchesOf(app, (s) => !s.filler);
+/** The same for the fillers: a filler with a timeline of its name has one on a row set to API. */
+export const fillerMatches = (app: Pick<TransportApp, 'songTimelines'>): SongMatch[] => matchesOf(app, (s) => !!s.filler);
+/** The same for one song or filler. */
+export const matchOf = (app: Pick<TransportApp, 'songTimelines'>, id: string): SongMatch | undefined => matchesOf(app, (s) => s.id === id)[0];
+
+function matchesOf(app: Pick<TransportApp, 'songTimelines'>, which: (s: Song) => boolean): SongMatch[] {
   const { project, timelines } = useLightactApi.getState();
   if (!project || !timelines.length) return [];
   const key = projectKey(project.path);          // '' = not saved yet: it is no file a pick could be kept for
-  return matchSongs(useApp.getState().songs.filter((s) => !s.filler).map((s) => ({
+  return matchSongs(useApp.getState().songs.filter(which).map((s) => ({
     id: s.id, name: s.name, ...pickFor(app.songTimelines?.[s.id], project.path),
     boundId: allSongData().get(s.id)?.lightactPresets?.find((p) => key && projectKey(p.projectPath) === key)?.destination.timelineId ?? null,
   })), timelines);
+}
+
+/** OSC or API, the row's choice. The API answers on LightAct's own computer only: false when the row's host is another one. */
+export function chooseVia(appId: string, via: 'osc' | 'api'): boolean {
+  const app = (useSettings.getState().set.transportApps || []).find((a) => a.id === appId);
+  if (!app || app.preset !== 'lightact' || (via === 'api' && !rowIsHere(app))) return false;
+  if ((app.via ?? 'osc') === via) return true;
+  useSettings.getState().updateTransportApp(appId, { via: via === 'api' ? 'api' : undefined });
+  log('info', 'transport', `${app.name} · ${via === 'api' ? 'driven over LightAct\'s API from now on: no OSC goes to it' : 'driven over OSC from now on'}`);
+  return true;
 }
 
 /** The user's timeline for a song in the open project; null = matched by name again. */

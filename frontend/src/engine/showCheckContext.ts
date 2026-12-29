@@ -121,8 +121,8 @@ async function readSongs(c: ShowCtx): Promise<void> {
 
 /** FILLER slots [0.58.0]: what starting each one changes on the outputs (its routes, its keyed lanes a route reads, its cue, its moods). */
 async function readFillers(): Promise<NonNullable<ShowCtx['songs']['fillers']>> {
-  const [{ useApp }, { allSongData }, { mappings, compiledGateOf }, { useSettings }, { fillerCueAddress }, { songAddressToken }, { defaultFillerIndex }] = await Promise.all([
-    import('@/store/app'), import('./state'), import('./routing'), import('@/settings/settings'), import('./transportOut'), import('@/settings/transportPresets'), import('./fillers'),
+  const [{ useApp }, { allSongData }, { mappings, compiledGateOf }, { useSettings }, { fillerCueAddress }, { sendsOverApi, songAddressToken }, { defaultFillerIndex }, { matchOf }] = await Promise.all([
+    import('@/store/app'), import('./state'), import('./routing'), import('@/settings/settings'), import('./transportOut'), import('@/settings/transportPresets'), import('./fillers'), import('./lightactApiStore'),
   ]);
   const songs = useApp.getState().songs;
   const all = allSongData();
@@ -135,7 +135,9 @@ async function readFillers(): Promise<NonNullable<ShowCtx['songs']['fillers']>> 
     const keyed = new Set((all.get(s.id)?.kfTracks ?? []).filter((t) => t.keys.length > 0).map((t) => `kf:${t.id}`));
     const sending = new Set(routes.filter((m) => keyed.has(m.curve) && (m.songId === s.id || !m.songId)).map((m) => m.curve));
     const token = songAddressToken(s.name);
-    const cueApps = apps.filter((a) => (!a.chase || a.songAddr?.[s.id]?.play !== undefined) && fillerCueAddress(a, s.id, 'play', token).startsWith('/')).map((a) => a.name.trim() || 'an app');
+    // a LightAct row set to API plays the filler's own timeline: with no project open there it is not known whether it has one
+    const apiPlays = (a: (typeof apps)[number]) => { const m = matchOf(a, s.id); return !a.chase && (!m || !!m.timeline); };
+    const cueApps = apps.filter((a) => sendsOverApi(a) ? apiPlays(a) : (!a.chase || a.songAddr?.[s.id]?.play !== undefined) && fillerCueAddress(a, s.id, 'play', token).startsWith('/')).map((a) => a.name.trim() || 'an app');
     return [{
       i, id: s.id, name: s.name, isDefault: i === def, routesOn: own.length, lanesSending: sending.size, cueApps,
       // (BEAT GATES on the song's grid: a filler has no song clock — its DECK· gates keep their deck)
@@ -263,7 +265,7 @@ async function readMidi(c: ShowCtx): Promise<void> {
 }
 
 async function readRoutes(c: ShowCtx): Promise<void> {
-  const [routing, analyzers, artnet, { hostProblem }, transportOut, { songAddressToken }, { useApp }, derive, { parseMidiNoteAddr }, { routeOverrideOf }, { gateViewOf }, { groupPath, laneFlaggedBy }] = await Promise.all([
+  const [routing, analyzers, artnet, { hostProblem }, transportOut, { sendsOverApi, songAddressToken }, { useApp }, derive, { parseMidiNoteAddr }, { routeOverrideOf }, { gateViewOf }, { groupPath, laneFlaggedBy }] = await Promise.all([
     import('./routing'), import('./analyzers'), import('./artnet'), import('./oscHost'), import('./transportOut'), import('@/settings/transportPresets'), import('@/store/app'), import('./showChecks/derive'),
     import('./routeGate'), import('./routeOverride'), import('./gateState'), import('./kfGroups'),
   ]);
@@ -303,10 +305,11 @@ async function readRoutes(c: ShowCtx): Promise<void> {
   const tokens = new Map(A.songs.map((s) => [s.id, songAddressToken(s.name)]));
   const activeId = A.songs[A.activeSong]?.id ?? null;
   const apps: ShowTransportApp[] = (c.S.transportApps || []).map((a) => {
-    const sends = !a.on || a.chase ? [] : (a.perSong ? A.songs.map((s) => s.id) : [activeId]).map((sid) => ({
+    const api = sendsOverApi(a);
+    const sends = !a.on || a.chase || api ? [] : (a.perSong ? A.songs.map((s) => s.id) : [activeId]).map((sid) => ({
       songId: sid, addresses: Object.fromEntries(CMDS.map((cmd) => [cmd, transportOut.transportAddress(a, cmd, sid, sid ? tokens.get(sid) ?? '' : '')])) as Record<TransportCmd, string>,
     }));
-    return { id: a.id, name: a.name, preset: a.preset, on: !!a.on, chase: !!a.chase, host: a.host, hostProblem: hostProblem(a.host), port: Number(a.port) || 9000, portText: String(a.port ?? ''), perSong: !!a.perSong, streamTime: !!a.streamTime, owned: transportOut.hasTransportOwner(a), sends };
+    return { id: a.id, name: a.name, preset: a.preset, on: !!a.on, chase: !!a.chase, host: a.host, hostProblem: hostProblem(a.host), port: Number(a.port) || 9000, portText: String(a.port ?? ''), perSong: !!a.perSong, streamTime: !!a.streamTime, api, owned: transportOut.hasTransportOwner(a), sends };
   });
   const target = artnet.artnetTarget(c.S);
   const streaming = routing.routingStreaming(c.transport.playing);
@@ -417,8 +420,9 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     // used this session, or the project gives a set-list song a scene (a show opened and not yet connected is seen too)
     if (td.useTouchDesigner.getState().rev > 0 || c.songs.list.some((s) => !s.filler && !!td.tdRecord(s.id)?.sceneComp)) out.touchdesigner = readTouchDesigner(c, td, await import('./tdBridge'), (await import('./tcFollow')).tcRanges);
   }
-  // LightAct's project is read only where a LightAct app is on: its store may not have been touched this session
-  if ((c.S.transportApps || []).some((a) => a.on && !a.chase && a.preset === 'lightact')) {
+  const { sendsOverApi } = await import('@/settings/transportPresets');
+  // LightAct's project is read only where a LightAct app is on and sent OSC: its store may not have been touched this session
+  if ((c.S.transportApps || []).some((a) => a.on && !a.chase && a.preset === 'lightact' && !sendsOverApi(a))) {
     const [{ useLightAct, useLightActOsc, addressIssues, matchTimeline }, { samePath }, { allSongData }] = await Promise.all([import('./lightactStore'), import('./lightactExport'), import('./state')]);
     const catalog = useLightAct.getState().catalog ?? useLightActOsc.getState().catalog;
     const mismatched: string[] = [];
@@ -431,14 +435,17 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
     }
     out.lightact = { read: !!catalog, mismatched };
   }
-  // LIGHTACT API: the timelines of the project LightAct has open, as the read-only link last read them
+  // LIGHTACT API: the timelines of the project LightAct has open, as the link last read them, and the rows set to API that cannot reach it
   if (c.native) {
     const { rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
-    const row = (c.S.transportApps || []).find((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
+    const { apiBlocked } = await import('./lightactApiTransport');
+    const here = (c.S.transportApps || []).filter((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
+    const row = here.find((a) => sendsOverApi(a) && !a.chase) ?? here[0];
+    out.lightactApiBlocked = (c.S.transportApps || []).filter((a) => a.on && !a.chase && sendsOverApi(a)).map((a) => ({ appId: a.id, name: a.name.trim() || 'LightAct', why: apiBlocked(a) })).filter((x) => x.why);
     const link = useLightactApi.getState();
     if (row && link.state === 'connected' && link.project && link.timelines.length) {
       const matches = songMatches(row), of = (how: string) => matches.filter((m) => m.how === how).map((m) => m.songId);
-      out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm') };
+      out.lightactApi = { none: of('none'), several: of('several'), confirm: of('confirm'), drives: sendsOverApi(row) && !row.chase };
     }
   }
   c.integrations = out;

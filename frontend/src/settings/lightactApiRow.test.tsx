@@ -82,3 +82,65 @@ describe('▾ SONGS', () => {
     expect(row('Night Signal').textContent).not.toContain('Night v2');
   });
 });
+
+describe('OSC or API', () => {
+  const half = (label: string) => [...box.querySelectorAll<HTMLElement>('.la-api .la-api-via > div')].find((e) => e.textContent === label)!;
+  const expand = () => click([...box.querySelectorAll<HTMLElement>('.st-tapp')].find((r) => r.querySelector('.la-api'))!.querySelector<HTMLElement>('.st-dest .st-act')!);
+  const shown = () => [...box.querySelectorAll<HTMLElement>('.st-tapp-addrs .lbl')].map((e) => e.textContent);
+
+  it('is OSC until API is pressed; the row then says so, and goes back', async () => {
+    expect([half('OSC').className, half('API').className]).toEqual(['on', '']);
+    await click(half('API'));
+    expect(la().via).toBe('api');
+    expect([half('OSC').className, half('API').className]).toEqual(['', 'on']);
+    await click(half('OSC'));
+    expect(la().via).toBeUndefined();
+  });
+  it('API cannot be chosen while the host is another computer, and its hover says why', async () => {
+    await act(async () => useSettings.getState().updateTransportApp('tapp_lightact', { host: '10.0.1.50' }));
+    expect(half('API').getAttribute('aria-disabled')).toBe('true');
+    expect(half('API').dataset.helpDisabled).toContain('127.0.0.1');
+    await click(half('API'));
+    expect(la().via).toBeUndefined();
+  });
+  it('a row on API whose host becomes another computer sends nothing, says so, and can go back to OSC', async () => {
+    await click(half('API'));
+    await act(async () => useSettings.getState().updateTransportApp('tapp_lightact', { host: '10.0.1.50' }));
+    expect(line()!.textContent).toContain('nothing is sent');
+    expect(la().via).toBe('api');
+    await click(half('OSC'));
+    expect(la().via).toBeUndefined();
+  });
+  it('on API and not connected: nothing goes to LightAct, and switching is the user\'s', async () => {
+    await click(half('API'));
+    await act(async () => useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] }));
+    expect(line()!.textContent).toBe('LIGHTACT API · not connected · nothing goes to LightAct until it is, or you switch this row to OSC · LightAct closed the connection — trying again');
+    expect(la().via).toBe('api');
+  });
+  it('on API a LightAct project that was never saved is no good', async () => {
+    await click(half('API'));
+    await act(async () => useLightactApi.setState({ project: { path: '', name: '' } }));
+    expect(line()!.textContent).toContain('save it in LightAct');
+  });
+  it('on API with TC CHASE on the line says that nothing is sent', async () => {
+    await click(half('API'));
+    await act(async () => useSettings.getState().updateTransportApp('tapp_lightact', { chase: true }));
+    expect(line()!.textContent).toContain('TC CHASE is on: nothing is sent');
+  });
+  it('the OSC settings fold away on API, and come back with what was typed', async () => {
+    await expand();
+    expect(shown()).toContain('PER-SONG'); expect(shown()).toContain('PLAY'); expect(shown()).toContain('FILLER CUES');
+    await click(half('API'));
+    expect(shown()).toEqual(['TC CHASE']);
+    await click(half('OSC'));
+    expect(shown()).toContain('PLAY');
+  });
+  it('on API the fillers are listed too: one without a timeline is no fault', async () => {
+    await click(half('API')); await click(button('▾ SONGS'));
+    expect([...box.querySelectorAll('.la-api-song .lbl')].map((e) => e.textContent)).toEqual(['Glass Harbor', 'Low Tide', 'Paper Moons', 'Night Signal', 'Changeover']);
+    const last = [...box.querySelectorAll<HTMLElement>('.la-api-song')].at(-1)!;
+    expect(last.textContent).toContain('nothing plays in LightAct for it');
+    await act(async () => { const sel = last.querySelector('select')!; sel.value = '6'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(la().songTimelines).toEqual({ f: { 'c:/shows/northline.la': { id: 6, name: 'Paper Moons' } } });
+  });
+});

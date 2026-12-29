@@ -12,7 +12,8 @@ import { mappings } from './routing';
 import { defaultFillerIndex, fillerEntries, fillerSpecOf, FILLER_BARS, runningFiller, useFillers } from './fillers';
 import { addFiller, backToSong, clearFillerMoods, fillerByRef, removeFiller, setDefaultFiller, setFillerCue, setFillerFallback, setFillerValue, startFiller, takeFillerMoods, updateFiller } from './fillerEdits';
 import { fillerCueAddress } from './transportOut';
-import { songAddressToken } from '@/settings/transportPresets';
+import { sendsOverApi, songAddressToken } from '@/settings/transportPresets';
+import { matchOf } from './lightactApiStore';
 import { deckSyncConfig } from './deckSync';
 
 class FillerError extends Error {}
@@ -30,7 +31,8 @@ export function fillerInfo(s: Song, i: number) {
     moods: spec.moods ?? null,
     routes: mappings().filter((m) => m.songId === s.id).map((m) => ({ id: m.id, source: m.src, addr: m.addr, on: m.on })),
     lanes: d.kfTracks.map((t) => ({ id: t.id, name: t.name, keys: t.keys.length })),
-    cues: apps.filter((a) => a.on).map((a) => ({ app: a.name, appId: a.id, start: fillerCueAddress(a, s.id, 'play', token) || null, stop: fillerCueAddress(a, s.id, 'stop', token) || null, typed: a.songAddr?.[s.id]?.play ?? null, value: a.songValues?.[s.id] ?? null, tcChase: !!a.chase })),
+    // (a LightAct row set to API plays the filler's own timeline and sends no address)
+    cues: apps.filter((a) => a.on).map((a) => sendsOverApi(a) ? { app: a.name, appId: a.id, start: null, stop: null, lightactApi: { timeline: matchOf(a, s.id)?.timeline?.name ?? null }, tcChase: !!a.chase } : ({ app: a.name, appId: a.id, start: fillerCueAddress(a, s.id, 'play', token) || null, stop: fillerCueAddress(a, s.id, 'stop', token) || null, typed: a.songAddr?.[s.id]?.play ?? null, value: a.songValues?.[s.id] ?? null, tcChase: !!a.chase })),
   };
 }
 

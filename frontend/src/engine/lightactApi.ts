@@ -1,7 +1,7 @@
 /**
- * LIGHTACT API — the page's half of the read-only link to the LightAct (4.18+) on this computer: which of its timelines
- * each set-list song has, and the words for how the link stands. Pure; lightactApiStore.ts connects it to the native link
- * (LightActApiService), the settings and the LOG.
+ * LIGHTACT API — the page's half of the link to the LightAct (4.18+) on this computer: which of its timelines each set-list
+ * song has, and the words for how the link stands. Pure; lightactApiStore.ts connects it to the native link
+ * (LightActApiService), the settings and the LOG, and lightactApiTransport.ts drives a row set to API.
  *
  * A song takes a timeline by itself only when it is certain: the one the user picked, the one LIGHTACT BRIDGE writes the
  * song to in this project, or the only one of the song's name. A timeline whose name merely contains the song's (or the
@@ -124,14 +124,16 @@ export function apiDownWords(reason: string, detail: string): string {
 
 export interface ApiStatus { tone: 'ok' | 'wait' | 'bad' | 'off'; text: string }
 
-/** The LightAct row's line. `here`: the row's host is this computer. */
-export function apiStatus(link: ApiLink & { timelines: readonly ApiTimeline[] }, here: boolean, matches: readonly SongMatch[]): ApiStatus {
+/** The LightAct row's line. `here`: the row's host is this computer; `drives`: the row is set to API, not OSC. */
+export function apiStatus(link: ApiLink & { timelines: readonly ApiTimeline[] }, here: boolean, matches: readonly SongMatch[], drives = false): ApiStatus {
+  if (!here && drives) return { tone: 'bad', text: 'nothing is sent · LightAct\'s API answers only on its own computer, and this row\'s host is another one: set the host to 127.0.0.1, or switch this row to OSC' };
   if (!here) return { tone: 'off', text: 'not used · LightAct\'s API answers only on its own computer, and this row\'s host is another one. OSC works as always' };
-  if (link.state === 'down') return { tone: 'bad', text: `not connected · ${apiDownWords(link.reason, link.detail)}` };
+  if (link.state === 'down') return { tone: 'bad', text: `not connected · ${drives ? 'nothing goes to LightAct until it is, or you switch this row to OSC · ' : ''}${apiDownWords(link.reason, link.detail)}` };
   if (link.state !== 'connected') return { tone: 'wait', text: 'connecting…' };
   const project = link.project ? link.project.name || 'a project not saved yet' : '';
   if (link.stalled) return { tone: 'wait', text: `connected${project ? ` · ${project}` : ''} · LightAct is not answering right now (it does not while it loads a project)` };
   if (!link.project) return { tone: 'wait', text: 'connected · no project open in LightAct' };
+  if (drives && !link.project.path) return { tone: 'bad', text: `connected · ${project} · save it in LightAct: nothing is sent until then, a timeline is known by its project file` };
   // LightAct names a project before it has read it: for a moment there is no timeline in it
   if (!link.timelines.length) return { tone: 'wait', text: `connected · ${project} · no timelines in it yet` };
   const n = (...hows: MatchHow[]) => matches.filter((m) => hows.includes(m.how)).length;

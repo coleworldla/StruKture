@@ -364,6 +364,15 @@ describe('Settings over MCP', () => {
     expect(logEntries().filter((e) => e.src === 'transport').at(-1)!.msg).toMatch(/^TouchDesigner · on · 127\.0\.0\.1:9000 · stream position on · addresses time \/td\/time, bpm \(not sent\) \(mcp\)$/);
     expect((await call('set_transport_app', { app: 'nope', on: true })).isError).toBe(true);
     expect((await call('set_transport_app', { app: 'TouchDesigner', addresses: { jump: '/x' } })).isError).toBe(true);
+    // LightAct over its own API: only on this computer, only a LightAct app — and a refusal changes nothing
+    const was = JSON.stringify(useSettings.getState().set.transportApps);
+    expect((await call('set_transport_app', { app: 'LightAct', on: true, host: '10.0.0.5', sendOver: 'api' })).isError).toBe(true);
+    expect((await call('set_transport_app', { app: 'LA two', create: true, sendOver: 'api' })).isError).toBe(true);
+    expect(JSON.stringify(useSettings.getState().set.transportApps)).toBe(was);
+    expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'api' })).isError).toBe(true);
+    expect((await call('set_transport_app', { app: 'TouchDesigner', sendOver: 'api' })).isError).toBe(true);
+    expect((await call('set_transport_app', { app: 'LightAct', host: '127.0.0.1', sendOver: 'api' })).value.app).toMatchObject({ sendOver: 'api', host: '127.0.0.1' });
+    expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'osc' })).value.app).toMatchObject({ sendOver: 'osc' });
     const made = (await call('set_transport_app', { app: 'TD rig', create: true, host: '127.0.0.1', port: 7001 })).value;
     expect(made).toMatchObject({ added: true, app: { name: 'TD rig', port: 7001, on: false } });
     expect((await call('set_transport_app', { app: 'TD rig', remove: true })).value.removed.name).toBe('TD rig');

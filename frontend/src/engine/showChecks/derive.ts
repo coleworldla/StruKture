@@ -41,7 +41,7 @@ export const emptyIntegrations = (): ShowIntegrations => ({
   audioSlice: { on: false, port: 0, portOpen: false, reachable: null, lastOscAgeMs: Infinity, keepingUp: true, ourOutput: null },
   oscIn: { prefOn: false, on: false, port: 0, portOpen: false },
   lightact: null,
-  lightactApi: null,
+  lightactApi: null, lightactApiBlocked: [],
   // the ports: UNREAL_BRIDGE_DEFAULT_PORT and UNREAL_BEACON_PORT (unrealProtocol.ts, whose values this pure module does not import) [0.41.0]
   unreal: {
     on: false, running: false, errorCode: '', error: '', port: 47930, address: '', interfaceName: '', category: '',
@@ -285,7 +285,7 @@ export function deriveRoutes(c: Pick<ShowCtx, 'S' | 'routes'>): void {
     add({ name: d.name, host: d.host, port: d.port, portText: destPort(d.name, d.port), dest: true, appId: null }).realtime = true;
   }
   for (const a of routes.apps) {
-    if (!a.on || a.chase || a.hostProblem !== '') continue;
+    if (!a.on || a.chase || a.api || a.hostProblem !== '') continue;
     add({ name: a.name, host: a.host.trim(), port: a.port, portText: a.portText, dest: false, appId: a.id });
   }
   routes.oscTargets = [...targets.values()];

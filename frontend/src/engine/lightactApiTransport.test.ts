@@ -1,0 +1,419 @@
+/**
+ * LIGHTACT API as the way a LightAct row is driven: the running song's timeline gets play, pause, stop and seek by its id,
+ * the song that ran is stopped on its own timeline, fillers the same — and the row sends no OSC. The other rows send what
+ * they always did.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+type Step = { do: string; id: number; time?: number; rate?: number };
+const calls: { project: string; steps: Step[] }[] = [];
+let answer: unknown = { ok: true };
+let drops = 0;
+vi.mock('@/bridge/juce', async (orig) => ({
+  ...await orig<typeof import('@/bridge/juce')>(), isNative: () => true,
+  invoke: async (name: string, args: unknown[] = []) => {
+    if (name === 'lightactApiDrop') { drops++; return { ok: true }; }
+    if (name === 'lightactApiCommand') { calls.push({ project: args[0] as string, steps: args[1] as Step[] }); return answer; }
+    return {};
+  },
+}));
+const lines: string[] = [];
+vi.mock('@/log/log', async (orig) => {
+  const m = await orig<typeof import('@/log/log')>();
+  return { ...m, log: (level: string, _src: string, msg: string) => { lines.push(`${level} ${msg}`); }, logRepeat: (level: string, _src: string, _key: string, msg: string) => { lines.push(`${level} ${msg}`); } };
+});
+
+const { defaultSettings, useSettings } = await import('@/settings/settings');
+const { lightactAddr, newTransportApp, SONG_TOKEN } = await import('@/settings/transportPresets');
+const { useApp } = await import('@/store/app');
+const { allSongData, setActiveSong, songDataFor } = await import('./state');
+const { applyLoop, asTransportMirror, now, pause, play, resetPositionForActivation, seekTo, setLoopRange, setRateV, useTransport, withJumpCause } = await import('./clock');
+const { endSongSwitch, noteSongSwitch } = await import('./transportReading');
+const { fillerCuePackets, sendTestPlay, sendTestStop, setTransportSender, startTransportOut, transportOutTick, transportPackets, cueTriggerPackets } = await import('./transportOut');
+const { useLightactApi } = await import('./lightactApiStore');
+const { apiFault } = await import('./lightactApiTransport');
+const { useFillers } = await import('./fillers');
+const { gateAnalysis, pageRole, perfClock } = await import('@/test/gateTestKit');
+type OutPacket = import('./transportOut').OutPacket;
+type TransportApp = import('@/settings/transportPresets').TransportApp;
+
+const A = 'song_glass', B = 'song_night', F = 'song_filler';
+const SHOW = 'C:/Shows/Northline.la';
+const TIMELINES = [{ id: 2, name: 'Glass Harbor', duration: 60 }, { id: 7, name: 'Night Signal', duration: 60 }, { id: 9, name: 'Changeover', duration: 600 }];
+const LINK = { state: 'connected' as const, reason: '', detail: '', stalled: false, revision: 1, project: { path: SHOW, name: 'Northline' }, timelines: TIMELINES, sections: [], own: [] };
+let sent: OutPacket[] = [];
+let perf: ReturnType<typeof perfClock>;
+let stop: () => void;
+const settle = () => new Promise<void>((r) => setTimeout(r, 0));
+/** the commands since the last look, "seek 2 12.5, play 2" a group */
+const told = () => { const out = calls.map((c) => c.steps.map((s) => `${s.do} ${s.id}${s.time === undefined ? '' : ` ${Math.round(s.time * 100) / 100}`}`).join(', ')); calls.length = 0; return out; };
+const osc = () => { const out = sent.map((p) => `${p.host}:${p.port}${p.address}`); sent = []; return out; };
+const step = (ms = 20) => { perf.step(ms); transportOutTick(now(), useTransport.getState().playing); };
+const la = (patch: Partial<TransportApp> = {}): TransportApp => ({ ...newTransportApp('LightAct', 'lightact', '127.0.0.1', '8010', true), id: 'la', perSong: true, addr: lightactAddr(SONG_TOKEN), via: 'api', ...patch });
+const td = (): TransportApp => ({ ...newTransportApp('TouchDesigner', 'generic', '127.0.0.1', '9000', true), id: 'td' });
+const rows = (...apps: TransportApp[]) => useSettings.getState().update('transportApps', apps);
+function switchTo(id: string, i: number): void { noteSongSwitch(id); resetPositionForActivation(); useApp.setState({ activeSong: i }); setActiveSong(id); }
+
+beforeEach(async () => {
+  sent = []; calls.length = 0; lines.length = 0; answer = { ok: true };
+  perf = perfClock(1000);
+  useSettings.getState().replace(defaultSettings());
+  allSongData().clear();
+  useFillers.setState({ running: null });
+  useApp.setState({ songs: [], activeSong: 0 });
+  useApp.getState().addSong({ id: A, name: 'Glass Harbor', dur: 60, bpm: 120, nEv: 0, source: 'C:\\Music\\Glass Harbor.wav' }, { activate: false });
+  useApp.getState().addSong({ id: B, name: 'Night Signal', dur: 60, bpm: 90, nEv: 0, source: 'C:\\Music\\Night Signal.wav' }, { activate: false });
+  songDataFor(A).analysis = gateAnalysis(60);
+  songDataFor(B).analysis = gateAnalysis(60);
+  setActiveSong(A); useApp.setState({ activeSong: 0 });
+  useTransport.setState({ dur: 60 });
+  seekTo(0);
+  useLightactApi.setState(LINK);
+  rows(la());
+  setTransportSender((p) => sent.push(...p));
+  stop = startTransportOut();
+});
+afterEach(() => {
+  stop(); setTransportSender(null); pageRole('off'); endSongSwitch(B);
+  if (useTransport.getState().playing) pause();
+  setRateV(100); useTransport.setState({ loopOn: false, loopA: null, loopB: null }); setActiveSong(null); useFillers.setState({ running: null }); useApp.setState({ songs: [], activeSong: 0 }); useLightactApi.setState({ state: 'off', project: null, timelines: [], revision: -1 });
+  perf.restore(); vi.restoreAllMocks();
+});
+
+describe('play, pause, stop and seek of the running song\'s timeline', () => {
+  it('play goes to the position, then plays; pause is a pause; no OSC goes out', async () => {
+    seekTo(12.5); await settle();
+    expect(told()).toEqual(['seek 2 12.5']);
+    play(); await settle();
+    expect(calls[0]).toMatchObject({ project: SHOW, steps: [{ do: 'seek', id: 2, rate: 1 }, { do: 'play', id: 2 }] });
+    expect(told()).toEqual(['seek 2 12.5, play 2']);
+    step(1000); pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+    expect(osc()).toEqual([]);
+    expect(lines.filter((l) => l.includes('LightAct') && l.startsWith('info →'))).toEqual(['info → LightAct · play "Glass Harbor" @ 0:12.50 (API)', 'info → LightAct · pause "Glass Harbor" (API)']);
+  });
+  it('a stop is a stop, then back to 0', async () => {
+    play(); await settle(); told();
+    pause(); resetPositionForActivation(); await settle();      // at the start of the song a halt is a stop
+    expect(told()).toEqual(['stop 2, seek 2 0']);
+    expect(osc()).toEqual([]);
+  });
+  it('a jump while it plays is one seek, with the position running on; paused, it stands', async () => {
+    play(); await settle(); told();
+    step(1000);
+    seekTo(30); await settle();
+    expect(calls).toEqual([{ project: SHOW, steps: [{ do: 'seek', id: 2, time: 30, rate: 1 }] }]);
+    told(); pause(); await settle(); told();
+    seekTo(5); await settle();
+    expect(calls).toEqual([{ project: SHOW, steps: [{ do: 'seek', id: 2, time: 5, rate: 0 }] }]);
+  });
+  it('a fast scrub ends on the last position', async () => {
+    for (let i = 1; i <= 50; i++) { seekTo(i / 2); if (i % 7 === 0) await settle(); }
+    await settle();
+    expect(told().at(-1)).toBe('seek 2 25');
+  });
+  it('a loop\'s return is a seek', async () => {
+    play(); await settle(); told();
+    setLoopRange(1, 3); step(3100); applyLoop(); await settle();
+    expect(told()).toEqual(['seek 2 1']);
+  });
+});
+
+describe('a follower that corrects StruKture by a little', () => {
+  it('moves nothing in LightAct until the two are half a second apart', async () => {
+    seekTo(10); play(); await settle(); told();
+    for (let i = 0; i < 4; i++) { step(1000); withJumpCause('deck', () => seekTo(now() + 0.1)); await settle(); }
+    expect(told()).toEqual([]);                                       // 0.4 s apart by now
+    step(1000); withJumpCause('deck', () => seekTo(now() + 0.15)); await settle();
+    expect(told()).toEqual(['seek 2 15.55']);                         // ... and set right in one jump
+    step(1000); withJumpCause('deck', () => seekTo(now() + 0.1)); await settle();
+    expect(told()).toEqual([]);
+    step(1000); withJumpCause('deck', () => seekTo(now() + 3)); await settle();
+    expect(told()).toHaveLength(1);                                   // the DJ jumped
+  });
+  it('nor when LightAct never got the play: it is not chased with a seek for every correction', async () => {
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [] });
+    play(); await settle();
+    useLightactApi.setState(LINK);
+    for (let i = 0; i < 5; i++) { step(1000); withJumpCause('deck', () => seekTo(now() + 0.05)); await settle(); }
+    expect(told()).toEqual([]);
+    seekTo(30); await settle();
+    expect(told()).toEqual(['seek 2 30']);
+  });
+  it('nor does the TEMPO slider, which restarts StruKture\'s source where it is', async () => {
+    seekTo(10); play(); await settle(); told();
+    for (const v of [101, 102, 103]) { setRateV(v); await settle(); }
+    expect(told()).toEqual([]);
+  });
+});
+
+describe('a song change', () => {
+  it('stops the timeline that was playing, by its id, and plays the new song\'s', async () => {
+    play(); await settle(); told();
+    step(4000); switchTo(B, 1); play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);
+    pause(); await settle();
+    expect(told().filter((t) => / 2\b/.test(t))).toEqual([]);         // the old one is left alone from here on
+  });
+  it('the timeline that received play is the one that is stopped, also when the song was given another one since', async () => {
+    play(); await settle(); told();
+    useSettings.getState().updateTransportApp('la', { songTimelines: { [A]: { 'c:/shows/northline.la': { id: 9, name: 'Changeover' } } } });
+    step(4000); pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+    play(); await settle();
+    expect(told()).toEqual([expect.stringMatching(/^seek 9 [\d.]+, play 9$/)]);
+  });
+  it('a song with no sure timeline: nothing goes out, and the LOG says so — the one before it still stops', async () => {
+    useApp.setState((s) => ({ songs: s.songs.map((x) => (x.id === B ? { ...x, name: 'Paper Moons' } : x)) }));
+    play(); await settle(); told();
+    step(4000); switchTo(B, 1); play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0']);
+    expect(lines.filter((l) => l.startsWith('warn'))).toEqual(['warn LightAct · "Paper Moons" is not played there: no timeline of this name in Northline — pick one under the row › ▾ SONGS (Settings › TRANSPORT)']);
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+  });
+  it('a name that fits only in part is never played', async () => {
+    useLightactApi.setState({ timelines: [{ id: 3, name: 'Glass Harbor Live', duration: 60 }] });
+    play(); await settle();
+    expect(told()).toEqual([]);
+    expect(lines.some((l) => l.startsWith('warn') && l.includes('Glass Harbor Live'))).toBe(true);
+  });
+});
+
+describe('nothing goes out', () => {
+  it('with TC CHASE on: no play, pause, stop, seek, and no filler', async () => {
+    rows(la({ chase: true }));
+    play(); await settle(); step(1000); seekTo(20); await settle(); switchTo(B, 1); play(); await settle(); pause(); await settle();
+    useFillers.setState({ running: F }); await settle(); useFillers.setState({ running: null }); await settle();
+    expect(told()).toEqual([]);
+    expect(osc()).toEqual([]);
+  });
+  it('TC CHASE switched on while it plays: the clock owns it from then on', async () => {
+    play(); await settle(); told();
+    useSettings.getState().updateTransportApp('la', { chase: true });
+    step(1000); pause(); await settle();
+    useSettings.getState().updateTransportApp('la', { chase: false }); await settle();
+    expect(told()).toEqual([]);
+  });
+  it('while the row\'s host is another computer — not over OSC either, and it is said', async () => {
+    rows(la({ host: '10.0.1.50' }));
+    play(); await settle();
+    expect(told()).toEqual([]);
+    expect(osc()).toEqual([]);
+    expect(lines.some((l) => l.startsWith('warn') && l.includes('another computer'))).toBe(true);
+  });
+  it('while LightAct is not connected — not over OSC either, and it is said once', async () => {
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [] });
+    play(); await settle(); step(1000); seekTo(20); await settle(); pause(); await settle();
+    expect(told()).toEqual([]);
+    expect(osc()).toEqual([]);
+    expect(lines.filter((l) => l.startsWith('warn') && l.includes('not connected')).length).toBeGreaterThan(0);
+  });
+  it('after a reconnect, by itself; the next press goes out', async () => {
+    play(); await settle(); told();
+    useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] });
+    step(1000);
+    useLightactApi.setState(LINK); await settle(); step(1000); await settle();
+    expect(told()).toEqual([]);
+    pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('no pause to a timeline whose play never went out: not connected at the play, or not taken', async () => {
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [] });
+    play(); await settle();
+    useLightactApi.setState(LINK); step(1000); await settle();
+    pause(); await settle();
+    expect(told()).toEqual([]);
+    answer = { ok: false, error: 'not-connected' };
+    play(); await settle(); told();
+    answer = { ok: true };
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+  });
+  it('no pause to a timeline picked for the song only after its play had nowhere to go', async () => {
+    useLightactApi.setState({ timelines: [{ id: 3, name: 'Glass Harbor Live', duration: 60 }] });
+    play(); await settle();
+    useSettings.getState().updateTransportApp('la', { songTimelines: { [A]: { 'c:/shows/northline.la': { id: 3, name: 'Glass Harbor Live' } } } });
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+    play(); await settle();
+    expect(told()).toEqual([expect.stringMatching(/^seek 3 [\d.]+, play 3$/)]);
+  });
+  it('to a timeline of the project LightAct had open before', async () => {
+    play(); await settle(); told();
+    useLightactApi.setState({ revision: 2, project: { path: 'C:/Shows/Low Tide.la', name: 'Low Tide' }, timelines: [{ id: 2, name: 'Something else', duration: 9 }, { id: 4, name: 'Glass Harbor', duration: 60 }] });
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);                                       // nothing of that project ever received play
+    play(); await settle();
+    expect(calls[0]?.project).toBe('C:/Shows/Low Tide.la');
+    expect(told()).toEqual([expect.stringMatching(/^seek 4 [\d.]+, play 4$/)]);
+  });
+  it('in a LightAct project that was never saved, which has no path to know it by', async () => {
+    useLightactApi.setState({ project: { path: '', name: '' } });
+    play(); await settle();
+    expect(told()).toEqual([]);
+    expect(lines.some((l) => l.startsWith('warn') && l.includes('save'))).toBe(true);
+  });
+  it('from a STANDBY computer, and nothing by itself at the takeover', async () => {
+    pageRole('standby');
+    asTransportMirror(() => play()); await settle(); step(1000); asTransportMirror(() => seekTo(20)); await settle();
+    expect(told()).toEqual([]);
+    expect(lines.filter((l) => /LightAct/.test(l))).toEqual([]);
+    pageRole('live'); step(1000); await settle();
+    expect(told()).toEqual([]);
+    pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+  });
+  it('that still waits, once the row is on OSC, on TC CHASE or off: it is taken back', async () => {
+    for (const patch of [{ via: undefined }, { chase: true }, { on: false }]) {
+      rows(la()); await settle();
+      play(); await settle(); told(); drops = 0;
+      useSettings.getState().updateTransportApp('la', patch); await settle();
+      expect(drops).toBe(1);
+      pause(); await settle();
+      expect(told()).toEqual([]);
+    }
+    rows(la()); await settle(); drops = 0;
+    useSettings.getState().updateTransportApp('la', { name: 'LightAct 2' }); await settle();
+    expect(drops).toBe(0);
+  });
+  it('a command the link does not take is said', async () => {
+    answer = { ok: false, error: 'not-connected' };
+    play(); await settle();
+    expect(lines.some((l) => l.startsWith('warn') && l.includes('not sent'))).toBe(true);
+  });
+});
+
+describe('a row set from OSC to API while the song plays', () => {
+  it('pauses the song\'s timeline over the API: it received its play over OSC', async () => {
+    rows(la({ via: undefined }));
+    play(); await settle();
+    expect(osc().length).toBeGreaterThan(0);
+    useSettings.getState().updateTransportApp('la', { via: 'api' }); sent.length = 0;
+    step(1000); pause(); await settle();
+    expect(told()).toEqual(['pause 2']);
+    expect(osc()).toEqual([]);
+  });
+});
+
+describe('a stop that did not get through', () => {
+  it('goes out at the next press, before the next song plays: two timelines never run at once', async () => {
+    play(); await settle(); told();
+    answer = { ok: false, error: 'not-connected' };                      // the link is gone, the page has not heard yet
+    step(4000); switchTo(B, 1); await settle(); told();
+    useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] });
+    answer = { ok: true };
+    useLightactApi.setState(LINK); await settle();
+    expect(told()).toEqual([]);                                          // nothing by itself
+    play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);
+    pause(); await settle(); told(); play(); await settle();
+    expect(told().filter((t) => / 2\b/.test(t))).toEqual([]);            // once
+  });
+  it('nor one the link took and could not send; its own song played again needs no stop first', async () => {
+    play(); await settle(); told();
+    step(4000); pause(); await settle(); told();
+    apiFault({ do: 'pause', id: 2, why: 'unsent' });
+    switchTo(B, 1); play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);
+    apiFault({ do: 'play', id: 7, why: 'unsent' });
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);                                          // 7 never received its play
+    apiFault({ do: 'stop', id: 7, why: 'unsent' });
+    play(); await settle();
+    expect(told()).toEqual([expect.stringMatching(/^seek 7 [\d.]+, play 7$/)]);
+  });
+  it('one LightAct did not answer may have been done: it is not sent again', async () => {
+    play(); await settle(); step(4000); pause(); await settle(); told();
+    apiFault({ do: 'pause', id: 2, why: 'unanswered' });
+    switchTo(B, 1); play(); await settle();
+    expect(told()).toEqual(['seek 7 0, play 7']);
+  });
+});
+
+describe('the project is saved under another name while the song plays', () => {
+  it('the timeline is the same one: it still gets its pause, and its stop at a song change', async () => {
+    play(); await settle(); told();
+    useLightactApi.setState({ revision: 2, project: { path: 'C:/Shows/Northline v2.la', name: 'Northline v2' } });
+    step(1000); pause(); await settle();
+    expect(calls[0].project).toBe('C:/Shows/Northline v2.la');
+    expect(told()).toEqual(['pause 2']);
+    play(); await settle(); told();
+    useLightactApi.setState({ revision: 3, project: { path: 'C:/Shows/Northline v3.la', name: 'Northline v3' } });
+    step(1000); switchTo(B, 1); play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);
+  });
+  it('another project gets nothing, and the LOG says so', async () => {
+    play(); await settle(); told(); lines.length = 0;
+    useLightactApi.setState({ revision: 2, project: { path: 'C:/Shows/Low Tide.la', name: 'Low Tide' }, timelines: [{ id: 2, name: 'Something else', duration: 9 }] });
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+    expect(lines.filter((l) => l.startsWith('warn'))).toEqual(['warn LightAct · pause not sent: LightAct has another project open than the one "Glass Harbor" was played in']);
+  });
+});
+
+describe('a steady TEMPO', () => {
+  it('sends nothing by itself: LightAct plays at its own speed until the next press', async () => {
+    setRateV(110); play(); await settle(); told();
+    for (let i = 0; i < 20; i++) { step(1000); await settle(); }
+    expect(told()).toEqual([]);
+  });
+});
+
+describe('a filler', () => {
+  beforeEach(() => { useApp.getState().addSong({ id: F, name: 'Changeover', dur: 8, bpm: 120, nEv: 0, source: '', filler: { bars: 4, bpm: 120 } } as never, { activate: false }); });
+  it('plays its own timeline from 0, after the song\'s has stopped, and is stopped when it ends', async () => {
+    play(); await settle(); told();
+    step(3000); pause(); useFillers.setState({ running: F }); await settle();
+    expect(told()).toEqual(['pause 2', 'seek 9 0, play 9']);
+    useFillers.setState({ running: null }); await settle();
+    expect(told()).toEqual(['stop 9, seek 9 0']);
+    expect(osc()).toEqual([]);
+  });
+  it('the OSC address typed for it is not used, and a filler without a timeline is no fault', async () => {
+    rows(la({ songAddr: { [F]: { play: '/la/playctrl/timeline/9/play' } } }));
+    useLightactApi.setState({ timelines: TIMELINES.slice(0, 2) });
+    useFillers.setState({ running: F }); await settle(); useFillers.setState({ running: null }); await settle();
+    expect(told()).toEqual([]);
+    expect(osc()).toEqual([]);
+    expect(lines.filter((l) => l.startsWith('warn'))).toEqual([]);
+  });
+});
+
+describe('OSC', () => {
+  const run = async () => {
+    play(); await settle(); step(1000); seekTo(20); await settle(); switchTo(B, 1); play(); await settle(); step(20); step(6000); pause(); await settle();
+    useFillers.setState({ running: F }); await settle(); useFillers.setState({ running: null }); await settle();
+    const out = JSON.stringify(sent); sent = [];
+    switchTo(A, 0); seekTo(0); await settle(); sent = [];
+    return out;
+  };
+  it('the other rows send exactly what they send without an API row; an OSC LightAct row too', async () => {
+    const cues = { songCues: { [B]: [{ id: 'c1', at: 3, cue: '1.2.3', name: 'Verse' }] }, songAddr: { [F]: { play: '/la/playctrl/timeline/9/play' } } };
+    const byOsc = la({ id: 'la2', port: '8011', via: undefined, ...cues });
+    rows(td(), byOsc);
+    const before = await run();
+    expect(before).toContain('/la/playctrl/timeline/nightsignal/play');
+    expect(before).toContain('/la/playctrl/cue/1.2.3');
+    expect(told()).toEqual([]);                                       // and nothing over the API
+    rows(td(), byOsc, la(cues));
+    expect(await run()).toBe(before);
+    expect(told().length).toBeGreaterThan(4);
+  });
+  it('an API row builds no packet of any kind', () => {
+    const app = la({ streamTime: true, songCues: { [A]: [{ id: 'c1', at: 3, cue: '1.2.3' }] }, songAddr: { [F]: { play: '/x/play' } } });
+    for (const cmd of ['play', 'pause', 'stop', 'seek', 'time', 'bpm', 'song', 'layer'] as const) expect(transportPackets(cmd, 1, [app], A)).toEqual([]);
+    expect(fillerCuePackets('play', F, [app])).toEqual([]);
+    expect(cueTriggerPackets(2, 4, [app], A)).toEqual({ packets: [], fired: [] });
+    expect(transportPackets('play', undefined, [{ ...app, via: undefined }], A)).toHaveLength(1);
+    // only a LightAct row has the choice
+    expect(transportPackets('play', undefined, [{ ...td(), via: 'api' }], A)).toHaveLength(1);
+  });
+});
+
+it('the TEST buttons reach an API row', async () => {
+  sendTestPlay(); await settle();
+  expect(told()).toEqual(['seek 2 0, play 2']);
+  sendTestStop(); await settle();
+  expect(told()).toEqual(['stop 2, seek 2 0']);
+});

@@ -1,7 +1,7 @@
 # LightAct: one timeline per song, driven by StruKture
 
 StruKture runs one master playhead: one active song at a time, the transport on it. In LightAct
-that maps to **one timeline per song**, and one timecode feed serves all of them. There are two ways
+that maps to **one timeline per song**, and one timecode feed serves all of them. There are three ways
 to drive those timelines, and they do not mix on one timeline:
 
 - **OSC play state** (§1–3): StruKture sends play / pause / stop to each song's timeline. LightAct's
@@ -13,9 +13,12 @@ to drive those timelines, and they do not mix on one timeline:
   (LightAct › Syncing to a timecode). Switch **TC CHASE** on the LightAct row in Settings ›
   TRANSPORT and StruKture sends that app nothing [0.17.17].
 
-A third connection, **LightAct's own API** (§5), reads the running LightAct: its open project, its
-timelines and their sections. It only reads. It drives nothing yet, and what goes out over OSC and
-timecode is the same with it or without it.
+- **LightAct's own API** (§5): StruKture sends play, pause, stop **and seek** to the song's timeline, by
+  the timeline's id. It needs LightAct 4.18 or newer on the same computer as StruKture. The LightAct row
+  in Settings › TRANSPORT is set to **OSC** (the default) or **API**, never both: on API it sends no OSC.
+
+The API also reads the running LightAct (its open project, its timelines and their sections), whichever
+way the row is driven.
 
 ## 1. What StruKture sends
 
@@ -147,11 +150,11 @@ is that a manual trigger inside a synced section makes the timeline ignore the t
 TC*) until the incoming TC jumps within a synced section. To pause LightAct during a rehearsal, pause
 StruKture's transport: the clock stops and the chasing timelines stop with it.
 
-## 5. LightAct's API: what StruKture reads
+## 5. LightAct's API
 
 LightAct 4.18 and newer answer questions about the running show on their own computer (JSON-RPC 2.0
-on `127.0.0.1:9899`). StruKture uses it to match the set list to the timelines LightAct has open right now, with
-the changes not saved yet.
+on `127.0.0.1:9899`), and take commands there. StruKture uses it to match the set list to the timelines
+LightAct has open right now, with the changes not saved yet, and, when the row is set to API, to play them.
 
 **Switch it on in LightAct**: Edit › Preferences › **Enable REST & WebUI**, then restart LightAct. It is
 off by default, and StruKture never switches it on. **The same switch starts LightAct's older web page
@@ -159,14 +162,16 @@ server on port 9899 on every network address of that computer, with no login**: 
 network can open it. Leave it off on a network you do not trust, or block port 9899 from outside in
 Windows Firewall.
 
-**In StruKture** it needs no setting. While the LightAct row in Settings › TRANSPORT is on and its host
+### What StruKture reads
+
+Reading needs no setting in StruKture. While the LightAct row in Settings › TRANSPORT is on and its host
 is this computer (`127.0.0.1`, `localhost` or one of its own addresses), the line under the row says:
 
 - **connected**, the project LightAct has open, and how many songs have a timeline in it;
 - or **not connected**, and why. **TRY NOW** connects at once; by itself it tries again after 1 s, then
   with a growing delay up to 15 s (15 s at once when this LightAct refused or is too old);
 - or that the row's host is another computer. The API answers only on LightAct's own computer, so
-  StruKture has to run there to use it. OSC does not.
+  StruKture has to run there to use it. OSC works from any computer.
 
 **Which timeline is a song's**, in this order:
 
@@ -180,23 +185,68 @@ is this computer (`127.0.0.1`, `localhost` or one of its own addresses), the lin
 
 A timeline whose name holds only part of the song's (*Glass Harbor* and *Glass Harbor Intro*) is never
 taken by itself: **CONFIRM** it, or pick another. Two timelines of the song's name are not guessed
-either. FILLER slots are not in the list. SHOW CHECK › OUTPUTS names the songs with no sure timeline, as
-information: it does not change the verdict.
+either. On a row set to API the FILLER slots are in the list too. SHOW CHECK › OUTPUTS names the songs with
+no sure timeline: as information on OSC, as a warning on API, where such a song plays nothing in LightAct.
 
 StruKture reads the project again every second and the sections about every five, so another project
 opened or a timeline renamed shows by itself. While LightAct opens a project it may not answer, or answer
 with *no timelines in it yet*: the line says so, no song is named as missing, and after 30 s without an
 answer StruKture connects again. LightAct just started has its own *startProject* open for a few seconds
-before yours. The link can send
-only five methods, all of which read: `system.hello`, `system.describe`, `project.getInfo`,
-`timeline.list` and `section.list`. With BACKUP on, each computer reads the LightAct on itself.
+before yours. The link reads with
+five methods: `system.hello`, `system.describe`, `project.getInfo`, `timeline.list` and `section.list`.
+With BACKUP on, each computer reads the LightAct on itself.
+
+### Driving LightAct over the API
+
+Set the LightAct row to **API**. The row keeps its OSC addresses, per-song values and cue triggers for the
+day it is set back to OSC; none of them goes out meanwhile. API cannot be chosen while the row's host is
+another computer.
+
+| When | What the song's timeline gets |
+|---|---|
+| Play (transport ▶, FOLLOW engaging, play after a switch) | `timeline.seek` to StruKture's position, then `timeline.play` |
+| Pause mid-song | `timeline.pause` |
+| Stop (pause at the very start or end of the song) | `timeline.stop`, then `timeline.seek` to 0: LightAct's stop leaves the playhead where it is |
+| The song changes while its timeline runs | the old song's timeline gets the stop, on its own id |
+| A seek, a loop jumping back, a deck jump | `timeline.seek` |
+| A FILLER starts / ends | seek to 0 and play on the filler's timeline / stop on it. A filler with no timeline of its name plays nothing |
+
+- **Pause and stop go only to the timeline that received play**, also when another one was picked for the
+  song since. A play that could not go out gets no pause after it.
+- **Only a sure timeline is played** (the three rules above). A song with none is said in the LOG.
+- **No command is sent twice.** One that LightAct refused, or gave no answer to, is said in the LOG and
+  dropped. While a seek waits for its answer only the newest position is kept.
+- **A pause or stop that never went out**, because the connection was gone, leaves its timeline running. It
+  gets its stop at your next play, pause or stop, before anything else, so two timelines do not run at once.
+- **Set to OSC, to TC CHASE or off**, the row takes back the commands still waiting for a busy LightAct.
+- **A lost connection is not replaced by OSC.** The row says that nothing goes to LightAct, SHOW CHECK
+  makes it a problem, and it is yours to switch to OSC. After a reconnect StruKture reads the project
+  again and sends nothing by itself: LightAct joins at the next play, and a seek moves its playhead.
+- **Another project opened in LightAct** drops the commands meant for the one before. The same project saved
+  under another name goes on: its timelines have the same numbers and names. A project never saved cannot be
+  driven: save it once.
+- **TC CHASE** on: nothing is sent over the API either.
+- **Speed.** The API has no speed control. LightAct plays at 1×, so at another TEMPO, or with a deck's
+  PITCH, it drifts for as long as that lasts: at 110 % by 4 seconds in 40. StruKture does not seek it back by
+  itself, since every seek is a jump in the picture. It is in place again at the next play, seek or song
+  change, or when DECK SYNC corrects StruKture's own position and the two are more than half a second apart.
+  For a picture that must follow the pitch use timecode chase (§4).
+- **Cue triggers** (§1) go out over OSC only: a row set to API sends none.
+- **BACKUP.** The API answers only on LightAct's own computer, so each StruKture can reach only the LightAct
+  beside it. A STANDBY sends its LightAct no command. At a takeover nothing is sent by itself either: the
+  LightAct beside the new LIVE computer stays where it stood until the next play or song change,
+  and the other computer's LightAct plays on. For a backup LightAct that is in step at the takeover use
+  timecode chase (§4) on both.
+- **The four control methods** are `timeline.play`, `timeline.pause`, `timeline.stop` and
+  `timeline.seek`. StruKture sends no other, and changes nothing in the project.
 
 ## 6. Checks
 
 - **LIGHTACT API · not connected.** *Not open, or its API is off*: see §5 for the switch, and restart
   LightAct after it. *Not with LightAct's API*: LightAct is older than 4.18, or another program has port
-  9899. OSC works either way.
-
+  9899. A row set to OSC works either way; one set to API sends nothing until it is connected.
+- **A row set to API, and a song plays nothing in LightAct.** The LOG says why: no timeline of its name, two
+  of it, or only part of it (▾ SONGS), or the project was never saved.
 - **Messages arrive but nothing plays.** The number in the address is not that timeline's Address
   column number, or the timeline is in a group whose play control is locked to timecode.
 - **The previous timeline keeps running after a switch.** Update to 0.17.16 or later.

@@ -362,7 +362,7 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
     markProjectDirty('project');
   },
   setTransportPreset: (id, preset) => {
-    setState({ set: { ...get().set, transportApps: (get().set.transportApps || []).map((a) => (a.id === id ? { ...a, preset, addr: { ...TRANSPORT_PRESETS[preset].addr } } : a)) } });
+    setState({ set: { ...get().set, transportApps: (get().set.transportApps || []).map((a) => (a.id === id ? { ...a, preset, via: undefined, addr: { ...TRANSPORT_PRESETS[preset].addr } } : a)) } });
     markProjectDirty('project');
   },
   addTransportApp: () => {
@@ -810,8 +810,8 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
       rows.push(
         { kind: 'action', label: '+ ADD APP', help: 'Add an application to control with transport OSC messages.', act: () => store.addTransportApp() },
         head('TEST'),
-        { kind: 'action', label: '▶ SEND PLAY TO ENABLED APPS', help: 'Send song information and a play command to the enabled external transport applications.', act: () => { void import('@/engine/transportOut').then((m) => { m.sendSongInfo(); m.sendTransport('play'); }); } },
-        { kind: 'action', label: '■ SEND STOP TO ENABLED APPS', help: 'Send a stop command to the enabled external transport applications.', act: () => { void import('@/engine/transportOut').then((m) => m.sendTransport('stop')); } },
+        { kind: 'action', label: '▶ SEND PLAY TO ENABLED APPS', help: 'Send song information and a play command to the enabled external transport applications.', act: () => { void import('@/engine/transportOut').then((m) => m.sendTestPlay()); } },
+        { kind: 'action', label: '■ SEND STOP TO ENABLED APPS', help: 'Send a stop command to the enabled external transport applications.', act: () => { void import('@/engine/transportOut').then((m) => m.sendTestStop()); } },
         note('Generic schema for your own patches: /strukture/transport/play · pause · stop (int 1), /strukture/transport/seek and /time (seconds, float), /strukture/transport/bpm (float), /strukture/transport/song (string). "Stream position" sends /time at the OSC send interval while playing.'),
       );
       return rows;
