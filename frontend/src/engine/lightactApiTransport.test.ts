@@ -156,13 +156,50 @@ describe('a song change', () => {
     pause(); await settle();
     expect(told().filter((t) => / 2\b/.test(t))).toEqual([]);         // the old one is left alone from here on
   });
+  it('a paused song is stopped when another one plays, and not before: LightAct goes on drawing a paused timeline', async () => {
+    play(); await settle(); step(4000); pause(); await settle(); told();
+    switchTo(B, 1); await settle();
+    expect(told().filter((t) => / 2\b/.test(t))).toEqual([]);         // only chosen: the paused picture stays
+    play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);
+    step(1000); pause(); await settle(); switchTo(A, 0); await settle(); told();
+    play(); await settle();
+    expect(told()).toEqual(['stop 7, seek 7 0', 'seek 2 0, play 2']);
+  });
+  it('a paused song that plays again itself gets no stop', async () => {
+    play(); await settle(); step(4000); pause(); await settle(); switchTo(B, 1); await settle(); switchTo(A, 0); await settle(); told();
+    play(); await settle();
+    expect(told()).toEqual(['seek 2 0, play 2']);
+  });
+  it('a paused song is stopped for a filler, and for a song with no timeline of its own', async () => {
+    useApp.getState().addSong({ id: F, name: 'Changeover', dur: 600, bpm: 120, nEv: 0, source: '', filler: { tempo: null, note: '' } } as never, { activate: false });
+    play(); await settle(); step(4000); pause(); await settle(); told();
+    useFillers.setState({ running: F }); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 9 0, play 9']);
+    useFillers.setState({ running: null }); await settle();
+    useApp.setState((s) => ({ songs: s.songs.map((x) => (x.id === B ? { ...x, name: 'Paper Moons' } : x)) }));
+    play(); await settle(); step(4000); pause(); await settle(); switchTo(B, 1); await settle(); told();
+    play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0']);
+  });
+  it('a paused song whose stop could not go out gets it at the next play', async () => {
+    play(); await settle(); step(4000); pause(); await settle(); switchTo(B, 1); await settle(); told();
+    useLightactApi.setState({ state: 'down', reason: 'closed', project: null, timelines: [] });
+    play(); await settle();
+    expect(told()).toEqual([]);
+    useLightactApi.setState(LINK);
+    step(1000); pause(); await settle();
+    expect(told()).toEqual([]);
+    play(); await settle();
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 1, play 7']);
+  });
   it('the timeline that received play is the one that is stopped, also when the song was given another one since', async () => {
     play(); await settle(); told();
     useSettings.getState().updateTransportApp('la', { songTimelines: { [A]: { 'c:/shows/northline.la': { id: 9, name: 'Changeover' } } } });
     step(4000); pause(); await settle();
     expect(told()).toEqual(['pause 2']);
     play(); await settle();
-    expect(told()).toEqual([expect.stringMatching(/^seek 9 [\d.]+, play 9$/)]);
+    expect(told()).toEqual(['stop 2, seek 2 0', expect.stringMatching(/^seek 9 [\d.]+, play 9$/)]);
   });
   it('a song with no sure timeline: nothing goes out, and the LOG says so — the one before it still stops', async () => {
     useApp.setState((s) => ({ songs: s.songs.map((x) => (x.id === B ? { ...x, name: 'Paper Moons' } : x)) }));
@@ -328,7 +365,10 @@ describe('a stop that did not get through', () => {
     play(); await settle(); step(4000); pause(); await settle(); told();
     apiFault({ do: 'pause', id: 2, why: 'unanswered' });
     switchTo(B, 1); play(); await settle();
-    expect(told()).toEqual(['seek 7 0, play 7']);
+    expect(told()).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7']);     // as for any paused song
+    apiFault({ do: 'stop', id: 2, why: 'unanswered' });
+    step(1000); pause(); await settle(); play(); await settle();
+    expect(told().filter((t) => / 2\b/.test(t))).toEqual([]);
   });
 });
 
@@ -366,7 +406,7 @@ describe('a filler', () => {
   it('plays its own timeline from 0, after the song\'s has stopped, and is stopped when it ends', async () => {
     play(); await settle(); told();
     step(3000); pause(); useFillers.setState({ running: F }); await settle();
-    expect(told()).toEqual(['pause 2', 'seek 9 0, play 9']);
+    expect(told()).toEqual(['pause 2', 'stop 2, seek 2 0', 'seek 9 0, play 9']);
     useFillers.setState({ running: null }); await settle();
     expect(told()).toEqual(['stop 9, seek 9 0']);
     expect(osc()).toEqual([]);

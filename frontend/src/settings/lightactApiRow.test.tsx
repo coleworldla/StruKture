@@ -70,6 +70,10 @@ describe('▾ SONGS', () => {
   const row = (name: string) => [...box.querySelectorAll<HTMLElement>('.la-api-song')].find((e) => e.querySelector('.lbl')!.textContent === name)!;
   beforeEach(async () => { await click(button('▾ SONGS')); });
 
+  it('a name LightAct cut at 31 characters: taken, and the words say how far it is the same', async () => {
+    await act(async () => { useApp.setState((s) => ({ songs: s.songs.map((x) => (x.name === 'Night Signal' ? { ...x, name: 'Mara Vell & Juno Hale - Paper Moons (Extended)' } : x)) })); useLightactApi.setState((s) => ({ timelines: [...s.timelines, { id: 8, name: 'Mara Vell & Juno Hale - Paper M', duration: 60 }] })); });
+    expect(row('Mara Vell & Juno Hale - Paper Moons (Extended)').textContent).toContain('#8 Mara Vell & Juno Hale - Paper M · same name, as far as LightAct keeps it');
+  });
   it('lists every song but the fillers, what it has, and every timeline to pick from', () => {
     expect([...box.querySelectorAll('.la-api-song .lbl')].map((e) => e.textContent)).toEqual(['Glass Harbor', 'Low Tide', 'Paper Moons', 'Night Signal']);
     expect(row('Glass Harbor').textContent).toContain('same name');

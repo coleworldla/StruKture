@@ -58,7 +58,10 @@ number, another name) wins over the token. The active song drives its own timeli
 - the song that was running gets `stop` on **its** timeline (not the new song's),
 - if the transport keeps running, the new song's timeline gets `play`; if the transport paused
   (the usual case: FOLLOW re-engages a moment later), `play` follows when it plays again,
-- pause / stop only ever go to the timeline that received `play` [0.17.16].
+- pause goes only to the timeline that received `play`, stop only to one StruKture played or paused [0.17.16],
+- a song that was paused gets `stop` on its timeline when another song or a filler plays [0.69.1]: LightAct goes on
+  drawing a paused timeline, over the one that plays when it is higher in the list. Until then its picture stays. This
+  needs a stop address of the song's own (`{song}`, or one typed for it).
 
 ## 2. LightAct side
 
@@ -182,7 +185,10 @@ is this computer (`127.0.0.1`, `localhost` or one of its own addresses), the lin
    same number and name. A LightAct project never saved has no file to keep a pick for: save it first;
 2. the one LIGHTACT BRIDGE writes the song to in that project, once the bridge has read that file, unless
    only part of its name fits (the bridge takes such a one by itself);
-3. the only timeline of the song's name. Case, spaces, accents and the `_TC_HHMMSSFF` tail do not count.
+3. the only timeline of the song's name. Case, spaces, accents and the `_TC_HHMMSSFF` tail do not count;
+4. the only timeline named like the song's first 31 characters, which is all LightAct keeps of a name (measured
+   on 4.18.0 with names in plain letters) [0.69.1], unless another song or filler of the set list begins the same:
+   those wait for **CONFIRM**.
 
 A timeline whose name holds only part of the song's (*Glass Harbor* and *Glass Harbor Intro*) is never
 taken by itself: **CONFIRM** it, or pick another. Two timelines of the song's name are not guessed

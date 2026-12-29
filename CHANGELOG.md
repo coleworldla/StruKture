@@ -3,6 +3,17 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.69.1
+
+Two fixes for LightAct.
+
+- **A paused song no longer covers the next one.** Pause a song, choose another and play it: the first song's timeline
+  stayed paused in LightAct, which goes on drawing it, over the new song when it is higher in the timeline list. It is
+  stopped now when another song or a filler plays, over OSC (with PER-SONG) and over the API. Until then its picture stays.
+- **Long song names find their timeline by themselves.** LightAct keeps only the first 31 characters of a timeline's name,
+  so StruKture asked you to confirm it for every longer name. A name cut there now counts as the song's. When two songs in
+  the set list begin with the same 31 characters, StruKture still asks.
+
 ## 0.69.0
 
 StruKture talks to LightAct over LightAct's own API.

@@ -1,8 +1,8 @@
 /**
  * LIGHTACT API — a LightAct row set to API in Settings › TRANSPORT: play, pause, stop and seek go to one timeline by its id,
  * and a cue trigger to one section by its id, through the native link (LightActApiService). transportOut.ts calls this beside what it sends the other rows over OSC, at
- * the same moments, and the rules are the same: the song that ran is stopped on its own timeline, pause and stop go only to
- * the timeline that received play, TC CHASE sends nothing. A row set to API sends no OSC, also while LightAct cannot be
+ * the same moments, and the rules are the same: the song that ran is stopped on its own timeline, one that was paused when
+ * another plays, pause and stop go only to the timeline that received play, TC CHASE sends nothing. A row set to API sends no OSC, also while LightAct cannot be
  * reached: which way is used is the user's to change.
  *
  * Only a sure timeline is played (lightactApi.ts matchSongs: picked, bound, or the one of the song's name). No command is
@@ -33,8 +33,12 @@ interface Playing {
 }
 const playing = new Map<string, Playing>();
 const UNPLAYED = { id: 0, name: '', project: '', pos: 0, at: 0 };
-/** a row's timelines that were told to pause or stop, by id; `owed`: that did not go out, so it may still run — it gets its stop at the next press */
-const halted = new Map<string, Map<number, Playing & { owed?: boolean }>>();
+/**
+ * A row's timelines that were told to pause or stop, by id. `owed`: that did not go out, so it may still run — it gets its stop
+ * at the next press. `paused`: it stands, and LightAct goes on drawing it, over another timeline — it gets its stop when one plays.
+ */
+interface Halted extends Playing { owed: boolean; paused: boolean }
+const halted = new Map<string, Map<number, Halted>>();
 
 let moved = -Infinity;
 /** When the transport last played, stopped or jumped, or a cue fired (performance.now ms): where LightAct stood before that says nothing. Told for every way a row is driven. */
@@ -81,8 +85,8 @@ function isThere(t: Playing): boolean {
   return !!project && (t.project === project.path || timelines.some((x) => x.id === t.id && x.name === t.name));
 }
 
-function noteHalt(app: TransportApp, t: Playing, owed: boolean): Playing & { owed?: boolean } {
-  const note = { ...t, owed };
+function noteHalt(app: TransportApp, t: Playing, owed: boolean, paused = false): Halted {
+  const note = { ...t, owed, paused };
   if (!halted.has(app.id)) halted.set(app.id, new Map());
   halted.get(app.id)!.set(t.id, note);
   return note;
@@ -91,11 +95,11 @@ function noteHalt(app: TransportApp, t: Playing, owed: boolean): Playing & { owe
 /** LightAct's stop leaves the playhead where it is */
 const stopSteps = (id: number): Step[] => [{ do: 'stop', id }, { do: 'seek', id, time: 0, rate: 0 }];
 
-/** The stops that did not get through before, at a press that does: two timelines never run at once. `playsNow` needs none. */
-function sendOwed(app: TransportApp, project: string, playsNow = 0): void {
+/** The stops that did not get through before, at a press that does: two timelines never run at once. `playsNow` needs none; at a `play` the paused ones stop too. */
+function sendOwed(app: TransportApp, project: string, playsNow = 0, play = false): void {
   for (const note of halted.get(app.id)?.values() ?? []) {
-    if (!note.owed) continue;
-    note.owed = false;
+    if (!note.owed && !(play && note.paused)) continue;
+    note.owed = note.paused = false;
     if (note.id !== playsNow && isThere(note)) send(app, project, stopSteps(note.id), `stop "${nameOf(note.forId)}"`, () => { note.owed = true; });
   }
 }
@@ -136,7 +140,7 @@ export function apiPlay(songId: string | null, sec: number, rate: number): void 
     if (why) { warn(app, 'blocked', `play not sent: ${why}`); continue; }
     const project = useLightactApi.getState().project!;
     const m = songId ? matchOf(app, songId) : undefined, t = m?.timeline;
-    sendOwed(app, project.path, t?.id);
+    sendOwed(app, project.path, t?.id, true);
     if (!songId) continue;
     if (!t) {
       // (a filler needs none: not every one has a picture of its own)
@@ -169,7 +173,7 @@ export function apiHalt(cmd: 'pause' | 'stop', songId: string): void {
     // (nothing known of a play: the row was on OSC then, and it went to the song's timeline)
     const t = matchOf(app, songId)?.timeline, it = had ?? (t && { ...UNPLAYED, forId: songId, id: t.id, name: t.name, project });
     if (!it) continue;
-    const note = noteHalt(app, it, false);
+    const note = noteHalt(app, it, false, cmd === 'pause');
     send(app, project, cmd === 'pause' ? [{ do: 'pause', id: it.id }] : stopSteps(it.id), `${cmd} "${nameOf(songId)}"`, () => { note.owed = true; });
   }
 }

@@ -240,7 +240,7 @@ export function fillerCuePackets(cmd: 'play' | 'stop', fillerId: string, apps: T
 let fillerPlayed: string | null = null;
 
 function sendFillerCue(cmd: 'play' | 'stop', fillerId: string): void {
-  if (cmd === 'play') apiPlay(fillerId, 0, 1); else apiHalt('stop', fillerId);
+  if (cmd === 'play') { stopPaused(fillerId); apiPlay(fillerId, 0, 1); } else apiHalt('stop', fillerId);
   const packets = fillerCuePackets(cmd, fillerId);
   send(packets);
   const name = useApp.getState().songs.find((s) => s.id === fillerId)?.name || 'filler';
@@ -398,6 +398,18 @@ export function transportOutTick(t: number, playing: boolean): void {
  * so the LIVE computer's live state can say it, BACKUP [0.43.0]; startTransportOut resets it.)
  */
 let playedSong: string | null = null;
+/** The song that was paused last, until something plays: its LightAct timeline stands, and LightAct goes on drawing it, over the next one's. */
+let pausedSong: string | null = null;
+
+/** Before the play of `next` (a song or a filler): the paused song's own LightAct timeline stops, unless it is the one that plays again. (A row on the API does the same: apiPlay.) */
+function stopPaused(next: string | null): void {
+  const song = pausedSong;
+  pausedSong = null;
+  if (!song || song === next) return;
+  const packets = transportPackets('stop', undefined, enabledTransportApps().filter((a) => a.preset === 'lightact' && a.perSong && songOwnStop(a, song)), song);
+  send(packets);
+  if (packets.length && !outputsHeld('osc')) log('info', 'transport', `→ ${packets.length} app${packets.length === 1 ? '' : 's'} · stop (the paused song's own target)`);
+}
 
 /**
  * Mirror the transport: subscribe to play / pause / seek and the active song.
@@ -414,9 +426,9 @@ export function startTransportOut(): () => void {
   let toggled = false;
   /** the clock's run at the last look: a follower's small correction goes on from it (LightAct's API) */
   let lastRunId = playRun().id;
-  playedSong = null;
+  playedSong = pausedSong = null;
   const unsubApi = followApiRows();
-  const sendPlay = () => { sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); apiPlay(playedSong, now(), rate()); };
+  const sendPlay = () => { stopPaused(clockSongId()); sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); apiPlay(playedSong, now(), rate()); };
   const sendHalt = (cmd: 'pause' | 'stop') => {
     const song = clockSongId();
     // FILLER [0.58.0]: an app an address is typed for in the filler that takes over is handed to it — the song's halt
@@ -426,6 +438,7 @@ export function startTransportOut(): () => void {
     send(packets);
     if (packets.length && !outputsHeld('osc')) log('info', 'transport', `→ ${packets.length} app${packets.length === 1 ? '' : 's'} · ${cmd}`);
     if (playedSong) apiHalt(cmd, playedSong);
+    if (playedSong && cmd === 'pause') pausedSong = playedSong;
     playedSong = null;
   };
   const flush = () => {

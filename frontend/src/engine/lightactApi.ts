@@ -4,7 +4,8 @@
  * (LightActApiService), the settings and the LOG, and lightactApiTransport.ts drives a row set to API.
  *
  * A song takes a timeline by itself only when it is certain: the one the user picked, the one LIGHTACT BRIDGE writes the
- * song to in this project, or the only one of the song's name. A timeline whose name merely contains the song's (or the
+ * song to in this project, or the only one of the song's name — or of its first 31 characters, all LightAct keeps, when no
+ * other song of the set list begins with them. A timeline whose name merely contains the song's (or the
  * other way round) is offered, never taken: over the API the wrong one would play. LIGHTACT BRIDGE does take such a one by
  * itself, so its word does not count there. A cue trigger is the same: it fires the one section with its cue number, or
  * nothing. Timeline ids belong to one project, so a pick is kept per project file; the
@@ -35,6 +36,8 @@ export interface SongMatch {
   timeline: ApiTimeline | null;
   /** `several`, `confirm`: the timelines it may be */
   candidates: ApiTimeline[];
+  /** `name`: LightAct cut the timeline's name, and it is the song's as far as it goes */
+  cut?: true;
   /** the timeline picked for the song is no longer in the project: its name when it was picked */
   lostPick?: string;
 }
@@ -55,7 +58,15 @@ export function apiNameKey(name: string): string {
   return timelineNameFor(name).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, '');
 }
 
-export function matchSongs(songs: readonly MatchSong[], timelines: readonly ApiTimeline[]): SongMatch[] {
+/** LightAct keeps this many characters of a timeline's name (measured on 4.18.0, names in plain letters). */
+const NAME_KEPT = 31;
+/** What LightAct keeps of a longer name, as keys: cut with its timecode tail or without. [] = it is kept whole. */
+function cutKeys(name: string): string[] {
+  return [timelineNameFor(name), name].filter((n) => n.length > NAME_KEPT).map((n) => apiNameKey(n.slice(0, NAME_KEPT)));
+}
+
+/** `set`: every song and filler of the set list, when `songs` is only a part of it. Two that LightAct cuts to one name are both left to the user. */
+export function matchSongs(songs: readonly MatchSong[], timelines: readonly ApiTimeline[], set: readonly Pick<MatchSong, 'name'>[] = songs): SongMatch[] {
   const keyed = timelines.map((timeline) => ({ timeline, key: apiNameKey(timeline.name) })).filter((t) => t.key);
   const byId = new Map(timelines.map((t) => [t.id, t]));
   return songs.map((song): SongMatch => {
@@ -70,6 +81,12 @@ export function matchSongs(songs: readonly MatchSong[], timelines: readonly ApiT
     const exact = want ? keyed.filter((t) => t.key === want).map((t) => t.timeline) : [];
     if (exact.length === 1) return { songId: song.id, how: 'name', timeline: exact[0], candidates: [], ...lost };
     if (exact.length) return { songId: song.id, how: 'several', timeline: null, candidates: exact, ...lost };
+    const kept = cutKeys(song.name), cut = kept.length ? keyed.filter((t) => t.timeline.name.length === NAME_KEPT && kept.includes(t.key)) : [];
+    const shared = cut.some(({ key }) => set.some((o) => { const other = apiNameKey(o.name); return other !== want && (other === key || cutKeys(o.name).includes(key)); }));
+    if (cut.length && !shared) {
+      if (cut.length === 1) return { songId: song.id, how: 'name', timeline: cut[0].timeline, candidates: [], cut: true, ...lost };
+      return { songId: song.id, how: 'several', timeline: null, candidates: cut.map((t) => t.timeline), ...lost };
+    }
     const part = keyed.filter(({ key }) => Math.min(key.length, want.length) >= MIN_PART && (key.includes(want) || want.includes(key))).map((t) => t.timeline);
     return { songId: song.id, how: part.length ? 'confirm' : 'none', timeline: null, candidates: part, ...lost };
   });

@@ -28,6 +28,31 @@ describe('matchSongs', () => {
     expect(how([tl(3, 'Glass Harbor Intro')], song('a', 'Glass Harbor'))).toEqual([['confirm', null, [3]]]);
     expect(how([tl(3, 'Glass Harbor Intro'), tl(4, 'Glass Harbor Outro')], song('a', 'Glass Harbor'))).toEqual([['confirm', null, [3, 4]]]);
   });
+  describe('LightAct keeps the first 31 characters of a timeline\'s name', () => {
+    const LONG = 'Mara Vell & Juno Hale - Paper Moons (Extended)', CUT = 'Mara Vell & Juno Hale - Paper M';
+    it('a name cut there is the song\'s, however it is written', () => {
+      expect(CUT).toHaveLength(31);
+      expect(how([tl(3, CUT), tl(4, 'Night Signal')], song('a', LONG))).toEqual([['name', 3, []]]);
+      expect(how([tl(3, CUT.toUpperCase().replace(/ /g, '_'))], song('a', `${LONG}_TC_01450000`))).toEqual([['name', 3, []]]);
+      // cut inside the timecode tail
+      expect(how([tl(3, 'STRANGERS BY THE GLASS_TC_01000')], song('a', 'STRANGERS BY THE GLASS_TC_01000000'))).toEqual([['name', 3, []]]);
+    });
+    it('a shorter one is a part of the name and waits, and so does one that only starts alike', () => {
+      expect(how([tl(3, CUT.slice(0, 30))], song('a', LONG))).toEqual([['confirm', null, [3]]]);
+      expect(how([tl(3, 'Glass Harbor ------------------')], song('a', 'Glass Harbor, Glass Harbor and Glass Harbor'))).toEqual([['confirm', null, [3]]]);
+    });
+    it('two songs that begin the same, or one whose whole name it is: neither takes it by itself', () => {
+      const live = song('b', 'Mara Vell & Juno Hale - Paper Moons (Live)');
+      expect(how([tl(3, CUT)], song('a', LONG), live)).toEqual([['confirm', null, [3]], ['confirm', null, [3]]]);
+      expect(how([tl(3, CUT)], song('a', LONG), song('b', CUT))).toEqual([['confirm', null, [3]], ['name', 3, []]]);
+      expect(matchSongs([song('a', LONG)], [tl(3, CUT)], [song('a', LONG), live])[0].how).toBe('confirm');      // asked for one song of the set
+      expect(how([tl(3, CUT)], song('a', LONG), song('b', LONG))).toEqual([['name', 3, []], ['name', 3, []]]);   // the same song twice
+    });
+    it('the whole name comes first, and two timelines cut alike are several', () => {
+      expect(how([tl(3, CUT), tl(4, LONG)], song('a', LONG))).toEqual([['name', 4, []]]);
+      expect(how([tl(3, CUT), tl(4, CUT)], song('a', LONG))).toEqual([['several', null, [3, 4]]]);
+    });
+  });
   it('one or two letters are no part of a name', () => {
     expect(how([tl(3, 'Night Signal'), tl(4, 'A')], song('a', 'I'), song('b', 'Paper Moons'))).toEqual([['none', null, []], ['none', null, []]]);
   });

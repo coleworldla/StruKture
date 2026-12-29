@@ -222,6 +222,41 @@ describe('transport control over OSC', () => {
     useApp.setState({ activeSong: b });                                  // a switch while stopped sends nothing to LightAct
     await tick();
     expect(addrs()).toEqual([]);
+    play();                                                              // LightAct draws a paused timeline over the one that plays: it stops now
+    await tick();
+    expect(addrs()).toEqual(['/la/playctrl/timeline/3/stop', '/la/playctrl/timeline/4/play']);
+    pause();
+    useApp.setState({ activeSong: a });
+    await tick();
+    useApp.setState({ activeSong: b });
+    await tick();
+    sent = [];
+    play();                                                              // ... but never the song that plays again itself
+    await tick();
+    expect(addrs()).toEqual(['/la/playctrl/timeline/4/play']);
+    stop();
+    useApp.setState({ songs: [], activeSong: -1 });
+  });
+
+  it('PER-SONG: a paused song is stopped for the next one in LightAct only, on its own timeline, and never under TC CHASE', async () => {
+    const [a, b] = ['A', 'B'].map((name) => useApp.getState().addSong({ name, dur: 100, bpm: 120, nEv: 0, source: '' }));
+    const tick = () => new Promise((r) => setTimeout(r, 0));
+    const pausedThenNext = async () => {
+      useApp.setState({ activeSong: a }); play(); await tick(); seekTo(5); await tick(); pause(); await tick();
+      useApp.setState({ activeSong: b }); await tick(); sent = [];
+      play(); await tick();
+      const out = sent.flat().map((p) => p.address); seekTo(5); await tick(); pause(); await tick(); useApp.setState({ activeSong: a }); await tick(); play(); await tick(); pause(); await tick();
+      return out.filter((x) => x.endsWith('/stop'));
+    };
+    const stop = startTransportOut();
+    on(['tapp_lightact'], { perSong: true, addr: lightactAddr(SONG_TOKEN) });
+    expect(await pausedThenNext()).toEqual(['/la/playctrl/timeline/a/stop']);
+    on(['tapp_lightact'], { perSong: true, addr: lightactAddr('1') });      // one timeline for the whole show
+    expect(await pausedThenNext()).toEqual([]);
+    on(['tapp_lightact'], { perSong: true, addr: lightactAddr(SONG_TOKEN), chase: true });
+    expect(await pausedThenNext()).toEqual([]);
+    on(['tapp_td'], { perSong: true, addr: { play: '/td/{song}/play', stop: '/td/{song}/stop' } });
+    expect(await pausedThenNext()).toEqual([]);
     stop();
     useApp.setState({ songs: [], activeSong: -1 });
   });

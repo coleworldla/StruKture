@@ -220,6 +220,15 @@ describe('songs and timelines', () => {
     await vi.advanceTimersByTimeAsync(1000); await settle();
     expect(songMatches(la())).toEqual([]);
   });
+  it('one song asked for by itself: the others of the set list still count for a name LightAct cut', () => {
+    const cut = 'Mara Vell & Juno Hale - Paper M';
+    const add = (id: string, name: string) => useApp.getState().addSong({ id, name, dur: 60, bpm: 120, nEv: 0, source: '' }, { activate: false });
+    useLightactApi.setState({ timelines: [{ id: 31, name: cut, duration: 60 }] });
+    add('song_long', `${cut}oons (Extended)`);
+    expect(matchOf(la(), 'song_long')).toMatchObject({ how: 'name', timeline: { id: 31 } });
+    add('song_live', `${cut}oons (Live)`);
+    expect(matchOf(la(), 'song_long')).toMatchObject({ how: 'confirm', timeline: null });
+  });
   it('a pick is saved on the row, for this project only', async () => {
     pickTimeline('tapp_lightact', 'b', { id: 5, name: 'Low Tide Live' });
     expect(songMatches(la()).map((m) => m.how)).toEqual(['name', 'pick']);

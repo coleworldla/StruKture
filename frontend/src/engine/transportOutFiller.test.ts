@@ -4,7 +4,7 @@ import { defaultSettings, useSettings } from '@/settings/settings';
 import { useApp } from '@/store/app';
 import { allSongData, setActiveSong, songDataFor } from './state';
 import { setMappings } from './routing';
-import { pause, play, useTransport } from './clock';
+import { pause, play, seekTo, useTransport } from './clock';
 import { setMoods } from './moods';
 import { fillerAnalysis, resetFillersForTest } from './fillers';
 import { addFiller, startFiller } from './fillerEdits';
@@ -39,8 +39,8 @@ afterEach(() => { vi.restoreAllMocks(); setTransportSender(null); if (useTranspo
 
 const app = (name: string, preset: TransportApp['preset'], port: string, p: Partial<TransportApp> = {}): TransportApp => ({ ...newTransportApp(name, preset, '127.0.0.1', port, true), id: `tapp_${port}`, ...p });
 
-/** "Bend and Break" plays, then FILLER CHILL is punted over it: what each app (by its port) hears from the punt on, in order */
-async function punt(apps: (fillerId: string) => TransportApp[]): Promise<Record<string, string[]>> {
+/** "Bend and Break" plays (or was paused), then FILLER CHILL is punted over it: what each app (by its port) hears from the punt on, in order */
+async function punt(apps: (fillerId: string) => TransportApp[], pausedFirst = false): Promise<Record<string, string[]>> {
   useApp.getState().addSong({ id: 'song_a', name: 'Bend and Break', dur: 20, bpm: 120, nEv: 0, source: 'C:\\Music\\Bend and Break.wav' }, { activate: false });
   songDataFor('song_a').analysis = fillerAnalysis({ bars: 10, bpm: 120 }) as Analysis;   // any analysis: 20 s at 120 BPM
   const f = addFiller('FILLER CHILL');
@@ -54,6 +54,7 @@ async function punt(apps: (fillerId: string) => TransportApp[]): Promise<Record<
     play();
     await Promise.resolve();
     expect(useTransport.getState().playing).toBe(true);
+    if (pausedFirst) { seekTo(5); await Promise.resolve(); pause(); await Promise.resolve(); }
     sent.length = 0;
     await startFiller(f.id);
     await new Promise((r) => setTimeout(r, 0));
@@ -85,6 +86,11 @@ describe('a punt: the apps handed to the filler', () => {
     ]);
     expect(by['8010']).toEqual(['/la/playctrl/timeline/bendandbreak/stop', '/la/playctrl/timeline/7/play']);
     expect(by['8011']).toEqual(['/la/playctrl/timeline/99/stop', '/la/playctrl/timeline/8/play']);
+  });
+
+  it('a song that was paused before the filler starts: LightAct would draw its timeline over the filler\'s, so it stops', async () => {
+    const by = await punt(() => [app('LightAct', 'lightact', '8010', { perSong: true, addr: lightactAddr(SONG_TOKEN) })], true);
+    expect(by['8010']).toEqual(['/la/playctrl/timeline/bendandbreak/stop', '/la/playctrl/timeline/fillerchill/play']);
   });
 
   it('a LightAct app with PER-SONG off and the filler\'s timeline typed is never handed to it: timeline 1, every song\'s, halts before the filler\'s plays', async () => {

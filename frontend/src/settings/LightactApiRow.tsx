@@ -41,7 +41,7 @@ function matchWords(m: SongMatch, filler: boolean): string {
   switch (m.how) {
     case 'pick': return 'picked by you';
     case 'binding': return `${lost}the timeline LIGHTACT BRIDGE writes this song to`;
-    case 'name': return `${lost}same name`;
+    case 'name': return `${lost}${m.cut ? 'same name, as far as LightAct keeps it' : 'same name'}`;
     case 'several': return `${lost}${m.candidates.length} timelines of this name — pick one`;
     case 'confirm': return `${lost}${m.candidates.length === 1 ? `is it ${m.candidates[0].name}?` : `${m.candidates.length} timelines have part of this name — pick one`}`;
     default: return filler ? `${lost}no timeline of this name — nothing plays in LightAct for it` : `${lost}no timeline of this name — pick one, or name it like the song in LightAct`;

@@ -98,7 +98,7 @@ describe('a switch', () => {
     pause(); await settle(); addrs();
     setActiveSong(B); await settle();
     play(); await settle();
-    expect(addrs()).toEqual(['/la/playctrl/timeline/darkwater/play']);
+    expect(addrs()).toEqual(['/la/playctrl/timeline/glow/stop', '/la/playctrl/timeline/darkwater/play']);   // the paused song's stops [0.69.1]
   });
 
   it('the tempo that goes with a switch is the new song\'s, not the one before it', async () => {
@@ -112,6 +112,6 @@ describe('a switch', () => {
   it('before the engine holds a song the set-list row is the one', async () => {
     pause(); setActiveSong(null); await settle(); addrs();
     row(1); play(); await settle();
-    expect(addrs()).toEqual(['/la/playctrl/timeline/darkwater/play']);
+    expect(addrs()).toEqual(['/la/playctrl/timeline/glow/stop', '/la/playctrl/timeline/darkwater/play']);   // the paused song's stops [0.69.1]
   });
 });

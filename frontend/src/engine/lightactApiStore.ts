@@ -206,10 +206,11 @@ function matchesOf(app: Pick<TransportApp, 'songTimelines'>, which: (s: Song) =>
   const { project, timelines } = useLightactApi.getState();
   if (!project || !timelines.length) return [];
   const key = projectKey(project.path);          // '' = not saved yet: it is no file a pick could be kept for
-  return matchSongs(useApp.getState().songs.filter(which).map((s) => ({
+  const set = useApp.getState().songs;
+  return matchSongs(set.filter(which).map((s) => ({
     id: s.id, name: s.name, ...pickFor(app.songTimelines?.[s.id], project.path),
     boundId: allSongData().get(s.id)?.lightactPresets?.find((p) => key && projectKey(p.projectPath) === key)?.destination.timelineId ?? null,
-  })), timelines);
+  })), timelines, set);
 }
 
 /** OSC or API, the row's choice. The API answers on LightAct's own computer only: false when the row's host is another one. */
