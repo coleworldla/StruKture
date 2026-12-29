@@ -226,6 +226,9 @@ another computer.
   under another name goes on: its timelines have the same numbers and names. A project never saved cannot be
   driven: save it once.
 - **TC CHASE** on: nothing is sent over the API either.
+- **Delay**, measured on LightAct 4.18.0 at 60 fps with StruKture on the same computer: LightAct takes up
+  a command at its next frame. Its timeline runs about 0.05 s after ▶ and then stays about 0.03 s (two
+  frames) behind StruKture, the same at every play; over 20 seconds the distance did not change.
 - **Speed.** The API has no speed control. LightAct plays at 1×, so at another TEMPO, or with a deck's
   PITCH, it drifts for as long as that lasts: at 110 % by 4 seconds in 40. StruKture does not seek it back by
   itself, since every seek is a jump in the picture. It is in place again at the next play, seek or song
