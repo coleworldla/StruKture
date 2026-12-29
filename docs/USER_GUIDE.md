@@ -2812,6 +2812,8 @@ Playing an arranged song with LIVE off does not launch its Arena clips. When con
 
 Turning off LIVE can take a moment while those writes finish. If the message says **Arena is still restoring its controls**, wait before trying to arm again. Restoration retries individual controls and continues even if one fails. If it reports **Resolume did not take back every value at LIVE OFF**, inspect Arena; the unrecovered baseline is retained, and turning LIVE on and off again can retry the remaining restoration.
 
+**DISCONNECT**, **CONNECT** and quitting StruKture while LIVE give the values back in the same way, and wait up to a second and a half for Arena to read them [0.70.1]. An Arena that hangs does not hold LIVE OFF, PANIC, DISCONNECT or the quit until it is back: after a few seconds StruKture ends the connection by itself, and what Arena had not read stays as the timeline left it. Press CONNECT when Arena is back.
+
 The following actions disarm the integration:
 
 - Switching the active StruKture song.

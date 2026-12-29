@@ -3,6 +3,20 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.70.1
+
+Arena gets its values back when you quit.
+
+**RESOLUME TIMELINE**
+
+- **Quitting or DISCONNECT while LIVE gives Arena all its values back.** Now and then the last ones were lost, about one
+  quit in seven in our tests, and a layer's opacity, for example, stayed where the timeline had left it. StruKture closed
+  the connection before Arena had read everything. It waits now until Arena has, for a second and a half at most. The same
+  goes for CONNECT while LIVE, and for a quit right after LIVE OFF.
+- **An Arena that hangs no longer holds LIVE OFF, PANIC or DISCONNECT.** When Arena had stopped reading, the button could
+  wait until Arena came back or you pressed it again. StruKture lets go of the connection by itself now, after a few
+  seconds; press CONNECT when Arena is back.
+
 ## 0.70.0
 
 Your keyframes go straight into the LightAct that is open.

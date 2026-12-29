@@ -13,7 +13,12 @@
 //      FOLLOW, the UNREAL and NOTCH bridges' TEST LIVE, Resolume LIVE refused, jobs refused) and their re-apply on the
 //      message thread; Resolume against a loopback fake Arena (HTTP + WebSocket recorder, Windows: the service is
 //      WinHTTP): ADOPT connects no clip, a hand-over and the gate's hold write nothing back, an exit under the hold
-//      writes no restore, LIVE OFF and a plain quit restore as 0.42.0 did [X15].
+//      writes no restore, LIVE OFF and a plain quit restore as 0.42.0 did [X15]; the last values reach an Arena that
+//      reads them late, and one that never answers or stopped reading holds neither the quit, LIVE OFF nor DISCONNECT.
+
+#ifdef _WIN32
+ #include <winsock2.h>   // the fake Arena's receive buffer
+#endif
 
 #include "OscRouter.h"
 #include "NotchLinkServer.h"
@@ -38,6 +43,7 @@
 #include <cstring>
 #include <functional>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -678,9 +684,28 @@ public:
     int clip() { std::lock_guard<std::mutex> g(lock); return activeClip; }
     String value(const String& id) { std::lock_guard<std::mutex> g(lock); return JSON::toString(values[id]); }
 
+    /** an Arena too busy (or frozen) to read its WebSocket: not at all, or again `ms` from now. HTTP still answers. */
+    void stopReading() { readAgainAtMs = std::numeric_limits<int64>::max(); }
+    void readAgainIn(int ms) { readAgainAtMs = Time::currentTimeMillis() + ms; }
+    /** `count` more parameters (ids 1000 and up), and room for few unread frames: a stopped reading soon blocks a send */
+    void crowd(int count) {
+        const int bytes = 4096;
+        setsockopt(static_cast<SOCKET>(listener.getRawSocketHandle()), SOL_SOCKET, SO_RCVBUF, reinterpret_cast<const char*>(&bytes), sizeof(bytes));
+        auto* params = new DynamicObject();
+        for (int i = 0; i < count; ++i)
+            params->setProperty("p" + String(i), obj({ { "id", 1000 + i }, { "value", 0.5 }, { "valuetype", "ParamRange" }, { "min", 0 }, { "max", 1 } }));
+        composition.getProperty("video", var()).getProperty("effects", var())[0].getDynamicObject()->setProperty("params", var(params));
+        reset(21);
+    }
+
     bool listening = false;
     int port = 0;
     var composition;
+    /** false: a WebSocket close is never answered and the connection stays open */
+    std::atomic<bool> answersClose { true };
+    /** false: requests are taken and never answered (with stopReading(): an Arena that hangs) */
+    std::atomic<bool> answersHttp { true };
+    std::atomic<int> closesSeen { 0 };
 
 private:
     void collect(const var& v) {
@@ -716,9 +741,13 @@ private:
             connections.emplace_back([this, socket] { serve(*socket); socket->close(); });
         }
     }
-    bool readSome(StreamingSocket& s, std::string& buf) {
+    bool readSome(StreamingSocket& s, std::string& buf, bool webSocketData = false) {
         while (! stopping) {
             const int ready = s.waitUntilReady(true, 50);
+            if (webSocketData && Time::currentTimeMillis() < readAgainAtMs) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                continue;
+            }
             if (ready < 0) return false;
             if (ready == 0) continue;
             char tmp[8192];
@@ -770,6 +799,7 @@ private:
                 if (! readSome(s, buf)) return;
             const String body(buf.substr(0, length));
             buf.erase(0, length);
+            while (! answersHttp && ! stopping) std::this_thread::sleep_for(std::chrono::milliseconds(5));
 
             if (method == "GET" && path == "/api/v1" && headers["upgrade"].equalsIgnoreCase("websocket")) {
                 const auto digest = sha1((headers["sec-websocket-key"] + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").toStdString());
@@ -816,13 +846,13 @@ private:
     }
     void webSocket(StreamingSocket& s, std::string& buf) {
         while (! stopping) {
-            while (buf.size() < 2) if (! readSome(s, buf)) return;
+            while (buf.size() < 2) if (! readSome(s, buf, true)) return;
             const auto b0 = static_cast<uint8_t>(buf[0]), b1 = static_cast<uint8_t>(buf[1]);
             size_t at = 2;
             uint64_t length = b1 & 0x7f;
             const size_t extra = length == 126 ? 2 : length == 127 ? 8 : 0;
             const bool masked = (b1 & 0x80) != 0;
-            while (buf.size() < at + extra + (masked ? 4 : 0)) if (! readSome(s, buf)) return;
+            while (buf.size() < at + extra + (masked ? 4 : 0)) if (! readSome(s, buf, true)) return;
             if (extra > 0) {
                 length = 0;
                 for (size_t i = 0; i < extra; ++i) length = (length << 8) | static_cast<uint8_t>(buf[at + i]);
@@ -830,11 +860,16 @@ private:
             }
             uint8_t mask[4] {};
             if (masked) { for (int i = 0; i < 4; ++i) mask[i] = static_cast<uint8_t>(buf[at + static_cast<size_t>(i)]); at += 4; }
-            while (buf.size() < at + length) if (! readSome(s, buf)) return;
+            while (buf.size() < at + length) if (! readSome(s, buf, true)) return;
             std::string payload = buf.substr(at, static_cast<size_t>(length));
             buf.erase(0, at + static_cast<size_t>(length));
             for (size_t i = 0; i < payload.size(); ++i) payload[i] = static_cast<char>(static_cast<uint8_t>(payload[i]) ^ mask[i % 4]);
-            if ((b0 & 0x0f) == 0x08) return;   // close
+            if ((b0 & 0x0f) == 0x08) {   // close: answered with a close, as a server does
+                ++closesSeen;
+                if (! answersClose) continue;
+                writeAll(s, std::string { static_cast<char>(0x88), 0x02, 0x03, static_cast<char>(0xe8) });
+                return;
+            }
             if ((b0 & 0x0f) != 0x01) continue;
             const auto message = JSON::parse(String(payload));
             const auto id = message.getProperty("parameter", var()).toString().fromLastOccurrenceOf("/", false, false);
@@ -849,6 +884,7 @@ private:
     std::thread acceptThread;
     std::vector<std::thread> connections;
     std::atomic<bool> stopping { false };
+    std::atomic<int64> readAgainAtMs { 0 };
     std::mutex lock;
     int activeClip = 21;
     std::map<String, var> values;
@@ -880,8 +916,9 @@ bool anyRestore(const StringArray& actions) {
     return false;
 }
 
-/** a service connected to the fake, its program set, the transport at `positionSec` playing */
-bool loadTimeline(ResolumeTimelineService& service, FakeArena& arena, double positionSec) {
+/** a service connected to the fake, its program set (with a lane on each of the first `crowd` extra parameters), the
+ *  transport at `positionSec` playing */
+bool loadTimeline(ResolumeTimelineService& service, FakeArena& arena, double positionSec, int crowd = 0) {
     service.connect("127.0.0.1", arena.port);
     var state;
     if (! waitFor([&] { state = service.snapshot(true); return static_cast<bool>(state.getProperty("connected", false))
@@ -891,6 +928,9 @@ bool loadTimeline(ResolumeTimelineService& service, FakeArena& arena, double pos
         "globals":[{"parameterId":"140","sampleRate":60,"step":false,"samples":[0.25,0.25]}],
         "placements":[{"id":"clip","kind":"clip","clipId":"20","layerId":"10","positionParameterId":"100","directionParameterId":"101",
                        "startSec":0,"endSec":30,"tracks":[{"parameterId":"100","sampleRate":60,"step":false,"samples":[0,1000]}]}]})");
+    for (int i = 0; i < crowd; ++i)
+        program.getProperty("globals", var()).getArray()->add(obj({ { "parameterId", String(1000 + i) }, { "sampleRate", 60 }, { "step", false },
+                                                                    { "samples", Array<var> { var(0.0), var(1.0) } } }));
     program.getDynamicObject()->setProperty("generation", state.getProperty("generation", 0));
     if (service.setProgram(program).getProperty("error", var()).toString().isNotEmpty()) return false;
     service.setTransport(obj({ { "positionSec", positionSec }, { "durationSec", 30.0 }, { "playing", true }, { "rate", 1.0 },
@@ -1034,6 +1074,138 @@ void testResolume() {
         service.shutdown();
     }
 }
+
+/** how long `work` takes, in ms */
+int64 took(const std::function<void()>& work) {
+    const auto started = Time::currentTimeMillis();
+    work();
+    return Time::currentTimeMillis() - started;
+}
+bool connectedNow(const ResolumeTimelineService& service) {
+    return static_cast<bool>(service.snapshot(false).getProperty("connected", false));
+}
+bool gaveBack(const StringArray& actions) {
+    return actions.contains("POST clear") && actions.contains("WS 100 42") && actions.contains("WS 101 \">\"") && actions.contains("WS 140 1");
+}
+
+// The end of the connection right after LIVE gave Arena its values back: Arena reads them, however late it gets to them -
+// and an Arena that does not read or answer any more does not hold StruKture for long.
+void testResolumeClosing() {
+    constexpr int lateMs = 400;
+    // the three ways a connection ends just after LIVE: the quit, DISCONNECT, and LIVE OFF with a quit right behind it
+    const std::pair<const char*, std::function<void(ResolumeTimelineService&)>> endings[] = {
+        { "a quit while LIVE", [](ResolumeTimelineService& s) { s.shutdown(); } },
+        { "DISCONNECT while LIVE", [](ResolumeTimelineService& s) { s.disconnect(); waitFor([&] { return ! connectedNow(s) && ! s.isArmed(); }, 5000); } },
+        { "LIVE OFF and a quit at once", [](ResolumeTimelineService& s) { s.arm(false); waitFor([&] { return ! s.isArmed(); }, 5000); s.shutdown(); } },
+    };
+    for (const auto& ending : endings) {
+        const String name(ending.first);
+        {
+            FakeArena arena;
+            ResolumeTimelineService service;
+            check(loadTimeline(service, arena, 2.0), name + ", Arena reads late: connected");
+            service.arm(true);
+            check(armedWithFrames(service), name + ", Arena reads late: LIVE");
+            arena.takeActions();
+            arena.readAgainIn(lateMs);
+            const auto ms = took([&] { ending.second(service); });
+            StringArray actions;
+            waitFor([&] { actions.addArray(arena.takeActions()); return gaveBack(actions); }, lateMs + 1000);
+            check(gaveBack(actions) && arena.value("140") == "1", name + ", Arena reads late: every value is given back");
+            check(ms < 2000, name + ", Arena reads late: done once it has read them (" + String(ms) + " ms)");
+            service.shutdown();
+        }
+        {
+            FakeArena arena;
+            arena.answersClose = false;
+            ResolumeTimelineService service;
+            check(loadTimeline(service, arena, 2.0), name + ", the close never answered: connected");
+            service.arm(true);
+            check(armedWithFrames(service), name + ", the close never answered: LIVE");
+            arena.takeActions();
+            const auto ms = took([&] { ending.second(service); });
+            StringArray actions;
+            waitFor([&] { actions.addArray(arena.takeActions()); return gaveBack(actions); }, 1000);
+            check(gaveBack(actions), name + ", the close never answered: every value is given back");
+            check(! connectedNow(service) && ms < 2500, name + ", the close never answered: done all the same (" + String(ms) + " ms)");
+            service.shutdown();
+        }
+        {
+            // no room for another frame: the send in progress never returns by itself
+            constexpr int crowd = 200;
+            FakeArena arena;
+            arena.crowd(crowd);
+            ResolumeTimelineService service;
+            check(loadTimeline(service, arena, 2.0, crowd), name + ", Arena stopped reading: connected");
+            service.arm(true);
+            check(armedWithFrames(service), name + ", Arena stopped reading: LIVE");
+            arena.stopReading();
+            int64 frames = -1;
+            check(waitFor([&] {
+                const auto now = static_cast<int64>(service.snapshot(false).getProperty("sentFrames", 0));
+                const bool still = now == frames;
+                frames = now;
+                if (! still) std::this_thread::sleep_for(std::chrono::milliseconds(250));
+                return still;
+            }, 15000), name + ", Arena stopped reading: a send is stuck");
+            const auto ms = took([&] { ending.second(service); });
+            check(! connectedNow(service) && ! service.isArmed() && ms < 4000,
+                  name + ", Arena stopped reading: it holds nothing up (" + String(ms) + " ms)");
+            service.shutdown();
+        }
+    }
+
+    // an Arena that hangs altogether just before the quit: every request runs into its time limit, and no answer to the close
+    {
+        FakeArena arena;
+        ResolumeTimelineService service;
+        check(loadTimeline(service, arena, 2.0), "a quit while LIVE, Arena hangs: connected");
+        service.arm(true);
+        check(armedWithFrames(service), "a quit while LIVE, Arena hangs: LIVE");
+        arena.stopReading();
+        arena.answersHttp = false;
+        const auto ms = took([&] { service.shutdown(); });
+        check(ms < 15000, "a quit while LIVE, Arena hangs: it ends all the same (" + String(ms) + " ms)");
+    }
+
+    // CONNECT again while LIVE: the old connection's last values arrive, the new one is there afterwards with LIVE off
+    {
+        FakeArena arena;
+        ResolumeTimelineService service;
+        check(loadTimeline(service, arena, 2.0), "CONNECT again while LIVE: connected");
+        service.arm(true);
+        check(armedWithFrames(service), "CONNECT again while LIVE: LIVE");
+        arena.takeActions();
+        arena.readAgainIn(lateMs);
+        service.connect("127.0.0.1", arena.port);
+        StringArray actions;
+        waitFor([&] { actions.addArray(arena.takeActions()); return gaveBack(actions); }, lateMs + 1000);
+        check(gaveBack(actions), "CONNECT again while LIVE, Arena reads late: every value is given back");
+        check(waitFor([&] { return connectedNow(service) && ! static_cast<bool>(service.snapshot(false).getProperty("connecting", true)); }, 3000)
+                  && ! service.isArmed() && service.snapshot(false).getProperty("error", var()).toString().isEmpty(),
+              "CONNECT again while LIVE: connected again, LIVE off, no error");
+        service.shutdown();
+    }
+
+    // a hand-over that quits: nothing is owed to Arena, so nothing more goes out and nothing is waited for
+    {
+        FakeArena arena;
+        arena.answersClose = false;
+        arena.reset(20);
+        std::atomic<bool> hold { false };
+        ResolumeTimelineService service;
+        service.setHoldFlag(&hold);
+        check(loadTimeline(service, arena, 2.0), "hand-over and quit: connected");
+        service.arm(true);
+        check(armedWithFrames(service), "hand-over and quit: LIVE");
+        hold = true;
+        const auto ms = took([&] { service.shutdown(); });
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        const auto actions = arena.takeActions();
+        check(! anyRestore(actions) && arena.clip() == 20 && arena.closesSeen == 0, "hand-over and quit: Arena keeps what it shows" + named(actions));
+        check(ms < 1000, "hand-over and quit: at once (" + String(ms) + " ms)");
+    }
+}
 #endif
 } // namespace
 
@@ -1046,6 +1218,7 @@ int main() {
     testRoles();
 #if JUCE_WINDOWS
     testResolume();
+    testResolumeClosing();
 #else
     std::cout << "skip Resolume against a fake Arena: the service talks WinHTTP (Windows only)" << std::endl;
 #endif

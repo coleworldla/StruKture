@@ -251,10 +251,12 @@ juce::var ResolumeTimelineService::sampleTrack(const juce::Array<juce::var>& sam
 struct ResolumeTimelineService::Impl {
     mutable std::mutex mutex;
     std::condition_variable wake;
-    std::thread worker, receiver;
+    std::thread worker, receiver, watcher;
     std::atomic<bool> stopping { false }, finished { false };
-    // when the WebSocket send in progress started (ms), 0 when none is: a send to an Arena that stopped reading never returns
-    std::atomic<int64> sendStartedMs { 0 };
+    // LIVE OFF, PANIC, a hand-over, DISCONNECT, another connection or the quit was asked for: Arena is not waited for any longer
+    // than letGoMs (watch(), sayGoodbye()). While LIVE is wanted a frozen Arena is: the frames go on when it reads again.
+    std::atomic<bool> lettingGo { false };
+    static constexpr int64 letGoMs = 1500;
     std::atomic<uint64_t> connectionEpoch { 0 };
     String host = "127.0.0.1", error;
     int port = 8080;
@@ -285,6 +287,8 @@ struct ResolumeTimelineService::Impl {
     std::set<String> activePlacements;
     int64 ownedGeneration = 0;
     bool tickFailed = false, restoring = false, hasWritten = false, restorePending = false;
+    // the last thing this connection sent gave Arena its values back: they have to arrive before it ends
+    bool gaveBack = false;
     // BACKUP [0.43.0], G5. adoptOnArm (under mutex): the next arm adopts what Arena plays (a takeover). handingOver: the
     // next release lets go of Arena without restoring it (handOver()). holdFlag: the OutputGate's roles flag - while it
     // reads true the worker writes nothing, whatever the message thread has or has not told it yet.
@@ -297,33 +301,38 @@ struct ResolumeTimelineService::Impl {
     }
 #if JUCE_WINDOWS
     HINTERNET session = nullptr, connection = nullptr;
-    std::atomic<HINTERNET> socket { nullptr };
+    // The WebSocket, and when the worker's call on it (a send, the close) started, 0 when none is in progress. Under one lock,
+    // so that the watcher closes the handle only under the call that is stuck, and no call starts on a handle that is closed.
+    std::mutex socketMutex;
+    HINTERNET socket = nullptr;
+    int64 callStartedMs = 0;
 #endif
 
-    Impl() { worker = std::thread([this] { run(); }); }
+    Impl() { worker = std::thread([this] { run(); }); watcher = std::thread([this] { watch(); }); }
     ~Impl() { stop(); }
     void stop() {
+        lettingGo.store(true);
         stopping.store(true);
         { std::lock_guard<std::mutex> lock(mutex); wantedArm = false; }
         wake.notify_all();
-        // the worker gives Arena its values back on the way out; a send stuck on an Arena that stopped reading would hold
-        // the quit forever, so it is cut loose (HTTP requests time out by themselves)
-        for (int i = 0; i < 100 && ! finished.load(); ++i) {
-            unstickSend();
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
-        }
+        // the worker gives Arena its values back on the way out; HTTP requests time out by themselves, the watcher sees to the rest
         if (worker.joinable()) worker.join();
+        if (watcher.joinable()) watcher.join();
     }
-    // Close the WebSocket under a send that has not returned for `afterMs`: the send fails at once (LIVE goes off) instead of
-    // blocking LIVE OFF, PANIC, DISCONNECT and the quit behind it. Any thread.
-    void unstickSend(int64 afterMs = 1500) {
+    // A WebSocket call to an Arena that stopped reading never returns, and LIVE OFF, PANIC, DISCONNECT and the quit wait behind
+    // it: once one of them is asked for, the handle is closed under a call that takes longer than letGoMs, and it fails at once.
+    void watch() {
+        Thread::setCurrentThreadName("StruKture Resolume watch");
+        while (! finished.load()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
 #if JUCE_WINDOWS
-        const auto started = sendStartedMs.load();
-        if (started != 0 && Time::currentTimeMillis() - started > afterMs)
-            if (const auto ws = socket.exchange(nullptr)) WinHttpCloseHandle(ws);
-#else
-        (void) afterMs;
+            if (! lettingGo.load()) continue;
+            std::lock_guard<std::mutex> lock(socketMutex);
+            if (socket == nullptr || callStartedMs == 0 || Time::currentTimeMillis() - callStartedMs <= letGoMs) continue;
+            WinHttpCloseHandle(socket);
+            socket = nullptr;
 #endif
+        }
     }
     double positionLocked() const {
         return advancePosition(anchorPosition, playing ? std::chrono::duration<double>(Clock::now() - anchorTime).count() : 0.0,
@@ -455,25 +464,41 @@ struct ResolumeTimelineService::Impl {
         if (! ok) fail("Resolume request failed: " + path + " (HTTP " + String(static_cast<int>(status)) + "). LIVE is off.");
         return ok;
     }
+    // The worker's calls on the WebSocket, one at a time and none on a handle the watcher has closed. False: no connection any
+    // more, or the call failed.
+    template <typename Call>
+    bool onSocket(Call&& call) {
+        HINTERNET ws;
+        { std::lock_guard<std::mutex> lock(socketMutex);
+          if (socket == nullptr) return false;
+          ws = socket; callStartedMs = Time::currentTimeMillis(); }
+        const bool ok = call(ws) == NO_ERROR;
+        std::lock_guard<std::mutex> lock(socketMutex);
+        callStartedMs = 0;
+        return ok;
+    }
     bool send(const var& message) {
         if (! canWrite()) return false;
-        const auto ws = socket.load();
-        if (ws == nullptr) return false;
         const auto text = JSON::toString(message, true); const auto bytes = text.toUTF8();
-        sendStartedMs.store(Time::currentTimeMillis());
-        const auto status = WinHttpWebSocketSend(ws, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE,
-                                                 const_cast<char*>(bytes.getAddress()), static_cast<DWORD>(text.getNumBytesAsUTF8()));
-        sendStartedMs.store(0);
-        if (status != NO_ERROR) { fail("Resolume WebSocket send failed. LIVE is off."); return false; }
+        const bool sent = onSocket([&](HINTERNET ws) {
+            return WinHttpWebSocketSend(ws, WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE,
+                                        const_cast<char*>(bytes.getAddress()), static_cast<DWORD>(text.getNumBytesAsUTF8()));
+        });
+        if (! sent) { fail("Resolume WebSocket send failed. LIVE is off."); return false; }
         hasWritten = true;
         return true;
     }
+    bool isOpen(HINTERNET ws) { std::lock_guard<std::mutex> lock(socketMutex); return socket == ws; }
     void receiveLoop(HINTERNET ws, uint64_t epoch) {
         std::vector<char> buffer(65536); MemoryBlock message;
-        while (! stopping.load() && connectionEpoch.load() == epoch) {
+        const auto wanted = [&] { return ! stopping.load() && connectionEpoch.load() == epoch; };
+        // it ends with the connection, not with the wish to end it: sayGoodbye() waits here for Arena's answer to the close, and
+        // what Arena still sends before it is read and dropped
+        while (isOpen(ws)) {
             DWORD count = 0; WINHTTP_WEB_SOCKET_BUFFER_TYPE type;
             const auto result = WinHttpWebSocketReceive(ws, buffer.data(), static_cast<DWORD>(buffer.size()), &count, &type);
             if (result != NO_ERROR || type == WINHTTP_WEB_SOCKET_CLOSE_BUFFER_TYPE) break;
+            if (! wanted()) continue;
             if (message.getSize() + count > 16 * 1024 * 1024) break;
             message.append(buffer.data(), count);
             if (type == WINHTTP_WEB_SOCKET_UTF8_MESSAGE_BUFFER_TYPE) {
@@ -481,7 +506,7 @@ struct ResolumeTimelineService::Impl {
                 message.reset();
             } else if (type == WINHTTP_WEB_SOCKET_BINARY_MESSAGE_BUFFER_TYPE) message.reset();
         }
-        if (! stopping.load() && connectionEpoch.load() == epoch) {
+        if (wanted()) {
             std::lock_guard<std::mutex> lock(mutex);
             connected = false; wantedArm = false; arming = false; error = "Resolume connection closed. LIVE is off.";
         }
@@ -505,15 +530,29 @@ struct ResolumeTimelineService::Impl {
         HINTERNET ws = ok ? WinHttpWebSocketCompleteUpgrade(req, 0) : nullptr;
         WinHttpCloseHandle(req);
         if (ws == nullptr) return false;
-        socket.store(ws);
+        { std::lock_guard<std::mutex> lock(socketMutex); socket = ws; }
         { std::lock_guard<std::mutex> lock(mutex); connected = true; }
         const auto epoch = connectionEpoch.load();
         receiver = std::thread([this, ws, epoch] { receiveLoop(ws, epoch); });
         return true;
     }
+    // Closing the handle resets the connection: what Arena has not read by then is lost. So the values just given back are
+    // followed by a WebSocket close, and the handle stays open until Arena answers it - it has read all that came before - or
+    // letGoMs is over (the watcher ends the close itself if that is what does not return).
+    void sayGoodbye() {
+        const auto started = Time::currentTimeMillis();
+        const bool sent = onSocket([](HINTERNET ws) { return WinHttpWebSocketShutdown(ws, WINHTTP_WEB_SOCKET_SUCCESS_CLOSE_STATUS, nullptr, 0); });
+        if (sent && receiver.joinable())
+            WaitForSingleObject(receiver.native_handle(), static_cast<DWORD>(jlimit<int64>(0, letGoMs, letGoMs - (Time::currentTimeMillis() - started))));
+    }
     void closeConnection() {
         ++connectionEpoch;
-        if (const auto ws = socket.exchange(nullptr)) WinHttpCloseHandle(ws);
+        lettingGo.store(true);
+        if (gaveBack) sayGoodbye();
+        gaveBack = false;
+        { std::lock_guard<std::mutex> lock(socketMutex);
+          if (socket != nullptr) WinHttpCloseHandle(socket);
+          socket = nullptr; }
         if (receiver.joinable()) receiver.join();
         if (connection != nullptr) { WinHttpCloseHandle(connection); connection = nullptr; }
         if (session != nullptr) { WinHttpCloseHandle(session); session = nullptr; }
@@ -705,6 +744,8 @@ struct ResolumeTimelineService::Impl {
             }
             tickFailed = false;
         }
+        // a hand-over owes Arena nothing: its connection ends at once, with nothing more sent. A LIVE OFF before this one stays owed.
+        if (canRestore && hasWritten) gaveBack = ! handOver;
         restoring = false;
         ownedProgram.reset(); settling.clear();
         activeClips.clear(); ownedLayers.clear(); activePlacements.clear(); effectEnabled.clear(); lastSent.clear();
@@ -867,7 +908,10 @@ struct ResolumeTimelineService::Impl {
                 if (playing && ! looping && time >= duration) { anchorPosition = duration; anchorTime = Clock::now(); playing = false; }
             }
             if (doConnect || doDisconnect) {
-                release(); closeConnection(); tickFailed = false;
+                release();
+                // not connected any more while the last values go out: no program and no LIVE ON for a connection that is ending
+                { std::lock_guard<std::mutex> lock(mutex); connected = false; }
+                closeConnection(); tickFailed = false;
                 // another connection: what was owed to the old one cannot be paid any more
                 baseline.clear(); restorePending = false; hasWritten = false;
                 { std::lock_guard<std::mutex> lock(mutex);
@@ -949,6 +993,7 @@ var ResolumeTimelineService::connect(const String& host, int port) {
         if (host.isEmpty() || host.containsAnyOf("/\\?# \r\n") || port < 1 || port > 65535) {
             impl->error = "Enter a Resolume hostname and port (1-65535).";
         } else {
+            impl->lettingGo.store(true);
             impl->host = host; impl->port = port; impl->connectRequested = true; impl->disconnectRequested = false;
             impl->wantedArm = false; impl->connecting = true; impl->arming = false; ++impl->generation;
             impl->program.reset(); impl->error.clear();
@@ -957,7 +1002,7 @@ var ResolumeTimelineService::connect(const String& host, int port) {
     impl->wake.notify_all(); return snapshot(false);
 }
 var ResolumeTimelineService::disconnect() {
-    impl->unstickSend();
+    impl->lettingGo.store(true);
     { std::lock_guard<std::mutex> lock(impl->mutex); impl->disconnectRequested = true; impl->connectRequested = false;
       impl->wantedArm = false; impl->arming = false; ++impl->generation; impl->program.reset(); }
     impl->wake.notify_all(); return snapshot(false);
@@ -995,13 +1040,13 @@ var ResolumeTimelineService::setTransport(const var& value) {
     impl->wake.notify_all(); return snapshot(false);
 }
 var ResolumeTimelineService::arm(bool enabled, bool adopt) {
-    if (! enabled) impl->unstickSend();
     {
         std::lock_guard<std::mutex> lock(impl->mutex);
         if (enabled && (! impl->connected || impl->connecting || impl->connectRequested || impl->disconnectRequested
                         || ! impl->program || impl->program->generation != impl->generation))
             impl->error = "Connect and resolve the timeline before LIVE ON.";
         else {
+            impl->lettingGo.store(! enabled);
             impl->wantedArm = enabled; impl->arming = enabled && ! impl->armed; if (enabled) impl->error.clear();
             // a LIVE ON of its own starts clean: no hand-over left over from before; ADOPT only for an arm still to come
             if (enabled) impl->handingOver.store(false);
@@ -1014,7 +1059,7 @@ var ResolumeTimelineService::arm(bool enabled, bool adopt) {
 // BACKUP [0.43.0]: this computer stops being the one that plays Arena - LIVE off with nothing cleared or restored (the
 // computer taking over adopts what Arena shows). Only an armed (or arming) LIVE has something to hand over.
 var ResolumeTimelineService::handOver() {
-    impl->unstickSend();
+    impl->lettingGo.store(true);
     {
         std::lock_guard<std::mutex> lock(impl->mutex);
         if (impl->armed || impl->arming) impl->handingOver.store(true);
