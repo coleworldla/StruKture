@@ -40,6 +40,11 @@ A new timeline is 4.16.5's new-timeline record with those changes (4.16.5's new 
 project's only in id, name, Video.Pre 7, WinPanUni and a third track; 4.17.0's start timeline has the same fields as the
 show's). So every record below takes the project's build: RECORDS_417 get 4.17's fields.
 
+LightAct 4.18.0 [0.69.2] - MEASURED on 2026-12-29: a 4.17.0 project saved by 4.18.0 kept every field of its timeline, section,
+tracks and layers, and the start timeline of 4.18.0's own start project is 4.17.0's, value for value. So it is one of RECORDS_417. Written into a
+4.18.0 project - a new timeline, two copies of a template, sections taken over, Start TCs moved, the order - and opened and saved
+in LightAct 4.18.0, all of it came back as planned.
+
 The writer (la_timelines) never reads or writes a timeline's sections except through this module.
 """
 from __future__ import annotations
@@ -63,9 +68,12 @@ BUILD_4165 = "4.16.5-0-g99f45723d"
 BUILD_417 = "4.17.0-0-ga53e80a17"
 MEASURED_417 = ("2026-11-18, LightAct 4.17.0: show A saved by 4.16.5 and by 4.17.0 (25 timelines, 223 sections) "
                 "and LightAct 4.17.0's own start project (tests/samples/la_timeline_sample_417_start.la)")
-MEASURED_BUILDS: dict[str, str] = {BUILD_4165: MEASURED, BUILD_417: MEASURED_417}
+BUILD_418 = "4.18.0-0-g39c26b16a"
+MEASURED_418 = ("2026-12-29, LightAct 4.18.0: a 4.17.0 project saved by 4.18.0 and 4.18.0's own start project - every timeline, "
+                "section, track and layer field as in 4.17.0 - and written timelines, sections and Start TCs through its own Save")
+MEASURED_BUILDS: dict[str, str] = {BUILD_4165: MEASURED, BUILD_417: MEASURED_417, BUILD_418: MEASURED_418}
 # builds whose timelines, sections and tracks are stored with 4.17's fields
-RECORDS_417 = frozenset({BUILD_417})
+RECORDS_417 = frozenset({BUILD_417, BUILD_418})
 
 TIMELINE_LATYPE = 19
 TRACK_LATYPE = 16

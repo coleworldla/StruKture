@@ -3,6 +3,15 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.69.2
+
+LightAct 4.18.
+
+- **EXPORT TO LIGHTACT and CREATE TIMELINES take LightAct 4.18 projects.** Until now a show saved in LightAct 4.18.0 was
+  refused. The export, CREATE TIMELINES, NEW TIMELINES FROM and TIMECODE & ORDER write into it now, Notch parameters
+  included. Checked in LightAct 4.18.0: the lanes play as in StruKture, and a Save there keeps every key, section and
+  Start TC.
+
 ## 0.69.1
 
 Two fixes for LightAct.

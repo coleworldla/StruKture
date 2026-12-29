@@ -168,6 +168,10 @@ adapter._check_ids = _check_ids
 NATIVE_SAVE_MEASURED = {
     "4.16.5-0-g99f45723d": "2026-10-05, the real show: 50 curves, 143,130 keys through LightAct 4.16.5's own Save - "
                            "counts, modes and object ids unchanged, coordinates within 1e-8, every variable still playing",
+    "4.18.0-0-g39c26b16a": "2026-12-29, test projects: an eased, smooth and stepped Opacity lane and a Mapping choice (410 keys) written "
+                           "into a 4.18.0 save and into a 4.17.0 one, and four lanes of a real Notch block with its layer's Opacity (186 keys) "
+                           "into a 4.18.0 save; opened and saved in LightAct 4.18.0 - counts, modes and references unchanged, "
+                           "coordinates within 1e-8, the picture within 1 % of the lane, every Notch-bound control within 4e-5",
 }
 for _build in NATIVE_SAVE_MEASURED:
     if adapter.WRITER_BUILDS.get(_build) == "native_save_pending":
@@ -185,12 +189,19 @@ for _build in NATIVE_SAVE_MEASURED:
 # 0.5 placeholder to the control's own value, at exactly (Value - Min) / (Max - Min): the height the enum writer
 # (la_reference) keys. So the writer takes 4.17.0; that a curve the writer wrote comes back from 4.17's own Save is a
 # separate measurement (`verify-save`), pending until it is made - the same path 4.16.5 took.
+#
+# LightAct 4.18.0 (`4.18.0-0-g39c26b16a`) [0.69.2] changed none of it: a 4.17.0 project opened and saved by 4.18.0 (2026-12-29) kept
+# all 121 variable, list and curve records with their fields, their order and their key layout, and every timeline, section,
+# track and layer field; the project itself gained `Plugin` and `ImgExport`. Its own Save of what the writer wrote is measured
+# too (NATIVE_SAVE_MEASURED above), so it is verified, where 4.17.0's is still pending.
 LATER_BUILDS = {
     "4.17.0-0-ga53e80a17": "2026-11-18, show A saved by 4.16.5 and 4.17.0: 18,244 variable / list / curve "
                            "records with their fields, order and key layout unchanged",
+    "4.18.0-0-g39c26b16a": "2026-12-29, a 4.17.0 project saved by 4.18.0: 121 variable / list / curve records with their "
+                           "fields, order and key layout unchanged",
 }
 for _build in LATER_BUILDS:
-    adapter.WRITER_BUILDS.setdefault(_build, "native_save_pending")
+    adapter.WRITER_BUILDS.setdefault(_build, "native_save_verified" if _build in NATIVE_SAVE_MEASURED else "native_save_pending")
 
 
 # ---------------------------------------------------------------- a layer a hair off the timeline's start

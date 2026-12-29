@@ -21,6 +21,7 @@ ARTIFACT_ORDER = ["backup", "package", "targets", "native_keys", "output", "prov
 
 BUILD_4165 = "4.16.5-0-g99f45723d"
 BUILD_417 = "4.17.0-0-ga53e80a17"
+BUILD_418 = "4.18.0-0-g39c26b16a"
 
 
 def sha(data: bytes) -> str:
@@ -164,10 +165,24 @@ class LightActBuilds(unittest.TestCase):
         with self.assertRaises(ValueError):
             la_transaction._check_ids(data)                                                          # anything else with it still cannot be read
 
+    def test_a_4180_project_exports_the_same_keys_as_a_4160_one_its_own_save_measured(self):
+        """LightAct 4.18.0 stores what the writer touches as 4.17.0 does, and its own Save kept every key the writer wrote
+        (la_transaction.NATIVE_SAVE_MEASURED): the same bytes as into a 4.16.0 project but for the build, and no "pending"."""
+        old, new = self.stamped(fixtures.BUILD), self.stamped(BUILD_418)
+        a = run_export(old.project_path, old.package_path, job_id="job_build4160c")
+        b = run_export(new.project_path, new.package_path, job_id="job_build4180")
+        self.assertEqual((b["status"], b["lightact_version"], b["writer_evidence"]), ("complete", BUILD_418, "native_save_verified"))
+        out_a, out_b = (adapter._decode(Path(r["output_path"]).read_bytes()) for r in (a, b))
+        self.assertEqual(out_b["Version"], BUILD_418)                                                # the project keeps the build that saved it
+        out_b["Version"] = out_a["Version"]
+        self.assertEqual(out_b, out_a)
+        self.assertEqual(new.project_path.read_bytes(), new.source)
+
     def test_the_catalog_names_the_build_and_what_is_known_of_it(self):
         import strukture_lightact
         for version, writer, evidence in ((fixtures.BUILD, fixtures.BUILD, "native_save_verified"), (BUILD_4165, BUILD_4165, "native_save_verified"),
-                                          ("4.17.0-0-gabcdef123", None, None)):
+                                          (BUILD_417, BUILD_417, "native_save_pending"), (BUILD_418, BUILD_418, "native_save_verified"),
+                                          ("4.18.0-0-gabcdef123", None, None)):
             ws = self.stamped(version)
             out = strukture_lightact.run({"command": "catalog", "project": str(ws.project_path)})
             self.assertTrue(out["ok"], out)
@@ -183,14 +198,14 @@ class LightActBuilds(unittest.TestCase):
         self.assertTrue(selftest["vendored_intact"])
 
     def test_an_unlisted_build_writes_nothing_not_even_a_mapping_alone(self):
-        ws = self.stamped("4.17.0-0-gabcdef123")
+        ws = self.stamped("4.18.0-0-gabcdef123")
         for document in (None, {"schema": la_transaction.BUNDLE_SCHEMA, "packages": [], "references": [self.mapping()]}):
             if document:
                 ws.write_package(document)
             with self.assertRaises(ExportError) as caught:
                 run_export(ws.project_path, ws.package_path, job_id="job_build4170")
             self.assertEqual(caught.exception.code, "UNSUPPORTED_LIGHTACT_BUILD")
-            self.assertIn(f"supported: {fixtures.BUILD}, {BUILD_4165}, {BUILD_417}", str(caught.exception))
+            self.assertIn(f"supported: {fixtures.BUILD}, {BUILD_4165}, {BUILD_417}, {BUILD_418}", str(caught.exception))
             self.assertEqual(ws.files(), ["Show.la"])
         listed = self.stamped(BUILD_4165)                                                            # a listed build takes a Mapping alone
         listed.write_package({"schema": la_transaction.BUNDLE_SCHEMA, "packages": [], "references": [self.mapping()]})
@@ -202,8 +217,12 @@ class LightActBuilds(unittest.TestCase):
         self.assertIn("4.16.5-0-g99f45723d", la_transaction.NATIVE_SAVE_MEASURED)
         source = (fixtures.ROOT / "lightact_adapter" / "curve_import.py").read_text(encoding="utf-8")
         self.assertIn('"4.16.5-0-g99f45723d": "native_save_pending"', source)
-        self.assertEqual(adapter.WRITER_BUILDS, {fixtures.BUILD: "native_save_verified", BUILD_4165: "native_save_verified", BUILD_417: "native_save_pending"})
-        self.assertIn(BUILD_417, la_transaction.LATER_BUILDS)
+        self.assertEqual(adapter.WRITER_BUILDS, {fixtures.BUILD: "native_save_verified", BUILD_4165: "native_save_verified", BUILD_417: "native_save_pending",
+                                                 BUILD_418: "native_save_verified"})
+        # a build the vendored table does not know: listed with what was compared, verified only with its own Save measured
+        self.assertEqual(sorted(la_transaction.LATER_BUILDS), [BUILD_417, BUILD_418])
+        self.assertIn(BUILD_418, la_transaction.NATIVE_SAVE_MEASURED)
+        self.assertNotIn(BUILD_417, la_transaction.NATIVE_SAVE_MEASURED)
 
 
 class Publication(unittest.TestCase):

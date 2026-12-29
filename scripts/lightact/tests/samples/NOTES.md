@@ -54,3 +54,10 @@ in the repo): graph nodes LAType 50 / connections 52 / comments 51 (4.16: 2); a 
 and has `CrossFadeHold` where `CFMode` was; a track has no `Muted`; a layer has no `CFadeMode`, `CrossingFade`, `Muted`; an asset
 keeps only a file name (`Versions[].ProxyList[].Filename`, no `Path`). Variables, lists, curves and their keys are unchanged.
 Timeline 1's Section 1 carries DMX cue numbers -1.-1.-1 here (4.16.5's start project: 83.69.67).
+
+## LightAct 4.18.0 (2026-12-29)
+
+No sample of its own: 4.18.0 (`4.18.0-0-g39c26b16a`) stores what the helper reads and writes as 4.17.0 does. The 4.17.0 sample above
+opened and saved by 4.18.0 kept every field of its timeline, section, tracks and layers and all 121 variable, list and curve
+records; the start timeline of 4.18.0's own start project is 4.17.0's, value for value. A project gains `Plugin` and `ImgExport`
+at its top level. The tests stamp the 4.17.0 sample with 4.18.0's `Version`.

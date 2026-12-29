@@ -10,6 +10,7 @@ from __future__ import annotations
 import copy
 import hashlib
 import json
+import random
 import re
 import subprocess
 import sys
@@ -129,7 +130,7 @@ class TheFormatIsLightActs(unittest.TestCase):
 
     def test_the_samples_are_the_measured_evidence(self):
         self.assertIn("la_timeline_sample_0_empty .. 4_edited", fmt.MEASURED)
-        self.assertEqual(sorted(fmt.MEASURED_BUILDS), [BUILD, fmt.BUILD_417])
+        self.assertEqual(sorted(fmt.MEASURED_BUILDS), [BUILD, fmt.BUILD_417, fmt.BUILD_418])
         for n in range(5):
             self.assertEqual(sample(n)["Version"], BUILD)
 
@@ -837,6 +838,31 @@ class LightAct417(unittest.TestCase):
         expected["ShowOffsetLabels"] = True
         self.assertEqual(timeline(updated, 2), expected)
         self.assertEqual(_real_verify(source, updated, report["timelines"]), [])
+
+
+class LightAct418(unittest.TestCase):
+    """LightAct 4.18.0: its timelines, sections, tracks and layers have 4.17.0's fields (samples/NOTES.md), so a 4.18 project gets
+    exactly the records a 4.17 one gets - a new timeline, a copy of a template, sections, a Start TC."""
+
+    def test_a_4_18_project_gets_the_records_a_4_17_one_gets(self):
+        entries = [create("Fathom", tc=3600.0), update([("Intro", 0.0, 6), ("Verse", 20.0, None)], timeline_id=2, timeline_name="Timeline 1", tc=7200.0)]
+        out = {}
+        for build in (fmt.BUILD_417, fmt.BUILD_418):
+            project = sample417()
+            project["Version"] = build
+            ws = Workspace(project)
+            self.addCleanup(ws.close)
+            self.assertTrue(strukture_lightact.run({"command": "catalog", "project": str(ws.project_path)})["result"]["timeline_format"]["writable"], build)
+            for name, timelines in (("made", entries), ("copied", [from_template("Anchor", template_id=2, template_name="Timeline 1", length=95.5)])):
+                with mock.patch.object(fmt.secrets, "choice", random.Random(418).choice):          # the same new pins in both
+                    receipt = run_export(ws.project_path, ws.bundle(timelines), job_id=f"job_{name}_{build.split('-')[0].replace('.', '')}")
+                self.assertEqual((receipt["status"], receipt["lightact_version"]), ("complete", build))
+                written = adapter._decode(Path(receipt["output_path"]).read_bytes())
+                self.assertEqual(written.pop("Version"), build)
+                out[(build, name)] = json.dumps(written)                                              # fields, their order and number types
+            self.assertEqual(ws.project_path.read_bytes(), ws.source, "the show file is never written")
+        for name in ("made", "copied"):
+            self.assertEqual(out[(fmt.BUILD_418, name)], out[(fmt.BUILD_417, name)], name)
 
 
 class Bundled(unittest.TestCase):
