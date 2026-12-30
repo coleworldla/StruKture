@@ -122,7 +122,7 @@ READ_TOOL = re.compile(r"^(get_|estimate_|detect_|earshot_)|_status$|^(lane_valu
 # call and then says so itself (McpGateway.h, pendingTimeoutMs): this side gives up just after it, else a bake that
 # finishes in 90 s reads as "did not answer". Every other call answers within a minute.
 LONG_TOOLS = frozenset({"time_lyrics", "essentia_analyze_song", "get_ableton_set", "import_ableton", "import_live_set",
-                        "lightact_export", "notch_prepare", "notch_bake", "disguise_bake", "touchdesigner_bake"})
+                        "lightact_export", "lightact_send", "notch_prepare", "notch_bake", "disguise_bake", "touchdesigner_bake"})
 CALL_S = 60.0
 LONG_CALL_S = 305.0
 

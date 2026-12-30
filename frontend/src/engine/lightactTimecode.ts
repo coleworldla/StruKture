@@ -22,7 +22,7 @@ import { inHandWords, projectInHand, takeProject } from './lightactInHand';
 import { planRetime, runRetimeJob, syncedStartOf } from './lightactRetime';
 import { carryBindings, exportRuns, lightactRunner, readProject, sameShow, useLightAct } from './lightactStore';
 import { tcStartOf, type TimelineChoice } from './lightactTimelines';
-import { TIMELINES_RUNNING, timelineSongs, useLightActTimelines } from './lightactTimelinesStore';
+import { TIMELINES_BUSY, timelineSongs, timelinesRun } from './lightactTimelinesStore';
 import { caughtUp, copyPathFor, linkBlocked, openInOpenLightact, removeCopy, saveCopy } from './lightactTransfer';
 import type { LaCatalog } from './lightactTypes';
 import { useProject } from './projectStore';
@@ -80,13 +80,13 @@ export const toSetList = (rows: readonly TimecodeRow[]) => rows.filter((r) => r.
 const rowsNow = () => timecodeRows(useLightactTimecode.getState().read, useApp.getState().songs, useSettings.getState().set.fps);
 
 /** The LIGHTACT BRIDGE writes a project of the show now */
-const bridgeWrites = () => { const job = useLightActTimelines.getState().job; return exportRuns() || (!!job && TIMELINES_RUNNING.includes(job.state)); };
+const bridgeWrites = () => exportRuns() || timelinesRun();
 
 /** Why it cannot be done now, in words; '' when it can. */
 export function timecodeBlocked(): string {
   const other = projectInHand();
   if (other === 'SEND TO OPEN LIGHTACT') return inHandWords(other);
-  return linkBlocked() || (bridgeWrites() ? 'The LIGHTACT BRIDGE is writing a project: wait until it is done.' : '') || (useTransport.getState().playing ? 'Stop StruKture first: LightAct saves and opens a project for this.' : '');
+  return linkBlocked() || (bridgeWrites() ? TIMELINES_BUSY : '') || (useTransport.getState().playing ? 'Stop StruKture first: LightAct saves and opens a project for this.' : '');
 }
 
 const OTHER_SHOW = 'Another show was opened in StruKture meanwhile. Nothing more was sent to LightAct.';

@@ -176,7 +176,7 @@ export function setSyncLock(appId: string, on: boolean): boolean {
 /** How the lock stands on a row that has it, in words. */
 export function lockWords(appId: string): string {
   const s = useSyncLock.getState().rows[appId];
-  if (!s) return 'on, waits for PLAY';
+  if (!s) return useTransport.getState().playing ? 'on, but nothing of this song plays in LightAct' : 'on, waits for PLAY';
   switch (s.phase) {
     case 'starting': return 'waits for the sound';
     case 'in': { const ms = Math.round((s.off ?? 0) * 1000); return ms ? `IN STEP · ${Math.abs(ms)} ms ${ms < 0 ? 'behind' : 'ahead'}` : 'IN STEP'; }
@@ -186,6 +186,37 @@ export function lockWords(appId: string): string {
     case 'ended': return 'LightAct\'s timeline is over';
     default: return 'LightAct does not answer';
   }
+}
+
+/** The line beside the switch: how the lock stands, or why it does nothing. */
+export const lockLine = (app: TransportApp): string => (app.chase ? 'not needed: TC CHASE is on, and the timecode holds LightAct' : app.syncLock === true ? lockWords(app.id) : 'off');
+
+/** How LightAct stands with the song, for other programs: the WEB REMOTE's state and get_transport [0.72.1]. */
+export interface LockReading {
+  /** off: the switch is off · chase: TC CHASE holds LightAct instead · waiting: for PLAY · idle: the song plays and nothing of it does in LightAct (no timeline, not connected, a filler, a STANDBY) · else as in LockPhase */
+  phase: LockPhase | 'off' | 'chase' | 'waiting' | 'idle';
+  /** how far LightAct is ahead of what is heard (s, minus = behind); null: not known. Up to half a second old after a jump */
+  offSec: number | null;
+  /** how often it was put right since the play or jump */
+  fixes: number;
+  /** the LightAct timeline that plays for the song */
+  timeline: string | null;
+  /** the words beside the switch in Settings › TRANSPORT */
+  words: string;
+}
+/** null: no LightAct row is driven over the API. Of several, the one the lock holds. */
+export function lockReading(): LockReading | null {
+  const apps = (useSettings.getState().set.transportApps || []).filter((a) => a.on && sendsOverApi(a));
+  const app = apps.find(locksSync) ?? apps[0];
+  if (!app) return null;
+  const s = locksSync(app) ? useSyncLock.getState().rows[app.id] : undefined, held = s && lockedTo(app);
+  return {
+    phase: app.chase ? 'chase' : app.syncLock !== true ? 'off' : s?.phase ?? (useTransport.getState().playing ? 'idle' : 'waiting'),
+    offSec: s?.off == null ? null : Math.round(s.off * 1000) / 1000,
+    fixes: s?.fixes ?? 0,
+    timeline: held && held !== 'starting' ? held.name : null,
+    words: lockLine(app),
+  };
 }
 
 /** What a readout of LightAct's own time says of who holds the two together. */

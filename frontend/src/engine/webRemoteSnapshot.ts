@@ -1,7 +1,8 @@
 /**
  * WEB REMOTE [0.44.0] — what a paired phone reads: the transport, the set list, the active song's sections and cues, the
- * decks DECK SYNC sees, SHOW CHECK's and BACKUP's chips, BLACKOUT and the incoming timecode. Built from the stores as they
- * stand (no MCP call: a phone polling twice a second must not fill the LOG); published to the host only when it changed.
+ * decks DECK SYNC sees, SHOW CHECK's and BACKUP's chips, BLACKOUT, the incoming timecode and how LightAct stands with the
+ * song. Built from the stores as they stand (no MCP call: a phone polling twice a second must not fill the LOG);
+ * published to the host only when it changed.
  * It goes to paired phones on the show network only — never to PHONE ALERTS.
  */
 import { transportReading } from './transportReading';
@@ -17,6 +18,7 @@ import { useShowCheck } from './showCheckStore';
 import { useBackup } from './backupStore';
 import { isStandbyNow, backupOn } from './backupGate';
 import { useTimecode } from './timecode';
+import { lockReading, type LockReading } from './lightactSync';
 import { skinNow } from '@/theme/skin';
 
 export interface RemoteDeck {
@@ -41,6 +43,8 @@ export interface RemoteSnapshot {
   standby: boolean;
   blackout: boolean;
   tcIn: { state: 'locked' | 'stopped' | 'none'; tc: string };
+  /** how LightAct stands with the song, by STRUKTURE SYNC LOCK [0.72.1]; null: StruKture does not drive it over its API */
+  lightact: LockReading | null;
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -103,5 +107,6 @@ export function buildRemoteSnapshot(): RemoteSnapshot {
     standby: isStandbyNow(),
     blackout: usePerform.getState().blackout,
     tcIn: tcIn(),
+    lightact: lockReading(),
   };
 }

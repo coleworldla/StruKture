@@ -43,7 +43,7 @@ vi.mock('./lightactStore', async (importOriginal) => {
       const s = real.useLightAct.getState();
       exported.push(`${s.catalog!.project_path} ← ${real.batchSongs().map((x) => x.id === 'x' ? '' : useApp.getState().songs.find((y) => y.id === x.id)!.name).join(', ')}`);
       if (exportEnds === 'complete') await files.writeText(OUT, 'the export');
-      real.useLightAct.setState({ batch: { state: exportEnds, jobId: 'j', songs: [{}, {}], nativeKeys: 24, bakeMs: 1, auditPassed: true, milestones: { opened: false },
+      real.useLightAct.setState({ batch: { state: exportEnds, jobId: 'j', songs: real.batchSongs().map((x) => ({ songId: x.id })), nativeKeys: 24, bakeMs: 1, auditPassed: true, milestones: { opened: false },
         artifacts: exportEnds === 'complete' ? { outputPath: OUT, backupPath: 'b', provenancePath: 'p' } : null, ...(exportEnds === 'complete' ? {} : { error: { code: 'INTERNAL', message: 'The disk is full.' } }) } as never });
     },
   };
@@ -54,11 +54,15 @@ vi.mock('@/log/log', async (importOriginal) => ({ ...await importOriginal<typeof
 const { setFileStore } = await import('@/persist/fs');
 const { MemoryFileStore } = await import('@/persist/fsMemory');
 const { useApp } = await import('@/store/app');
-const { songDataFor, setActiveSong } = await import('./state');
+const { E, songDataFor, setActiveSong } = await import('./state');
 const { useTransport } = await import('./clock');
 const { batchSongs, bindRow, checkLightActProject, chooseDestination, closeLightActExport, readProject, selectSong, setLightActRunner, setSongSkipped, useLightAct } = await import('./lightactStore');
 const { holdLightactApi, startLightactApi, stopLightactApi, useLightactApi } = await import('./lightactApiStore');
 const { openAlready, sendBlocked, sendToLightAct } = await import('./lightactSend');
+const { handleMcpRequest } = await import('./mcp');
+const { useLightActTimelines } = await import('./lightactTimelinesStore');
+const { resetBackupGateForTest, setPageHolds } = await import('./backupGate');
+const { installBackupHost, uninstallBackupHost } = await import('@/test/backupTestKit');
 
 let files = new MemoryFileStore();
 /** the timelines a project has when it is read, by its path; the show's when it is not listed */
@@ -336,6 +340,178 @@ describe('SEND TO OPEN LIGHTACT', () => {
     useTransport.setState({ playing: false });
     for (const s of useApp.getState().songs) setSongSkipped(s.id, true);
     await blocked(/no song/i);
+  });
+
+  describe('over MCP: lightact_send [0.72.1]', () => {
+    const call = async (args: Record<string, unknown> = {}, name = 'lightact_send') => {
+      const r = (await handleMcpRequest('tools/call', { name, arguments: args })) as { content: { text: string }[]; isError: boolean };
+      return { isError: r.isError, value: r.isError ? r.content[0].text : JSON.parse(r.content[0].text) };
+    };
+
+    it('without send it says what it would do, and nothing is asked of LightAct', async () => {
+      const r = await call();
+      expect(r.isError).toBe(false);
+      expect(r.value).toMatchObject({ sent: false, open: 'C:\\Shows\\Northline.la', songs: ['Glass Harbor', 'Night Signal'], leftOut: [], blocked: null });
+      expect(r.value.says).toMatch(/copy.*picture stops/);
+      expect(asked).toEqual([]);
+      expect(exported).toEqual([]);
+    });
+
+    it('send: true does what the button does, and answers when LightAct has the new project open', async () => {
+      const r = await call({ send: true });
+      expect(r.isError).toBe(false);
+      expect(asked.map((x) => x.do)).toEqual(['save', 'open']);
+      expect(exported).toEqual([`${copyOf()} ← Glass Harbor, Night Signal`]);
+      expect(r.value).toMatchObject({ sent: true, open: OUT, songs: ['Glass Harbor', 'Night Signal'], keys: 24, backup: 'b' });
+      expect(r.value.says).toBe(said()!.text);
+    });
+
+    it('a song nobody opened in the panel yet goes too', async () => {
+      closeLightActExport();
+      useLightAct.setState({ sessions: {}, songId: null, catalog: null, preset: null, check: null });
+      expect((await call()).value.songs).toEqual(['Glass Harbor', 'Night Signal']);
+    });
+
+    it('a STANDBY is not even asked what it would do: that readies the songs, and the LIVE computer edits the show', async () => {
+      closeLightActExport();
+      useLightAct.setState({ sessions: {}, songId: null, catalog: null, preset: null, check: null });
+      const before = JSON.stringify(useApp.getState().songs.map((x) => songDataFor(x.id).lightactPresets));
+      installBackupHost({ role: 'standby', designation: 'BACKUP' });
+      setPageHolds({}, 'standby', 3);
+      try {
+        expect((await call()).value).toMatch(/STANDBY/);
+        expect((await call({ send: true })).value).toMatch(/STANDBY/);
+      } finally { uninstallBackupHost(); resetBackupGateForTest(); }
+      expect(JSON.stringify(useApp.getState().songs.map((x) => songDataFor(x.id).lightactPresets))).toBe(before);
+      expect(read).toEqual([]);
+      expect(asked).toEqual([]);
+    });
+
+    it('a song that was put right since the panel looked at it counts, before and after the send', async () => {
+      const second = useApp.getState().songs[1], d = songDataFor(second.id);
+      const long = (dur: number) => { d.analysis = { ...d.analysis, dur } as never; useApp.setState((s) => ({ songs: s.songs.map((x) => (x.id === second.id ? { ...x, dur } : x)) })); };
+      long(4);
+      useLightAct.setState((s) => ({ sessions: Object.fromEntries(Object.entries(s.sessions).filter(([id]) => id !== second.id)) }));
+      expect((await call()).value.leftOut).toHaveLength(1);
+      long(8);
+      expect((await call()).value).toMatchObject({ songs: ['Glass Harbor', 'Night Signal'], leftOut: [] });
+      expect((await call({ send: true })).value).toMatchObject({ songs: ['Glass Harbor', 'Night Signal'], leftOut: [] });
+    });
+
+    it('a send that takes longer than a caller can wait: it says so, goes on, and lightact_status has its end', async () => {
+      ends = { save: { state: 'working' } };
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      try {
+        const answer = call({ send: true });
+        await vi.advanceTimersByTimeAsync(241_000);
+        const r = await answer;
+        expect(r.isError).toBe(false);
+        expect(r.value).toMatchObject({ sent: null, started: true, step: 'saving' });
+        expect(r.value.says).toMatch(/still runs.*lightact_status/);
+        expect((await call({ send: true })).value).toMatch(/runs already/);
+        ends = {};
+        await vi.advanceTimersByTimeAsync(5000);
+        expect((await call({}, 'lightact_status')).value.send).toMatchObject({ step: null, ok: true });
+      } finally { vi.useRealTimers(); }
+      expect(asked.map((x) => x.do)).toEqual(['save', 'open']);
+    });
+
+    it('lightact_status answers while the copy is read, whatever song the panel is on then', async () => {
+      const [first, second] = useApp.getState().songs;
+      await selectSong(second.id);
+      useLightAct.setState({ exportOpen: true, send: { step: 'reading', said: null } });
+      const r = await call({}, 'lightact_status');
+      expect(r.value.send.step).toBe('reading');
+      expect(useLightAct.getState().songId).toBe(second.id);
+      expect(E.songId).toBe(first.id);
+    });
+
+    it('CREATE TIMELINES writes a project: nothing goes out meanwhile, by the button neither', async () => {
+      useLightActTimelines.setState({ job: { state: 'writing_copy', progress: 0.5, message: 'writing' } as never });
+      try {
+        expect(sendBlocked()).toMatch(/is writing a project/);
+        for (const name of ['lightact_send', 'lightact_export']) expect((await call(name === 'lightact_send' ? { send: true } : {}, name)).value).toMatch(/is writing a project/);
+      } finally { useLightActTimelines.setState({ job: null }); }
+      expect(asked).toEqual([]);
+    });
+
+    it('lightact_options: another song is opened while the project is read: neither is changed', async () => {
+      const [first, second] = useApp.getState().songs;
+      const holds = () => [first, second].map((x) => songDataFor(x.id).lightactPresets!.at(-1)!.holdToLayerEnd);
+      const before = holds();
+      useLightAct.setState({ catalog: null });
+      const real = helper.run;
+      helper.run = (async (request: Record<string, unknown>, o?: HelperRunOptions) => { if (request.command === 'catalog') setActiveSong(second.id); return real(request, o); }) as HelperRunner['run'];
+      try { expect(await call({ hold: !before[0] }, 'lightact_options')).toEqual({ isError: true, value: expect.stringContaining('another song was opened') }); } finally { helper.run = real; }
+      expect(holds()).toEqual(before);
+    });
+
+    it('a song that stays behind is named, with the reason', async () => {
+      setSongSkipped(useApp.getState().songs[1].id, true);
+      expect((await call()).value).toMatchObject({ songs: ['Glass Harbor'], leftOut: [{ song: 'Night Signal', why: 'not ticked in LIGHTACT BRIDGE' }] });
+      setSongSkipped(useApp.getState().songs[1].id, false);
+      const d = songDataFor(useApp.getState().songs[1].id);
+      d.analysis = { ...d.analysis, dur: 4 } as never;
+      useApp.setState((s) => ({ songs: s.songs.map((x, i) => (i === 1 ? { ...x, dur: 4 } : x)) }));
+      useLightAct.setState((s) => ({ sessions: Object.fromEntries(Object.entries(s.sessions).filter(([id]) => id !== useApp.getState().songs[1].id)) }));
+      const r = await call();
+      expect(r.value.songs).toEqual(['Glass Harbor']);
+      expect(r.value.leftOut).toEqual([{ song: 'Night Signal', why: expect.stringContaining('longer than the song') }]);
+    });
+
+    it('lightact_options { hold, songs: "all" }: every ticked song whose layer is longer goes out, the view and the unticked ones stay', async () => {
+      const [first, second] = useApp.getState().songs;
+      const holds = () => [first, second].map((x) => songDataFor(x.id).lightactPresets!.at(-1)!.holdToLayerEnd);
+      const both = async (hold: boolean) => (await call({ hold, songs: 'all' }, 'lightact_options')).value;
+      expect((await both(false)).songs).toEqual(['Glass Harbor', 'Night Signal']);
+      expect(holds()).toEqual([false, false]);
+      for (const x of [first, second]) { const d = songDataFor(x.id); d.analysis = { ...d.analysis, dur: 4 } as never; }
+      useApp.setState((s) => ({ songs: s.songs.map((x) => ({ ...x, dur: 4 })) }));
+      setActiveSong(first.id);                                      // the open song's length is the engine's
+      useLightAct.setState({ sessions: {}, songId: null, preset: null, check: null });
+      expect((await call()).value).toMatchObject({ songs: [], leftOut: [{ song: 'Glass Harbor' }, { song: 'Night Signal' }] });
+      const r = await both(true);
+      expect(r).toMatchObject({ hold: true, ready: true, songs: ['Glass Harbor', 'Night Signal'], exportAll: ['Glass Harbor', 'Night Signal'] });
+      expect(holds()).toEqual([true, true]);
+      expect(useLightAct.getState().songId).toBe(first.id);
+      setSongSkipped(second.id, true);
+      expect((await both(false)).songs).toEqual(['Glass Harbor']);
+      expect(holds()).toEqual([false, true]);
+      expect((await call({ hold: true, songs: 'some' }, 'lightact_options')).value).toContain('songs is active or all');
+    });
+
+    it('what is in the way is said both times, and nothing goes out', async () => {
+      useTransport.setState({ playing: true });
+      expect((await call()).value.blocked).toMatch(/Stop StruKture first/);
+      const r = await call({ send: true });
+      expect(r).toEqual({ isError: true, value: expect.stringMatching(/^nothing was sent: Stop StruKture first/) });
+      expect(asked).toEqual([]);
+      expect((await call({ send: 'yes' })).value).toContain('send is true or false');
+      expect((await call({ go: true })).value).toBe('unknown argument: go');
+    });
+
+    it('it goes wrong on the way: that is an error, in the words the panel has', async () => {
+      ends = { open: { state: 'failed', why: 'changed' } };
+      const r = await call({ send: true });
+      expect(r.isError).toBe(true);
+      expect(r.value).toBe(said()!.text);
+      expect(asked.map((x) => x.do)).toEqual(['save', 'open']);
+    });
+
+    it('while it runs a second one is refused, and lightact_status says how far it is', async () => {
+      useLightAct.setState({ exportOpen: true, send: { step: 'exporting', said: null } });
+      expect((await call({}, 'lightact_status')).value.send).toEqual({ step: 'exporting', said: null, ok: null });
+      expect((await call({ send: true })).value).toMatch(/runs already/);
+      expect(asked).toEqual([]);
+      useLightAct.setState({ send: { step: null, said: { ok: false, text: 'No.' } } });
+      expect((await call({}, 'lightact_status')).value.send).toEqual({ step: null, said: 'No.', ok: false });
+    });
+
+    it('an export that runs is waited for', async () => {
+      useLightAct.setState({ exportOpen: true, job: { state: 'writing_copy', progress: 0.5, message: 'writing' } as never });
+      expect((await call({ send: true })).value).toMatch(/an export is running/);
+      expect(asked).toEqual([]);
+    });
   });
 
   it('the copy LightAct saves meanwhile is not announced as a newer save of the show', async () => {

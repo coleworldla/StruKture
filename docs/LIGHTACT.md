@@ -293,6 +293,11 @@ while the row's host is another computer.
   - **Three seeks that did not hold** (each off again within 3 s): it is left alone until the next play, jump or cue, or until TEMPO changes.
   - A timeline that somebody paused in LightAct is left alone (PAUSE and PLAY in StruKture start it again; a jump alone does not), one shorter than the song is over, and a cue that sent
     LightAct elsewhere in the song's timeline is held from there.
+  - **For other programs** [0.72.1]: `get_transport` over MCP and the WEB REMOTE's state carry `lightact`: `phase` (`in`,
+    `out`, `lost`, `still`, `ended`, `silent`, `starting`, `waiting`, `idle`, `off`, `chase`), `offSec` (seconds LightAct
+    is ahead of what is heard, minus = behind, null = not known), `fixes` since the play or jump, the `timeline` and the
+    row's `words`. It is null when no row is on API. The distance is there only while the lock is on and a song plays,
+    and up to half a second old after a jump.
 - **▾ TIMECODE** [0.72.0] on the row, for OSC and API alike. The API can neither read nor set a Start TC (`section.list`
   has none), so reading it is one `project.save` to a copy beside the show, which is read and deleted. **SET LIST →
   LIGHTACT** goes the way of SEND TO OPEN LIGHTACT, with TIMECODE & ORDER's writer and no new order; **LIGHTACT → SET
@@ -303,7 +308,7 @@ while the row's host is another computer.
   holds LightAct's own Open Project File node. That node drops what is not saved, without a question. So right
   before it, one more `project.save` goes to a file that is deleted again: when it differs from the first copy in
   more than its time stamp, the project is not opened (a project that differs on every save is). None of it goes
-  out on a STANDBY computer or while a timeline plays in LightAct, and nothing that failed is sent again. It works with the row on OSC, API or TC CHASE: it goes out on your click only.
+  out on a STANDBY computer or while a timeline plays in LightAct, and nothing that failed is sent again. It works with the row on OSC, API or TC CHASE: it goes out on your click only, or on one `lightact_send` call with `send: true` over MCP [0.72.1].
   Details: [LIGHTACT_EXPORT.md](LIGHTACT_EXPORT.md).
 
 ## 6. Checks

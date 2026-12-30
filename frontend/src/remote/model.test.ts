@@ -9,7 +9,7 @@ const snap = (over: Partial<RemoteSnapshot['transport']> = {}): RemoteSnapshot =
   active: 1,
   sections: [{ name: 'Intro', start: 0, end: 8 }, { name: 'Verse', start: 8, end: 40 }, { name: 'Outro', start: 40, end: 100 }],
   cues: [{ id: 'a', t: 5, name: 'x', dept: 'l', color: '' }, { id: 'b', t: 20, name: 'y', dept: 'l', color: '' }],
-  decks: [], showCheck: null, backup: null, standby: false, blackout: false, tcIn: { state: 'none', tc: '' },
+  decks: [], showCheck: null, backup: null, standby: false, blackout: false, tcIn: { state: 'none', tc: '' }, lightact: null,
 });
 
 describe('the phone page model', () => {

@@ -788,12 +788,14 @@ Until 0.59.2 this was **⇣ LANES FROM LIGHTACT** (only params already keyed in 
 
 #### LIGHTACT BRIDGE over MCP [0.59.4]
 
-A model drives the same panel — every call shows in the LOG, and with **FOLLOW THE MODEL** on the panel opens on it. Lanes are made and bound in the song that is open; a project is only ever read.
+A model drives the same panel — every call shows in the LOG, and with **FOLLOW THE MODEL** on the panel opens on it. Lanes are made and bound in the song that is open. The show file is never written: an export and a send make a new project beside it.
 
-- **lightact_status**: the project it reads (and whether LightAct saved it again since), the song's timeline and the project's others, every binding with its verdict, what is in the way of an export, the songs EXPORT ALL takes, the last export.
+- **lightact_status**: the project it reads (and whether LightAct saved it again since), the song's timeline and the project's others, every binding with its verdict, what is in the way of an export, the songs EXPORT ALL takes, the last export, whether the last value is held to the layer end (`hold`), and how far a send is (`send`) [0.72.1].
 - **lightact_inspect**: reads a saved project (`project`: its path) and lists the song's timeline as CREATE LANES does — each track › layer › param with its id, kind (a value with its range, a choice with its options, or a colour with its values [0.71.0]), saved value, LightAct's keys, its lane, or why it cannot take one. `timeline` picks another of the project's timelines; `filter` narrows (`t3`, `strobe`, `opacity`).
 - **lightact_create_lanes**: CREATE LANES (`create: [{ layer, param }]`, a choice narrowed with `choices`), and BINDINGS (`links: [{ lane, layer, param }]`, `unlink: [lane]`). A layer is its name, `T3` or `Track 3`.
 - **lightact_export**: THIS SONG ONLY (`what: "song"`), EXPORT ALL (`"all"`) or PACKAGE ONLY (`"package"`), with the report — keys, the largest error, the new project and its backup.
+- **lightact_options** [0.72.1]: **Hold the last value to the layer end** (`hold: true` or `false`) for the open song, or for every ticked song with bindings (`songs: "all"`). It is the panel's own tick and is kept with the song. Without it a layer longer than its song stops the export.
+- **lightact_send** [0.72.1]: [SEND TO OPEN LIGHTACT](#send-it-to-the-lightact-that-is-open-0700). Without `send` nothing goes to LightAct: it answers which project LightAct has open, the songs that go in, the ones that stay behind and why, and what is in the way. With `send: true` it sends once and answers when LightAct has the new project open; after four minutes it answers that it still runs, and `lightact_status` has the end. The rules are the button's: StruKture stopped, nothing playing in LightAct, and not on a STANDBY computer.
 
 #### Keys from LightAct [0.57.0]
 
@@ -3811,6 +3813,7 @@ A switch under the LightAct row, there when the row is on **API**. With it on:
 | The line says | What it means |
 |---|---|
 | on, waits for PLAY | Nothing plays. |
+| on, but nothing of this song plays in LightAct | The song has no timeline there, LightAct was not connected at PLAY, a filler plays, or this computer is on STANDBY. |
 | waits for the sound | PLAY was pressed, and LightAct starts the moment the song is heard. |
 | IN STEP · 12 ms ahead | All is well. |
 | 0.30 s behind, being put right | LightAct is about to be moved to the song. |
@@ -3819,7 +3822,7 @@ A switch under the LightAct row, there when the row is on **API**. With it on:
 | LightAct's timeline is over | It is shorter than the song. |
 | LightAct does not answer | It said nothing for a second. The lock goes on when it is back. |
 
-SHOW CHECK › OUTPUTS warns of *does not stay in step*, *does not run* and *does not answer*. A cue trigger that sends LightAct to another place in the song's timeline is kept: the lock holds it from there. A filler has no song to be held to. With **TC CHASE** on the switch is not needed: the timecode holds LightAct. The lock is good to about a twentieth of a second. For the frame itself, use timecode with TC CHASE.
+SHOW CHECK › OUTPUTS warns of *does not stay in step*, *does not run* and *does not answer*. Another program reads the same line, and the distance in seconds, over MCP (`get_transport`, under `lightact`) and from the WEB REMOTE's state [0.72.1]. A cue trigger that sends LightAct to another place in the song's timeline is kept: the lock holds it from there. A filler has no song to be held to. With **TC CHASE** on the switch is not needed: the timecode holds LightAct. The lock is good to about a twentieth of a second. For the frame itself, use timecode with TC CHASE.
 
 #### Match the timecode of the set list and LightAct [0.72.0]
 

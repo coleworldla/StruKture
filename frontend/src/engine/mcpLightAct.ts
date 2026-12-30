@@ -3,7 +3,8 @@
  * under track and layer (CREATE LANES' list), make lanes from them, bind lanes to params (a value, or a CHOICE between
  * a Mapping's objects or a Blend mode's modes), and export — through the same store (lightactStore.ts), so every call
  * shows in the panel and the LOG, and with FOLLOW THE MODEL the LIGHTACT BRIDGE panel opens on it. A project is only
- * ever read: an export writes a NEW project beside it, after a verified backup, never the show file itself.
+ * ever read: an export writes a NEW project beside it, after a verified backup, never the show file itself. The panel's
+ * hold switch and SEND TO OPEN LIGHTACT are here too [0.72.1], for a window that is not StruKture's own.
  */
 import type { McpTool } from './mcp';
 import { E } from './state';
@@ -34,8 +35,23 @@ async function ready(project?: unknown): Promise<Store> {
   if (want) await st.readProject(want);
   else if (!s.catalog && s.preset?.projectPath) await st.readProject(s.preset.projectPath);
   const now = st.useLightAct.getState();
-  if (!now.catalog) throw new Error(now.error ? `the project was not read — ${now.error}` : 'LIGHTACT BRIDGE has no project yet — pass project: the path of a SAVED LightAct project (.la)');
+  if (!now.catalog) throw new Error(now.error ? `the project was not read — ${now.error}` : 'LIGHTACT BRIDGE has no project yet — lightact_inspect { project } reads one: the path of a SAVED LightAct project (.la)');
   return st;
+}
+
+/** longer than this a send is not waited for: StruKture's gateway gives a call 300 s, and a caller that hears nothing might send again */
+const SEND_WAIT_MS = 240_000;
+
+/** One writer at a time: SEND TO OPEN LIGHTACT, the exports, CREATE TIMELINES and TIMECODE & ORDER are waited for. */
+async function writers(): Promise<() => void> {
+  const st = await import('./lightactStore'), { timelinesRun, TIMELINES_BUSY } = await import('./lightactTimelinesStore');
+  return () => free(st, timelinesRun() ? TIMELINES_BUSY : '');
+}
+function free(st: Store, busy: string): void {
+  const s = st.useLightAct.getState();
+  if (busy) throw new Error(busy);
+  if (s.send.step) throw new Error('SEND TO OPEN LIGHTACT runs already — wait for it (lightact_status says how far it is)');
+  if (s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state)) throw new Error(`an export is running (${s.job.message}) — wait for it`);
 }
 
 /** Pick the song's timeline: by id, "Group › Timeline" or a timeline name (letters and digits). */
@@ -146,9 +162,11 @@ async function status(st: Store) {
     ready: s.check ? s.check.ok : false,
     inTheWay: errors.map((i) => i.message),
     notes: warnings.map((i) => i.message),
+    hold: cat && s.preset ? s.preset.holdToLayerEnd : null,
     exportAll: st.batchSongs(s).map((x) => songName(x.id)),
     busy: s.busy || null,
     job: s.job ? { state: s.job.state, message: s.job.message } : null,
+    send: s.send.step || s.send.said ? { step: s.send.step, said: s.send.said?.text ?? null, ok: s.send.said?.ok ?? null } : null,
     error: s.error || null,
     hint: !cat ? 'lightact_inspect { project: "<path to a saved .la>" } reads one' : !where ? 'lightact_inspect { timeline } picks the song\'s timeline' : 'lightact_inspect lists the params; lightact_create_lanes makes lanes from them; lightact_export writes a new project',
   };
@@ -161,7 +179,9 @@ export const LIGHTACT_TOOLS: McpTool[] = [
     run: async (a) => {
       only(a, []);
       const st = await import('./lightactStore');
-      if (E.songId && st.useLightAct.getState().exportOpen && st.useLightAct.getState().songId !== E.songId) await st.selectSong(E.songId);
+      // (while a send reads the copy the panel goes from song to song, and this would wait until all are read)
+      const now = st.useLightAct.getState();
+      if (E.songId && now.exportOpen && !now.send.step && now.songId !== E.songId) await st.selectSong(E.songId);
       return status(st);
     },
   },
@@ -265,17 +285,44 @@ export const LIGHTACT_TOOLS: McpTool[] = [
     },
   },
   {
+    name: 'lightact_options',
+    description: 'LIGHTACT BRIDGE › QUALITY for the active song. hold: true = "Hold the last value to the layer end": when the song\'s layer in LightAct is longer than the song, each lane keeps its last value until the layer ends; false = such a layer stops the export (nothing is trimmed or stretched). Kept with the song and the project, as the panel\'s tick is; lightact_status gives the active song\'s as hold. songs: "all" sets it for every ticked song with bindings, which is what EXPORT ALL and lightact_send go by. Returns the songs it was set for, whether the active song can go out now (ready), what is still in its way, and the songs EXPORT ALL takes.',
+    inputSchema: obj({ hold: bool('keep each lane\'s last value to the end of a layer that is longer than the song'), songs: str('active (default) = the open song; all = every ticked song with bindings') }, ['hold']),
+    run: async (a) => {
+      only(a, ['hold', 'songs']);
+      if (typeof a.hold !== 'boolean') throw new Error('pass hold: true or false');
+      if (a.songs !== undefined && a.songs !== 'active' && a.songs !== 'all') throw new Error('songs is active or all');
+      const { useApp } = await import('@/store/app');
+      const check = await writers();
+      check();
+      const st = await ready();
+      check();
+      let done: string[];
+      if (a.songs === 'all') done = await st.holdEverySong(a.hold);
+      else {
+        if (!st.songContext()?.active) throw new Error('another song was opened meanwhile, in StruKture or in the panel. Nothing was changed: call again');
+        if (!st.useLightAct.getState().preset) throw new Error('the song has no timeline in this project yet — lightact_inspect { timeline } picks one');
+        st.setExportOption({ holdToLayerEnd: a.hold });
+        done = [st.useLightAct.getState().songId!];
+      }
+      st.refreshChecks();
+      const view = await status(st);
+      return { songs: useApp.getState().songs.filter((x) => done.includes(x.id)).map((x) => x.name), hold: a.hold, ready: view.ready, inTheWay: view.inTheWay, exportAll: view.exportAll };
+    },
+  },
+  {
     name: 'lightact_export',
     description: 'EXPORT TO LIGHTACT as the panel\'s buttons do: song (default) = THIS SONG ONLY — the active song\'s bound lanes as native curves; all = EXPORT ALL — every ready song of the set list into its own timeline, one bundle; package = PACKAGE ONLY — stage and validate, write no project. An export first writes a verified backup, then a NEW project beside the saved one (the show file itself is never written); every curve is audited against playback as written and after one LightAct Save. Returns the job\'s state and its report: keys, controls, the largest error, the new project, the backup and the report paths — or what stopped it.',
     inputSchema: obj({ what: { type: 'string', enum: ['song', 'all', 'package'], description: 'song (default), all or package' } }),
     run: async (a) => {
       only(a, ['what']);
+      const check = await writers();
+      check();
       const st = await ready();
       const what = a.what === undefined ? 'song' : String(a.what);
       if (!['song', 'all', 'package'].includes(what)) throw new Error('what is song, all or package');
+      check();
       const s = st.useLightAct.getState();
-      if (s.send.step) throw new Error('SEND TO OPEN LIGHTACT is running — wait for it');
-      if (s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state)) throw new Error(`an export is running (${s.job.message}) — wait for it`);
       if (what === 'all') {
         if (!st.batchSongs(s).length) throw new Error('no song is ready for EXPORT ALL — a song needs a timeline, a binding and nothing in the way (lightact_status)');
         await st.runExportAll();
@@ -290,6 +337,57 @@ export const LIGHTACT_TOOLS: McpTool[] = [
         state: job?.state ?? null, message: job?.message ?? null,
         ...(r ? { controls: r.audits.length, keys: r.nativeKeys, largestErrorAsWritten: Math.max(0, ...r.audits.map((x) => x.maxErrorAsWritten)), largestErrorAfterOneSave: Math.max(0, ...r.audits.map((x) => x.maxErrorAfterOneSave)), auditPassed: r.auditPassed, newProject: r.artifacts?.outputPath ?? null, backup: r.artifacts?.backupPath ?? null, report: r.artifacts?.provenancePath ?? null, notExported: r.check.unboundLanes.map((l) => l.label), error: r.error?.message ?? null } : {}),
       };
+    },
+  },
+  {
+    name: 'lightact_send',
+    description: 'SEND TO OPEN LIGHTACT, the LIGHTACT BRIDGE\'s button: every ready, ticked song goes into the project the LightAct on this computer has open, and LightAct opens the result. LightAct saves a copy of what it has open, unsaved changes too; the songs are exported into the copy; LightAct opens that. The show file is not written. LightAct\'s picture stops for a few seconds, and what is changed in LightAct meanwhile is not taken along. Without send nothing goes to LightAct: it reads the songs\' bindings, as opening the panel does, and says what would happen: open (LightAct\'s project), songs, leftOut (songs with bindings that stay behind, each with why), blocked (what is in the way, or null) and says. send: true does it once and answers when LightAct has the new project open — some seconds, longer on a big show; lightact_status follows it (send.step: saving, reading, exporting, opening). started: true instead of sent means it still runs after 4 minutes: lightact_status says how it ended. Needs LightAct 4.18 with its API on, StruKture stopped, and nothing playing in LightAct. An error on the way says what is where; when no answer came, look at lightact_status before anything else, and never send a second time for the user.',
+    inputSchema: obj({ send: bool('true = send now; without it, only what it would do') }),
+    run: async (a) => {
+      only(a, ['send']);
+      if (a.send !== undefined && typeof a.send !== 'boolean') throw new Error('send is true or false');
+      const check = await writers();
+      check();
+      const st = await ready();
+      await st.prepareAll();                                        // a song nobody looked at in the panel goes too
+      const { holdLightactApi, linkAnswered, useLightactApi } = await import('./lightactApiStore');
+      const { sendBlocked, sendToLightAct } = await import('./lightactSend');
+      const { useApp } = await import('@/store/app');
+      const release = holdLightactApi();
+      try {
+        await linkAnswered();
+        st.refreshChecks();                                         // lanes, moods and lengths may have changed since the panel looked
+        /** the songs that go (or went), and the ones with bindings that do not, each with why */
+        const sides = (ids: readonly string[]) => {
+          const s = st.useLightAct.getState(), all = useApp.getState().songs;
+          return {
+            songs: all.filter((x) => ids.includes(x.id)).map((x) => x.name),
+            leftOut: all.flatMap((x) => {
+              const session = ids.includes(x.id) ? undefined : st.songSession(x.id, s);
+              if (!session?.preset?.rows.length) return [];
+              return [{ song: x.name, why: s.skipped.includes(x.id) ? 'not ticked in LIGHTACT BRIDGE' : session.check?.issues.find((i) => i.severity === 'error')?.message ?? 'its bindings are all left out' }];
+            }),
+          };
+        };
+        const { songs, leftOut } = sides(st.batchSongs().map((x) => x.id));
+        const why = sendBlocked(), open = useLightactApi.getState().project;
+        if (a.send !== true) {
+          return {
+            sent: false, open: open?.path ?? null, songs, leftOut, blocked: why || null,
+            says: why || `LightAct saves a copy of ${open?.name || 'its project'} as it is now, ${songs.length} song${songs.length === 1 ? '' : 's'} go${songs.length === 1 ? 'es' : ''} into the copy, and LightAct opens it. Its picture stops for a few seconds. Change nothing in LightAct until it is done.`,
+          };
+        }
+        if (why) throw new Error(`nothing was sent: ${why}`);
+        check();
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const over = await Promise.race([sendToLightAct().then(() => true), new Promise<false>((r) => { timer = setTimeout(() => r(false), SEND_WAIT_MS); })]);
+        clearTimeout(timer);
+        const now = st.useLightAct.getState(), said = now.send.said;
+        if (!over) return { sent: null, started: true, step: now.send.step, says: 'It still runs, longer than a call can wait. lightact_status › send says how far it is and how it ended. Do not send again.' };
+        if (!said?.ok) throw new Error(said?.text ?? 'it did not finish — the LOG says how far it came');
+        const went = sides((now.batch?.songs ?? []).map((x) => x.songId));
+        return { sent: true, says: said.text, open: now.catalog?.project_path ?? null, ...went, keys: now.batch?.nativeKeys ?? null, backup: now.batch?.artifacts?.backupPath ?? null };
+      } finally { release(); }
     },
   },
 ];

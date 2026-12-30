@@ -9,8 +9,8 @@ import { apiStatus, type ApiStatus, type SongMatch } from '@/engine/lightactApi'
 import { chooseVia, fillerMatches, pickTimeline, retryLightactApi, rowIsHere, songMatches, useLightactApi } from '@/engine/lightactApiStore';
 import { readTimecodes } from '@/engine/lightactTimecode';
 import { timeDifference, timelineTime, useLightactTime } from '@/engine/lightactApiClock';
-import { lockWords, ownTimeHelp, setSyncLock, useSyncLock, type LockPhase } from '@/engine/lightactSync';
-import { now } from '@/engine/clock';
+import { lockLine, ownTimeHelp, setSyncLock, useSyncLock, type LockPhase } from '@/engine/lightactSync';
+import { now, useTransport } from '@/engine/clock';
 import { Readout } from '@/shell/Readout';
 import { useApp } from '@/store/app';
 import { fmt } from '@/time/smpte';
@@ -90,15 +90,15 @@ const LOCK_TONE: Record<LockPhase, string> = { in: TONE.ok, starting: TONE.wait,
 
 /** STRUKTURE SYNC LOCK: the switch, and how it stands. */
 function SyncLock({ app }: { app: TransportApp }) {
+  useTransport((t) => t.playing);                 // the words are others while the song plays
   const on = app.syncLock === true, state = useSyncLock((s) => s.rows[app.id]), name = app.name.trim() || 'LightAct';
-  const words = app.chase ? 'not needed: TC CHASE is on, and the timecode holds LightAct' : on ? lockWords(app.id) : 'off';
   return (
     <div className="la-api-line la-api-lock">
       <div className={`mini-toggle${on ? ' on' : ''}`} role="switch" aria-checked={on} aria-label="STRUKTURE SYNC LOCK" data-help-title="STRUKTURE SYNC LOCK"
         data-help={`Keep ${name} in step with the song. It starts when the song is heard, not at the press, and four times a second its own time is held against the song's. When the two are more than 0.1 s apart, ${name} is moved to where the song is, once: that shows as a small jump in the picture, so smaller differences are left alone. With TEMPO away from 100 % ${name} cannot run as fast as the song, and is moved only when half a second apart.`}
         {...(app.chase && { 'aria-disabled': true, 'data-help-disabled': 'TC CHASE is on: the timecode holds LightAct to the frame, and StruKture sends it nothing.' })}
         onClick={() => { if (!app.chase) setSyncLock(app.id, !on); }}><div /></div>
-      <div className="la-api-text" style={{ color: on && !app.chase && state ? LOCK_TONE[state.phase] : undefined }}>STRUKTURE SYNC LOCK · {words}</div>
+      <div className="la-api-text" style={{ color: on && !app.chase && state ? LOCK_TONE[state.phase] : undefined }}>STRUKTURE SYNC LOCK · {lockLine(app)}</div>
     </div>
   );
 }

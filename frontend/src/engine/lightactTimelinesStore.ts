@@ -51,6 +51,9 @@ const set = (patch: Partial<TimelinesUiState>) => useLightActTimelines.setState(
 let abort: AbortController | null = null;
 
 export const TIMELINES_RUNNING: readonly TimelinesJobState[] = ['validating', 'backing_up', 'writing_copy'];
+/** CREATE TIMELINES or TIMECODE & ORDER writes a project of the show now */
+export const timelinesRun = (): boolean => { const job = useLightActTimelines.getState().job; return !!job && TIMELINES_RUNNING.includes(job.state); };
+export const TIMELINES_BUSY = 'The LIGHTACT BRIDGE is writing a project: wait until it is done.';
 
 export function showTimelines(open: boolean): void { set({ open, mode: 'create', job: null }); }
 /** TIMECODE & ORDER [0.59.12] in the panel (or back to the bindings). */

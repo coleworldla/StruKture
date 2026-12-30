@@ -3,6 +3,29 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.72.1
+
+Another program can send the songs into the open LightAct, and read how far LightAct is from the song.
+
+**MCP**
+
+- **`lightact_send` is SEND TO OPEN LIGHTACT.** Without `send` nothing goes to LightAct: it says what LightAct has open,
+  which songs go in, which stay behind and why, and what is in the way. With `send: true` it sends once and answers when
+  LightAct has the new project open. `lightact_status` says which of the four steps it is at.
+- **`lightact_options` switches "Hold the last value to the layer end"**, for the open song or for every ticked one. Until
+  now a layer longer than its song stopped an export over MCP, and only a click in StruKture could change that.
+- **`get_transport` has `lightact`:** how far LightAct is from the song, and what STRUKTURE SYNC LOCK does about it.
+
+**WEB REMOTE**
+
+- What a paired device reads has the same `lightact`. The phone page looks as it did.
+
+**Fixed**
+
+- STRUKTURE SYNC LOCK's line said *on, waits for PLAY* also while a song played that has no timeline in LightAct. It says
+  so now.
+- SEND TO OPEN LIGHTACT waits while CREATE TIMELINES or TIMECODE & ORDER writes a project.
+
 ## 0.72.0
 
 LightAct starts with the song and stays with it, and Blender follows your lanes, live and as keyframes.

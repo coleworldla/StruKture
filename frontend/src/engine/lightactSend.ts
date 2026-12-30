@@ -17,6 +17,7 @@ import { holdLightactApi, useLightactApi } from './lightactApiStore';
 import { samePath } from './lightactExport';
 import { batchSongs, forgetProject, readProject, runExportAll, sameShow, songSession, useLightAct, type SendStep } from './lightactStore';
 import { caughtUp, copyPathFor, linkBlocked, linkFile, openInOpenLightact, projectName, removeCopy, saveCopy } from './lightactTransfer';
+import { TIMELINES_BUSY, timelinesRun } from './lightactTimelinesStore';
 import { useTransport } from './clock';
 import { inHandWords, projectInHand, takeProject } from './lightactInHand';
 
@@ -27,6 +28,7 @@ export function sendBlocked(): string {
   const s = useLightAct.getState(), link = useLightactApi.getState();
   const other = projectInHand();
   if (other === 'MATCH TIMECODE') return inHandWords(other);
+  if (timelinesRun()) return TIMELINES_BUSY;
   const reads = s.catalog?.project_path;
   if (!reads) return 'Choose the saved project of the show first.';
   const down = linkBlocked();

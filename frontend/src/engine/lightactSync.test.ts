@@ -35,7 +35,9 @@ const { now, pause, play, resetPositionForActivation, seekTo, setRateV, useTrans
 const { endSongSwitch, noteSongSwitch } = await import('./transportReading');
 const { sendTestPlay, setTransportSender, startTransportOut, transportOutTick } = await import('./transportOut');
 const { startLightactApi, stopLightactApi, useLightactApi, useLightactReading } = await import('./lightactApiStore');
-const { lockWords, setSyncLock, useSyncLock } = await import('./lightactSync');
+const { lockReading, lockWords, setSyncLock, useSyncLock } = await import('./lightactSync');
+const { buildRemoteSnapshot } = await import('./webRemoteSnapshot');
+const { handleMcpRequest } = await import('./mcp');
 const { useFillers } = await import('./fillers');
 const { gateAnalysis, pageRole, perfClock } = await import('@/test/gateTestKit');
 type TransportApp = import('@/settings/transportPresets').TransportApp;
@@ -352,5 +354,59 @@ describe('the switch', () => {
     await heard(); look(0.012, { ms: 300 }); expect(lockWords('la')).toBe('IN STEP · 12 ms ahead');
     look(0.001); expect(lockWords('la')).toBe('IN STEP · 1 ms ahead');
     look(-0.3); look(-0.3); expect(lockWords('la')).toBe('0.30 s behind, being put right');
+  });
+});
+
+describe('the reading for other programs [0.72.1]', () => {
+  const overMcp = async () => {
+    const r = (await handleMcpRequest('tools/call', { name: 'get_transport', arguments: {} })) as { content: { text: string }[] };
+    return JSON.parse(r.content[0].text).lightact;
+  };
+
+  it('says how far LightAct is from the song, and what the lock does about it', async () => {
+    expect(lockReading()).toEqual({ phase: 'waiting', offSec: null, fixes: 0, timeline: null, words: 'on, waits for PLAY' });
+    cold = true; play(); await settle();
+    expect(lockReading()).toEqual({ phase: 'starting', offSec: null, fixes: 0, timeline: null, words: 'waits for the sound' });
+    await heard(); look(0.0123456, { ms: 300 });
+    expect(lockReading()).toEqual({ phase: 'in', offSec: 0.012, fixes: 0, timeline: 'Glass Harbor', words: 'IN STEP · 12 ms ahead' });
+    look(-0.3); look(-0.3);
+    expect(lockReading()).toMatchObject({ phase: 'out', offSec: -0.3, fixes: 1 });
+  });
+
+  it('is the same in the WEB REMOTE\'s state and in get_transport', async () => {
+    play(); await settle(); look(0.02, { ms: 300 });
+    expect(lockReading()).toMatchObject({ phase: 'in', offSec: 0.02 });
+    expect(buildRemoteSnapshot().lightact).toEqual(lockReading());
+    expect(await overMcp()).toEqual(lockReading());
+  });
+
+  it('the lock off, or TC CHASE on: no distance, and which of the two', async () => {
+    rows(la({ syncLock: undefined }));
+    expect(lockReading()).toEqual({ phase: 'off', offSec: null, fixes: 0, timeline: null, words: 'off' });
+    rows(la({ chase: true }));
+    expect(lockReading()).toMatchObject({ phase: 'chase', offSec: null, words: 'not needed: TC CHASE is on, and the timecode holds LightAct' });
+  });
+
+  it('nothing drives LightAct over its API: null', async () => {
+    rows(la({ via: undefined, syncLock: undefined }));
+    expect(lockReading()).toBeNull();
+    rows(la({ on: false }));
+    expect(lockReading()).toBeNull();
+    rows();
+    expect(buildRemoteSnapshot().lightact).toBeNull();
+    expect(await overMcp()).toBeNull();
+  });
+
+  it('the song plays and nothing of it runs in LightAct: that is not "waits for PLAY"', async () => {
+    useLightactApi.setState({ ...LINK, timelines: TIMELINES.filter((t) => t.id !== 2) });
+    play(); await settle();
+    expect(lockReading()).toEqual({ phase: 'idle', offSec: null, fixes: 0, timeline: null, words: 'on, but nothing of this song plays in LightAct' });
+    pause(); await settle();
+    expect(lockReading()).toMatchObject({ phase: 'waiting', words: 'on, waits for PLAY' });
+  });
+
+  it('two rows: the one the lock holds', () => {
+    rows(la({ id: 'free', syncLock: undefined }), la());
+    expect(lockReading()).toMatchObject({ phase: 'waiting' });
   });
 });

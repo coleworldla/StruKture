@@ -1111,6 +1111,24 @@ async function prepareAllNow(): Promise<void> {
   }
 }
 
+/** "Hold the last value to the layer end" for every ticked song that has bindings [0.72.1]. Returns those songs; the one in view stays in view. */
+export async function holdEverySong(on: boolean): Promise<string[]> {
+  const done: string[] = [];
+  await inTurn(async () => {
+    await prepareAllNow();
+    const back = viewSongId();
+    for (const song of useApp.getState().songs) {
+      const s = useLightAct.getState();
+      if (s.skipped.includes(song.id) || !songSession(song.id, s)?.preset?.rows.length) continue;
+      await selectSongNow(song.id);
+      setExportOption({ holdToLayerEnd: on });
+      done.push(song.id);
+    }
+    if (back && useLightAct.getState().songId !== back) await selectSongNow(back);
+  });
+  return done;
+}
+
 export function setSongSkipped(id: string, skipped: boolean): void {
   const s = useLightAct.getState();
   set({ skipped: skipped ? [...new Set([...s.skipped, id])] : s.skipped.filter((x) => x !== id) });

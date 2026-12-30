@@ -645,15 +645,16 @@ export const TOOLS: McpTool[] = [
     },
   },
   {
-    name: 'get_transport', description: 'Playing state and position: positionSec (full precision: where the audio engine is, what ROUTING and OSC send), heardSec (what the speakers play now: positionSec less the output latency), wallSec (Unix epoch seconds when both were true), rate (the exact playback speed, TEMPO and DECK SYNC pitch included; rateV is the TEMPO slider in whole %), durationSec, loop {a, b} in seconds or null, song (its id) and songName — the song the position and the duration are — and loading: true while a song is being switched in (its audio is loaded, its analysis and lanes are not yet: the lanes that play are still the previous song\'s; hold until it is false).',
+    name: 'get_transport', description: 'Playing state and position: positionSec (full precision: where the audio engine is, what ROUTING and OSC send), heardSec (what the speakers play now: positionSec less the output latency), wallSec (Unix epoch seconds when both were true), rate (the exact playback speed, TEMPO and DECK SYNC pitch included; rateV is the TEMPO slider in whole %), durationSec, loop {a, b} in seconds or null, song (its id) and songName — the song the position and the duration are — and loading: true while a song is being switched in (its audio is loaded, its analysis and lanes are not yet: the lanes that play are still the previous song\'s; hold until it is false). lightact: how LightAct stands with the song while StruKture drives it over its API [0.72.1] — phase (in = in step, out = being put right, lost, still, ended, silent, starting, waiting for PLAY, idle = the song plays but nothing of it does in LightAct, off = STRUKTURE SYNC LOCK is off, chase = TC CHASE holds it), offSec (seconds LightAct is ahead of what is heard, minus = behind; null = not known), fixes, timeline and words; null when it does not.',
     inputSchema: obj({}),
     // one reading of the clock [0.41.0]: positionSec no longer rounded, the heard position and the exact rate beside it;
     // song stays an id string (the TD kit's link.py and recorder.py read it so) and names the song whose audio the clock
     // holds — during a switch the incoming one, with loading true — never the previous song beside the new one's duration
-    run: (a) => {
+    run: async (a) => {
       only(a, []);
+      const { lockReading } = await import('./lightactSync');
       const r = transportReading();
-      return { playing: r.playing, positionSec: r.positionSec, heardSec: r.heardSec, wallSec: r.wallSec, rate: r.rate, rateV: r.rateV, durationSec: r.durationSec, loop: r.loop, song: r.songId, songName: r.songName, loading: r.switching };
+      return { playing: r.playing, positionSec: r.positionSec, heardSec: r.heardSec, wallSec: r.wallSec, rate: r.rate, rateV: r.rateV, durationSec: r.durationSec, loop: r.loop, song: r.songId, songName: r.songName, loading: r.switching, lightact: lockReading() };
     },
   },
   {

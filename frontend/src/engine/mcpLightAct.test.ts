@@ -70,7 +70,7 @@ beforeEach(() => {
 describe('lightact_ tools', () => {
   it('are listed', async () => {
     const r = (await handleMcpRequest('tools/list', {})) as { tools: { name: string }[] };
-    expect(r.tools.map((t) => t.name).filter((n) => n.startsWith('lightact_'))).toEqual(['lightact_status', 'lightact_inspect', 'lightact_create_lanes', 'lightact_export']);
+    expect(r.tools.map((t) => t.name).filter((n) => n.startsWith('lightact_'))).toEqual(['lightact_status', 'lightact_inspect', 'lightact_create_lanes', 'lightact_options', 'lightact_export', 'lightact_send']);
   });
 
   it('lightact_status before a project: says so and how to read one', async () => {
@@ -83,7 +83,7 @@ describe('lightact_ tools', () => {
   it('lightact_inspect without a project the panel knows: an error that says to pass one', async () => {
     const r = await call('lightact_inspect');
     expect(r.isError).toBe(true);
-    expect(r.value).toContain('pass project');
+    expect(r.value).toContain('lightact_inspect { project }');
   });
 
   it('lightact_inspect reads the project and lists track › layer › param as CREATE LANES does — values, choices, why not', async () => {
@@ -153,6 +153,35 @@ describe('lightact_ tools', () => {
     await call('lightact_inspect', { project: LA });
     useLightAct.setState({ send: { step: 'opening', said: null } });
     try { for (const what of ['song', 'all', 'package']) expect((await call('lightact_export', { what })).value).toContain('SEND TO OPEN LIGHTACT'); }
+    finally { useLightAct.setState({ send: { step: null, said: null } }); }
+  });
+
+  it('lightact_options { hold }: a layer longer than the song no longer stops the export [0.72.1]', async () => {
+    const id = E.songId!, d = songDataFor(id);
+    d.analysis = { ...d.analysis, dur: 12, totalBeats: 24 } as unknown as Analysis;          // the layer is 20 s
+    useApp.setState((s) => ({ songs: s.songs.map((x) => ({ ...x, dur: 12 })) }));
+    setActiveSong(id);
+    await call('lightact_inspect', { project: LA });
+    await call('lightact_create_lanes', { links: [{ lane: 'fade', layer: 'NATIVE_OUTPUT1', param: 'Opacity' }] });
+    const off = await call('lightact_options', { hold: false });
+    expect(off.value).toMatchObject({ hold: false, ready: false });
+    expect(off.value.inTheWay[0]).toContain('Hold the last value to the layer end');
+    expect((await call('lightact_status')).value.hold).toBe(false);
+    const on = await call('lightact_options', { hold: true });
+    expect(on).toEqual({ isError: false, value: { songs: ['pixelmap'], hold: true, ready: true, inTheWay: [], exportAll: ['pixelmap'] } });
+    expect((await call('lightact_status')).value.hold).toBe(true);
+    expect(songDataFor(E.songId!).lightactPresets!.at(-1)!.holdToLayerEnd).toBe(true);        // kept with the song, as the panel's tick is
+    expect(d.kfTracks[0].keys).toEqual([[0, 0, 'smooth'], [16, 1, 'smooth']]);
+  });
+
+  it('lightact_options says what it cannot do', async () => {
+    expect((await call('lightact_status')).value.hold).toBeNull();
+    expect((await call('lightact_options', { hold: true })).value).toContain('lightact_inspect { project }');
+    await call('lightact_inspect', { project: LA });
+    expect((await call('lightact_options', {})).value).toContain('hold: true or false');
+    expect((await call('lightact_options', { hold: 'on' })).value).toContain('hold: true or false');
+    useLightAct.setState({ send: { step: 'opening', said: null } });
+    try { expect((await call('lightact_options', { hold: true })).value).toContain('SEND TO OPEN LIGHTACT'); }
     finally { useLightAct.setState({ send: { step: null, said: null } }); }
   });
 

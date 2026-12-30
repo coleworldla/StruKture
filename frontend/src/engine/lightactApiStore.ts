@@ -162,6 +162,15 @@ export function holdLightactApi(): () => void {
   };
 }
 
+/** Until the link that was just asked for has said whether LightAct is there, at most `ms` [0.72.1]. */
+export async function linkAnswered(ms = 5000): Promise<void> {
+  const until = performance.now() + ms, open = () => ['off', 'connecting'].includes(useLightactApi.getState().state);
+  while (unsub && wanted && open() && performance.now() < until) {
+    await new Promise((r) => setTimeout(r, 100));
+    void lightactApiTick();
+  }
+}
+
 let watchers = 0;
 let fast: ReturnType<typeof setInterval> | null = null;
 /** While something shows LightAct's own time it is read four times a second. Returns the end of it. */
