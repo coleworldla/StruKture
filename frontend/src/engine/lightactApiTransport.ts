@@ -44,8 +44,9 @@ const UNPLAYED = { id: 0, name: '', project: '', pos: 0, at: 0 };
 interface Halted extends Playing { owed: boolean; paused: boolean }
 const halted = new Map<string, Map<number, Halted>>();
 
-/** LightAct does a play or a seek this long after it was sent (measured: 28 to 61 ms) ... */
+/** LightAct does a play this long after it was sent (measured: 28 to 61 ms), and a seek of a timeline that plays already sooner ... */
 export const LAND_MS = 40;
+export const SEEK_LAND_MS = 12;
 /** ... and has done it by then; what it said before that is from before the jump */
 export const SETTLE_MS = 120;
 /** Cues that are due after a play; `ended`: those in the song's own timeline are out of date (a jump, another play) */
@@ -185,9 +186,9 @@ function playNow(app: TransportApp, songId: string | null, sec: number, rate: nu
 }
 
 /** Where the song will be heard when LightAct has done what is sent now. A jump that is not heard yet: that much before its place, so that the two are together once it is. */
-export function heardAtLanding(): number {
+export function heardAtLanding(landMs = LAND_MS): number {
   const h = heardFollowAt(performance.now());
-  return Math.max(0, h.pos + (LAND_MS / 1000 - h.holdSec) * clockRate());
+  return Math.max(0, h.pos + (landMs / 1000 - h.holdSec) * clockRate());
 }
 
 /** STRUKTURE SYNC LOCK: the play of `now` goes out when the song is heard, to where it is by then. */
@@ -309,7 +310,7 @@ export function apiSeek(songId: string | null, sec: number, rate: number, jump: 
     const had = playing.get(app.id), at = performance.now();
     const own = had?.id && had.forId === songId && isThere(had) ? had : undefined;
     // (a locked timeline that plays is held to what is heard: on a slow sound output that comes well after the jump)
-    const to = jump ? (own && rate > 0 && locksSync(app) ? heardAtLanding() : sec) : sec + (own?.ahead ?? 0);
+    const to = jump ? (own && rate > 0 && locksSync(app) ? heardAtLanding(SEEK_LAND_MS) : sec) : sec + (own?.ahead ?? 0);
     if (!jump && (!own || Math.abs(own.pos + (at - own.at) / 1000 - to) <= RUN_NUDGE_SEC)) continue;
     const id = own?.id ?? matchOf(app, songId)?.timeline?.id;
     if (!id) continue;

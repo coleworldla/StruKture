@@ -190,7 +190,7 @@ describe('LightAct is kept in step', () => {
     expect(calls).toHaveLength(1);
     const [s] = calls[0].steps;
     expect(s).toMatchObject({ do: 'seek', id: 2, rate: 1 });
-    expect(s.time).toBeCloseTo(now() - 0.06 + 0.04, 3);
+    expect(s.time).toBeCloseTo(now() - 0.06 + 0.012, 3);
     expect(lines.filter((l) => l.includes('SYNC LOCK'))).toEqual([expect.stringMatching(/^info LightAct · STRUKTURE SYNC LOCK · "Glass Harbor" was 0\.34 s behind: put right @ 0:00\.\d\d$/)]);
     told();
     look(0.01, { ms: 200 }); look(0.01);
@@ -260,11 +260,11 @@ describe('LightAct is kept in step', () => {
   });
   it('a jump is one seek, as ever', async () => {
     await start(); seekTo(20); await settle();
-    expect(told()).toEqual(['seek 2 20.04']);
+    expect(told()).toEqual(['seek 2 20.01']);
   });
   it('on a slow sound output a jump is aimed at when it is heard: no second one after it', async () => {
     await start(); hold = 0.3; seekTo(20); await settle();
-    expect(told()).toEqual(['seek 2 19.74']);
+    expect(told()).toEqual(['seek 2 19.71']);
     seekTo(0.1); await settle();
     expect(told()).toEqual(['seek 2 0']);
   });
@@ -281,7 +281,7 @@ describe('LightAct is kept in step', () => {
     look(28, { ms: 300 }); look(28); expect(told()).toEqual([]);
     look(27.6); look(27.6);
     expect(calls).toHaveLength(1);
-    expect(calls[0].steps[0].time).toBeCloseTo(now() + 28 + 0.04, 2);
+    expect(calls[0].steps[0].time).toBeCloseTo(now() + 28 + 0.012, 3);
   });
   it('a timeline somebody paused in LightAct is left alone, and said once', async () => {
     await start();

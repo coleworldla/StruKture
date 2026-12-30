@@ -19,7 +19,7 @@ import { fmt } from '@/time/smpte';
 import { isStandbyNow, outputsHeld } from './backupGate';
 import { heardFollowAt, now, rate, rateIsUnity, RUN_NUDGE_SEC, useTransport } from './clock';
 import { useLightactApi, useLightactReading, watchLightactTime, type Reading } from './lightactApiStore';
-import { heardAtLanding, lockedTo, movedAt, onStartWaitEnd, putRight, SETTLE_MS } from './lightactApiTransport';
+import { heardAtLanding, lockedTo, movedAt, onStartWaitEnd, putRight, SEEK_LAND_MS, SETTLE_MS } from './lightactApiTransport';
 
 /** further apart than this is put right (three frames at 30 fps; a play or a seek lands within 0.05 s) */
 export const FAR_SEC = 0.1;
@@ -128,7 +128,7 @@ function look(app: TransportApp, reading: Reading | null): void {
   const way = Math.sign(off);
   if (m.far !== way) { m.far = way; return; }                    // once is no proof
   m.far = 0;
-  const time = Math.max(0, heardAtLanding() + held.ahead);
+  const time = Math.max(0, heardAtLanding(SEEK_LAND_MS) + held.ahead);
   if (!putRight(app, time, rate())) return;
   m.failed = wall - m.fixedAt < BACK_MS ? m.failed + 1 : 1;
   m.fixes++;

@@ -280,7 +280,7 @@ while the row's host is another computer.
   `section.trigger`. They change nothing in the project.
 - **STRUKTURE SYNC LOCK** [0.72.0], a switch on a row that is on API (`syncLock` on the row; off by default):
   - **The start.** Its seek and play go out when the song is heard, 0.04 s ahead of it, which is how long LightAct takes
-    to do them. After a longer silence the sound output can need up to a second to start (measured once: 0.96 s after
+    to do them (a seek of a timeline that plays already: 0.012 s). After a longer silence the sound output can need up to a second to start (measured once: 0.96 s after
     2.5 minutes), and nobody can say how long: then they go out as the first sound comes out. A pause, a jump or another song before that
     sends nothing of the play that did not happen; a cue trigger at the very start comes after it. A FILLER and
     TEST go out at once.
