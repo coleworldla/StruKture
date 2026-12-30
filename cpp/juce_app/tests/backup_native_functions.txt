@@ -60,6 +60,24 @@ unrealBridgeSetToken	local	the bridge token
 unrealBridgeInterfaces	read	this computer's adapters
 unrealBridgeClock	read	the clock
 unrealBridgeClearLockouts	local	the bridge's lockouts
+blenderBridgeStart	two-way	TEST LIVE and the beacon forced off while held
+blenderBridgeStop	two-way	stops the bridge
+blenderBridgeStatus	read	status
+blenderBridgeSetLive	two-way	refused while held
+blenderBridgeSetInfo	two-way	the project name for Blender
+blenderBridgeTransport	two-way	the playhead for Blender; TEST LIVE off while held
+blenderBridgeSetLanes	two-way	lanes for Blender
+blenderBridgeSetMoods	two-way	moods for Blender
+blenderBridgeOfferAudio	two-way	audio offers for Blender
+blenderBridgeRequest	refused-when-held	inspect / bake write to Blender
+blenderBridgeTake	read	a stored answer
+blenderBridgeNewToken	local	the bridge token
+blenderBridgeSetToken	local	the bridge token
+blenderBridgeInterfaces	read	this computer's adapters
+blenderBridgeClock	read	the clock
+blenderBridgeClearLockouts	local	the bridge's lockouts
+blenderBridgeTakeAsks	two-way	what a Blender asked for; the page refuses each while held
+blenderBridgeAnswer	two-way	the answer to an ask
 shotzBridgeStart	two-way	the SHOTZ BRIDGE listens; a held computer serves mirror, never transport
 shotzBridgeStop	two-way	stops the SHOTZ BRIDGE
 shotzBridgeStatus	read	status

@@ -1,6 +1,7 @@
 // test_backup_coverage.cpp - BACKUP STRUKTURE [0.43.0]: nothing reaches the show around the gate (spec 6.1).
 //
-// (1) Every .withNativeFunction("...") and .withEventListener("...") cpp/juce_app/src/MainComponent.cpp registers is in
+// (1) Every .withNativeFunction("...") and .withEventListener("...") cpp/juce_app/src/MainComponent.cpp registers, the UNREAL
+//     and BLENDER bridges' it registers in a loop over WebBridge::pluginBridgeOps() included, is in
 //     tests/backup_native_functions.txt with what it is to a STANDBY computer (read, local, output-held,
 //     refused-when-held, two-way, backup, file), and no entry there is stale - a new native has to be classed.
 // (2) Every file under cpp/juce_app/src that can put bytes on a wire or a device (it holds DatagramSocket,
@@ -67,6 +68,27 @@ StringArray registeredNames(const String& source, const String& call) {
     return names;
 }
 
+/** the natives MainComponent registers in a loop [0.72.0]: each operation of WebBridge::pluginBridgeOps() on each bridge the loop
+ *  names ("unrealBridgeStart", "blenderBridgeStart"); TakeAsks and Answer only where the product takes asks, as in the loop */
+StringArray pluginBridgeNames(const File& src, const String& mainComponent) {
+    const auto loop = mainComponent.fromFirstOccurrenceOf("WebBridge::pluginBridgeOps()", false, false).upToFirstOccurrenceOf("withNativeFunction", false, false);
+    auto bridges = loop.fromFirstOccurrenceOf("auto* target : {", false, false).upToFirstOccurrenceOf("}", false, false);
+    const auto table = src.getChildFile("WebBridge.cpp").loadFileAsString()
+                           .fromFirstOccurrenceOf("std::vector<PluginBridgeOp> ops {", false, false).upToFirstOccurrenceOf("};", false, false);
+    StringArray names;
+    for (const auto& item : StringArray::fromTokens(bridges, ",", "")) {
+        const auto key = item.fromFirstOccurrenceOf("&bridge.", false, false).upToFirstOccurrenceOf("Bridge", false, false).trim();
+        if (key.isEmpty()) continue;
+        for (auto rest = table; rest.contains("{ \""); ) {
+            rest = rest.fromFirstOccurrenceOf("{ \"", false, false);
+            const auto op = rest.upToFirstOccurrenceOf("\"", false, false);
+            if (key == "unreal" && (op == "TakeAsks" || op == "Answer")) continue;
+            names.add(key + "Bridge" + op);
+        }
+    }
+    return names;
+}
+
 const char* const kEgressTokens[] = { "DatagramSocket", "StreamingSocket", "OSCSender", "MidiOutput", "WinHttpSendRequest",
                                       "addAudioCallback", "sendSome(", "InputStreamOptions" };
 
@@ -77,6 +99,10 @@ void nativeFunctions(const File& src, const File& tests) {
     const auto source = mainComponent.loadFileAsString();
     StringArray registered = registeredNames(source, ".withNativeFunction");
     registered.addArray(registeredNames(source, ".withEventListener"));
+    const auto bridges = pluginBridgeNames(src, source);
+    check(bridges.contains("unrealBridgeStart") && bridges.contains("blenderBridgeStart") && bridges.contains("blenderBridgeAnswer") && bridges.size() >= 34,
+          "natives: the plugin bridges' operations are read from WebBridge::pluginBridgeOps (" + String(bridges.size()) + " found)");
+    registered.addArray(bridges);
     check(registered.size() > 100, "natives: MainComponent registers its natives (" + String(registered.size()) + " found)");
 
     const std::set<String> classes { "read", "local", "output-held", "refused-when-held", "two-way", "backup", "file" };
