@@ -117,7 +117,7 @@ describe('the steps', () => {
     vi.mocked(registerRoleStep).mockClear();
     stops.push(startBackupTakeover());
     const names = vi.mocked(registerRoleStep).mock.calls.map((c) => c[0]);
-    expect(names).toEqual(['routing', 'gates', 'cues', 'overrides', 'resolume', 'notch', 'unreal', 'midi-off']);
+    expect(names).toEqual(['routing', 'gates', 'cues', 'overrides', 'resolume', 'notch', 'blender', 'unreal', 'midi-off']);
     const promote = names.filter((n) => n !== 'midi-off');
     expect(promote.map((n) => PROMOTE_ORDER.indexOf(n))).toEqual([...promote.map((n) => PROMOTE_ORDER.indexOf(n))].sort((a, b) => a - b));
     expect(DEMOTE_ORDER[0]).toBe('midi-off');

@@ -31,6 +31,7 @@ import { UserGuideCaption, UserGuideExtras, UserGuidePanel } from './UserGuide';
 import { LightActExportCaption, LightActExportPanel } from './LightActExport';
 import { NotchBridgeCaption, NotchBridgePanel } from './NotchBridge';
 import { UnrealBridgeCaption, UnrealBridgePanel } from './UnrealBridge';
+import { BlenderBridgeCaption, BlenderBridgePanel } from './BlenderBridge';
 import { DisguiseBridgeCaption, DisguiseBridgePanel } from './DisguiseBridge';
 import { TouchDesignerBridgeCaption, TouchDesignerBridgePanel } from './TouchDesignerBridge';
 import { ShotzCaption, ShotzPanel } from './ShotzPanel';
@@ -87,6 +88,7 @@ export const PANELS: Record<PanelKey, PanelDef> = {
   lightact: { title: 'LIGHTACT BRIDGE', milestone: 20, body: () => <LightActExportPanel />, caption: () => <span className="pcap small"><LightActExportCaption /></span> },
   notch: { title: 'NOTCH BRIDGE', milestone: 34, body: () => <NotchBridgePanel />, caption: () => <NotchBridgeCaption /> },
   unreal: { title: 'UNREAL BRIDGE', milestone: 41, body: () => <UnrealBridgePanel />, caption: () => <UnrealBridgeCaption /> },
+  blender: { title: 'BLENDER BRIDGE', milestone: 72, body: () => <BlenderBridgePanel />, caption: () => <BlenderBridgeCaption /> },
   disguise: { title: 'DISGUISE BRIDGE', milestone: 50, body: () => <DisguiseBridgePanel />, caption: () => <DisguiseBridgeCaption /> },
   touchdesigner: { title: 'TOUCHDESIGNER BRIDGE', milestone: 62, body: () => <TouchDesignerBridgePanel />, caption: () => <TouchDesignerBridgeCaption /> },
   shotz: { title: 'SHOTZ', milestone: 61, body: () => <ShotzPanel />, caption: () => <ShotzCaption /> },

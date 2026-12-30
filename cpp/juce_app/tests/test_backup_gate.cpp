@@ -501,7 +501,7 @@ void testRoles() {
     TimecodeEngineManager tc(&gate);
     AbletonLinkService link;
     ResolumeTimelineService resolume;
-    unreal::UnrealBridgeServer unrealBridge;
+    unreal::UnrealBridgeServer unrealBridge, blenderBridge(unreal::BridgeProduct::blender());
     notch::NotchLinkServer notchLink;
     std::vector<std::function<void()>> posted;
     std::mutex postedLock;
@@ -515,7 +515,7 @@ void testRoles() {
     roles.attach(gate, tc, link, resolume, unrealBridge, notchLink, [&](std::function<void()> fn) {
         std::lock_guard<std::mutex> g(postedLock);
         posted.push_back(std::move(fn));
-    });
+    }, &blenderBridge);
 
     // held: the page's wishes are kept, the services take the listening role
     AbletonLinkService::Config wish;
@@ -542,6 +542,12 @@ void testRoles() {
     String bridgeError;
     const bool bridgeUp = unrealBridge.start(effective, bridgeError);
     check(bridgeUp && ! unrealBridge.isLive(), "G5 held: the bridge runs, not live" + (bridgeError.isEmpty() ? String() : ": " + bridgeError));
+    // the BLENDER BRIDGE is held by the same rule, with wishes of its own [0.72.0]
+    blenderBridge.setTokenFiles({ scratch.dir.getChildFile("blender-bridge.json") });
+    blenderBridge.limits.beaconPort = unrealBridge.limits.beaconPort;
+    check(! roles.blenderLiveAllowed(true), "G5 held: BLENDER BRIDGE TEST LIVE refused");
+    const bool blenderUp = blenderBridge.start(roles.effectiveBlender(bridge), bridgeError);
+    check(blenderUp && ! blenderBridge.isLive(), "G5 held: the BLENDER BRIDGE runs, not live");
     check(! roles.jobsAllowed(), "G5 held: jobs that write to other programs are refused");
     check(roles.standbyError("this") == String::fromUTF8("STANDBY \xe2\x80\x94 this runs on the LIVE computer"),
           "G5: the STANDBY sentence");
@@ -562,11 +568,20 @@ void testRoles() {
     check(notchLink.isLive(), "release: NOTCH BRIDGE TEST LIVE as the page asked");
     check(! bridgeUp || unrealBridge.isLive(), "release: UNREAL BRIDGE TEST LIVE as the page asked");
     check(! bridgeUp || ! unrealBridge.config().beacon, "release: the beacon as the page asked (off)");
+    check(! blenderUp || blenderBridge.isLive(), "release: BLENDER BRIDGE TEST LIVE as the page asked");
 
     gate.hold(monoNow(), false);
     drain();
     check(! link.config().lead && ! notchLink.isLive() && (! bridgeUp || ! unrealBridge.isLive()),
           "hold: FOLLOW, NOTCH and UNREAL TEST LIVE off again");
+    check(! blenderUp || ! blenderBridge.isLive(), "hold: BLENDER BRIDGE TEST LIVE off again");
+    // switched off by the operator on one bridge only: the other's wish is its own
+    roles.blenderLiveAllowed(false);
+    gate.release(monoNow());
+    drain();
+    check((! bridgeUp || unrealBridge.isLive()) && (! blenderUp || ! blenderBridge.isLive()), "release: each bridge comes back to its own wish");
+    gate.hold(monoNow(), false);
+    drain();
 
     // [36] this hold was a demotion: the computer stands by for a LIVE one, whose TEST LIVE it mirrors from now on. A later
     // release (a takeover) leaves TEST LIVE to the page's promote step - never this computer's stale wish
@@ -600,6 +615,7 @@ void testRoles() {
     check(roles.resolumeArm(true, false).isVoid(), "detach: a call after it reaches no service");
 
     unrealBridge.stop("closing");
+    blenderBridge.stop("closing");
     resolume.shutdown();
 }
 

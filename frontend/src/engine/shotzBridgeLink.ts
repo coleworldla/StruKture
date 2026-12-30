@@ -173,6 +173,7 @@ export function shotzPortsInUse(): ShotzPortUse[] {
   const pf = usePrefs.getState();
   const out: ShotzPortUse[] = [
     { port: pf.unrealBridge.port, owner: `the UNREAL BRIDGE is set to ${pf.unrealBridge.port}` },
+    { port: pf.blenderBridge.port, owner: `the BLENDER BRIDGE is set to ${pf.blenderBridge.port}` },
     { port: pf.oscInPort, owner: `OSC INCOMING is set to ${pf.oscInPort}` },
     { port: pf.mcpPort, owner: `the MCP server is set to ${pf.mcpPort}` },
     { port: pf.oscViewerPort, owner: `the NETWORK VIEWER is set to ${pf.oscViewerPort}` },

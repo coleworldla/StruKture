@@ -132,6 +132,8 @@ export function App() {
       if (isNative()) void import('@/engine/notchStore').then((m) => m.bootNotchLink());
       // UNREAL BRIDGE: the bridge listens when Settings › UNREAL BRIDGE says so (a network picked, the switch on)
       if (isNative()) void import('@/engine/unrealStore').then((m) => m.bootUnrealBridge());
+      // BLENDER BRIDGE [0.72.0]: the same for Blender, once its panel's SWITCH ON was pressed (THIS COMPUTER ONLY by default)
+      if (isNative()) void import('@/engine/blenderStore').then((m) => m.bootBlenderBridge());
       // DISGUISE BRIDGE [0.50.0]: connect again to the Designer the last CONNECT reached (quiet when it is not open)
       if (isNative()) void import('@/engine/disguiseStore').then((m) => m.bootDisguise());
       // TOUCHDESIGNER BRIDGE: AUTO CONNECT — look for the Strukture Timeline component the last CONNECT reached (quiet until it answers)

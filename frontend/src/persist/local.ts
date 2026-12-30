@@ -19,6 +19,8 @@ export const LS = {
   notch: 'strukture-notch-v1',
   /** UNREAL BRIDGE: BAKE's frame rate, START and INCLUDE AUDIO (this device) */
   unreal: 'strukture-unreal-v1',
+  /** BLENDER BRIDGE [0.72.0]: the same of its BAKE */
+  blender: 'strukture-blender-v1',
   /** DISGUISE BRIDGE: Designer's host and port, LIVE's OSC port, FOLLOW (this device) */
   disguise: 'strukture-disguise-v1',
   /** TOUCHDESIGNER BRIDGE: the Strukture Timeline's host, port and PIN, CONNECT at start (this device) */

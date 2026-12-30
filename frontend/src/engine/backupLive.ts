@@ -1,6 +1,6 @@
 /**
  * BACKUP STRUKTURE [0.43.0] — the live-state channel (§2.8, G5): what the LIVE computer's show does beside the project —
- * BLACKOUT, OVERRIDEs, moods (latest wins), Resolume LIVE and its Arena (X7), Notch and Unreal TEST LIVE, the followers'
+ * BLACKOUT, OVERRIDEs, moods (latest wins), Resolume LIVE and its Arena (X7), Notch, Unreal and Blender TEST LIVE, the followers'
  * memory — collected on the LIVE page (backupHooks.liveState; backupNative sends it) and applied on the STANDBY as state
  * only: every send there is held.
  *
@@ -26,6 +26,7 @@ import { useMoods } from './moods';
 import { connectResolumeTimeline, useResolumeTimeline } from './resolumeTimeline';
 import { useNotch } from './notchStore';
 import { useUnrealLink } from './unrealLink';
+import { useBlenderLink } from './blenderLink';
 import { transportCueState } from './transportOut';
 import { deckSyncEngaged } from './deckSyncState';
 import { deckFollowMemory, deckSyncConfig, useDeckSync } from './deckSync';
@@ -93,6 +94,7 @@ export function collectLiveState(from?: (() => BackupLiveState) | null): BackupL
     resolumeLive: rt.live,
     notchLive: useNotch.getState().live,
     unrealLive: !!useUnrealLink.getState().status?.live,
+    blenderLive: !!useBlenderLink.getState().status?.live,
     arena: rt.host ? { connected: !!rt.status?.connected, host: rt.host, port: rt.port } : null,
     playedSong: cue.playedSong,
     driver, deck, tc,
@@ -162,7 +164,7 @@ export function applyLiveState(s: BackupLiveState): void {
   noteArena();
 }
 
-/** The last live state this STANDBY page applied — the takeover's wishes (Resolume, Notch, Unreal, the followers). */
+/** The last live state this STANDBY page applied — the takeover's wishes (Resolume, Notch, Unreal, Blender, the followers). */
 export function mirroredLiveState(): BackupLiveState | null {
   return mirrored;
 }

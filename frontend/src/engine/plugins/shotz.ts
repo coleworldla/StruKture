@@ -443,10 +443,10 @@ export function syncShotz(): Promise<void> {
 
 /**
  * App boot: follow the prefs — the plugin's, and every port the refusal reads (OSC INCOMING, AudioSlice, the UNREAL
- * BRIDGE, MCP, NETWORK VIEWER) — and BACKUP's pair as it is set, so a refusal works both ways [0.52.0 review].
+ * BRIDGE, the BLENDER BRIDGE, MCP, NETWORK VIEWER) — and BACKUP's pair as it is set, so a refusal works both ways [0.52.0 review].
  */
 export function bootShotz(): () => void {
-  const pick = (st: ReturnType<typeof usePrefs.getState>) => [st.shotz, st.oscInPort, st.audioslice.listenPort, st.unrealBridge.port, st.mcpPort, st.oscViewerPort];
+  const pick = (st: ReturnType<typeof usePrefs.getState>) => [st.shotz, st.oscInPort, st.audioslice.listenPort, st.unrealBridge.port, st.blenderBridge.port, st.mcpPort, st.oscViewerPort];
   let last = pick(usePrefs.getState());
   const unsub = usePrefs.subscribe((st) => {
     const k = pick(st);

@@ -30,6 +30,8 @@ import { fillerCueAddress } from '@/engine/transportOut';
 import { DEST_RATE_MAX, destRateHz, type OscDest } from './settings';
 import { prefillUnrealNetwork, useUnreal } from '@/engine/unrealStore';
 import { refreshUnrealInterfaces, useUnrealLink } from '@/engine/unrealLink';
+import { prefillBlenderNetwork, useBlender } from '@/engine/blenderStore';
+import { refreshBlenderInterfaces, useBlenderLink } from '@/engine/blenderLink';
 import { refreshShotzInterfaces, useShotzLink } from '@/engine/shotzBridgeLink';
 import { useShotzBridge } from '@/engine/shotzBridgeStore';
 import { useBackup } from '@/engine/backupStore';
@@ -416,7 +418,10 @@ export function SettingsOverlay() {
   // Settings › UNREAL BRIDGE [0.41.0]: the token row, NEW TOKEN's confirm and the status lines follow the store and the host
   useUnreal((s) => s.rev);
   useUnrealLink((s) => s.rev);
-  const shownUntil = useUnreal((s) => Math.max(s.tokenShownUntil, s.tokenConfirmUntil));
+  // Settings › BLENDER BRIDGE [0.72.0]: the same
+  useBlender((s) => s.rev);
+  useBlenderLink((s) => s.rev);
+  const shownUntil = Math.max(useUnreal((s) => Math.max(s.tokenShownUntil, s.tokenConfirmUntil)), useBlender((s) => Math.max(s.tokenShownUntil, s.tokenConfirmUntil)));
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const tab = useApp((s) => s.stTab);
   const setTab = useApp((s) => s.setSettingsTab);
@@ -486,6 +491,7 @@ export function SettingsOverlay() {
     if (open) { void refreshDevices(); void refreshStemEngine(); }
     // UNREAL BRIDGE: the adapters listed again, and the show network suggested when none is picked
     if (open && tab === 'unreal') { void refreshUnrealInterfaces().then((l) => prefillUnrealNetwork(l)).catch(() => undefined); }
+    if (open && tab === 'blender') { void refreshBlenderInterfaces().then((l) => prefillBlenderNetwork(l)).catch(() => undefined); }
   }, [open, tab]);
   // the shown token hides again and NEW TOKEN's confirm runs out: a re-render a second while either is on
   useEffect(() => {

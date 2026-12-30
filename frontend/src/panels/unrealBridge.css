@@ -85,3 +85,21 @@
 .ub-stamp { font: 9px 'Red Hat Mono', monospace; color: var(--t-8b91a0); }
 .ub-stamp.stale { color: var(--t-ffc94d); }
 .ub-help { font: 9px 'Red Hat Mono', monospace; color: var(--t-575d6d); line-height: 1.5; padding: 2px 2px 4px; }
+
+/* BLENDER BRIDGE [0.72.0]: in a narrow dock the names shorten and STATUS, VALUE and BLENDER stay in sight */
+.ub-sized { container-type: inline-size; }
+.ub-sized .mini-toggle[aria-disabled="true"] { opacity: .4; cursor: default; }
+.ub-table.ub-fit { table-layout: fixed; }
+.ub-fit td { max-width: none; }
+.ub-fit .ub-lane { max-width: 100%; }
+.ub-fit .ub-c-range { width: 74px; }
+.ub-fit .ub-c-status { width: 78px; }
+.ub-fit .ub-c-value { width: 62px; }
+.ub-fit .ub-c-blender { width: 132px; }
+@container (max-width: 640px) {
+  .ub-fit .ub-c-range, .ub-fit .ub-age { display: none; }
+  .ub-fit .ub-c-blender { width: 62px; }
+}
+@container (max-width: 460px) {
+  .ub-fit .ub-c-drives { display: none; }
+}

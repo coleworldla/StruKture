@@ -1995,6 +1995,7 @@ target_include_directories(test_unreal_bridge PRIVATE src)
 target_link_libraries(test_unreal_bridge PRIVATE juce::juce_core juce::juce_cryptography juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 target_compile_definitions(test_unreal_bridge PRIVATE JUCE_USE_CURL=0
     STRUKTURE_UNREAL_FAKE="${CMAKE_SOURCE_DIR}/../scripts/unreal_bridge_fake.py"
+    STRUKTURE_BLENDER_PROBE="${CMAKE_SOURCE_DIR}/../blender/tests/link_probe.py"
     STRUKTURE_UNREAL_GOLDEN_DIR="${CMAKE_SOURCE_DIR}/../scripts/tests")
 add_test(NAME unreal_bridge COMMAND test_unreal_bridge)
 # SHOTZ BRIDGE [0.51.0]: the token and the challenge in its own domain, the transport and its order, the role rule and BACKUP's
@@ -2270,6 +2271,19 @@ set(STRUKTURE_TOUCHDESIGNER_KIT_DIR "${CMAKE_SOURCE_DIR}/../touchdesigner/Struks
 set(STRUKTURE_TOUCHDESIGNER_KIT_FILES
     "${STRUKTURE_TOUCHDESIGNER_KIT_DIR}/strukture_timeline.tox"
     "${STRUKTURE_TOUCHDESIGNER_KIT_DIR}/README.md")
+# BLENDER BRIDGE: StruKture Link, the add-on for Blender (blender/strukture_link), zipped as Blender installs it, and the
+# protocol it speaks (Helpers/blender) [0.72.0]. Every file is named here, so nothing a test or an editor leaves in the
+# folder gets in; frontend/src/engine/guide.test.ts holds the list to the folder. Windows only, like the UNREAL kit.
+set(STRUKTURE_BLENDER_ADDON_DIR "${CMAKE_SOURCE_DIR}/../blender/strukture_link")
+set(STRUKTURE_BLENDER_ADDON_FILES
+    blender_manifest.toml LICENSE __init__.py bake.py core.py link.py runtime.py scene.py ui.py)
+foreach(_file IN LISTS STRUKTURE_BLENDER_ADDON_FILES)
+    if(NOT EXISTS "${STRUKTURE_BLENDER_ADDON_DIR}/${_file}")
+        message(FATAL_ERROR "The Blender add-on is missing ${STRUKTURE_BLENDER_ADDON_DIR}/${_file}")
+    endif()
+endforeach()
+set(STRUKTURE_BLENDER_KIT_FILES
+    "${CMAKE_SOURCE_DIR}/../docs/BLENDER_BRIDGE_PROTOCOL.md")
 # StruKture Link, the plugin for Unreal Engine the UNREAL BRIDGE talks to (0.2.0 for UE 5.8.3, Win64, editor only)
 # [0.41.1]: a shipping artifact pinned by SHA-256 like SectionNet and PulseNet. The Windows POST_BUILD step below checks
 # the hash again and unpacks it into Helpers/unreal (INSTALL.md, RELEASE_NOTES.md and the StruKtureLink folder beside
@@ -2492,6 +2506,19 @@ else()
         COMMAND ${CMAKE_COMMAND} -E copy_if_different ${STRUKTURE_TOUCHDESIGNER_KIT_FILES}
             "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/touchdesigner/"
         COMMENT "Bundling the Strukture Timeline component for TouchDesigner"
+        VERBATIM)
+    add_custom_command(TARGET StruKtureApp POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E make_directory
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/blender"
+        COMMAND ${CMAKE_COMMAND} -E rm -f
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/blender/StruKture_Link_Blender.zip"
+        COMMAND ${CMAKE_COMMAND} -E tar cf
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/blender/StruKture_Link_Blender.zip" --format=zip
+            ${STRUKTURE_BLENDER_ADDON_FILES}
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different ${STRUKTURE_BLENDER_KIT_FILES}
+            "$<TARGET_FILE_DIR:StruKtureApp>/Helpers/blender/"
+        WORKING_DIRECTORY "${STRUKTURE_BLENDER_ADDON_DIR}"
+        COMMENT "Zipping StruKture Link, the Blender add-on"
         VERBATIM)
     # StruKture Link for Unreal Engine, unpacked from its pinned zip into Helpers/unreal/StruKtureLink [0.41.1]
     add_custom_command(TARGET StruKtureApp POST_BUILD

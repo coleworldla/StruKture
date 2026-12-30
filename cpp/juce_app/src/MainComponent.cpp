@@ -493,71 +493,6 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.notchSaveAsset(args, std::move(done));
             })
-        // UNREAL BRIDGE [0.41.0] (WebBridge.h)
-        .withNativeFunction("unrealBridgeStart",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeStart(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeStop",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeStop(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeStatus",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeStatus(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeSetLive",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeSetLive(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeSetInfo",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeSetInfo(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeTransport",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeTransport(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeSetLanes",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeSetLanes(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeSetMoods",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeSetMoods(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeOfferAudio",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeOfferAudio(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeRequest",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeRequest(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeTake",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeTake(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeNewToken",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeNewToken(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeSetToken",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeSetToken(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeInterfaces",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeInterfaces(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeClock",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeClock(args, std::move(done));
-            })
-        .withNativeFunction("unrealBridgeClearLockouts",
-            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
-                bridge.unrealBridgeClearLockouts(args, std::move(done));
-            })
         // SHOTZ BRIDGE [0.51.0] (WebBridge.h)
         .withNativeFunction("shotzBridgeStart",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
@@ -1197,6 +1132,16 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.abletonLinkLead(args, std::move(done));
             });
+
+    // UNREAL BRIDGE [0.41.0] and BLENDER BRIDGE [0.72.0]: the same functions on two servers (WebBridge.h)
+    for (const auto& op : WebBridge::pluginBridgeOps())
+        for (auto* target : { &bridge.unrealBridge, &bridge.blenderBridge }) {
+            if (! target->server.product.asks && (String(op.name) == "TakeAsks" || String(op.name) == "Answer")) continue;
+            options = options.withNativeFunction(Identifier(target->server.product.key + "Bridge" + op.name),
+                [this, target, run = op.run](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                    (bridge.*run)(*target, args, std::move(done));
+                });
+        }
 
     webView = std::make_unique<DiagnosticWebView>(*this, options);
     addAndMakeVisible(*webView);

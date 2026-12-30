@@ -1,5 +1,5 @@
 /**
- * Settings › SHOTZ BRIDGE [0.51.0]: the tab after UNREAL BRIDGE, this computer's (a STANDBY keeps it open, the header says
+ * Settings › SHOTZ BRIDGE [0.51.0]: the tab after UNREAL BRIDGE and BLENDER BRIDGE, this computer's (a STANDBY keeps it open, the header says
  * so), its rows in order, the token only as its last 4 characters until SHOW, every control's hover in the rendered tab,
  * BACKUP's "not copied" note naming the bridge, and no MCP surface (decision 10).
  */
@@ -57,9 +57,9 @@ beforeEach(() => {
 afterEach(() => { resetShotzLinkForTest(); delete (window as { __JUCE__?: unknown }).__JUCE__; });
 
 describe('Settings › SHOTZ BRIDGE rows', () => {
-  it('the tab comes after UNREAL BRIDGE and stays open on a STANDBY', () => {
+  it('the tab comes after UNREAL BRIDGE and BLENDER BRIDGE and stays open on a STANDBY', () => {
     const keys = SETTINGS_TABS.map((t) => t[0]);
-    expect(keys.indexOf('shotz')).toBe(keys.indexOf('unreal') + 1);
+    expect(keys.indexOf('shotz')).toBe(keys.indexOf('unreal') + 2);
     expect(SETTINGS_TABS.find((t) => t[0] === 'shotz')?.[1]).toBe('SHOTZ BRIDGE');
     expect(STANDBY_OPEN_TABS).toContain('shotz');
   });

@@ -21,6 +21,7 @@ This guide covers the desktop app through StruKture 0.71.0 — Windows 10/11 x64
 | Animate a Notch project from your lanes | [NOTCH BRIDGE](#notch-bridge--animate-a-notch-project-from-your-lanes-0340) | [Keyframes](#7-keyframes-generator-and-moods), [MOODS](#moods-reference) |
 | Get every OSC message of the show into a Notch project, receivers ready to connect | [OSC → NOTCH](#osc--notch-a-notch-project-with-a-receiver-for-every-osc-message) | [Routing](#10-outputs-routing-osc-midi-transport-timecode), [NOTCH BRIDGE](#notch-bridge--animate-a-notch-project-from-your-lanes-0340) |
 | Drive an Unreal Engine level from your lanes — Unreal on this or another computer | [Install StruKture Link in Unreal](#install-strukture-link-in-unreal), then the [UNREAL BRIDGE](#unreal-bridge--unreal-engine-follows-your-lanes-over-the-network-0410) | [Keyframes](#7-keyframes-generator-and-moods), [MOODS](#moods-reference), [SHOW CHECK](#show-check--is-the-show-ready) |
+| Move a Blender scene with your lanes, live or as keyframes, to render it | [BLENDER BRIDGE](#blender-bridge--blender-follows-your-lanes-0720) | [Keyframes](#7-keyframes-generator-and-moods), [MOODS](#moods-reference) |
 | Drive disguise Designer from your lanes — live, or baked as Designer keyframes | [DISGUISE BRIDGE](#disguise-bridge--disguise-designer-follows-your-lanes-and-takes-them-as-its-own-keys-0500) | [Keyframes](#7-keyframes-generator-and-moods), [TIMECODE OUT](#10-outputs-routing-osc-midi-transport-timecode), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Cut cameras in SHOTZ on the music — SHOTZ follows the playhead, on this or another computer | [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510) | [BACKUP](#backup-strukture--a-second-computer-takes-over-0430), [SHOW CHECK](#show-check--is-the-show-ready) |
 | Program the lights of EZY Stage Design from your lanes, or play their finished DMX from here | [STAGE DESIGN](#stage-design--program-lights-from-your-lanes-and-play-their-dmx-0680) | [Keyframes](#7-keyframes-generator-and-moods), [Art-Net DMX](#art-net-dmx-and-fixture-duplication) |
@@ -275,7 +276,7 @@ The workspace tabs arrange the tools; they do not change which song you are edit
 | SONG & ANALYSIS | TIMELINE, WAVEFORM, ANALYSIS, STEMS, LYRICS, ESSENTIA [0.35.0] |
 | SHOW PROGRAMMING | SIGNAL NOTES, KEYFRAMES, CURVE LAB, GENERATOR, MOODS, MOVE LIBRARY, CUE SHEET, CUE LANES [0.59.0]; RESOLUME BROWSER and RESOLUME TIMELINE [0.33.0] |
 | LIVE & PERFORMANCE | PERFORM, SET TRACKER, DECK VIEWER [0.33.0], DECK HISTORY [0.37.0], REALTIME, LIVE ANALYSIS |
-| CONNECTIONS & OUTPUT | ROUTING, MIDI, TIMECODE, DECK SYNC, OSC COMMANDS, LIGHTACT BRIDGE, NOTCH BRIDGE [0.34.0], UNREAL BRIDGE [0.41.0] |
+| CONNECTIONS & OUTPUT | ROUTING, MIDI, TIMECODE, DECK SYNC, OSC COMMANDS, LIGHTACT BRIDGE, NOTCH BRIDGE [0.34.0], UNREAL BRIDGE [0.41.0], BLENDER BRIDGE [0.72.0] |
 | MONITORING | SHOW CHECK [0.39.0], NDI VIEWER, LOG |
 
 ### Make and keep a layout
@@ -398,7 +399,7 @@ When the filler ends, an address typed for it that ends in …/play sends the sa
 
 **What it is not.** A filler is never matched to a deck's track, analysed, sent to the song library or packed with audio in a package: it lives in the show file (schema 11). Opening a show never starts one; the set list's first song loads instead. SET TRACKER shows fillers without a TC and leaves them out of NEXT and the count; a click on the running filler's row does nothing there, as in SET LIST. CUE CALLER calls the songs' cues: while a filler runs it says so and goes on with the next song. SHOW CHECK flags a filler that would change nothing (no route of its own, no keyed lane a route reads, no TRANSPORT cue, no moods) and a filler's routes gated on the song's beat grid, and says when FOLLOW has no filler to fall back to.
 
-Not in this release: BEAT GATES on the song's grid (ON·BEAT, ON·BAR, REPEAT, MIDI NOTE gates) stay closed while a filler runs — gate on a deck (DECK· sources) instead. The NOTCH, UNREAL and DISGUISE BRIDGEs do not play a filler's loops — route them. Ableton Link LEAD shares nothing new while a filler runs: the session keeps its tempo.
+Not in this release: BEAT GATES on the song's grid (ON·BEAT, ON·BAR, REPEAT, MIDI NOTE gates) stay closed while a filler runs — gate on a deck (DECK· sources) instead. The NOTCH, UNREAL, BLENDER and DISGUISE BRIDGEs do not play a filler's loops — route them. Ableton Link LEAD shares nothing new while a filler runs: the session keeps its tempo.
 
 ---
 
@@ -1380,7 +1381,7 @@ Click **GATE** on a ROUTING row to open and close that route on the beat. A GATE
 
 **MIDI NOTE.** Set a route's kind to **MIDI NOTE** (the kind select offers OSC, MIDI CC, MIDI NOTE and DMX; an OSC or DMX route's address becomes `MIDI NOTE 36 · ch 10`, a MIDI CC route's keeps its channel — `MIDI NOTE 36 · ch 1` from `MIDI CC 74 · ch 1` — so check the channel your instrument listens on) and every opening plays one note: note-on with the velocity from the value, note-off as it closes, and a note-off always before the same note starts again. A value of 0 plays nothing — a lane at 0 is silence, never a quiet hit on every REPEAT. The ON· sources, AN·KICK, LYRIC·WORD, DECK·HIT, the NOTE· lanes, a deck's ONSET and BEAT PULSE and the live pulses play at once; any other source needs a GATE with a REPEAT — the row says so (**GATE !**). Notes go only to Settings › MIDI › Output device; with **None** no note leaves (MIDI CC routes still go to the first port). The CC port follows the setting every time it sends [0.45.0]: the Output device while it is connected, else the first port, as the ROUTING row and SHOW CHECK say — before, a show opened from another computer, or a port picked that is not connected, could keep sending to the port it had before. An address that names no note 0–127 on channel 1–16 sends nothing, and the row says **MIDI NOTE — address not understood**. **⧉ DUPLICATE** gives the copies of a NOTE route the next notes up. A sounding note is let go on stop, pause, seek, song switch, BLACKOUT, PANIC, project open and New, when the MIDI output changes or the window reloads, and when its route is switched off, removed, changed or moved to another song.
 
-**Limits.** GATE changes ROUTING's live OSC, MIDI and DMX only: LIGHTACT BRIDGE, NOTCH BRIDGE, UNREAL BRIDGE and RESOLUME TIMELINE LIVE play the lane ungated — bake a rhythm into the lane with KEYFRAMES › GENERATOR › RHYTHM to take it there. The GATE is saved with the route, in song templates and by DUPLICATE. Projects save as schema 9 from 0.42.0: StruKture 0.41 opens one with its "newer than this build" warning, then sends gated routes ungated, ON· routes as a steady 0 and MIDI NOTE routes not at all. A gate follows the song's grid or a deck's — never Ableton Link or ESSENTIA LISTEN's own beat. MIDI IN cannot give a gate a length: a pad's note-off is not read. SHOW CHECK says when a gated route waits for a song to be analysed or a deck's beat grid, and machine health counts the openings a pause sent late or skipped — never one that would have sent nothing.
+**Limits.** GATE changes ROUTING's live OSC, MIDI and DMX only: LIGHTACT BRIDGE, NOTCH BRIDGE, UNREAL BRIDGE and RESOLUME TIMELINE LIVE play the lane ungated, and so does BLENDER BRIDGE — bake a rhythm into the lane with KEYFRAMES › GENERATOR › RHYTHM to take it there. The GATE is saved with the route, in song templates and by DUPLICATE. Projects save as schema 9 from 0.42.0: StruKture 0.41 opens one with its "newer than this build" warning, then sends gated routes ungated, ON· routes as a steady 0 and MIDI NOTE routes not at all. A gate follows the song's grid or a deck's — never Ableton Link or ESSENTIA LISTEN's own beat. MIDI IN cannot give a gate a length: a pad's note-off is not read. SHOW CHECK says when a gated route waits for a song to be analysed or a deck's beat grid, and machine health counts the openings a pause sent late or skipped — never one that would have sent nothing.
 
 ### LIVE OVERRIDE [0.42.0]
 
@@ -2356,6 +2357,111 @@ Once the bridge has been used in a session, or the project gives a song a scene,
 | A song's scene COMP changed by itself, marked **from TD** | Someone gave it that COMP in TouchDesigner after StruKture's own choice reached it; its lanes moved along. Keep it and BAKE the song, or Ctrl+Z in the song for the one before. |
 | ADD SCENES FOR ALL SONGS: *Scenes Root is not a COMP* (or another refusal) | Set the component's **Scenes Root** to a COMP (and **Template COMP** to one outside it), then ADD SCENES FOR ALL SONGS again: songs that got one are skipped. |
 
+### BLENDER BRIDGE — Blender follows your lanes [0.72.0]
+
+**BLENDER BRIDGE** (CONNECTIONS & OUTPUT › BLENDER BRIDGE) links StruKture with **StruKture Link**, the StruKture add-on for Blender, on this computer or on another one. A lane drives a value in your scene: where an object is, a light's power, a camera's focal length, a material's colour. With **TEST LIVE** on, the scene moves with the music and with every change you make to a lane. **BAKE** writes the lanes into Blender as keyframes, puts the song in Blender's sequencer and sets the timeline to it, ready to render.
+
+You can work from either side. The panel in StruKture and the **StruKture** tab in Blender have the same buttons, and each shows what the other one did. Keys are edited in one place, KEYFRAMES: change a lane, then bake again. StruKture and the add-on never save your `.blend` file.
+
+The BLENDER BRIDGE and the [UNREAL BRIDGE](#unreal-bridge--unreal-engine-follows-your-lanes-over-the-network-0410) are separate connections. Both can run at once.
+
+#### Install StruKture Link in Blender
+
+You need Blender **5.2** or newer. Checked with 5.2.1 LTS and 5.3.0 on Windows.
+
+1. In StruKture, open **Settings › BLENDER BRIDGE** and press **📁 REVEAL ADD-ON**. Explorer opens `Helpers\blender` with `StruKture_Link_Blender.zip`. For a Blender on another computer, copy the zip there.
+2. In Blender, open **Edit › Preferences › Get Extensions**, press the small arrow at the top right and choose **Install from Disk…**. Pick the zip. Leave it zipped.
+3. In the 3D view press **N** to open the sidebar, and click the **StruKture** tab.
+
+To update it, install the newer zip the same way over the old one. Your links stay: they are saved in your `.blend` file.
+
+#### Connect
+
+**On this computer:** press **SWITCH ON** in the BLENDER BRIDGE panel, once. Blender connects by itself within a few seconds, and again whenever both programs run. There is no code to type. The switch stays on for this computer.
+
+**From another computer:**
+
+1. In StruKture, open **Settings › BLENDER BRIDGE**. Under **A BLENDER ON ANOTHER COMPUTER** choose the **Network** that computer is on.
+2. Press **COPY** beside **Bridge token**.
+3. In the other Blender, open the **StruKture** tab, open **Connection** and paste the token under **StruKture on another computer**. It finds this computer by itself. If it does not, type the **Address** and the port that **Reach it at** shows in StruKture.
+
+You paste the token once: Blender keeps it in its preferences. When Windows calls the network **Public** on StruKture's computer, its firewall may keep Blender out; set the network to Private there.
+
+When two Blenders are connected, one of them drives the panel. The other one follows the song and the lanes and says **Another Blender drives the panel**; **TAKE OVER** in its tab swaps them.
+
+#### What the StruKture tab in Blender shows
+
+| Part | What you see |
+|---|---|
+| The song | Its name, playing or paused, the show timecode, the time in the song as a bar, the BPM, and the bar and beat |
+| **TEST LIVE**, **BAKE** | The two buttons, and what the last bake did |
+| **Lanes** | Every lane of the song with its value as a bar: `0.50 → 1.5 m` is the lane at 0.50 and the value it gives in Blender. The dot is filled for a lane that drives something. Click a lane to see what it drives, or why it does not |
+| **Moods** | Each mood and how far up it is. Moods that are up are part of what Blender plays and bakes |
+| **Connection** | Which StruKture it is connected to, how well the clocks agree, the last things that happened, and the token for another computer |
+
+#### Link a lane to a value
+
+**From Blender:** right-click almost any value: a number, a slider, a color channel, a switch.
+
+- **New StruKture lane…** makes a lane for it in StruKture's active song. You can change its name and its range: **At 0** is the value when the lane is at 0, **At 1** when it is at 1. The lane starts with one key where the value is now, so nothing jumps.
+- **Link to a StruKture lane…** links it to a lane you already have. Search the list and pick one.
+- **Unlink from StruKture** undoes that. The lane keeps its keys.
+
+For a lane you already have, you can also pick it under **Lanes**, select an object, and press **LINK TO SELECTED**. A lane drives one value, and a value follows one lane. The range of a link you made is edited under **Lanes** (**At 0**, **At 1**).
+
+**From StruKture:** **READ SCENE** under **NEW LANES** lists the objects of the open scene and their values. Tick the ones you want, change the range if you like, and press **NEW LANES**. Ctrl+Z takes them back.
+
+A lane's name can be the link. `Lamp › Light › Power [0..1000]` drives the power of the object *Lamp*, from 0 to 1000 W. So a lane with that name works in every song, and in every file that has a *Lamp*. Links you make by right-click hold when you rename the object or the lane, and carry over to other songs with a lane of the same name.
+
+Angles are in degrees, and lengths in the unit Blender shows. Whole numbers are rounded; a switch is on from 0.5 up. A lane without keys leaves its value alone until you draw the first one. **A value with a driver** cannot take a lane, because the driver sets it again at once; the panel says so.
+
+#### TEST LIVE
+
+Turn **TEST LIVE** on in either program and press play. The scene follows play, pause, seek, loops and the tempo slider, and shows every edit of a lane or a mood at once. Blender's own timeline stays where it is.
+
+- **Off, every value goes back** to what it was before.
+- **Saving in Blender is safe.** The file gets the scene's own values, not the ones being played.
+- **If the connection drops**, the scene holds still for 10 seconds, then goes back. When StruKture is back in time, it plays on.
+- While Blender renders, nothing is moved.
+- It plays the scene in Blender's main window. Open another scene there, and the first one has its own values again.
+
+The panel shows how many lanes Blender applies and how far it is from what the speakers play. Blender draws as fast as the scene lets it; a heavy scene shows fewer pictures, on time.
+
+#### BAKE
+
+1. Choose **FPS**: **PROJECT** is TIMECODE's rate. Use the rate your video will run at.
+2. Choose **START**: **SONG** puts the start of the song on frame 1. **TIMECODE** puts it on the frame that TIMECODE OUT gives the song's TC OFFSET. Blender's timeline ends at frame 1,048,574, so at 30 fps a song that starts after about 9 h 42 min has to be baked from **SONG**; the bake says so.
+3. Leave **INCLUDE AUDIO** on to have the song in Blender's sequencer, in time with the keyframes. The file goes into a `StruKture audio` folder beside your `.blend`.
+4. Press **BAKE**.
+
+You get a few keys you can edit in Blender, shaped like the ones in StruKture, not one key on every frame. Each lane is measured on every frame before anything in your scene changes; **worst error** in the report is the largest difference found. If a few keys cannot follow a lane exactly, that lane gets a key on every frame, and the report says so. The scene's frame rate and range are set to the song, and its playback is set to follow the audio.
+
+**One Ctrl+Z in Blender takes the whole bake back.** If something in the scene stops the bake, nothing is changed. Saving the file is up to you.
+
+**Keyframes that are there already** are not replaced without asking. If a linked value has keys you made or changed in Blender, or the scene holds the bake of another song, both programs show the question: **REPLACE** writes over the keys of the linked values, **KEEP** leaves everything as it is. Baking the same song again needs no question when nobody touched the keys.
+
+When you change a lane after a bake, the panel says **the lanes changed since: BAKE again**, and SHOW CHECK tells you too.
+
+One Blender scene holds one song. For another song, use another scene or another file.
+
+#### If something does not work
+
+| What you see | What to do |
+|---|---|
+| Blender says **NOT CONNECTED** | Press **SWITCH ON** in StruKture's BLENDER BRIDGE panel. The line under it in Blender says what it is waiting for |
+| It says the token is wrong | Copy it again from **Settings › BLENDER BRIDGE**. On this computer clear the token under **Connection**: it is not needed |
+| There is no **StruKture** tab | Press **N** in the 3D view. If it is still missing, look for StruKture Link in **Edit › Preferences › Add-ons** and tick it |
+| A lane says **NOT FOUND** | The object is not in the open file, or has another name. Right-click the value in Blender and choose **Link to a StruKture lane…** |
+| A lane says **PROBLEM** | Hover it: a driver sets the value, another lane drives it already, or the value is gone |
+| **TEST LIVE** is on and nothing moves | Press play. Check that lanes say **OK** and have keys, and that Blender is not rendering |
+| Right-click shows no StruKture entries | Blender cannot animate that value, or it belongs to a linked library file |
+| The bake left out a lane | The report says why. The lane has no keys, the value's keyframes are linked from another file, or two objects share one action: in Blender, make the action a single user |
+| **Not baked: Blender is rendering** | Bake again when the render is done |
+
+**What it does not do:** there is no video from Blender into StruKture; render the file, or play the baked scene. The loudness of the song or a stem reaches Blender only through a lane.
+
+**For your own tools:** the messages are described in `BLENDER_BRIDGE_PROTOCOL.md`, beside the zip in `Helpers\blender`.
+
 ## 11. Client files with timecode [0.11.0 – 0.11.3]
 
 Clients often deliver a stereo file with the music on one channel and LTC timecode on the other. StruKture handles that end to end:
@@ -2403,6 +2509,8 @@ Several models can connect at once; their edits appear in the panels and undo li
 **Notch over MCP** [0.34.0]: `notch_status`, `notch_inspect`, `notch_link_lanes`, `notch_prepare`, `notch_live`, `notch_bake` and `notch_render` do what the NOTCH BRIDGE panel's buttons do, through the panel itself — with FOLLOW THE MODEL on, the panel opens on each call that changes something and on a model's first `notch_status` [0.41.0], and every call is a LOG line. Replacing a `_WORK`, `_BAKED` or rendered file needs `replace: true`, which a model should only pass after asking you. `notch_bake` takes `precision` (`standard` or `fine`), as BAKE's PRECISION [0.41.0]. `notch_export_osc` [0.64.1] is CREATE NOTCH PROJECT: with `preview: true` it only says how many messages there are, how many routes it would copy to Notch and how many KEYFRAMES lanes would get one, which a model should tell you first. `lanes: false` leaves the lanes without a route out, as switching **also send … lanes** off does.
 
 **Unreal over MCP** [0.41.0]: `unreal_status` reads the UNREAL BRIDGE — the bridge, the Unreal that drives the panel and its clock, the ones watching, TEST LIVE, the bindings, the moods that are up, a bake running and the last report; `unreal_inspect` reads the open level's actors and keyable properties; `unreal_link_lanes` is CREATE LANES (one undo step); `unreal_live` switches TEST LIVE; `unreal_bake` asks Unreal to bake and waits for its report; `unreal_open` is OPEN IN UNREAL (the active song's last bake unless `assetPath` names another sequence). `set_mood` moves a MOODS fader (a mood by its name or id, 0–1) and `set_tempo` the TEMPO slider (50–150 %), as the fader and the slider do — no undo step, each call one LOG line; while the song plays, a TEMPO change adds the transport's own line, as the slider does: `TEMPO 110 % @ 0:50.20` (the new speed and where it took effect — the music never stops for it, so there is no stop or play line) — so a model can check what Unreal does with them. DECK SYNC's pitch stays the DJ's: no tool moves it. Replacing a Level Sequence needs `replace: true`, which a model passes only after asking you. A model cannot switch the bridge on, change its network or port, or read its token — that stays yours, in Settings › UNREAL BRIDGE. With FOLLOW THE MODEL on, a write opens UNREAL BRIDGE at the row it changed (`unreal_open` at BAKE), `set_mood` opens MOODS and `set_tempo` brings the LOG (the slider is in the transport bar, always on screen); a model's first read opens the panel once, and after that its reads move nothing.
+
+**Blender over MCP** [0.72.0]: `blender_status` reads the BLENDER BRIDGE, the open file and what each lane drives; `blender_inspect` lists the scene's objects and the values that can take a lane; `blender_link_lanes` is NEW LANES, `blender_live` TEST LIVE, `blender_bake` BAKE. Keyframes that are in Blender already are replaced only with `replace: true`, after the user agreed. A model cannot switch the bridge on, change its network or read its token.
 
 **Lanes for any bridge over MCP** [0.41.0]: `get_lanes_feed` gives a song's lanes exactly as StruKture plays them — timing (the beat at 0 s, the tempo ranges), every lane with its stored name ("" when it has none), its default mode, its keys with every mode spelled out, each parameter group with its constants and ranges, and the mood stack in order — the client applies the moods itself, as StruKture does. With `baked: true` it also gives the keys with the moods that are up baked in (and whether that is exact), what BAKE bakes; that takes much longer to build after a mood fader moves, so a client asks for it when it bakes, not in a poll. It carries a version: send it back and an unchanged feed says so, so a client can poll it twice a second. With no song named it reads the song `get_transport` names — the one playing, or the one loading — not the one highlighted in the set list. `get_moods` reads the moods in the order they apply and which lanes they reshape; `lane_values` reads every lane at one moment, as keyed and as the moods shape it. They are reads for models and programs on this computer: Unreal on another computer gets the same lanes through the UNREAL BRIDGE.
 
@@ -2906,7 +3014,7 @@ Two computers run the same show. The LIVE one sends it; the STANDBY one follows 
 
 Each computer is **designated** MAIN or BACKUP — fixed per computer, in **Settings › BACKUP › This computer**. At run time each is **LIVE** or **STANDBY**: the MAIN is normally LIVE, the BACKUP STANDBY. After a takeover the BACKUP is LIVE, and the MAIN, when it comes back, is STANDBY until you press **RECLAIM** on it.
 
-The STANDBY copies the show from the LIVE computer as you work, plays along with its transport and holds every output: OSC, Art-Net DMX, MTC, Art-Net timecode and LTC, MIDI, its music, DJ Link and StageLinQ talk, Ableton Link LEAD, Resolume LIVE, NOTCH and UNREAL TEST LIVE, and writes to other programs. Held output is counted, never sent — **Settings › BACKUP › Outputs held** shows how much.
+The STANDBY copies the show from the LIVE computer as you work, plays along with its transport and holds every output: OSC, Art-Net DMX, MTC, Art-Net timecode and LTC, MIDI, its music, DJ Link and StageLinQ talk, Ableton Link LEAD, Resolume LIVE, NOTCH, UNREAL and BLENDER TEST LIVE, and writes to other programs. Held output is counted, never sent — **Settings › BACKUP › Outputs held** shows how much.
 
 ### What you need
 
@@ -2941,11 +3049,11 @@ Only one pair works: a third StruKture with the token is refused (*already has a
 
 ### What is copied, and what is not
 
-**Copied** from the LIVE computer to the STANDBY: the project (every change in a second or two), the transport (the STANDBY plays along, silently, where the LIVE computer's music is heard), BLACKOUT, OVERRIDEs, MOODS, Resolume LIVE, NOTCH and UNREAL TEST LIVE, the songs' audio, the MAIN's analysis and the stems the show uses. Each computer keeps its own devices: the audio and MIDI ports and the DECK SYNC adapter are never copied over. A LightAct preset takes the LIVE computer's .la path when that file is on this computer too, and keeps the .la this computer had for it when it is not.
+**Copied** from the LIVE computer to the STANDBY: the project (every change in a second or two), the transport (the STANDBY plays along, silently, where the LIVE computer's music is heard), BLACKOUT, OVERRIDEs, MOODS, Resolume LIVE, NOTCH, UNREAL and BLENDER TEST LIVE, the songs' audio, the MAIN's analysis and the stems the show uses. Each computer keeps its own devices: the audio and MIDI ports and the DECK SYNC adapter are never copied over. A LightAct preset takes the LIVE computer's .la path when that file is on this computer too, and keeps the .la this computer had for it when it is not.
 
 Song folders on the BACKUP are never renamed, moved, merged or duplicated, and while it stands by it writes nothing into one that already exists: what it lacks goes into `<home>\Backup`. Once it has taken over and its transport has been stopped for 2 seconds, it updates its song records and audio caches in its own folders as any LIVE computer does. A song the BACKUP has no folder for gets one, as an import makes it; the MAIN's analysis goes to `<home>\Backup\analysis`, stems it lacks to `<home>\Backup\stems`, and the show itself to `<home>\Backup\Show\<Name>`. Files go one at a time, checked by their SHA-256, more slowly while the MAIN plays. While BACKUP is on, the BACKUP plays the MAIN's beat grid of every song. Keys therefore land at the same times on both; SHOW CHECK notes the songs whose own analysis on the BACKUP differs, and nothing moves because of it.
 
-**Not taken over:** the NOTCH BRIDGE (it serves Notch on this computer), a paired Unreal (StruKture Link reconnects to the address it knows), MCP clients, NETWORK VIEWER bookmarks, and anything that sends OSC to this computer's address (AudioSlice, LightAct's OSC IN). Send those to both computers, or to a broadcast address. A LightAct driven over its [API](#lightacts-api-see-and-play-each-songs-timeline-0690) is not taken over either: each computer reaches only the LightAct beside it, which waits for the next play or song change. The SHOTZ BRIDGE is not taken over either: switch it on on both computers with the same token, and SHOTZ follows the LIVE one — see [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510) [0.51.0]. The SHOTZ plugin is not copied either: switch it on in both computers with the same settings, and SHOTZ sends to both — with SHOTZ on one of the two computers, see [SHOTZ plugin](#shotz-plugin--camera-cuts-drive-your-looks-0520) for BACKUP [0.52.0]. **Not copied:** MIDI controllers plugged into the MAIN (plug them into the computer you play from) and the undo history — each computer keeps its own, and a copy or a role change clears it.
+**Not taken over:** the NOTCH BRIDGE (it serves Notch on this computer), a paired Unreal or Blender (StruKture Link reconnects to the address it knows), MCP clients, NETWORK VIEWER bookmarks, and anything that sends OSC to this computer's address (AudioSlice, LightAct's OSC IN). Send those to both computers, or to a broadcast address. A LightAct driven over its [API](#lightacts-api-see-and-play-each-songs-timeline-0690) is not taken over either: each computer reaches only the LightAct beside it, which waits for the next play or song change. The SHOTZ BRIDGE is not taken over either: switch it on on both computers with the same token, and SHOTZ follows the LIVE one — see [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510) [0.51.0]. The SHOTZ plugin is not copied either: switch it on in both computers with the same settings, and SHOTZ sends to both — with SHOTZ on one of the two computers, see [SHOTZ plugin](#shotz-plugin--camera-cuts-drive-your-looks-0520) for BACKUP [0.52.0]. **Not copied:** MIDI controllers plugged into the MAIN (plug them into the computer you play from) and the undo history — each computer keeps its own, and a copy or a role change clears it.
 
 ### LIVE and STANDBY
 
@@ -3111,7 +3219,7 @@ Every press goes through the same command layer models use over MCP, so each one
 
 - **The PIN** is hidden until **👁 SHOW PIN**; keep it off screen shares and front-of-house monitors. **↻ NEW PIN** makes another; phones already paired keep working. Five wrong PINs from one phone lock it out for a minute; twenty wrong PINs retire the PIN until you make a new one. The LOG says so each time. The lockout is on pairing only: a phone already paired from that address keeps working.
 - **✕ FORGET PHONES** (click twice) unpairs every phone — do it after the show, or when a phone was lost or lent. It also makes a new PIN and clears the **Phones** list, with the remote switched on or off, so the old PIN pairs nothing afterwards.
-- **Ports**: the remote uses TCP **47440** (47440–47449 are kept for it). The UNREAL BRIDGE and BACKUP refuse those ports, and the remote refuses theirs, the NETWORK VIEWER's, MCP's, Art-Net's and DECK SYNC's — the LOG names which part has a port it will not take.
+- **Ports**: the remote uses TCP **47440** (47440–47449 are kept for it). The UNREAL BRIDGE, the BLENDER BRIDGE and BACKUP refuse those ports, and the remote refuses theirs, the NETWORK VIEWER's, MCP's, Art-Net's and DECK SYNC's — the LOG names which part has a port it will not take.
 - **Network**: the page answers only phones on the chosen adapter's own subnet; **Allow routed phones** accepts one through a router or a VPN.
 - **VIEW ONLY** unless a phone needs the buttons. Switching to CONTROL is a warning line in the LOG.
 - The page is plain HTTP, like OSC and Art-Net: anyone on the show network can read what a paired phone reads. Keep the show network to the show. Other web pages cannot reach the remote, and only the buttons on the phone page exist — a phone can never edit the show.
@@ -3483,6 +3591,7 @@ A song's range ends at its duration or at the next greater song offset, whicheve
 | Authored parameter animation in LightAct | KEYFRAMES › EXPORT TO LIGHTACT… / LIGHTACT BRIDGE | Bind and validate the show, then write the exported project copy using the LightAct workflow. |
 | Live control of Arena clips and parameters [0.33.0] | RESOLUME TIMELINE › LIVE ON | Native scheduling to the connected Arena composition; Arena renders the visuals. |
 | Lanes as a Level Sequence in Unreal Engine [0.41.0] | UNREAL BRIDGE › BAKE | Unreal writes the lanes it binds as keys (the moods that are up included), checks every frame and reports back to the panel. |
+| Lanes as keyframes in Blender [0.72.0] | BLENDER BRIDGE › BAKE | A few editable keys on each linked value, checked at every frame, with the song in the sequencer and the timeline set to it. Ctrl+Z in Blender takes it back. |
 
 ### Connect a visual application and send your first OSC route
 
@@ -3745,6 +3854,7 @@ The computer needs an available player number for track details, particularly 1�
 | Unreal never pairs | StruKture Link installed and loaded (**Tools › StruKture Link** opens its tab — [Install StruKture Link in Unreal](#install-strukture-link-in-unreal)); Settings › UNREAL BRIDGE: a network picked and the bridge on, the same port in StruKture Link's **Address**, the token pasted once (**Token › Paste**) on another computer — on StruKture's own computer StruKture Link reads it from StruKture while the bridge is on; let StruKture through the firewall (Public too on an unidentified show network). The LOG under unreal says each refusal and why. |
 | Unreal paired but nothing moves | TEST LIVE on; StruKture Link's **Follow** on (**Release control** turns it off) and no Level Sequence open in Sequencer — even with Follow on, Sequencer holds the actors; BINDINGS shows NO ACTOR for lanes whose actor is not in the level; the live line says when the editor stopped drawing, or when Unreal applies none of the lanes and why. |
 | StruKture Link's **StruKture computers heard** is empty | StruKture Link's **Address** on `auto` and a token set (it listens for the beacon only then); Beacon on in Settings › UNREAL BRIDGE; under ALL ADAPTERS the beacon reaches only wired adapters with no gateway — pick the show network's adapter instead; the Unreal computer's firewall must let Unreal Editor receive UDP 47939; with an Unreal driving the panel the beacon comes every 10 seconds — or type the address. Paired on StruKture's own computer, the list says *not listening while paired with this computer's StruKture* — as it should. |
+| Blender does not connect, or a value does not move | See [BLENDER BRIDGE](#blender-bridge--blender-follows-your-lanes-0720), *If something does not work*. |
 
 ### Live audio walkthrough
 
@@ -4074,6 +4184,7 @@ Many audio, network, transport and timing choices are saved with the project. Ch
 | **MIDI** | MIDI input and output devices | Confirm the device is available before making CC routes. |
 | **MCP** | Local connection for an AI assistant and its activity display | Enable the server and copy the configuration shown by this installation. |
 | **UNREAL BRIDGE** | The network bridge StruKture Link in Unreal Engine connects to; **📁 REVEAL TEST KIT** opens the plugin and the test kit | Install StruKture Link in the Unreal project, pick the show network, switch it on, copy the bridge token. |
+| **BLENDER BRIDGE** [0.72.0] | The link to the StruKture Link add-on in Blender; **📁 REVEAL ADD-ON** opens its zip | Install the zip in Blender once and switch the bridge on. A Blender on another computer also needs the network and the bridge token. |
 | **BACKUP** | A second StruKture that copies the show and takes over when this one goes quiet [0.43.0] | On the MAIN switch Backup on and COPY the pair token; on the other computer switch it on and SET TOKEN. |
 | **PLUGINS** | Your own programs, and external analysis lanes (AudioSlice, SHOTZ) | Put a shortcut into the Plugins folder; or run AudioSlice, enable its HTTP API and configure the output group. |
 | **MODELS & PROJECT** | Stem/lyrics installation, PulseNet, project saving and song library | Complete **INSTALL STEM ENGINE** and verify lyrics models. |
@@ -4179,6 +4290,12 @@ The app-side server listens on this machine. What an external assistant sends to
 
 **Unreal bridge** switches the bridge on for this computer — with no **Network** picked yet it takes the suggested show adapter, else **THIS COMPUTER ONLY** — and it then starts with StruKture; a start that fails because the adapter is not up or the port is held is tried again every 5 seconds while it is on, and **↻ REFRESH NETWORKS** tries it at once. **Network** is the adapter Unreal reaches StruKture on — StruKture suggests a wired one with no gateway; **ALL ADAPTERS** listens on every network, Wi-Fi and VPNs included; **THIS COMPUTER ONLY** serves an Unreal on this computer. **Port** (TCP 47930 by default) must match StruKture Link's. **Beacon** announces StruKture on UDP 47939 so StruKture Link lists it by name — once a second, every 10 seconds while an Unreal drives the panel; under ALL ADAPTERS only on wired adapters with no gateway. **Allow routed computers** accepts an Unreal reached through a router or VPN; taking it off closes one already paired that way. **Bridge token** (masked; COPY, 👁 SHOW TOKEN for 10 s) is what StruKture Link needs once; **↻ NEW TOKEN** (click twice) makes a new one and unpairs every Unreal; **Set token** restores one StruKture Link already holds. **Status**, **Unreal**, **Reach it at** and **Beacon** say whether it listens, which Unreal is paired and where. **📁 REVEAL TEST KIT** opens `Helpers\unreal`: **StruKtureLink**, the plugin to copy into your Unreal project's `Plugins` folder ([Install StruKture Link in Unreal](#install-strukture-link-in-unreal)), its `INSTALL.md` and `RELEASE_NOTES.md`, and the test kit ([Check the Unreal computer before the plugin](#check-the-unreal-computer-before-the-plugin)). These settings belong to this computer, not the project. See [UNREAL BRIDGE](#unreal-bridge--unreal-engine-follows-your-lanes-over-the-network-0410).
 
+### BLENDER BRIDGE
+
+These settings belong to this computer, not the project [0.72.0]. **Blender bridge** switches the bridge on, and it then starts with StruKture; with no **Network** picked it serves the Blender on this computer. **📁 REVEAL ADD-ON** opens `Helpers\blender` with `StruKture_Link_Blender.zip`, and **→ BLENDER BRIDGE** opens the panel. **Status** and **Blender** say whether it listens and which file is open in Blender.
+
+**A BLENDER ON ANOTHER COMPUTER** is only for that. **Network** is the adapter the other computer reaches StruKture on: **THIS COMPUTER ONLY**, one adapter, or **ALL ADAPTERS**. **Bridge token** (masked; **COPY**, **👁 SHOW TOKEN** for 10 seconds) is pasted once in the other Blender. **↻ NEW TOKEN** (click twice) makes a new one and disconnects every other computer; **Set token** puts back one the other Blender already holds. **Port** is TCP 47980 unless another program has it. **Beacon** announces StruKture on UDP 47989, so the other Blender finds this computer by itself. **Allow routed computers** accepts a Blender reached through a router or a VPN. **Reach it at** and the second **Beacon** row show the address and what is announced; **↻ REFRESH NETWORKS** reads the adapters again. See [BLENDER BRIDGE](#blender-bridge--blender-follows-your-lanes-0720).
+
 ### SHOTZ BRIDGE
 
 These settings belong to this computer, not the project [0.51.0]. **SHOTZ bridge** switches the bridge on for this computer, and it then starts with StruKture; a start that fails is tried again every 5 seconds, and **↻ REFRESH NETWORKS** tries at once. **Network** is the adapter SHOTZ reaches StruKture on — **THIS COMPUTER ONLY** (the default), an adapter (a wired one with no gateway is *suggested*) or **ALL ADAPTERS**. **Port** is TCP 47970 unless another program has it; SHOTZ needs the same port. **Allow routed computers** accepts a SHOTZ reached through a router or VPN; switching it off closes one already connected that way. **Token** (its last 4 characters; **⧉ COPY TOKEN**, **👁 SHOW TOKEN** for 10 s), **↻ NEW TOKEN** (click twice), **Set token** (a BACKUP pair holds one token) and **⊘ CLEAR LOCKOUTS** follow. **Status**, **SHOTZ** (each SHOTZ connected), **Reach it at** and **Status in** say whether it listens, who is connected, where, and what the FEEDER sent. **📁 REVEAL TEST KIT** opens `Helpers\shotz`. See [SHOTZ BRIDGE](#shotz-bridge--shotz-follows-the-playhead-and-cuts-cameras-0510).
@@ -4264,7 +4381,7 @@ Each song, route or engine a finding names is a button of its own — it opens t
 | ROUTING | OSC routes with no destination or landing on another one; routes that send nothing — or only 0, a STREAM or DMX route whose GATE nothing opens; routes reading DECK SYNC, AudioSlice lanes or lyrics that are off; gated routes on a song not analysed yet, or on a deck playing a track with no beat grid; routes overridden by hand; a filler's routes gated on the song's beat grid, which stay closed while it runs [0.58.0] |
 | OUTPUTS | destinations that cannot be reached or are on no network of this computer; bad ports; DMX not going out; MIDI routes with no or the wrong port; MIDI NOTE routes, or CUE OUT's MIDI notes [0.64.0], with no MIDI output; transport apps with a bad host or no addresses; LightAct play addresses that do not match; songs with no sure timeline in the project LightAct has open (read through [LightAct's API](#lightacts-api-see-and-play-each-songs-timeline-0690); information, or a warning when the row is set to API); a row set to API that cannot reach LightAct; StruKture pausing or its engine answering late while the show runs; incoming OSC dropped |
 | DECKS & LIVE | DECK SYNC ports, listening, adapter, players, joining and FOLLOW; the audio capture off when something needs it; MIX not hearing; Ableton Link; ESSENTIA LISTEN and songs it has not analysed; gaps in the audio capture; StruKture's audio engine or ESSENTIA LISTEN not keeping up; FOLLOW with FILLER FALLBACK on and no filler in the set list to fall back to (a NOTE) [0.58.0] |
-| INTEGRATIONS | Arena not connected, or LIVE off for the song; NOTCH BRIDGE TEST LIVE not read by Notch; the UNREAL BRIDGE not listening (or on a Public network, or its beacon silent), its TEST LIVE not read by Unreal, lanes whose actor Unreal cannot find, and lanes changed after their bake into Unreal; AudioSlice lanes not arriving; OSC COMMANDS › INCOMING not listening |
+| INTEGRATIONS | Arena not connected, or LIVE off for the song; NOTCH BRIDGE TEST LIVE not read by Notch; the UNREAL BRIDGE not listening (or on a Public network, or its beacon silent), its TEST LIVE not read by Unreal, lanes whose actor Unreal cannot find, and lanes changed after their bake into Unreal; the same four for the BLENDER BRIDGE [0.72.0]; AudioSlice lanes not arriving; OSC COMMANDS › INCOMING not listening |
 | MCP | the MCP server on but unreachable; developer tools open to models |
 
 Models read the same verdict with `get_show_check` — see [Models over MCP](#12-models-over-mcp-0100).
@@ -4384,7 +4501,7 @@ Include the app version/build, what you clicked, what you expected, what happene
 
 StruKture is built with the open-source software below, and some of its own code follows other projects' published work. Each entry says what the part does in StruKture, its version and licence, and quotes the notice its licence asks to go with the app. `docs/THIRD_PARTY_NOTICES.md` in StruKture's source has the same list, with where each part lives, and the installer puts it beside StruKture.exe as THIRD_PARTY_NOTICES.txt.
 
-StruKture itself is free software under the GNU AGPL-3.0 (or later); the installer puts its text beside StruKture.exe as LICENSE.txt. Its plugins for other software — StruKture Link for Unreal Engine, the TouchDesigner, Notch and disguise pieces — and the Rust and C++ core they share are under the MIT License. Copyright (c) 2026 Cole Emery.
+StruKture itself is free software under the GNU AGPL-3.0 (or later); the installer puts its text beside StruKture.exe as LICENSE.txt. Its plugins for other software — StruKture Link for Unreal Engine and for Blender, the TouchDesigner, Notch and disguise pieces — and the Rust and C++ core they share are under the MIT License. Copyright (c) 2026 Cole Emery.
 
 ### StruKture.exe: JUCE and the libraries it carries
 

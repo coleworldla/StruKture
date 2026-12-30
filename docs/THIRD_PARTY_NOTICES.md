@@ -16,7 +16,7 @@ StruKture is free software. The app — everything in this repository not named 
 **GNU Affero General Public License, version 3 or later** (AGPL-3.0-or-later); its text is `LICENSE` at the top of the
 source, and the installer puts it beside `StruKture.exe` as `LICENSE.txt`. The plugins that run inside other people's
 software, and the core they share, are under the **MIT License**, each folder with its own `LICENSE`: `unreal/`
-(StruKture Link, the Unreal Engine plugin), `touchdesigner/`, `notch/`, `disguise/`, `rust/` (the SMPTE, lane and
+(StruKture Link, the Unreal Engine plugin), `blender/` (StruKture Link, the Blender add-on), `touchdesigner/`, `notch/`, `disguise/`, `rust/` (the SMPTE, lane and
 sync core) and `cpp/src/` (its C++ side and the TouchDesigner CHOP). Copyright (c) 2026 Cole Emery. TDFam, in
 `touchdesigner/Struks_TD_kit/kit/tdfam/`, keeps its own Apache-2.0 licence (below).
 
@@ -1030,7 +1030,8 @@ endorsed by, sponsored by, or officially supported by Derivative Inc.
   (`install_deformer`: Meta's code from github.com/facebookresearch/DeFormer and its two models from
   huggingface.co/facebook/DeFormer, both CC BY-NC 4.0, non-commercial use). None of DeFormer is in this repository or
   the installer.
-- **StruKture's own:** its C++, TypeScript and Python, StruKture Link for Unreal Engine (`Helpers\unreal\StruKtureLink`),
+- **StruKture's own:** its C++, TypeScript and Python, StruKture Link for Unreal Engine (`Helpers\unreal\StruKtureLink`)
+  and for Blender (`Helpers\blender\StruKture_Link_Blender.zip`),
   the Notch and disguise StruKture Link pages, the helpers' scripts and the lyric visualizer files.
 - **The bundled models:** the official builds, from 0.62.0, carry no model weights — no `Models` folder beside the app.
   SectionNet and PulseNet are StruKture's own networks, bundled only in private builds; the rights in the data they

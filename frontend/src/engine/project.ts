@@ -93,6 +93,8 @@ export interface ProjectSong {
   resolume?: ResolumeSongTimeline;
   /** UNREAL BRIDGE [0.41.0]: the lanes it made or Unreal bound, BAKE's asset name and the last bake's stamp (additive: schema 8 stays) */
   unreal?: UnrealSongRecord;
+  /** BLENDER BRIDGE [0.72.0]: the same for Blender (additive: an older build drops it on its next save) */
+  blender?: UnrealSongRecord;
   /** DISGUISE BRIDGE [0.50.0]: the Designer track, START AT, the bindings, LIVE's saved expressions, the last bake (additive: schema 10 stays) */
   disguise?: DisguiseSongRecord;
   /** TOUCHDESIGNER BRIDGE: the scene COMP, the target, the bindings, the thumbnail's time, the last bake's stamp (additive: schema 11 stays) */

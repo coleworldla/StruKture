@@ -251,22 +251,25 @@ public:
     //     invoke("unrealBridgeNewToken") -> status · invoke("unrealBridgeSetToken", [text]) -> status | { ok: false, error }
     //     invoke("unrealBridgeInterfaces") -> [{ name, address, prefix, broadcast, kind, gateway, linkLocal, suggested }]
     //     invoke("unrealBridgeClock", [pageMs]) -> { monoSec } · invoke("unrealBridgeClearLockouts")
-    void unrealBridgeStart(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeStop(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeStatus(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeSetLive(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeSetInfo(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeTransport(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeSetLanes(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeSetMoods(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeOfferAudio(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeRequest(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeTake(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeNewToken(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeSetToken(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeInterfaces(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeClock(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
-    void unrealBridgeClearLockouts(const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    // BLENDER BRIDGE [0.72.0]: the same functions as "blenderBridge<Op>" on a server of its own (port 47980, its own token
+    // file and connections; docs/BLENDER_BRIDGE_PROTOCOL.md), and what the plugin asks of StruKture:
+    //     invoke("blenderBridgeTakeAsks") -> [{ key, what, body }] (each once) · invoke("blenderBridgeAnswer", [key, { ok, ... }]) -> bool
+    /** one program's bridge: its server, why it did not start, the temp files of its big answers ("<kind>-<id>", the newest 8) */
+    struct PluginBridge {
+        explicit PluginBridge(bool forBlender) : blender(forBlender), server(forBlender ? strukture::unreal::BridgeProduct::blender() : strukture::unreal::BridgeProduct {}) {}
+        const bool blender;
+        strukture::unreal::UnrealBridgeServer server;
+        juce::String error;
+        std::map<juce::String, juce::File> takeFiles;
+        juce::StringArray takeOrder;
+    };
+    /** "Start", "Stop", ... and the function behind "unrealBridgeStart" / "blenderBridgeStart" (MainComponent registers both) */
+    struct PluginBridgeOp {
+        const char* name;
+        void (WebBridge::*run)(PluginBridge&, const juce::Array<juce::var>&, juce::WebBrowserComponent::NativeFunctionCompletion);
+    };
+    static const std::vector<PluginBridgeOp>& pluginBridgeOps();
+    PluginBridge unrealBridge { false }, blenderBridge { true };
 
     // SHOTZ BRIDGE [0.51.0] - ShotzBridgeServer (TCP 47970, docs/SHOTZ_BRIDGE_PROTOCOL.md): SHOTZ follows the heard playhead
     // and the BACKUP role, and sends its status for the SHOTZ plugin (into the inbound OSC batch, never a BACKUP witness)
@@ -751,12 +754,26 @@ private:
     strukture::notch::NotchBridgeService notchBridge;
     strukture::notch::NotchLinkServer notchLink;
     juce::String notchLinkError;
-    strukture::unreal::UnrealBridgeServer unrealBridge;
-    juce::String unrealBridgeError;
-    std::map<juce::String, juce::File> unrealTakeFiles;     // "<kind>-<id>" -> its temp file (the newest 8)
-    juce::StringArray unrealTakeOrder;
-    int unrealBridgeDiscoveryPort() const { return unrealBridge.isRunning() ? unrealBridge.port() : 0; }
-    juce::var unrealBridgeStatusVar(juce::int64 since);
+    int unrealBridgeDiscoveryPort() const { return unrealBridge.server.isRunning() ? unrealBridge.server.port() : 0; }
+    juce::var pluginBridgeStatusVar(PluginBridge& b, juce::int64 since);
+    void pluginBridgeStart(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeStop(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeStatus(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeSetLive(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeSetInfo(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeTransport(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeSetLanes(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeSetMoods(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeOfferAudio(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeRequest(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeTake(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeNewToken(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeSetToken(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeInterfaces(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeClock(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeClearLockouts(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeTakeAsks(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
+    void pluginBridgeAnswer(PluginBridge& b, const juce::Array<juce::var>& args, juce::WebBrowserComponent::NativeFunctionCompletion completion);
     // SHOTZ BRIDGE [0.51.0]: here, before backupPeer (members go in reverse order: the peer, whose threads call the bridge,
     // goes first). Its own gate listener; its status posts go through shotzAlive (false from prepareForShutdown on)
     strukture::shotz::ShotzBridgeServer shotzBridge;

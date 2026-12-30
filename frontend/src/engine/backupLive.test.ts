@@ -15,6 +15,7 @@ import { useMoods, type Mood } from './moods';
 import { useResolumeTimeline } from './resolumeTimeline';
 import { useNotch } from './notchStore';
 import { useUnrealLink } from './unrealLink';
+import { useBlenderLink } from './blenderLink';
 import { gateViewOf } from './gateState';
 import { applyLiveState, collectLiveState, forgetMirroredLiveState, mirroredLiveState, resetBackupLiveForTest, standbyArena, startBackupLive } from './backupLive';
 import { startBackupTakeover } from './backupTakeover';
@@ -77,6 +78,7 @@ afterEach(() => {
   useResolumeTimeline.setState({ live: false, host: '', port: 8080, status: null, busy: false });
   useNotch.setState({ live: false });
   useUnrealLink.setState({ status: null });
+  useBlenderLink.setState({ status: null });
   L?.stop(); L = null;
 });
 
@@ -89,6 +91,7 @@ function liveShow(): void {
   useResolumeTimeline.setState({ live: true, host: '192.168.1.20', port: 8080, status: { connected: true } as never });
   useNotch.setState({ live: true });
   useUnrealLink.setState({ status: { live: true } as never });
+  useBlenderLink.setState({ status: { live: true } as never });
 }
 /** a STANDBY computer with nothing of the LIVE computer's yet (the notes it sounded as LIVE released, as its demotion does) */
 function standby(): void {
@@ -99,6 +102,7 @@ function standby(): void {
   useResolumeTimeline.setState({ live: false, host: '', status: null });
   useNotch.setState({ live: false });
   useUnrealLink.setState({ status: null });
+  useBlenderLink.setState({ status: null });
   useProject.setState({ dirty: false });
   pageRole('standby');
   resetWire();
@@ -111,7 +115,7 @@ describe('collect → apply', () => {
     const s = collectLiveState();
     expect(s).toMatchObject({
       v: 1, blackout: true, overrides: [{ routeId: 'osc', value: 0.3 }, { routeId: 'ovr', value: 0.75 }],
-      moods: { weights: { calm: 0.4, chaos: 0.9 } }, resolumeLive: true, notchLive: true, unrealLive: true,
+      moods: { weights: { calm: 0.4, chaos: 0.9 } }, resolumeLive: true, notchLive: true, unrealLive: true, blenderLive: true,
       arena: { connected: true, host: '192.168.1.20', port: 8080 }, driver: 'manual', deck: null, tc: [],
     });
     expect(s.moods.version).toBeGreaterThan(0);
@@ -129,7 +133,7 @@ describe('collect → apply', () => {
     expect([routeOverrideOf('osc'), routeOverrideOf('ovr')]).toEqual([0.3, 0.75]);
     expect(useMoods.getState().moods.map((m) => m.weight)).toEqual([0.5, 0.9]);
     expect(useProject.getState().dirty).toBe(false);
-    expect(mirroredLiveState()).toMatchObject({ resolumeLive: true, notchLive: true, unrealLive: true, deck: null, tc: [] });
+    expect(mirroredLiveState()).toMatchObject({ resolumeLive: true, notchLive: true, unrealLive: true, blenderLive: true, deck: null, tc: [] });
     // the wishes stay wishes: nothing switched on here
     expect([useResolumeTimeline.getState().live, useNotch.getState().live]).toEqual([false, false]);
     expect(wire.events).toEqual([]);

@@ -19,6 +19,7 @@ import { allNotesOff } from './noteOut';
 import { connectResolumeTimeline, setResolumeLive, standDownResolume, useResolumeTimeline } from './resolumeTimeline';
 import { startNotchLive } from './notchStore';
 import { refreshUnrealStatus, setUnrealLiveNative, useUnrealLink } from './unrealLink';
+import { refreshBlenderStatus, setBlenderLiveNative, useBlenderLink } from './blenderLink';
 import { forgetMirroredLiveState, mirroredLiveState } from './backupLive';
 import type { BackupLiveState } from './backupProtocol';
 
@@ -47,7 +48,7 @@ async function adoptResolume(wish: BackupLiveState): Promise<void> {
   if (!ok && !useResolumeTimeline.getState().live) log('warn', 'resolume', 'TAKE OVER — Resolume LIVE did not come on here: switch LIVE on in RESOLUME TIMELINE (Arena plays on as it was)');
 }
 
-/** Register the routing, gates, cues, overrides, resolume, notch, unreal and midi-off steps. Returns the unregister. */
+/** Register the routing, gates, cues, overrides, resolume, notch, blender, unreal and midi-off steps. Returns the unregister. */
 export function startBackupTakeover(): () => void {
   const offs = [
     // promote: the outputs the STANDBY held come back on the next frame, not after the send interval
@@ -69,6 +70,11 @@ export function startBackupTakeover(): () => void {
       // a demotion: the host turned TEST LIVE off; the store keeps the wish and its line says held
       if (c.role !== 'live' || !mirroredLiveState()?.notchLive) return;
       void startNotchLive().catch((e) => logOnce('warn', 'notch', 'takeover-notch', `TAKE OVER — Notch TEST LIVE did not come on here (${why(e)})`));
+    }),
+    registerRoleStep('blender', (c: RoleChange) => {
+      if (c.role === 'standby') { void refreshBlenderStatus(); return; }
+      if (c.role !== 'live' || !mirroredLiveState()?.blenderLive || useBlenderLink.getState().status?.live) return;
+      void setBlenderLiveNative(true, 'operator').catch((e) => logOnce('warn', 'blender', 'takeover-blender', `TAKE OVER — Blender TEST LIVE did not come on here (${why(e)})`));
     }),
     registerRoleStep('unreal', (c: RoleChange) => {
       if (c.role === 'standby') { void refreshUnrealStatus(); return; }

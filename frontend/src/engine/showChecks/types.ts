@@ -643,6 +643,20 @@ export interface ShowDecks {
   essSongs: Record<string, 'ok' | 'none' | 'unknown'>;
 }
 
+/** What a plugin bridge (UNREAL BRIDGE, BLENDER BRIDGE) says of itself, as ShowIntegrations.unreal explains */
+export interface ShowBridge {
+  on: boolean; running: boolean; errorCode: UnrealErrorCode; error: string; port: number; address: string; interfaceName: string;
+  category: UnrealNetworkCategory;
+  beaconOn: boolean; beaconRunning: boolean; beaconWaiting: boolean; beaconPort: number;
+  live: boolean; paired: boolean; fake: boolean; heardAgoSec: number; following: boolean; applying: boolean; appliedAgoMs: number;
+  idleMs: number; idleWhy: '' | 'no-song' | 'lanes' | 'unreal';
+  refusedAgoSec: number; refusedCode: '' | UnrealRefusalCode;
+  /** the active song's lanes Unreal finds no actor for — only lanes UNREAL BRIDGE made or Unreal bound before; never from a test client */
+  missing: { id: string; name: string }[];
+  /** set-list songs with a bake stamp; at = HH:MM today, else YYYY-MM-DD; bakedAt = the stamp's own time (ISO), which tells one bake from the next */
+  baked: { songId: string; stale: false | 'lanes' | 'fps'; at: string; bakedAt?: string }[];
+}
+
 export interface ShowIntegrations {
   /** RESOLUME TIMELINE */
   arena: { host: string; connected: boolean; connecting: boolean; arming: boolean; statusError: string; live: boolean; busy: boolean; catalog: boolean;
@@ -677,16 +691,9 @@ export interface ShowIntegrations {
    * its hello not live; 0 when it applies or does not follow), `idleWhy` = why, as far as StruKture's side tells ('' when
    * not idle). `refused*` = the last refused connection (Infinity / '' when none).
    */
-  unreal: { on: boolean; running: boolean; errorCode: UnrealErrorCode; error: string; port: number; address: string; interfaceName: string;
-    category: UnrealNetworkCategory;
-    beaconOn: boolean; beaconRunning: boolean; beaconWaiting: boolean; beaconPort: number;
-    live: boolean; paired: boolean; fake: boolean; heardAgoSec: number; following: boolean; applying: boolean; appliedAgoMs: number;
-    idleMs: number; idleWhy: '' | 'no-song' | 'lanes' | 'unreal';
-    refusedAgoSec: number; refusedCode: '' | UnrealRefusalCode;
-    /** the active song's lanes Unreal finds no actor for — only lanes UNREAL BRIDGE made or Unreal bound before; never from a test client */
-    missing: { id: string; name: string }[];
-    /** set-list songs with a bake stamp; at = HH:MM today, else YYYY-MM-DD; bakedAt = the stamp's own time (ISO), which tells one bake from the next */
-    baked: { songId: string; stale: false | 'lanes' | 'fps'; at: string; bakedAt?: string }[] };
+  unreal: ShowBridge;
+  /** BLENDER BRIDGE [0.72.0] — the same for Blender; `idleWhy` 'unreal' = the add-on's own reason */
+  blender: ShowBridge;
   /**
    * DISGUISE BRIDGE [0.50.0] — StruKture's own state; Designer's names and error text never enter a finding. `connected` =
    * Designer answered its last poll; LIVE (`live`, on for `liveForMs`, `oscReceiving` = what Designer's OSC device on the

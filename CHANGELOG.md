@@ -3,6 +3,27 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.72.0
+
+Blender follows your lanes, live and as keyframes.
+
+**BLENDER BRIDGE** (new panel, with an add-on for Blender 5.2 and newer)
+
+- **StruKture Link, an add-on for Blender, comes with StruKture.** Settings › BLENDER BRIDGE › 📁 REVEAL ADD-ON opens its
+  zip; install it in Blender once. Press SWITCH ON in the new BLENDER BRIDGE panel, and a Blender on this computer connects
+  by itself. One on another computer needs a code once.
+- **A StruKture tab in Blender's sidebar shows what comes in:** the song, its timecode, BPM, bar and beat, every lane with its
+  value and what it drives, and the moods.
+- **Right-click almost any value in Blender › New StruKture lane.** Or link it to a lane you have. From StruKture, NEW LANES
+  lists the scene's objects and their values.
+- **TEST LIVE:** the scene follows play, seek, loops and every change to a lane. Off, every value goes back, and a file you
+  save meanwhile keeps its own values.
+- **BAKE writes the lanes as Blender keyframes:** a few keys you can edit, checked at every frame, with the song in the
+  sequencer and the timeline set to it. One Ctrl+Z in Blender takes it back. Keys you made yourself are replaced only after
+  you say so, and your file is never saved for you.
+- It runs beside the UNREAL BRIDGE. SHOW CHECK watches it, BACKUP carries its TEST LIVE over, and a model can use it
+  (`blender_status`, `blender_inspect`, `blender_link_lanes`, `blender_live`, `blender_bake`).
+
 ## 0.71.0
 
 Every control on a LightAct layer takes keyframes.

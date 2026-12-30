@@ -5,7 +5,7 @@ import { PANEL_DETAILS, PANEL_GROUPS, panelMatches } from './panelCatalog';
 describe('panel catalogue', () => {
   it('classifies every registered panel exactly once and gives each a useful description', () => {
     const grouped = PANEL_GROUPS.flatMap((group) => group.panels);
-    expect(grouped).toHaveLength(39);
+    expect(grouped).toHaveLength(40);
     expect(new Set(grouped).size).toBe(grouped.length);
     expect([...grouped].sort()).toEqual([...PANEL_KEYS].sort());
     for (const key of PANEL_KEYS) {
@@ -27,7 +27,7 @@ describe('panel catalogue', () => {
       ['lightact', 'LIGHTACT BRIDGE'], ['lightact', 'LIGHTACT EXPORT'], ['lightact', 'export to light act'],
       ['showcheck', 'SHOW CHECK'], ['showcheck', 'is the show ready'], ['showcheck', 'pre-show'],
       // UNREAL BRIDGE [0.41.0]
-      ['unreal', 'UNREAL BRIDGE'], ['unreal', 'level sequence'], ['unreal', 'unreal engine'], ['disguise', 'DISGUISE BRIDGE'], ['disguise', 'designer'], ['disguise', 'd3'], ['shotz', 'SHOTZ'], ['shotz', 'camera cuts'], ['shotz', 'claude'],
+      ['unreal', 'UNREAL BRIDGE'], ['unreal', 'level sequence'], ['unreal', 'unreal engine'], ['blender', 'BLENDER BRIDGE'], ['blender', 'blend'], ['blender', '3d scene'], ['disguise', 'DISGUISE BRIDGE'], ['disguise', 'designer'], ['disguise', 'd3'], ['shotz', 'SHOTZ'], ['shotz', 'camera cuts'], ['shotz', 'claude'],
       ['stagedesign', 'STAGE DESIGN'], ['stagedesign', 'fixture colour'], ['stagedesign', 'phasers'], ['stagedesign', 'dmx bake'],
       ['touchdesigner', 'TOUCHDESIGNER BRIDGE'], ['touchdesigner', 'strukture timeline'], ['touchdesigner', 'td scenes'], ['touchdesigner', 'bake thumbnail'],
       // CUE CALLER [0.45.0]

@@ -1,7 +1,8 @@
 // test_unreal_bridge.cpp - the UNREAL BRIDGE [0.41.0]: the token and its HMAC-SHA256 challenge, the transport's clock
 // and its feed, lanes in parts, roles, requests and their deadlines, back-pressure, audio, the beacon, stop, and the
 // golden sessions (scripts/tests/unreal_bridge_session.jsonl) over loopback - with a Python on the PATH and the fake
-// client present, scripts/unreal_bridge_fake.py against the real server.
+// client present, scripts/unreal_bridge_fake.py against the real server. The same server as the BLENDER BRIDGE [0.72.0]:
+// its own words, ports and codes, what the plugin asks - and the plugin's own connection (blender/) against it.
 
 #include "UnrealBridgeServer.h"
 #include "UnrealBridgeWire.h"
@@ -26,6 +27,7 @@
 #include <vector>
 
 using strukture::unreal::BridgeConfig;
+using strukture::unreal::BridgeProduct;
 using strukture::unreal::UnrealBridgeServer;
 namespace wire = strukture::unreal::wire;
 namespace net = strukture::net;
@@ -195,7 +197,7 @@ struct Rig {
     TempDir tmp;                                   // goes after the server (its reaper writes the token file last)
     juce::File& dir = tmp.dir;
     UnrealBridgeServer server;
-    explicit Rig(bool shrink = true) {
+    explicit Rig(bool shrink = true, BridgeProduct product = {}) : server(std::move(product)) {
         server.setTokenFiles({ dir.getChildFile("a").getChildFile("unreal-bridge.json"), dir.getChildFile("b").getChildFile("unreal-bridge.json") });
         server.setAppInfo("0.41.0", "155", "TEST-HOST");
         server.nonceSource = [] { return kNonce; };
@@ -1905,6 +1907,144 @@ int main() {
             check(code == 0 && static_cast<bool>(last["paired"]) && last["role"].toString() == "primary" && static_cast<int>(last["transports"]) >= 30
                   && static_cast<bool>(last["seqMonotonic"]) && last["lanesVersion"].toString() == "kfake" && static_cast<double>(last["clock"]["rttMs"]) < 20.0,
                   "28: the Python fake pairs, follows 30+ transports with seq rising, holds the lanes version, rtt under 20 ms");
+            if (code != 0) std::cerr << out.toStdString() << "\n";
+        }
+    }
+
+    // 31. the same server as the BLENDER BRIDGE [0.72.0]
+    {
+        const auto isBlender = BridgeProduct::blender();
+        UnrealBridgeServer plain, other(isBlender);
+        check(plain.product.defaultPort == 47930 && plain.limits.beaconPort == 47939 && ! plain.product.asks
+              && other.product.defaultPort == 47980 && other.limits.beaconPort == 47989 && other.product.asks,
+              "31: each product has its own port and beacon port, and only Blender's takes asks");
+        check(static_cast<int>(UnrealBridgeServer(isBlender).status(0)["port"]) == 47980 && static_cast<int>(UnrealBridgeServer().status(0)["port"]) == 47930,
+              "31: a bridge that never ran names its own port");
+        Rig rig(true, isBlender);
+        rig.server.limits.askSec = 0.4;
+        check(rig.server.request("inspectRequest", obj({}))["code"].toString() == "no-blender", "31: nothing connected: the code is no-blender");
+        rig.start();
+        rig.server.setLive(true, "operator");
+        FakeUnreal b;
+        b.connect(rig.port());
+        const auto welcome = b.pair(kToken, "blender", "primary", false, { { "engine", "5.2.1" }, { "level", "Scene" }, { "plugin", "0.1.0" } });
+        StringArray features;
+        if (const auto* f = welcome["features"].getArray()) for (const auto& x : *f) features.add(x.toString());
+        check(welcome["type"].toString() == "welcome" && features.contains("ask") && ! features.contains("openAsset"), "31: the welcome offers ask, not openAsset");
+        check(hasEvent(rig.server, "Blender 5.2.1") && hasEvent(rig.server, "BLENDER BRIDGE"), "31: the LOG names Blender and its bridge");
+
+        check(static_cast<int>(rig.server.status(0)["revs"]["ask"]) == 0, "31: no ask yet");
+        b.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "q1" }, { "what", "createLanes" }, { "lanes", juce::Array<var> { obj({ { "name", "Cube" }, { "lo", 0.0 } }) } } }));
+        check(waitFor([&] { return static_cast<int>(rig.server.status(0)["revs"]["ask"]) == 1; }, 1000), "31: an ask raises revs.ask");
+        const auto asks = rig.server.takeAsks();
+        const auto ask = asks[0];
+        check(asks.size() == 1 && ask["what"].toString() == "createLanes" && ask["body"]["lanes"][0]["name"].toString() == "Cube", "31: the page takes it with its body");
+        check(rig.server.takeAsks().size() == 0, "31: and takes it once");
+        check(rig.server.answerAsk(ask["key"].toString(), obj({ { "ok", true }, { "type", "nonsense" }, { "created", 1 } })), "31: the page answers it");
+        const auto answer = b.until("answer", 1000);
+        check(answer["id"].toString() == "q1" && static_cast<bool>(answer["ok"]) && static_cast<int>(answer["created"]) == 1, "31: the plugin gets the answer under its own id");
+        check(! rig.server.answerAsk(ask["key"].toString(), obj({ { "ok", true } })), "31: an ask is answered once");
+        b.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "q2" }, { "what", "bake" } }));
+        const auto late = b.until("answer", 2000);
+        check(late["id"].toString() == "q2" && ! static_cast<bool>(late["ok"]) && late["code"].toString() == "timeout", "31: an ask nobody answers is answered timeout");
+        check(rig.server.takeAsks().size() == 0, "31: and is gone");
+        b.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "q3" } }));
+        check(b.until("answer", 1000)["code"].toString() == "bad-ask", "31: an ask for nothing is refused");
+        for (int i = 0; i < rig.server.limits.maxAsks + 1; ++i) b.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "many" + String(i) }, { "what", "live" } }));
+        check(b.until("answer", 1000)["code"].toString() == "busy", "31: a pile of asks is refused, not kept");
+
+        FakeUnreal w;
+        w.connect(rig.port());
+        w.pair(kToken, "watching", "watcher");
+        w.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "w1" }, { "what", "live" } }));
+        check(w.until("error", 1000)["code"].toString() == "read-only", "31: a watcher asks for nothing");
+        FakeUnreal bad;
+        bad.connect(rig.port());
+        bad.pair("AAAA-BBBB-CCCC-DDDD-EEEE", "bad");
+        rig.server.request("bakeRequest", obj({ { "assetName", "x" }, { "lanesVersion", "k" } }));
+        juce::Thread::sleep(700);                  // the bake's deadline
+        b.close();
+        check(waitFor([&] { return hasEvent(rig.server, "left"); }, 2000), "31: Blender leaving is said");
+        rig.server.stop("stopped");
+        StringArray texts;
+        const auto st = rig.server.status(0);
+        if (const auto* e = st["events"].getArray()) for (const auto& x : *e) if (x["text"].toString().containsIgnoreCase("unreal")) texts.add(x["text"].toString());
+        check(texts.isEmpty(), "31: not one LOG line of the BLENDER BRIDGE names Unreal " + texts.joinIntoString(" | "));
+
+        Rig first;
+        first.start();
+        FakeUnreal u;
+        u.connect(first.port());
+        u.pair(kToken, "u");
+        u.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "q" }, { "what", "live" } }));
+        check(u.until("answer", 300).isVoid() && first.server.takeAsks().size() == 0 && ! first.server.status(0)["revs"].getDynamicObject()->hasProperty("ask"),
+              "31: the UNREAL BRIDGE ignores an ask, and its status is what it was");
+
+        // both at once: each program hears only its own bridge
+        Rig second(true, isBlender);
+        second.start();
+        FakeUnreal b2;
+        b2.connect(second.port());
+        b2.pair(kToken, "blender");
+        second.server.setLive(true, "operator");
+        first.server.setTransport(pushOf(3.0, true));
+        second.server.setTransport(pushOf(7.0, true));
+        check(waitFor([&] { return static_cast<bool>(b2.until("transport", 200)["live"]); }, 2000), "31: both run: TEST LIVE reaches Blender");
+        bool unrealLive = false;
+        for (int i = 0; i < 5; ++i) unrealLive = unrealLive || static_cast<bool>(u.until("transport", 200)["live"]);
+        check(! unrealLive, "31: and not Unreal");
+        b2.send(obj({ { "v", 1 }, { "type", "ask" }, { "id", "last" }, { "what", "live" }, { "on", true } }));
+        check(waitFor([&] { return static_cast<int>(second.server.status(0)["revs"]["ask"]) == 1; }, 1000), "31: an ask waits");
+        second.server.stop("stopped");
+        check(second.server.takeAsks().size() == 0, "31: a bridge switched off drops what was asked of it");
+        check(b2.until("bye", 1000)["type"].toString() == "bye" && ! u.until("transport", 1000).isVoid() && ! first.server.status(0)["primary"].isVoid(), "31: Blender's bridge stops, Unreal's runs on");
+    }
+
+    // 32. the Blender plugin's own connection (blender/strukture_link/link.py, no Blender needed) against the real server
+    {
+        const juce::File probe(STRUKTURE_BLENDER_PROBE);
+        const auto python = probe.existsAsFile() ? pythonCommand() : String();
+        if (python.isEmpty()) std::cout << "32: skipped: no probe or no Python\n";
+        else {
+            Rig rig(true, BridgeProduct::blender());
+            rig.server.limits.inspectSec = 5.0;
+            rig.start();
+            rig.server.setTransport(pushOf(12.0, true));
+            rig.server.setLanes(String(bodyOf("kfake", 200)), "kfake", "song_a", "keys");
+            const auto audio = rig.dir.getChildFile("tone.wav");
+            juce::MemoryBlock bytes;
+            for (int i = 0; i < 200000; ++i) { const auto c = static_cast<char>(i * 31); bytes.append(&c, 1); }
+            audio.replaceWithData(bytes.getData(), bytes.getSize());
+            rig.server.offerAudio(juce::Array<var> { obj({ { "song", "song_a" }, { "path", audio.getFullPathName() }, { "sha256", juce::SHA256(audio).toHexString() },
+                                                           { "size", static_cast<juce::int64>(bytes.getSize()) }, { "name", "tone.wav" } }) });
+            juce::ChildProcess p;
+            const juce::StringArray cmd { python, "-B", probe.getFullPathName(), "--port", String(rig.port()), "--token", kToken, "--audio-song", "song_a" };
+            String out;
+            int code = -1;
+            bool answered = false;
+            if (p.start(cmd)) {
+                std::atomic<bool> stop { false };
+                std::thread host([&] {
+                    for (int i = 0; i < 400 && ! stop; ++i) {
+                        rig.server.setTransport(pushOf(12.0 + juce::jmin(i, 40) * 0.05, i < 40));
+                        const auto asks = rig.server.takeAsks();
+                        for (const auto& a : *asks.getArray()) answered = rig.server.answerAsk(a["key"].toString(), obj({ { "ok", true }, { "echo", a["what"] } }));
+                        if (i == 20) rig.server.request("inspectRequest", obj({ { "filter", "" } }));
+                        juce::Thread::sleep(50);
+                    }
+                });
+                out = p.readAllProcessOutput();
+                p.waitForProcessToFinish(20000);
+                code = static_cast<int>(p.getExitCode());
+                stop = true;
+                host.join();
+            }
+            juce::StringArray lines;
+            lines.addLines(out.trim());
+            const auto last = juce::JSON::parse(lines.isEmpty() ? String() : lines[lines.size() - 1]);
+            check(code == 0 && last["state"].toString() == "connected" && last["lanes"].toString() == "kfake" && static_cast<bool>(last["followed"])
+                  && last["answer"].toString() == "live" && static_cast<bool>(last["inspected"]) && static_cast<bool>(last["audio"]) && answered,
+                  "32: the Blender plugin's connection pairs, follows, takes the lanes, asks, answers RE-READ and fetches the audio");
             if (code != 0) std::cerr << out.toStdString() << "\n";
         }
     }

@@ -190,6 +190,14 @@ describe('start, the switch and the network', () => {
     expect(host.calls.filter((c) => c[0] === 'unrealBridgeStart').at(-1)![1][0]).toMatchObject({ port: 50020, live: true, cause: 'bridge' });
   });
 
+  it('a saved port the BLENDER BRIDGE has now goes back to 47930, and the LOG says so', () => {
+    host = installUnrealHost();
+    setUnrealBridgePrefs({ port: 47980 });
+    bootUnrealBridge();
+    expect(usePrefs.getState().unrealBridge.port).toBe(47930);
+    expect(lines().filter((l) => l.startsWith('warn: UNREAL BRIDGE — its saved port 47980 cannot be its own (the BLENDER BRIDGE uses 47980 and 47989)'))).toHaveLength(1);
+  });
+
   it('a start that fails at boot (the adapter not up yet) is tried again every 5 s while the switch is on — one LOG line ×N — until it listens', async () => {
     host = installUnrealHost();
     const NOT_UP = 'UNREAL BRIDGE could not start — the network adapter Ethernet 2 (192.168.1.5) is not up. Plug it in, or choose another network in Settings › UNREAL BRIDGE.';

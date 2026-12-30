@@ -58,6 +58,10 @@ const AS_ROUTE = fxRoute({ curve: 'ext:audioslice.kick_hit', src: 'AS·KICK HIT'
 const unreal = (u: Partial<Unreal> = {}): Over => ({
   integrations: { unreal: { on: true, running: true, errorCode: '', port: 47930, address: '192.168.1.10', interfaceName: 'Ethernet 2', category: 'private', beaconOn: true, beaconRunning: true, beaconPort: 47939, ...u } },
 });
+/** BLENDER BRIDGE on for the Blender on this computer, nothing connected [0.72.0] */
+const blender = (b: Partial<Unreal> = {}): Over => ({
+  integrations: { blender: { on: true, running: true, errorCode: '', port: 47980, address: '127.0.0.1', interfaceName: 'this computer', category: '', beaconOn: true, beaconRunning: true, beaconPort: 47989, ...b } },
+});
 /** TEST LIVE on, StruKture Link paired and driving the panel: heard, following and drawing */
 const UE_LIVE: Partial<Unreal> = { live: true, paired: true, heardAgoSec: 0.4, following: true, applying: true, appliedAgoMs: 16 };
 const LANE_A = { id: 'kt1', name: 'BEAM' };
@@ -78,7 +82,7 @@ const BACKUP_LIVE: Over = { backup: { on: true, role: 'live' } };
 
 // ---- the shape every finding keeps
 
-const TARGET_KEYS = ['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'settings', 'logFilter', 'move', 'route', 'guide', 'setList', 'setListTc', 'unrealRow'];
+const TARGET_KEYS = ['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'settings', 'logFilter', 'move', 'route', 'guide', 'setList', 'setListTc', 'unrealRow', 'blenderRow'];
 const TABS: string[] = SETTINGS_TABS.map(([v]) => v);
 
 function expectFix(fix: ShowFix, where: string): void {
@@ -92,6 +96,10 @@ function expectFix(fix: ShowFix, where: string): void {
   if (fix.show?.unrealRow) {
     expect(UNREAL_ROWS, where).toContain(fix.show.unrealRow);
     expect(fix.show.panel ?? 'unreal', where).toBe('unreal');
+  }
+  if (fix.show?.blenderRow) {
+    expect(UNREAL_ROWS, where).toContain(fix.show.blenderRow);
+    expect(fix.show.panel, where).toBe('blender');
   }
   if (fix.act) {
     expect(SHOW_ACTIONS, where).toContain(fix.act);
@@ -155,6 +163,26 @@ const SCENES: [string, Over[]][] = [
   ['unreal-bake-stale', [unreal({ baked: [{ songId: FX_SONG_ID, stale: 'lanes', at: '14:02' }] })]],
   ['unreal-bake-stale', [unreal({ baked: [{ songId: FX_SONG_ID, stale: 'fps', at: '2026-10-16' }] })]],
   ['unreal-bake-stale', [THREE_SONGS, unreal({ baked: [{ songId: 'song_c', stale: 'fps', at: '14:02' }, { songId: FX_SONG_ID, stale: 'lanes', at: '13:40' }] })]],
+  // BLENDER BRIDGE [0.72.0]
+  ['blender-bridge-not-listening', [blender({ running: false, errorCode: 'interface-missing' })]],
+  ['blender-bridge-not-listening', [blender({ running: false, errorCode: 'port-in-use' })]],
+  ['blender-bridge-not-listening', [blender({ running: false, errorCode: 'no-interface', address: '', interfaceName: '' })]],
+  ['blender-bridge-not-listening', [blender({ running: false, errorCode: 'listen-failed' })]],
+  ['blender-bridge-not-listening', [blender({ category: 'public', address: '192.168.1.10', interfaceName: 'Ethernet 2' })]],
+  ['blender-live-not-following', [blender({ ...UE_LIVE, appliedAgoMs: 7400 })]],
+  ['blender-live-not-following', [blender({ ...UE_LIVE, applying: false, idleMs: 9000, idleWhy: 'lanes' })]],
+  ['blender-live-not-following', [blender({ ...UE_LIVE, applying: false, idleMs: 9000, idleWhy: 'no-song' })]],
+  ['blender-live-not-following', [blender({ ...UE_LIVE, applying: false, idleMs: 9000, idleWhy: 'unreal' })]],
+  ['blender-live-not-following', [blender({ ...UE_LIVE, fake: true })]],
+  ['blender-live-not-following', [blender({ live: true, refusedCode: 'auth', refusedAgoSec: 4 })]],
+  ['blender-live-not-following', [blender({ live: true, refusedCode: 'version', refusedAgoSec: 4 })]],
+  ['blender-live-not-following', [blender({ live: true, refusedCode: 'auth-network', refusedAgoSec: 4 })]],
+  ['blender-live-not-following', [blender({ live: true })]],
+  ['blender-missing-values', [blender({ ...UE_LIVE, missing: [LANE_A] })]],
+  ['blender-missing-values', [blender({ ...UE_LIVE, missing: [LANE_A, LANE_B, LANE_C] })]],
+  ['blender-bake-stale', [blender({ baked: [{ songId: FX_SONG_ID, stale: 'lanes', at: '14:02' }] })]],
+  ['blender-bake-stale', [blender({ baked: [{ songId: FX_SONG_ID, stale: 'fps', at: '2026-10-16' }] })]],
+  ['blender-bake-stale', [THREE_SONGS, blender({ baked: [{ songId: 'song_c', stale: 'fps', at: '14:02' }, { songId: FX_SONG_ID, stale: 'lanes', at: '13:40' }] })]],
   // DISGUISE BRIDGE [0.50.0]
   ['disguise-not-connected', [{ integrations: { disguise: { live: true, connected: false } } }]],
   ['disguise-not-connected', [{ integrations: { disguise: { follow: 'api', connected: false } } }]],
@@ -202,6 +230,7 @@ describe('INTEGRATIONS — every check', () => {
     for (const d of INTEGRATIONS_CHECKS) expect([d.id, d.gate(showCtx())]).toEqual([d.id, false]);
     const everything: Over[] = [...CONNECTED, slice(), {
       integrations: { notch: { live: true }, oscIn: { prefOn: true }, unreal: { on: true, live: true, paired: true, baked: [{ songId: FX_SONG_ID, stale: 'lanes', at: '14:02' }] },
+        blender: { on: true, live: true, paired: true, baked: [{ songId: FX_SONG_ID, stale: 'lanes', at: '14:02' }] },
         disguise: { live: true, follow: 'api', bakeStale: true, bakedSongId: FX_SONG_ID } },
     }, shotz(), td(), BACKUP_LIVE];
     for (const d of INTEGRATIONS_CHECKS) expect([d.id, d.gate(showCtx(...everything))]).toEqual([d.id, true]);

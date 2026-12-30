@@ -524,7 +524,7 @@ describe('SHOW CHECK only reads', () => {
 });
 
 describe('the fix buttons the checks give', () => {
-  const TARGET_KEYS = new Set(['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'settings', 'logFilter', 'move', 'route', 'guide', 'setList', 'setListTc', 'unrealRow']);
+  const TARGET_KEYS = new Set(['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'settings', 'logFilter', 'move', 'route', 'guide', 'setList', 'setListTc', 'unrealRow', 'blenderRow']);
   it('in a show with everything on: a known action, SHOUTED, specific help, a real view; the ones that wait for a stop say why', async () => {
     freshShow({ songs: 2 });
     const undo = busyShow();

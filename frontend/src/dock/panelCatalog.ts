@@ -13,7 +13,7 @@ export const PANEL_GROUPS: readonly PanelGroup[] = [
   { id: 'song', label: 'SONG & ANALYSIS', panels: ['timeline', 'waveform', 'analysis', 'essentia', 'stems', 'lyrics'] },
   { id: 'programming', label: 'SHOW PROGRAMMING', panels: ['notes', 'keyframes', 'resolumeBrowser', 'resolumeTimeline', 'curves', 'generator', 'moods', 'library', 'cuesheet', 'cuelanes'] },
   { id: 'live', label: 'LIVE & PERFORMANCE', panels: ['perform', 'cuecaller', 'settracker', 'deckviewer', 'deckhistory', 'realtime', 'live'] },
-  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'disguise', 'touchdesigner', 'shotz', 'stagedesign'] },
+  { id: 'connections', label: 'CONNECTIONS & OUTPUT', panels: ['routing', 'midi', 'timecode', 'decksync', 'resolume', 'lightact', 'notch', 'unreal', 'blender', 'disguise', 'touchdesigner', 'shotz', 'stagedesign'] },
   { id: 'monitoring', label: 'MONITORING', panels: ['showcheck', 'ndi', 'log'] },
   { id: 'help', label: 'HELP', panels: ['guide'] },
 ];
@@ -144,6 +144,11 @@ export const PANEL_DETAILS: Record<PanelKey, { description: string; keywords: st
   unreal: {
     description: 'Drive an Unreal Engine level from lanes over the network: test live, create lanes, bake a Level Sequence.',
     keywords: 'unreal engine ue ue5 editor level sequence sequencer bake actors properties plugin ndisplay network lan bridge',
+  },
+  // [0.72.0] like UNREAL's: no word of another section's name in here
+  blender: {
+    description: 'Drive a Blender scene from lanes: right-click a value there to make a lane, test live, bake them as Blender keyframes.',
+    keywords: 'blender blend 3d scene objects properties add-on addon eevee cycles animation fcurve keyframes bake live link bridge',
   },
   // [0.50.0] like UNREAL's: no word of another section's name in here
   disguise: {

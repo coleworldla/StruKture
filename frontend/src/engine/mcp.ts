@@ -82,6 +82,7 @@ import { FILLER_TOOLS } from './mcpFillers';
 import { EARSHOT_TOOLS } from './mcpEarshot';
 // UNREAL BRIDGE [0.41.0]: its tools, the lanes feed's reads, the rows `show` points at, one way to read a song argument
 import { UNREAL_TOOLS } from './mcpUnreal';
+import { BLENDER_TOOLS } from './mcpBlender';
 import { SHOTZ_TOOLS } from './mcpShotz';
 import { DISGUISE_TOOLS } from './mcpDisguise';
 // TOUCHDESIGNER BRIDGE [Strukture Timeline]: scenes, bindings, BAKE / BAKE ALL, SEND TIMES, thumbnails, previews
@@ -221,7 +222,7 @@ const CURVE_KEYS: CurveKey[] = ['energy', 'low', 'bass', 'mid', 'high', 'brightn
 const DEFAULT_CURVES: CurveKey[] = ['energy', 'low', 'bass', 'mid', 'high', 'brightness', 'vocal', 'density'];
 /** get_analysis answers in one message: about 120 kB of numbers at most */
 const ANALYSIS_MAX_VALUES = 20000;
-const SETTINGS_TAB_KEYS = ['look', 'audio', 'osc', 'transport', 'tc', 'midi', 'mcp', 'unreal', 'backup', 'remote', 'plugins', 'models'] as const;
+const SETTINGS_TAB_KEYS = ['look', 'audio', 'osc', 'transport', 'tc', 'midi', 'mcp', 'unreal', 'blender', 'backup', 'remote', 'plugins', 'models'] as const;
 
 /** NDI VIEWER tools: the host state, or a clear reason there is none (browser page, runtime missing). */
 async function ndiReady(): Promise<NdiStatus> {
@@ -255,6 +256,7 @@ export const TOOLS: McpTool[] = [
   ...GUIDE_TOOLS,
   ...NOTCH_TOOLS,
   ...UNREAL_TOOLS,
+  ...BLENDER_TOOLS,
   ...DISGUISE_TOOLS,
   ...TOUCHDESIGNER_TOOLS,
   // LIGHTACT BRIDGE [0.59.4]: read a saved project, CREATE LANES from its params, bind, export
@@ -929,7 +931,7 @@ export const TOOLS: McpTool[] = [
     },
   },
   {
-    name: 'show', description: 'Bring something into view for the operator: open a panel (as a floating panel when it is not in the workspace) or bring it forward; select a KEYFRAMES lane and scroll to it; bring a KEYFRAMES group into view (group); select a cue in CUE SHEET (the playhead stays where it is); frame a span in KEYFRAMES (or in WAVEFORM when that is the panel) by beats or seconds; filter the LOG; open a Settings tab; flash a ROUTING row (route id) with its live meter; select a saved MOVE in MOVE LIBRARY (move id from get_moves); open the SET LIST, at a song\'s ⋯ menu and its TC OFFSET field (setList, setListTc — what get_show_check\'s fixes point at); a row of UNREAL BRIDGE (unrealRow — what get_show_check\'s Unreal fixes point at). Changes the view only, never the show. With Settings › MCP › FOLLOW THE MODEL on (the default) every write already brings its result into view; show points at anything else.',
+    name: 'show', description: 'Bring something into view for the operator: open a panel (as a floating panel when it is not in the workspace) or bring it forward; select a KEYFRAMES lane and scroll to it; bring a KEYFRAMES group into view (group); select a cue in CUE SHEET (the playhead stays where it is); frame a span in KEYFRAMES (or in WAVEFORM when that is the panel) by beats or seconds; filter the LOG; open a Settings tab; flash a ROUTING row (route id) with its live meter; select a saved MOVE in MOVE LIBRARY (move id from get_moves); open the SET LIST, at a song\'s ⋯ menu and its TC OFFSET field (setList, setListTc — what get_show_check\'s fixes point at); a row of UNREAL BRIDGE or BLENDER BRIDGE (unrealRow, blenderRow — what get_show_check\'s fixes point at). Changes the view only, never the show. With Settings › MCP › FOLLOW THE MODEL on (the default) every write already brings its result into view; show points at anything else.',
     inputSchema: obj({
       panel: { type: 'string', description: `a panel: ${PANEL_KEYS.map((k) => `${k} (${PANEL_NAMES[k]})`).join(', ')}` },
       lane: str('a KEYFRAMES lane id or name of the active song'), cue: str('a cue id or name of the active song'),
@@ -941,10 +943,11 @@ export const TOOLS: McpTool[] = [
       setList: str('SET LIST: "" opens the drawer; a song id (get_project) opens that song\'s ⋯ menu in it'),
       setListTc: { type: 'boolean', description: 'with a song id in setList: its TC OFFSET field too, ready to type' },
       unrealRow: { type: 'string', enum: [...UNREAL_ROWS], description: 'UNREAL BRIDGE: one of its rows — connection, live (TEST LIVE), bindings, create (CREATE LANES), bake — scrolled into view and flashed' },
+      blenderRow: { type: 'string', enum: [...UNREAL_ROWS], description: 'BLENDER BRIDGE: one of its rows — connection, live (TEST LIVE), bindings (LINKED LANES), create (NEW LANES), bake — scrolled into view and flashed' },
     }),
     run: async (a) => {
-      for (const key of Object.keys(a)) if (!['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'fromSec', 'toSec', 'logFilter', 'settings', 'route', 'move', 'guide', 'setList', 'setListTc', 'unrealRow', 'group'].includes(key)) throw new ToolError(`unknown argument: ${key}`);
-      if (!Object.keys(a).length) throw new ToolError('nothing to show — pass a panel, lane, cue, span, logFilter, settings, route, move, guide, setList or unrealRow');
+      for (const key of Object.keys(a)) if (!['panel', 'lane', 'cue', 'fromBeat', 'toBeat', 'fromSec', 'toSec', 'logFilter', 'settings', 'route', 'move', 'guide', 'setList', 'setListTc', 'unrealRow', 'blenderRow', 'group'].includes(key)) throw new ToolError(`unknown argument: ${key}`);
+      if (!Object.keys(a).length) throw new ToolError('nothing to show — pass a panel, lane, cue, span, logFilter, settings, route, move, guide, setList, unrealRow or blenderRow');
       const t: ShowTarget = {};
       if (a.panel !== undefined) {
         const q = String(a.panel).trim().toLowerCase();
@@ -1005,6 +1008,10 @@ export const TOOLS: McpTool[] = [
       if (a.unrealRow !== undefined) {
         if (!(UNREAL_ROWS as readonly unknown[]).includes(a.unrealRow)) throw new ToolError(`unrealRow must be one of ${UNREAL_ROWS.join(', ')}`);
         t.unrealRow = a.unrealRow as UnrealRow;
+      }
+      if (a.blenderRow !== undefined) {
+        if (!(UNREAL_ROWS as readonly unknown[]).includes(a.blenderRow)) throw new ToolError(`blenderRow must be one of ${UNREAL_ROWS.join(', ')}`);
+        t.blenderRow = a.blenderRow as UnrealRow;
       }
       const { showInApp } = await import('./mcpView');
       return showInApp(t);
@@ -1138,7 +1145,7 @@ function remember(tool: string, ok: boolean, ms: number, detail: string, read = 
 /** Tools that only read: a model polling one (ndi_frame, get_transport) updates its LOG line (×N) instead of adding lines. */
 // earshot_* [0.46.0] only listen: a STANDBY takes them, and a model listening again keeps one line per tool (each listen
 // that ends is an EARSHOT line of its own, written by the MCP server that heard it)
-const READ_TOOL = /^(get_|estimate_|detect_|earshot_|ndi_sources$|ndi_frame$|dev_state$|dev_log$|essentia_status$|essentia_song_values$|deck_history$|notch_status$|unreal_status$|unreal_inspect$|disguise_status$|touchdesigner_status$|touchdesigner_inspect$|lightact_status$|lane_values$|shotz_status$|shotz_cuts$|shotz_proposal$)/;
+const READ_TOOL = /^(get_|estimate_|detect_|earshot_|ndi_sources$|ndi_frame$|dev_state$|dev_log$|essentia_status$|essentia_song_values$|deck_history$|notch_status$|unreal_status$|unreal_inspect$|blender_status$|blender_inspect$|disguise_status$|touchdesigner_status$|touchdesigner_inspect$|lightact_status$|lane_values$|shotz_status$|shotz_cuts$|shotz_proposal$)/;
 /** Tools that read when called with no argument and write with one [0.41.0]. */
 const READ_WITHOUT_ARGUMENTS = new Set(['timecode_out', 'essentia_settings']);
 
@@ -1221,6 +1228,12 @@ const FOLLOW: Record<string, (a: Record<string, unknown>, r: Record<string, unkn
   set_mood: () => ({ panel: 'moods' as const }),
   unreal_status: () => ({ panel: 'unreal' as const }),
   unreal_inspect: () => ({ panel: 'unreal' as const }),
+  // BLENDER BRIDGE [0.72.0]: as UNREAL BRIDGE's
+  blender_link_lanes: () => ({ panel: 'blender' as const, blenderRow: 'create' as const }),
+  blender_live: () => ({ panel: 'blender' as const, blenderRow: 'live' as const }),
+  blender_bake: () => ({ panel: 'blender' as const, blenderRow: 'bake' as const }),
+  blender_status: () => ({ panel: 'blender' as const }),
+  blender_inspect: () => ({ panel: 'blender' as const }),
   // DISGUISE BRIDGE [0.50.0]: the panel shows the track, the bindings and the reports the model works with
   ...Object.fromEntries(DISGUISE_TOOLS.map((t) => [t.name, () => ({ panel: 'disguise' as const })])),
   // TOUCHDESIGNER BRIDGE: the panel shows the scenes, the bindings and the bakes the model works with (its reads by the

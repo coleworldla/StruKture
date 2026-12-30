@@ -97,9 +97,10 @@ export async function setBackupNet(patch: BackupConfigurePatch): Promise<void> {
 /** Port: the TCP port; the heartbeat takes the one 9 above it. A port another part of StruKture uses is refused. */
 export async function setBackupPort(text: string): Promise<void> {
   const n = Number(String(text).trim());
-  // the UNREAL BRIDGE's own port when it is not its default (47930 is in the table)
-  const unreal = usePrefs.getState().unrealBridge?.port;
-  const why = backupPortProblem(n) || (unreal && (unreal === n || unreal === n + BACKUP_UDP_OFFSET) ? `${unreal === n ? '' : `the heartbeat would take ${unreal}, and `}the UNREAL BRIDGE uses ${unreal}` : '');
+  // the UNREAL BRIDGE's and the BLENDER BRIDGE's own ports when they are not their defaults (47930 and 47980 are in the table)
+  const set = [['UNREAL', usePrefs.getState().unrealBridge?.port], ['BLENDER', usePrefs.getState().blenderBridge?.port]] as const;
+  const taken = set.find(([, p]) => p && (p === n || p === n + BACKUP_UDP_OFFSET));
+  const why = backupPortProblem(n) || (taken ? `${taken[1] === n ? '' : `the heartbeat would take ${taken[1]}, and `}the ${taken[0]} BRIDGE uses ${taken[1]}` : '');
   if (why) { log('warn', 'backup', `Settings › BACKUP — port ${String(text).trim()} not taken: ${why}`); return; }
   if (n === useBackup.getState().status?.tcpPort) return;
   said(`port ${n} not taken`, await backupConfigure({ tcpPort: n, udpPort: n + BACKUP_UDP_OFFSET }));
@@ -306,7 +307,7 @@ export function backupRows(head: (l: string) => SettingsRow, note: (l: string) =
       help: 'Off: the other computer must be on this network\'s own subnet. On: also through a router — only on a show network you trust.' },
     { kind: 'text', label: 'Port', w: '90px', val: String(port), commit: 'blur', set: (t) => { void setBackupPort(t); },
       desc: `TCP ${port} · the heartbeat takes UDP ${port + BACKUP_UDP_OFFSET}`,
-      help: 'TCP port the MAIN listens on; the heartbeat uses UDP on the port 9 above it. Type the same on both computers. Refused: the ports the MCP server, NETWORK VIEWER, NOTCH BRIDGE, UNREAL BRIDGE, Unreal Engine (its MCP server, Remote Control and nDisplay), Art-Net, DECK SYNC, StageLinQ and AudioSlice use.' },
+      help: 'TCP port the MAIN listens on; the heartbeat uses UDP on the port 9 above it. Type the same on both computers. Refused: the ports the MCP server, NETWORK VIEWER, NOTCH BRIDGE, UNREAL BRIDGE, BLENDER BRIDGE, Unreal Engine (its MCP server, Remote Control and nDisplay), Art-Net, DECK SYNC, StageLinQ and AudioSlice use.' },
     s('Listening', listeningLine(v, nets)),
     s('Paths', pathsLine(v, nets)),
     head('THIS COMPUTER'),
@@ -319,7 +320,7 @@ export function backupRows(head: (l: string) => SettingsRow, note: (l: string) =
     note('Windows asks to allow StruKture the first time BACKUP listens — allow it on private and public networks, on both computers, or make the show networks Private. On a network Windows calls Public, a firewall that does not allow StruKture there blocks the heartbeat silently; SHOW CHECK and Listening name it while the heartbeat does not come through it but does through another path, and when nothing of the other computer comes through at all SHOW CHECK says the two are not paired.'),
     note('Music, LTC on a sound card and MIDI over USB leave each computer on its own and cannot be silenced by software on a computer that lost only its network — run them through a hardware A/B switch, or from one computer only.'),
     note('An Art-Net node that merges HTP keeps a stopped computer\'s last frame for about 10 s — set the nodes to LTP or to one source for a backup rig.'),
-    note('Not copied and not taken over: the NOTCH BRIDGE, a paired Unreal, the SHOTZ BRIDGE (switch it on on both computers with the same token), the SHOTZ plugin (Settings › PLUGINS › SHOTZ — switch it on in both computers with the same settings), MCP clients, NETWORK VIEWER bookmarks, and programs that send OSC to this computer\'s address (AudioSlice, LightAct\'s OSC IN). Send those to both computers or to a broadcast address.'),
+    note('Not copied and not taken over: the NOTCH BRIDGE, a paired Unreal, a Blender (it follows the StruKture it is connected to), the SHOTZ BRIDGE (switch it on on both computers with the same token), the SHOTZ plugin (Settings › PLUGINS › SHOTZ — switch it on in both computers with the same settings), MCP clients, NETWORK VIEWER bookmarks, and programs that send OSC to this computer\'s address (AudioSlice, LightAct\'s OSC IN). Send those to both computers or to a broadcast address.'),
     { kind: 'action', label: '→ SHOW CHECK › BACKUP', act: openBackupShowCheck,
       help: 'Opens SHOW CHECK at its BACKUP area: whether this pair would take over cleanly now.' },
     { kind: 'action', label: '→ USER GUIDE › BACKUP', act: openBackupGuide,

@@ -95,7 +95,7 @@ once a maintainer approves the run.
 
 A contribution is licensed like the folder it changes:
 
-- **MIT** in `unreal/`, `touchdesigner/`, `notch/`, `disguise/`, `rust/` and `cpp/src/` — the plugins and the code
+- **MIT** in `unreal/`, `blender/`, `touchdesigner/`, `notch/`, `disguise/`, `rust/` and `cpp/src/` — the plugins and the code
   they share, each with its own `LICENSE`.
 - **AGPL-3.0-or-later** everywhere else — the app ([LICENSE](LICENSE)).
 

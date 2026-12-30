@@ -52,8 +52,6 @@ namespace {
     #define UB_DOT "\xc2\xb7"
     #define UB_GT "\xe2\x80\xba"
     String T(const char* utf8) { return String::fromUTF8(utf8); }
-    String ub(const String& tail) { return T("UNREAL BRIDGE " UB_EM " ") + tail; }
-    String settingsPath() { return T("Settings " UB_GT " UNREAL BRIDGE"); }
 
     constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
@@ -75,6 +73,23 @@ namespace {
     String quoted(const String& host, const String& address) { return "\"" + (host.isNotEmpty() ? host : address) + "\""; }
 
     using net::FnThread;
+
+    /** "no-unreal" / "no-blender": nothing drives the panel */
+    String noneCode(const BridgeProduct& p) { return "no-" + p.key; }
+
+    /** the answer to an `ask`: its id, ok, and whatever the page said */
+    Line answerLine(const var& id, const var& fields) {
+        auto m = obj();
+        put(m, "v", 1);
+        put(m, "type", "answer");
+        put(m, "id", id);
+        put(m, "ok", false);
+        if (auto* o = fields.getDynamicObject())
+            for (const auto& p : o->getProperties())
+                if (p.name.toString() != "v" && p.name.toString() != "type" && p.name.toString() != "id") m.getDynamicObject()->setProperty(p.name, p.value);
+        return wire::lineOf(m);
+    }
+    var refusal(const char* code, const String& error) { auto o = obj(); put(o, "code", code); put(o, "error", error); return o; }
 
     /** an InputStream over a file that turns empty once `stop` says so (the hash is then discarded) */
     class CancellableInputStream : public juce::InputStream {
@@ -192,6 +207,10 @@ struct UnrealBridgeServer::State {
     explicit State(UnrealBridgeServer& o) : owner(o) {}
     UnrealBridgeServer& owner;
     Limits& L() const { return owner.limits; }
+    /** the program this bridge serves: its words, ports and origin key [0.72.0] */
+    const BridgeProduct& P() const { return owner.product; }
+    String ub(const String& tail) const { return P().bridge + T(" " UB_EM " ") + tail; }
+    String settingsPath() const { return T("Settings " UB_GT " ") + P().bridge; }
     double mono() const { return owner.monoClock ? owner.monoClock() : steadySeconds(); }
     double wall() const { return owner.wallClock ? owner.wallClock() : wallSeconds(); }
 
@@ -278,6 +297,12 @@ struct UnrealBridgeServer::State {
     int64 unsolicited = 0;
     var sumInspect, sumBindings, sumBake;
     double sumInspectMono = 0.0, sumBindingsMono = 0.0, sumBakeMono = 0.0;
+
+    // what the plugin asked for (product.asks), until the page answers [0.72.0]
+    struct Ask { String key; var id; int connection = 0; String what; std::shared_ptr<const std::string> text; double mono = 0.0; bool taken = false; };
+    std::deque<Ask> asks;
+    int64 nextAsk = 0;
+    int revAsk = 0;
 
     // counters
     std::atomic<int64> accepted { 0 }, refused { 0 }, badLines { 0 }, transportSent { 0 }, transportReplaced { 0 },
@@ -447,7 +472,7 @@ public:
     enum class Stage { awaitHello, awaitProof, paired };
 
     Connection(State& state, Session& sess, int n, std::unique_ptr<juce::StreamingSocket> sock, const String& addr, const String& viaAddr, double now)
-        : juce::Thread("StruKture Unreal bridge client"), st(state), session(sess), number(n), socket(std::move(sock)),
+        : juce::Thread("StruKture " + state.P().app + " bridge client"), st(state), session(sess), number(n), socket(std::move(sock)),
           fd(socket != nullptr ? socket->getRawSocketHandle() : -1), address(addr), via(viaAddr), acceptedMono(now) {
         lastInbound = now;
         progressMono = now;
@@ -692,6 +717,7 @@ private:
     void fatal(const String& code, const String& message, const var& extra = {});
     void readOnly(const String& type, const var& id);
     void storeInspect(const var& msg, std::shared_ptr<const std::string> text, double now);
+    void onAsk(const var& msg, const std::string& text, double now);
     void onAudioRequest(const var& msg, double now);
     void lingerClose();
     void finish(const String& cause);
@@ -826,11 +852,11 @@ void UnrealBridgeServer::State::loadToken() {
         tokenLoaded = true;
         if (found.isEmpty())
             eventLocked(corrupt ? "warn" : "info",
-                        corrupt ? ub(T("the saved token could not be read " UB_EM " made a new one; pair Unreal again"))
-                                : ub(T("made this computer's bridge token (Settings " UB_GT " UNREAL BRIDGE shows it)")));
+                        corrupt ? ub(T("the saved token could not be read " UB_EM " made a new one; pair ") + P().app + " again")
+                                : ub("made this computer's bridge token (" + settingsPath() + " shows it)"));
         if (lastExit == "unclean-live")
-            eventLocked("warn", ub(T("StruKture stopped unexpectedly last time while TEST LIVE was on " UB_EM
-                                     " Unreal holds its last pose; TEST LIVE AGAIN in UNREAL BRIDGE resumes")));
+            eventLocked("warn", ub(T("StruKture stopped unexpectedly last time while TEST LIVE was on " UB_EM " ")
+                                   + P().app + " holds its last pose; TEST LIVE AGAIN in " + P().bridge + " resumes"));
     }
     // a new token, or a copy that disagrees with the one read: (re)write every copy
     bool rewrite = found.isEmpty();
@@ -925,7 +951,7 @@ void UnrealBridgeServer::State::queueReap(std::shared_ptr<Session> stopped) {
         if (! reaperActive) {
             reaperActive = true;
             reaper.reset();                               // an idle one has returned already (it cleared reaperActive)
-            reaper = std::make_unique<FnThread>("StruKture Unreal bridge reaper", [this](FnThread& t) { reaperRun(t); });
+            reaper = std::make_unique<FnThread>("StruKture " + P().app + " bridge reaper", [this](FnThread& t) { reaperRun(t); });
             reaper->startThread(juce::Thread::Priority::low);
         }
     }
@@ -968,7 +994,23 @@ void UnrealBridgeServer::Session::join() {
 
 // ---- the server ---------------------------------------------------------------------------------------------------
 
-UnrealBridgeServer::UnrealBridgeServer() : s(std::make_unique<State>(*this)) {
+BridgeProduct BridgeProduct::blender() {
+    BridgeProduct p;
+    p.bridge = "BLENDER BRIDGE";
+    p.app = "Blender";
+    p.key = "blender";
+    p.levelWord = "scene";
+    p.bakeThing = "the timeline";
+    p.busyWhy = "Blender is busy: a render, a file load or a dialog";
+    p.defaultPort = kBlenderPort;
+    p.beaconPort = kBlenderBeaconPort;
+    p.asks = true;
+    return p;
+}
+
+UnrealBridgeServer::UnrealBridgeServer(BridgeProduct served) : product(std::move(served)), s(std::make_unique<State>(*this)) {
+    limits.beaconPort = product.beaconPort;
+    s->cfg.port = product.defaultPort;      // what the status names before the first start
     monoClock = [] { return steadySeconds(); };
     wallClock = [] { return wallSeconds(); };
     interfaces = [] { return strukture::timecode::listNetInterfaces(); };
@@ -1038,14 +1080,14 @@ bool UnrealBridgeServer::start(const BridgeConfig& config, String& error) {
         error = text;
         return false;
     };
-    const auto couldNot = [](const String& tail) { return T("UNREAL BRIDGE could not start " UB_EM " ") + tail; };
+    const auto couldNot = [&st](const String& tail) { return st.P().bridge + T(" could not start " UB_EM " ") + tail; };
     const int beaconPort = limits.beaconPort;
     if (wire::isReservedPort(config.port, beaconPort))
-        return fail("port-reserved", couldNot("port " + String(config.port) + " is the bridge beacon's. Choose another port in " + settingsPath() + "."));
+        return fail("port-reserved", couldNot("port " + String(config.port) + " is the bridge beacon's. Choose another port in " + st.settingsPath() + "."));
     if (config.port < 0 || config.port > 65535)
-        return fail("listen-failed", couldNot("port " + String(config.port) + " is not a port. Choose another port in " + settingsPath() + "."));
+        return fail("listen-failed", couldNot("port " + String(config.port) + " is not a port. Choose another port in " + st.settingsPath() + "."));
     if (config.interfaceAddress.trim().isEmpty())
-        return fail("no-interface", couldNot("no network is chosen. Pick the show network in " + settingsPath() + T(" " UB_GT " Network.")));
+        return fail("no-interface", couldNot("no network is chosen. Pick the show network in " + st.settingsPath() + T(" " UB_GT " Network.")));
 
     BridgeConfig cfg = config;
     cfg.interfaceAddress = cfg.interfaceAddress.trim();
@@ -1069,7 +1111,7 @@ bool UnrealBridgeServer::start(const BridgeConfig& config, String& error) {
             for (const auto& n : ifaces) if (! n.loopback && n.name == cfg.interfaceName) { hit = &n; resolvedByName = true; break; }
         if (hit == nullptr)
             return fail("interface-missing", couldNot("the network adapter " + (cfg.interfaceName.isNotEmpty() ? cfg.interfaceName + " " : String())
-                                                       + "(" + cfg.interfaceAddress + ") is not up. Plug it in, or choose another network in " + settingsPath() + "."));
+                                                       + "(" + cfg.interfaceAddress + ") is not up. Plug it in, or choose another network in " + st.settingsPath() + "."));
         hadAddress = cfg.interfaceAddress;
         boundAddress = wire::ipv4Text(hit->ip);
         name = hit->name;
@@ -1088,7 +1130,7 @@ bool UnrealBridgeServer::start(const BridgeConfig& config, String& error) {
         juce::StreamingSocket probe;
         if (probe.connect("127.0.0.1", cfg.port, 200))
             return fail("port-in-use", couldNot("port " + String(cfg.port) + " is already in use on this computer (another StruKture, or another program). "
-                                                "Choose another port in " + settingsPath() + " and type the same one in StruKture Link."));
+                                                "Choose another port in " + st.settingsPath() + " and type the same one in " + st.P().plugin + "."));
     }
     std::vector<Session::ListenSock> socks;
     int boundPort = cfg.port;
@@ -1097,7 +1139,7 @@ bool UnrealBridgeServer::start(const BridgeConfig& config, String& error) {
         if (! sock->createListener(boundPort, a)) {
             for (auto& l : socks) l.socket->close();
             return fail("listen-failed", couldNot("StruKture could not listen on " + (a.isEmpty() ? String("0.0.0.0") : a) + ":" + String(boundPort)
-                                                  + ". Choose another port or network in " + settingsPath() + "."));
+                                                  + ". Choose another port or network in " + st.settingsPath() + "."));
         }
         if (boundPort == 0) boundPort = sock->getBoundPort();
         net::setNonBlocking(sock->getRawSocketHandle());
@@ -1126,30 +1168,30 @@ bool UnrealBridgeServer::start(const BridgeConfig& config, String& error) {
         if (cfg.project.isNotEmpty()) st.project = cfg.project;
         st.pairedAddresses.clear();
         if (resolvedByName && hadAddress != boundAddress)
-            st.eventLocked("info", ub(name + " now has " + boundAddress + " (it had " + hadAddress + ") " + T(UB_EM)
-                                      + " listening there; StruKture Link may need the new address"));
+            st.eventLocked("info", st.ub(name + " now has " + boundAddress + " (it had " + hadAddress + ") " + T(UB_EM)
+                                      + " listening there; " + st.P().plugin + " may need the new address"));
         if (cfg.interfaceAddress == "127.0.0.1")
-            st.eventLocked("info", T("UNREAL BRIDGE on " UB_EM " this computer only (127.0.0.1:") + String(boundPort) + ")");
+            st.eventLocked("info", st.P().bridge + T(" on " UB_EM " this computer only (127.0.0.1:") + String(boundPort) + ")");
         else if (cfg.interfaceAddress == "all")
-            st.eventLocked("info", T("UNREAL BRIDGE on " UB_EM " listening on every adapter, port ") + String(boundPort)
+            st.eventLocked("info", st.P().bridge + T(" on " UB_EM " listening on every adapter, port ") + String(boundPort)
                                    + (reachAt.isEmpty() ? String() : " (reach it at " + reachAt.joinIntoString(" or ") + ")"));
         else
-            st.eventLocked("info", T("UNREAL BRIDGE on " UB_EM " listening on ") + name + " " + boundAddress + " and this computer, port " + String(boundPort));
+            st.eventLocked("info", st.P().bridge + T(" on " UB_EM " listening on ") + name + " " + boundAddress + " and this computer, port " + String(boundPort));
         if (oldPort != 0 && oldPort != boundPort && told > 0)
-            st.eventLocked("info", ub("moved to port " + String(boundPort) + " " + T(UB_EM) + " Unreal was told; type the new port in StruKture Link"));
+            st.eventLocked("info", st.ub("moved to port " + String(boundPort) + " " + T(UB_EM) + " " + st.P().app + " was told; type the new port in " + st.P().plugin));
         if (! st.firewallHintLogged && cfg.interfaceAddress != "127.0.0.1") {
             st.firewallHintLogged = true;
 #if JUCE_WINDOWS
-            st.eventLocked("info", ub(T("if Windows asks whether StruKture may use this network, allow it " UB_EM
+            st.eventLocked("info", st.ub(T("if Windows asks whether StruKture may use this network, allow it " UB_EM
                                         " tick Public too when the show network shows as Public (a switch with no internet often does)")));
 #elif JUCE_MAC
-            st.eventLocked("info", ub("if macOS asks to accept incoming connections or to find devices on the local network, allow StruKture"));
+            st.eventLocked("info", st.ub("if macOS asks to accept incoming connections or to find devices on the local network, allow StruKture"));
 #endif
         }
     }
     Session* raw = sess.get();
-    sess->listenerThread = std::make_unique<FnThread>("StruKture Unreal bridge listener", [raw](FnThread& t) { raw->listenRun(t); });
-    sess->pumpThread = std::make_unique<FnThread>("StruKture Unreal bridge pump", [raw](FnThread& t) { raw->pumpRun(t); });
+    sess->listenerThread = std::make_unique<FnThread>("StruKture " + st.P().app + " bridge listener", [raw](FnThread& t) { raw->listenRun(t); });
+    sess->pumpThread = std::make_unique<FnThread>("StruKture " + st.P().app + " bridge pump", [raw](FnThread& t) { raw->pumpRun(t); });
     sess->listenerThread->startThread();
     sess->pumpThread->startThread(juce::Thread::Priority::high);
     st.saveToken(true);
@@ -1200,17 +1242,18 @@ void UnrealBridgeServer::stop(const String& reason) {
             c->closeDeadline = sess->stoppedMono + st.L().stopFlushMs / 1000.0;
         }
         stopping = wire::makeLine(wire::transportLine(st.frameLocked(st.mono(), st.wall(), "stopping")));
-        bye = wire::byeLine(reason);
+        bye = wire::byeLine(reason, st.P().bridge, st.P().app);
         if (st.hasTransfer) { if (st.transfer.cancel) st.transfer.cancel->store(3); }
         // what Unreal was asked and has not answered will not be answered on this session
         for (auto& r : st.requests) {
             if (r.state != "sent" && r.state != "progress") continue;
             r.state = "failed";
             r.code = "stopped";
-            r.error = "the UNREAL BRIDGE stopped";
+            r.error = "the " + st.P().bridge + " stopped";
             ++r.rev;
         }
         st.queuedRequests.clear();
+        st.asks.clear();                               // nor is what Blender asked and the page has not taken
     }
     for (auto& c : paired) { c->seal({ stopping, bye }); c->wantClose = true; }
     for (auto& c : others) { c->seal({}); c->wantClose = true; }
@@ -1224,8 +1267,8 @@ void UnrealBridgeServer::stop(const String& reason) {
         const ScopedLock sl(st.lock);
         if (reason != "restarting") {
             const auto n = static_cast<int>(paired.size());
-            st.eventLocked("info", n == 0 ? String("UNREAL BRIDGE off")
-                                          : T("UNREAL BRIDGE off " UB_EM " ") + String(n) + (n == 1 ? " Unreal was told and let go" : " Unreals were told and let go"));
+            st.eventLocked("info", n == 0 ? st.P().bridge + " off"
+                                          : st.P().bridge + T(" off " UB_EM " ") + String(n) + " " + st.P().app + (n == 1 ? " was told and let go" : "s were told and let go"));
         }
     }
     st.queueReap(sess);                                 // it also rewrites the token file (running:false), off this thread
@@ -1271,7 +1314,7 @@ void UnrealBridgeServer::State::replaceToken(const String& norm, bool made) {
                 (c->stage == Connection::Stage::paired ? paired : pending).push_back(c);
             }
         stopping = wire::makeLine(wire::transportLine(frameLocked(mono(), wall(), "stopping")));
-        bye = wire::byeLine("token-changed");
+        bye = wire::byeLine("token-changed", P().bridge, P().app);
     }
     // every Unreal paired with the old token is told, and every one still pairing is closed
     for (auto& c : paired) { c->seal({ stopping, bye }); c->wantClose = true; }
@@ -1280,7 +1323,7 @@ void UnrealBridgeServer::State::replaceToken(const String& norm, bool made) {
     const ScopedLock sl(lock);
     const auto n = static_cast<int>(paired.size());
     eventLocked("warn", ub((made ? String("new token") : String("the token was set by hand"))
-                           + ": every Unreal must pair again with it (" + String(n) + (n == 1 ? " was" : " were") + " closed)"));
+                           + ": every " + P().app + " must pair again with it (" + String(n) + (n == 1 ? " was" : " were") + " closed)"));
 }
 
 void UnrealBridgeServer::clearLockouts() {
@@ -1379,7 +1422,7 @@ void UnrealBridgeServer::setTransport(const var& push) {
     st.lastPushMono = now;
     if (st.stale) {
         st.stale = false;
-        st.eventLocked("info", ub(T("StruKture's interface answers again " UB_EM " Unreal follows the playhead")));
+        st.eventLocked("info", st.ub(T("StruKture's interface answers again " UB_EM " ") + st.P().app + " follows the playhead"));
     }
     if (kick.isNotEmpty()) {
         if (st.kick.isEmpty()) st.kick = kick;
@@ -1405,8 +1448,8 @@ var UnrealBridgeServer::setLanes(const String& body, const String& version, cons
         const ScopedLock sl(st.lock);
         st.lanesError = "too-big";
         if (st.tooBigLogged.insert(version).second)
-            st.eventLocked("warn", ub("the lanes are " + wire::megabytes(static_cast<int64>(n)) + ", over the "
-                                      + String(static_cast<int64>(limits.maxLanesBytes / 1048576)) + " MB the bridge sends " + T(UB_EM) + " Unreal keeps the last ones"));
+            st.eventLocked("warn", st.ub("the lanes are " + wire::megabytes(static_cast<int64>(n)) + ", over the "
+                                      + String(static_cast<int64>(limits.maxLanesBytes / 1048576)) + " MB the bridge sends " + T(UB_EM) + " " + st.P().app + " keeps the last ones"));
         return refuse("too-big", static_cast<int64>(n));
     }
     if (std::memchr(raw, '\n', n) != nullptr || std::memchr(raw, '\r', n) != nullptr) return refuse("newline", static_cast<int64>(n));
@@ -1458,9 +1501,9 @@ var UnrealBridgeServer::setMoods(const String& moodsArrayJson, const String& moo
     if (line.size() + (n - first) + 2 > limits.maxSendLineBytes) {
         const ScopedLock sl(st.lock);
         if (! st.moodsTooBig)                      // once until moods fit again (a fader ride makes a version a move)
-            st.eventLocked("warn", ub("the moods are " + wire::megabytes(static_cast<int64>(n)) + " as JSON, over the "
+            st.eventLocked("warn", st.ub("the moods are " + wire::megabytes(static_cast<int64>(n)) + " as JSON, over the "
                                       + String(static_cast<int64>(limits.maxSendLineBytes / 1048576)) + " MB the bridge sends in one line "
-                                      + T(UB_EM) + " Unreal keeps the last moods it had: fewer moods, or fewer mod rows"));
+                                      + T(UB_EM) + " " + st.P().app + " keeps the last moods it had: fewer moods, or fewer mod rows"));
         st.moodsTooBig = true;
         return refuse("too-big");
     }
@@ -1506,9 +1549,9 @@ void UnrealBridgeServer::offerAudio(const var& offers) {
 var UnrealBridgeServer::request(const String& type, const var& body) {
     auto& st = *s;
     auto answer = obj();
-    const auto refuse = [&](const char* code, const String& text) { put(answer, "ok", false); put(answer, "code", code); put(answer, "error", text); return answer; };
+    const auto refuse = [&](const String& code, const String& text) { put(answer, "ok", false); put(answer, "code", code); put(answer, "error", text); return answer; };
     if (type != "inspectRequest" && type != "bakeRequest" && type != "bakeCancel" && type != "openAsset")
-        return refuse("unknown-type", "an UNREAL BRIDGE request is inspectRequest, bakeRequest, bakeCancel or openAsset");
+        return refuse("unknown-type", st.P().bridge + " takes inspectRequest, bakeRequest, bakeCancel or openAsset");
     if (! body.isObject() && ! body.isVoid()) return refuse("bad-body", "the request's body must be an object");
     const auto str = [&body](const char* k) { return body.getProperty(k, var()).toString(); };
     if (type == "bakeRequest" && (str("assetName").isEmpty() || str("lanesVersion").isEmpty()))
@@ -1520,7 +1563,7 @@ var UnrealBridgeServer::request(const String& type, const var& body) {
     if (st.session != nullptr)
         for (const auto& c : st.session->connections)
             if (c->stage == Connection::Stage::paired && c->role == "primary" && ! c->closing && ! c->finished.load()) primary = true;
-    if (! primary) return refuse("no-unreal", T("no Unreal drives the UNREAL BRIDGE panel " UB_EM " connect StruKture Link first"));
+    if (! primary) return refuse(noneCode(st.P()), "no " + st.P().app + " drives the " + st.P().bridge + T(" panel " UB_EM " connect ") + st.P().plugin + " first");
     if (type == "bakeRequest" && st.bakePendingLocked()) return refuse("busy", "a BAKE is already running " + T(UB_EM) + " wait for its report, or cancel it");
     RequestRec r;
     r.id = "u" + String(++st.nextRequest);
@@ -1578,6 +1621,39 @@ var UnrealBridgeServer::take(const String& kind, const String& id) const {
     put(answer, "text", String::fromUTF8(hit->text->data(), static_cast<int>(hit->text->size())));
     put(answer, "bytes", static_cast<int64>(hit->text->size()));
     return answer;
+}
+
+var UnrealBridgeServer::takeAsks() {
+    Array<var> out;
+    const ScopedLock sl(s->lock);
+    for (auto& a : s->asks) {
+        if (a.taken) continue;
+        a.taken = true;
+        auto o = obj();
+        put(o, "key", a.key);
+        put(o, "what", a.what);
+        put(o, "body", juce::JSON::parse(String::fromUTF8(a.text->data(), static_cast<int>(a.text->size()))));
+        out.add(o);
+    }
+    return var(out);
+}
+
+bool UnrealBridgeServer::answerAsk(const String& key, const var& fields) {
+    std::shared_ptr<Connection> to;
+    Line line;
+    {
+        const ScopedLock sl(s->lock);
+        const auto it = std::find_if(s->asks.begin(), s->asks.end(), [&key](const State::Ask& a) { return a.key == key; });
+        if (it == s->asks.end()) return false;
+        line = answerLine(it->id, fields);
+        if (line->size() > limits.maxSendLineBytes) line = answerLine(it->id, refusal("too-big", "the answer is too long to send"));
+        if (s->session != nullptr)
+            for (const auto& c : s->session->connections) if (c->number == it->connection && ! c->finished.load()) to = c;
+        s->asks.erase(it);
+    }
+    if (to == nullptr) return false;
+    to->enqueueControl(line);
+    return true;
 }
 
 var UnrealBridgeServer::status(int64 since) const {
@@ -1737,6 +1813,7 @@ var UnrealBridgeServer::status(int64 since) const {
     put(revs, "inspect", st.revInspect);
     put(revs, "bindings", st.revBindings);
     put(revs, "bake", st.revBake);
+    if (st.P().asks) put(revs, "ask", st.revAsk);
     put(o, "revs", revs);
     auto summaries = obj();
     const auto withAgo = [now](const var& v, double mono) {
@@ -1815,7 +1892,7 @@ namespace {
         for (const auto* t : kPrimaryOnly) if (type == t) return true;
         return false;
     }
-    String wrongToken() { return T("wrong token " UB_EM " copy it from StruKture " UB_GT " Settings " UB_GT " UNREAL BRIDGE"); }
+    String wrongToken(const BridgeProduct& p) { return T("wrong token " UB_EM " copy it from StruKture " UB_GT " Settings " UB_GT " ") + p.bridge; }
     var retryFalse() { auto o = obj(); put(o, "retry", false); return o; }
     String subnetText(const NetInterface& n) {
         const int bits = juce::jlimit(0, 32, n.prefixLength);
@@ -1829,14 +1906,14 @@ namespace {
     }
     /** a peer the network rule refuses: the fatal error it gets, and the adapter it arrived on (name, subnet) */
     struct NetRefusal { Line line; String name, subnet; };
-    NetRefusal networkRefusal(const String& viaAddress, const std::vector<NetInterface>& list) {
+    NetRefusal networkRefusal(const BridgeProduct& p, const String& viaAddress, const std::vector<NetInterface>& list) {
         const NetInterface* arrival = nullptr;
         for (const auto& n : list) if (wire::ipv4Text(n.ip) == viaAddress) arrival = &n;
         NetRefusal r;
         r.subnet = arrival != nullptr ? subnetText(*arrival) : viaAddress;
         r.name = arrival != nullptr ? arrival->name : viaAddress;
-        r.line = wire::errorLine("auth-network", T("StruKture accepts Unreal only from its show network (") + r.subnet + T(") " UB_EM " or tick Allow routed computers in ")
-                                                 + settingsPath(), var(), true);
+        r.line = wire::errorLine("auth-network", "StruKture accepts " + p.app + " only from its show network (" + r.subnet + T(") " UB_EM " or tick Allow routed computers in Settings " UB_GT " ")
+                                                 + p.bridge, var(), true);
         return r;
     }
 }
@@ -1861,7 +1938,7 @@ void UnrealBridgeServer::Connection::fatal(const String& code, const String& mes
 
 void UnrealBridgeServer::Connection::readOnly(const String& type, const var& id) {
     if (! readOnlyWarned.insert(type).second) return;
-    enqueueControl(wire::errorLine("read-only", T("this connection is watching " UB_EM " only the Unreal that drives the panel can send ") + type, id, false));
+    enqueueControl(wire::errorLine("read-only", T("this connection is watching " UB_EM " only the ") + st.P().app + " that drives the panel can send " + type, id, false));
 }
 
 void UnrealBridgeServer::Connection::lingerClose() {
@@ -1891,19 +1968,19 @@ void UnrealBridgeServer::Connection::finish(const String& cause) {
         if (stage == Stage::paired && ! session.stopping.load()) {
             const auto h = hostQuoted();
             if (cause == "peerBye")
-                st.eventLocked("info", ub(h + " left" + (byeReason.isNotEmpty() ? " (it said: " + byeReason + ")" : String())));
+                st.eventLocked("info", st.ub(h + " left" + (byeReason.isNotEmpty() ? " (it said: " + byeReason + ")" : String())));
             else if (cause == "peerClosed" || cause == "readError")
-                st.eventLocked("warn", ub("lost " + h + ": the connection dropped"));
+                st.eventLocked("warn", st.ub("lost " + h + ": the connection dropped"));
             else if (cause == "silent")
-                st.eventLocked("warn", ub("lost " + h + ": nothing heard for " + secText(L.silentSec) + " s " + T(UB_EM) + " closed"));
+                st.eventLocked("warn", st.ub("lost " + h + ": nothing heard for " + secText(L.silentSec) + " s " + T(UB_EM) + " closed"));
             else if (cause == "stalled")
-                st.eventLocked("warn", ub(h + " stopped reading for " + secText(L.stallSec) + " s (" + wire::megabytes(static_cast<int64>(queuedNow.load()))
+                st.eventLocked("warn", st.ub(h + " stopped reading for " + secText(L.stallSec) + " s (" + wire::megabytes(static_cast<int64>(queuedNow.load()))
                                           + " waiting) " + T(UB_EM) + " closed"));
             else if (cause == "tooBig")
-                st.eventLocked("warn", ub(h + " sent a line over " + wire::megabytes(static_cast<int64>(L.maxLineBytes)).upToFirstOccurrenceOf(".", false, false)
+                st.eventLocked("warn", st.ub(h + " sent a line over " + wire::megabytes(static_cast<int64>(L.maxLineBytes)).upToFirstOccurrenceOf(".", false, false)
                                           + " MB " + T(UB_EM) + " closed"));
             else if (cause == "badJson")
-                st.eventLocked("warn", ub(h + " sent " + String(L.maxBadJsonInARow) + " lines that are not JSON StruKture can read " + T(UB_EM) + " closed"));
+                st.eventLocked("warn", st.ub(h + " sent " + String(L.maxBadJsonInARow) + " lines that are not JSON StruKture can read " + T(UB_EM) + " closed"));
         }
     }
     finished = true;
@@ -1953,8 +2030,8 @@ void UnrealBridgeServer::Connection::run() {
                 {
                     const ScopedLock sl(st.lock);
                     st.refusalLocked(address, "auth-timeout",
-                                     ub(address + " connected but did not finish pairing in " + secText(L.preAuthSec) + " s " + T(UB_EM) + " closed"),
-                                     ub(address + " still connects without finishing pairing"), now);
+                                     st.ub(address + " connected but did not finish pairing in " + secText(L.preAuthSec) + " s " + T(UB_EM) + " closed"),
+                                     st.ub(address + " still connects without finishing pairing"), now);
                 }
                 fatal("auth-timeout", "pairing did not finish in " + secText(L.preAuthSec) + " s");
                 continue;
@@ -1993,7 +2070,7 @@ void UnrealBridgeServer::Connection::run() {
                     } else {
                         {
                             const ScopedLock sl(st.lock);
-                            st.refusalLocked(address, "too-big", ub("refused " + address + ": its first line was over " + String(static_cast<int64>(L.maxPreAuthLineBytes / 1024)) + " KB"), {}, rxMono);
+                            st.refusalLocked(address, "too-big", st.ub("refused " + address + ": its first line was over " + String(static_cast<int64>(L.maxPreAuthLineBytes / 1024)) + " KB"), {}, rxMono);
                         }
                         fatal("too-big", T("a line over ") + String(static_cast<int64>(L.maxLineBytes / 1048576)) + " MB (" + String(static_cast<int64>(L.maxPreAuthLineBytes / 1024)) + " KB before pairing)");
                     }
@@ -2021,7 +2098,7 @@ void UnrealBridgeServer::Connection::onBadJson(double now) {
     if (stageNow != Stage::paired) {
         {
             const ScopedLock sl(st.lock);
-            st.refusalLocked(address, "bad-json", ub("refused " + address + ": it did not send JSON StruKture can read"), {}, now);
+            st.refusalLocked(address, "bad-json", st.ub("refused " + address + ": it did not send JSON StruKture can read"), {}, now);
         }
         fatal("bad-json", "a line was not a JSON object StruKture can read");
         return;
@@ -2048,8 +2125,8 @@ void UnrealBridgeServer::Connection::onFirstHello(const var& msg, const String& 
     if (type != "hello") {
         {
             const ScopedLock sl(st.lock);
-            st.refusalLocked(address, "auth", ub("refused " + address + ": it did not start with a hello carrying the bridge token"),
-                             ub(address + " is still being refused: it did not start with a hello"), now);
+            st.refusalLocked(address, "auth", st.ub("refused " + address + ": it did not start with a hello carrying the bridge token"),
+                             st.ub(address + " is still being refused: it did not start with a hello"), now);
         }
         fatal("auth", "send hello with the bridge token first", retryFalse());
         return;
@@ -2060,11 +2137,11 @@ void UnrealBridgeServer::Connection::onFirstHello(const var& msg, const String& 
     if (ours.isEmpty() || ! wire::constantTimeEqual(given, ours)) {
         {
             const ScopedLock sl(st.lock);
-            st.refusalLocked(address, "auth", ub("refused " + address + ": wrong bridge token. Copy the token from " + settingsPath() + " into StruKture Link."),
-                             ub(address + " is still being refused: wrong bridge token"), now);
+            st.refusalLocked(address, "auth", st.ub("refused " + address + ": wrong bridge token. Copy the token from " + st.settingsPath() + " into " + st.P().plugin + "."),
+                             st.ub(address + " is still being refused: wrong bridge token"), now);
             st.recordFailureLocked(address, "id:" + given.substring(0, 32), now);
         }
-        fatal("auth", wrongToken(), retryFalse());
+        fatal("auth", wrongToken(st.P()), retryFalse());
         return;
     }
     String cid = wire::sanitize(msg.getProperty("clientId", var()).toString(), 200);
@@ -2103,18 +2180,18 @@ void UnrealBridgeServer::Connection::onProofHello(const var& msg, const String& 
     if (proof.isEmpty() || ! wire::constantTimeEqual(proof, expected)) {
         {
             const ScopedLock sl(st.lock);
-            st.refusalLocked(address, "auth", ub("refused " + address + ": wrong bridge token. Copy the token from " + settingsPath() + " into StruKture Link."),
-                             ub(address + " is still being refused: wrong bridge token"), now);
+            st.refusalLocked(address, "auth", st.ub("refused " + address + ": wrong bridge token. Copy the token from " + st.settingsPath() + " into " + st.P().plugin + "."),
+                             st.ub(address + " is still being refused: wrong bridge token"), now);
             st.recordFailureLocked(address, "proof#" + String(++st.proofFailures), now);
         }
-        fatal("auth", wrongToken(), retryFalse());
+        fatal("auth", wrongToken(st.P()), retryFalse());
         return;
     }
     const var v = msg.getProperty("v", var());
     if (! isNumber(v) || static_cast<double>(v) != 1.0) {
         {
             const ScopedLock sl(st.lock);
-            st.refusalLocked(address, "version", ub("refused " + address + ": its StruKture Link speaks bridge protocol " + v.toString() + ", this StruKture speaks 1 "
+            st.refusalLocked(address, "version", st.ub("refused " + address + ": its " + st.P().plugin + " speaks bridge protocol " + v.toString() + ", this StruKture speaks 1 "
                                                     + T(UB_EM) + " update StruKture or the plugin"), {}, now);
         }
         fatal("version", "this StruKture speaks bridge protocol 1");
@@ -2137,7 +2214,7 @@ void UnrealBridgeServer::Connection::onProofHello(const var& msg, const String& 
             c->closing = true;
             c->closeCause = "replaced";
             c->closeDeadline = steadySeconds() + L.stopFlushMs / 1000.0;
-            st.eventLocked("info", ub(newQuoted + " (" + address + ") reconnected " + T(UB_EM) + " the old connection was closed"));
+            st.eventLocked("info", st.ub(newQuoted + " (" + address + ") reconnected " + T(UB_EM) + " the old connection was closed"));
         }
         std::shared_ptr<Connection> current;
         int watchers = 0;
@@ -2157,14 +2234,14 @@ void UnrealBridgeServer::Connection::onProofHello(const var& msg, const String& 
                     newRole = "primary";
                     demoted = current;
                     demoted->role = "watcher";
-                    st.eventLocked("info", ub(newQuoted + " took over from " + current->hostQuoted() + " (now watching)"));
+                    st.eventLocked("info", st.ub(newQuoted + " took over from " + current->hostQuoted() + " (now watching)"));
                     ++watchers;
                 }
             }
         }
         if (newRole == "watcher" && watchers >= L.maxWatchers) {
             busy = true;
-            st.refusalLocked(address, "busy", ub("refused " + address + ": " + String(L.maxWatchers) + " Unreal computers are watching already"
+            st.refusalLocked(address, "busy", st.ub("refused " + address + ": " + String(L.maxWatchers) + " " + st.P().app + " computers are watching already"
                                                  + (wouldTakeOver ? T(" " UB_EM " it asked to drive the panel, and the one driving it has no room to watch") : String())), {}, now);
         } else {
             stage = Stage::paired;
@@ -2187,15 +2264,15 @@ void UnrealBridgeServer::Connection::onProofHello(const var& msg, const String& 
             // "Unreal 5.8.3" and "StruKture Link 1.2.0": a version goes after its name; a field that is no version (the
             // fake's engine "none", its plugin "unreal_bridge_fake 1", which names itself) is not dressed up as one [0.41.0]
             const auto isVersion = [](const String& v) { return v.isNotEmpty() && juce::CharacterFunctions::isDigit(v[0]); };
-            const String engine = isVersion(h.engine) ? "Unreal " + h.engine : String();
-            const String plugin = isVersion(h.plugin) ? (h.app.isNotEmpty() ? h.app : String("StruKture Link")) + " " + h.plugin
+            const String engine = isVersion(h.engine) ? st.P().app + " " + h.engine : String();
+            const String plugin = isVersion(h.plugin) ? (h.app.isNotEmpty() ? h.app : st.P().plugin) + " " + h.plugin
                                 : h.plugin.isNotEmpty() ? h.plugin : h.app;
             if (newRole == "primary") {
-                st.eventLocked("info", ub(address + " paired and drives the panel: " + join({ newQuoted, h.project, h.level, engine, plugin })
+                st.eventLocked("info", st.ub(address + " paired and drives the panel: " + join({ newQuoted, h.project, h.level, engine, plugin })
                                           + (h.fake ? T(" " UB_EM " a TEST CLIENT") : String())));
             } else {
-                st.eventLocked("info", ub(address + " paired read-only: " + join({ newQuoted, h.project, engine })
-                                          + (current != nullptr ? T(" " UB_EM " ") + current->hostQuoted() + " drives the panel" : T(" " UB_EM " no Unreal drives the panel"))
+                st.eventLocked("info", st.ub(address + " paired read-only: " + join({ newQuoted, h.project, engine })
+                                          + (current != nullptr ? T(" " UB_EM " ") + current->hostQuoted() + " drives the panel" : T(" " UB_EM " no ") + st.P().app + " drives the panel")
                                           + (h.fake ? T(" " UB_EM " a TEST CLIENT") : String())));
             }
             using wire::jsonString;
@@ -2208,15 +2285,15 @@ void UnrealBridgeServer::Connection::onProofHello(const var& msg, const String& 
             head += ",\"live\":" + std::string(st.live ? "true" : "false") + ",\"liveCause\":" + jsonString(st.liveCause)
                   + ",\"transportHz\":" + std::to_string(static_cast<int>(std::lround(1.0 / juce::jmax(0.001, L.transportPeriodSec))))
                   + ",\"maxLineBytes\":" + std::to_string(L.maxLineBytes)
-                  + ",\"features\":[\"transport\",\"lanes\",\"moods\",\"time\",\"inspect\",\"bake\",\"audio\",\"openAsset\",\"watchers\"]"
+                  + ",\"features\":[\"transport\",\"lanes\",\"moods\",\"time\",\"inspect\",\"bake\",\"audio\"," + (st.P().asks ? "\"ask\"" : "\"openAsset\"") + ",\"watchers\"]"
                   + ",\"serverProof\":" + jsonString(serverProofHex) + ",\"t0\":" + (isNumber(t0) ? wire::jsonValue(t0) : std::string("0"))
                   + ",\"rxMono\":" + wire::fixed(rxMono, 6).toStdString() + ",\"rxWall\":" + wire::fixed(rxWall, 6).toStdString();
         }
     }
-    if (replaced != nullptr) { replaced->seal({ wire::byeLine("replaced") }); replaced->wantClose = true; }
+    if (replaced != nullptr) { replaced->seal({ wire::byeLine("replaced", st.P().bridge, st.P().app) }); replaced->wantClose = true; }
     if (demoted != nullptr) demoted->enqueueControl(wire::roleLine("watcher", "taken-over"));
     if (busy) {
-        fatal("busy", "StruKture already has " + String(L.maxWatchers) + " Unreal computers watching");
+        fatal("busy", "StruKture already has " + String(L.maxWatchers) + " " + st.P().app + " computers watching");
         return;
     }
     enqueueTime(std::move(head));
@@ -2241,8 +2318,8 @@ void UnrealBridgeServer::Connection::storeInspect(const var& msg, std::shared_pt
         const ScopedLock sl(st.lock);
         String key, origin = "request";
         if (idVar.isVoid() || idVar.toString().isEmpty()) {
-            key = "unreal" + String(++st.unsolicited);
-            origin = "unreal";
+            key = st.P().key + String(++st.unsolicited);
+            origin = st.P().key;
         } else {
             key = idVar.toString();
             auto* r = st.findRequestLocked(key);
@@ -2305,9 +2382,9 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
             const ScopedLock sl(st.lock);
             const auto q = hostQuoted();
             if (h.level.isNotEmpty() && old.level.isNotEmpty() && h.level != old.level)
-                st.eventLocked("info", ub(q + " is on level " + h.level + " now"));
+                st.eventLocked("info", st.ub(q + " is on " + st.P().levelWord + " " + h.level + " now"));
             if (h.hasFollowing && old.hasFollowing && h.following != old.following)
-                st.eventLocked("info", ub(q + (h.following ? " follows the playhead" : " stopped following")));
+                st.eventLocked("info", st.ub(q + (h.following ? " follows the playhead" : " stopped following")));
             hello = h;
             hello.role = old.role;
             hello.fake = old.fake;
@@ -2323,7 +2400,7 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
                 role = "primary";
                 askedPrimary = true;
                 tookOver = true;
-                st.eventLocked("info", ub(hostQuoted() + (demoted != nullptr ? " took over from " + demoted->hostQuoted() + " (now watching)"
+                st.eventLocked("info", st.ub(hostQuoted() + (demoted != nullptr ? " took over from " + demoted->hostQuoted() + " (now watching)"
                                                                                 : String(" drives the panel now (it asked to take over)"))));
             }
         }
@@ -2367,6 +2444,7 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
         if (reply != nullptr) enqueueControl(reply);
         return;
     }
+    if (type == "ask" && st.P().asks) { onAsk(msg, text, now); return; }
     if (! primaryOnly(type)) return;                    // unknown types are ignored
     const var idVar = msg.getProperty("id", var());
     bool isPrimary;
@@ -2398,7 +2476,7 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
         auto stored = shared();
         const ScopedLock sl(st.lock);
         put(sum, "fake", fake);
-        st.bindings = Stored { String(static_cast<int64>(msg.getProperty("rev", 0))), "unreal", fake, stored, now };
+        st.bindings = Stored { String(static_cast<int64>(msg.getProperty("rev", 0))), st.P().key, fake, stored, now };
         st.hasBindings = true;
         ++st.revBindings;
         st.sumBindings = sum;
@@ -2472,7 +2550,7 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
                 // an ack after the 5 s deadline still counts, and the LOG says it came late: an ok ack of a bakeCancel
                 // ends the bake it names as cancelled (BAKE is free again) - dropping it left BAKE blocked until the
                 // bake's 30 s idle deadline and "check the asset" [0.41.0]
-                const String what = r->type == "openAsset" ? String("OPEN IN UNREAL") : String("the BAKE cancel");
+                const String what = r->type == "openAsset" ? "OPEN IN " + st.P().app.toUpperCase() : String("the BAKE cancel");
                 const String late = hostQuoted() + " answered " + what + " after the " + secText(st.L().ackSec) + " s deadline";
                 r->lastWordMono = now;
                 ++r->rev;
@@ -2490,11 +2568,11 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
                             ++b->rev;
                             tail = T(" " UB_EM " BAKE ") + b->assetName + " is cancelled";
                         }
-                    st.eventLocked("info", ub(late + tail));
+                    st.eventLocked("info", st.ub(late + tail));
                 } else {
                     r->code = "refused";
                     r->error = wire::sanitize(msg.getProperty("error", var()).toString(), 200);
-                    st.eventLocked("info", ub(late + ": " + (r->error.isNotEmpty() ? r->error : String("refused"))));
+                    st.eventLocked("info", st.ub(late + ": " + (r->error.isNotEmpty() ? r->error : String("refused"))));
                 }
             }
         }
@@ -2522,8 +2600,8 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
             const ScopedLock sl(st.lock);
             String key, origin = "request";
             if (idVar.isVoid() || idVar.toString().isEmpty()) {
-                key = "unreal" + String(++st.unsolicited);
-                origin = "unreal";
+                key = st.P().key + String(++st.unsolicited);
+                origin = st.P().key;
             } else {
                 key = idVar.toString();
                 auto* r = st.findRequestLocked(key);
@@ -2565,6 +2643,30 @@ void UnrealBridgeServer::Connection::onPaired(const var& msg, const String& type
     }
 }
 
+/** what only StruKture can do for the plugin (make lanes, switch TEST LIVE, BAKE): held for the page, which does it exactly
+ *  as its own buttons do, and answers. The id is the plugin's; the key is this server's, so two asks never meet. */
+void UnrealBridgeServer::Connection::onAsk(const var& msg, const std::string& text, double now) {
+    const var idVar = msg.getProperty("id", var());
+    const String what = wire::sanitize(msg.getProperty("what", var()).toString(), 32);
+    bool isPrimary;
+    Line refused;
+    {
+        const ScopedLock sl(st.lock);
+        isPrimary = role == "primary";
+        if (! isPrimary) {}
+        else if (what.isEmpty() || idVar.toString().isEmpty())
+            refused = answerLine(idVar, refusal("bad-ask", "an ask needs an id and what it asks for"));
+        else if (static_cast<int>(st.asks.size()) >= st.L().maxAsks)
+            refused = answerLine(idVar, refusal("busy", "StruKture is still busy with the last ones"));
+        else {
+            st.asks.push_back({ "ask" + String(++st.nextAsk), idVar, number, what, std::make_shared<const std::string>(text), now, false });
+            ++st.revAsk;
+        }
+    }
+    if (! isPrimary) { readOnly("ask", idVar); return; }
+    if (refused != nullptr) enqueueControl(refused);
+}
+
 void UnrealBridgeServer::Connection::onAudioRequest(const var& msg, double now) {
     juce::ignoreUnused(now);
     const var idVar = msg.getProperty("id", var());
@@ -2581,13 +2683,13 @@ void UnrealBridgeServer::Connection::onAudioRequest(const var& msg, double now) 
         for (const auto& j : session.audioJobs) if (j.conn.lock().get() == this) busyHere = true;
         if (offer == nullptr) {
             err = wire::errorLine("no-audio", T("StruKture has not offered this song's audio " UB_EM " open the song in StruKture, or its file is missing there"), idVar, false);
-            st.eventLocked("warn", ub(hostQuoted() + " asked for the audio of a song StruKture has not offered " + T(UB_EM) + " refused"));
+            st.eventLocked("warn", st.ub(hostQuoted() + " asked for the audio of a song StruKture has not offered " + T(UB_EM) + " refused"));
         } else if (busyHere) {
             err = wire::errorLine("audio-busy", T("another audio transfer is running " UB_EM " wait for it, or send audioCancel"), idVar, false);
         } else if (const auto cause = st.showCauseLocked(); cause.isNotEmpty()) {
             // the refusal names what sends the show: a held stopped timecode frame is none (setShowRunning) [0.41.0]
             err = wire::errorLine("show-running", "StruKture is sending the show (" + cause + T(") " UB_EM " ask for the audio again once it is stopped"), idVar, false);
-            st.eventLocked("info", ub(hostQuoted() + " asked for " + offer->name + " while the show runs (" + cause + T(") " UB_EM " not sent; it can ask again once that stops")));
+            st.eventLocked("info", st.ub(hostQuoted() + " asked for " + offer->name + " while the show runs (" + cause + T(") " UB_EM " not sent; it can ask again once that stops")));
         } else {
             std::shared_ptr<Connection> self;
             for (auto& c : session.connections) if (c.get() == this) self = c;
@@ -2610,7 +2712,7 @@ void UnrealBridgeServer::Session::listenRun(FnThread& t) {
         const ScopedLock sl(st.lock);
         category = cat;
         if (cat == "public")
-            st.eventLocked("warn", ub(interfaceName + " is on a Public network: Windows blocks StruKture there unless it is allowed on Public networks "
+            st.eventLocked("warn", st.ub(interfaceName + " is on a Public network: Windows blocks StruKture there unless it is allowed on Public networks "
                                       "(Windows Security " + T(UB_GT) + " Firewall & network protection " + T(UB_GT) + " Allow an app through firewall "
                                       + T(UB_GT) + " StruKture)"));
     }
@@ -2674,11 +2776,11 @@ void UnrealBridgeServer::Session::accept(std::unique_ptr<juce::StreamingSocket> 
         ++st.accepted;
         conn = std::make_shared<Connection>(st, *this, ++st.connectionCounter, std::move(socket), address, viaAddress, now);
         if (! allowed) {
-            const auto r = networkRefusal(viaAddress, list);
+            const auto r = networkRefusal(st.P(), viaAddress, list);
             conn->refuse = r.line;
-            st.refusalLocked(address, "auth-network", ub("refused " + address + ": it is not on " + r.name + "'s network (" + r.subnet + "). Tick Allow routed computers in "
-                                                         + settingsPath() + " if it reaches StruKture through a router or VPN."),
-                             ub(address + " is still being refused: it is not on " + r.name + "'s network"), now);
+            st.refusalLocked(address, "auth-network", st.ub("refused " + address + ": it is not on " + r.name + "'s network (" + r.subnet + "). Tick Allow routed computers in "
+                                                         + st.settingsPath() + " if it reaches StruKture through a router or VPN."),
+                             st.ub(address + " is still being refused: it is not on " + r.name + "'s network"), now);
         } else if (const double wait = st.lockedForLocked(address, now); wait > 0.0) {
             auto extra = obj();
             put(extra, "retryAfterSec", static_cast<int>(std::ceil(wait)));
@@ -2708,7 +2810,7 @@ void UnrealBridgeServer::Session::accept(std::unique_ptr<juce::StreamingSocket> 
             for (auto& e : evict) { e->evicted = true; e->closing = true; e->closeCause = "evicted"; }
             if (! evict.empty() && now - st.lastEvictEventMono >= 10.0) {
                 st.lastEvictEventMono = now;
-                st.eventLocked("warn", ub(T("too many unpaired connections from the network " UB_EM " the oldest were closed")));
+                st.eventLocked("warn", st.ub(T("too many unpaired connections from the network " UB_EM " the oldest were closed")));
             }
         }
         connections.push_back(conn);
@@ -2723,12 +2825,12 @@ void UnrealBridgeServer::Session::closeRouted() {
         for (auto& c : connections) {
             if (c->finished.load() || c->closing || c->refuse != nullptr) continue;
             if (peerAllowedBy(st.owner, c->via, c->address, ifaces, false)) continue;
-            const auto r = networkRefusal(c->via, ifaces);
+            const auto r = networkRefusal(st.P(), c->via, ifaces);
             c->closing = true;
             c->closeCause = "network";
             c->closeDeadline = steadySeconds() + st.L().stopFlushMs / 1000.0;
             const String who = c->stage == Connection::Stage::paired ? c->hostQuoted() + " (" + c->address + ")" : c->address;
-            st.eventLocked("warn", ub(who + " is not on " + r.name + "'s network (" + r.subnet + ") and Allow routed computers is off now " + T(UB_EM) + " closed"));
+            st.eventLocked("warn", st.ub(who + " is not on " + r.name + "'s network (" + r.subnet + ") and Allow routed computers is off now " + T(UB_EM) + " closed"));
             closed.emplace_back(c, r.line);
         }
     }
@@ -2755,7 +2857,7 @@ void UnrealBridgeServer::Session::rebindCheck() {
         const ScopedLock sl(st.lock);
         if (! adapterDown) {
             adapterDown = true;
-            st.eventLocked("warn", ub(name + " (" + bound + ") went down " + T(UB_EM) + " no Unreal can connect on it until it is back"));
+            st.eventLocked("warn", st.ub(name + " (" + bound + ") went down " + T(UB_EM) + " no " + st.P().app + " can connect on it until it is back"));
         }
         return;
     }
@@ -2764,7 +2866,7 @@ void UnrealBridgeServer::Session::rebindCheck() {
     if (now == bound) return;
     auto sock = std::make_unique<juce::StreamingSocket>();
     if (! sock->createListener(port, now)) {
-        st.event("warn", ub("could not listen on " + now + ":" + String(port) + " " + T(UB_EM) + " StruKture Link can still reach this computer at " + bound));
+        st.event("warn", st.ub("could not listen on " + now + ":" + String(port) + " " + T(UB_EM) + " " + st.P().plugin + " can still reach this computer at " + bound));
         return;
     }
     net::setNonBlocking(sock->getRawSocketHandle());
@@ -2775,7 +2877,7 @@ void UnrealBridgeServer::Session::rebindCheck() {
     }
     {
         const ScopedLock sl(st.lock);
-        st.eventLocked("info", ub(name + " now has " + now + " (it had " + bound + ") " + T(UB_EM) + " listening there; StruKture Link may need the new address"));
+        st.eventLocked("info", st.ub(name + " now has " + now + " (it had " + bound + ") " + T(UB_EM) + " listening there; " + st.P().plugin + " may need the new address"));
         boundAddress = now;
         cfg.interfaceAddress = now;
         st.cfg.interfaceAddress = now;
@@ -2820,6 +2922,7 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
         std::shared_ptr<Body> keys, bakedToSend;
         Line moods, tick, connectLine;
         std::vector<std::pair<Line, bool>> requestLines;
+        std::vector<std::pair<std::shared_ptr<Connection>, Line>> lateAnswers;
         int clients = 0;
         bool due = false;
         {
@@ -2834,8 +2937,8 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                 st.playing = false;
                 st.stale = true;
                 kick = "stale";
-                st.eventLocked("warn", ub("StruKture's interface stopped answering for " + secText(L.stalePageSec) + " s while playing " + T(UB_EM)
-                                          + " Unreal holds at " + String(st.anchorPos, 1) + " s"));
+                st.eventLocked("warn", st.ub("StruKture's interface stopped answering for " + secText(L.stalePageSec) + " s while playing " + T(UB_EM)
+                                          + " " + st.P().app + " holds at " + String(st.anchorPos, 1) + " s"));
             }
             due = kick.isNotEmpty() || now >= nextTransport;
             if (due) {
@@ -2876,8 +2979,8 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                 if (r == nullptr) continue;
                 if (primary == nullptr) {
                     r->state = "failed";
-                    r->code = "no-unreal";
-                    r->error = "no Unreal drives the panel";
+                    r->code = noneCode(st.P());
+                    r->error = "no " + st.P().app + " drives the panel";
                     ++r->rev;
                     continue;
                 }
@@ -2891,18 +2994,25 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                 if ((r.state != "sent" && r.state != "progress") || r.connection == 0 || r.held) continue;
                 String text;
                 if (r.type == "inspectRequest" && now - r.startedMono > L.inspectSec)
-                    text = ub(r.hostQuoted + " did not answer RE-READ in " + secText(L.inspectSec) + " s");
+                    text = st.ub(r.hostQuoted + " did not answer RE-READ in " + secText(L.inspectSec) + " s");
                 else if (r.type == "bakeRequest" && (now - r.lastWordMono > L.bakeIdleSec || now - r.startedMono > L.bakeTotalSec))
-                    text = ub("BAKE " + r.assetName + ": nothing from " + r.hostQuoted + " for "
-                              + secText(now - r.startedMono > L.bakeTotalSec ? L.bakeTotalSec : L.bakeIdleSec) + " s " + T(UB_EM) + " given up; check the asset in Unreal");
+                    text = st.ub("BAKE " + r.assetName + ": nothing from " + r.hostQuoted + " for "
+                              + secText(now - r.startedMono > L.bakeTotalSec ? L.bakeTotalSec : L.bakeIdleSec) + " s " + T(UB_EM) + " given up; check " + st.P().bakeThing + " in " + st.P().app);
                 else if ((r.type == "openAsset" || r.type == "bakeCancel") && now - r.startedMono > L.ackSec)
-                    text = ub(r.hostQuoted + (r.type == "openAsset" ? " did not answer OPEN IN UNREAL in " : " did not answer the BAKE cancel in ") + secText(L.ackSec) + " s");
+                    text = st.ub(r.hostQuoted + (r.type == "openAsset" ? " did not answer OPEN IN " + st.P().app.toUpperCase() + " in " : " did not answer the BAKE cancel in ") + secText(L.ackSec) + " s");
                 if (text.isEmpty()) continue;
                 r.state = "failed";
                 r.code = "timeout";
                 r.error = "no answer in time";
                 ++r.rev;
                 st.eventLocked("warn", text);
+            }
+            // an ask the page never answered (its interface hangs, or knows nothing of it): the plugin is told, not left waiting
+            for (auto it = st.asks.begin(); it != st.asks.end();) {
+                if (now - it->mono <= L.askSec) { ++it; continue; }
+                for (auto& c : connections)
+                    if (c->number == it->connection) lateAnswers.emplace_back(c, answerLine(it->id, refusal("timeout", "StruKture did not answer in " + secText(L.askSec) + " s")));
+                it = st.asks.erase(it);
             }
             // "not drawing" only of a primary that follows and says it applies the lanes (live), as the page says it: Follow
             // off is its own line ("stopped following"). Out of that state a warning given is dropped without "draws the
@@ -2913,11 +3023,11 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                 const double agoMs = primary->hello.appliedAgoMs + (now - primary->helloMono) * 1000.0;
                 if (agoMs > L.notDrawingEventSec * 1000.0 && ! primary->notDrawing) {
                     primary->notDrawing = true;
-                    st.eventLocked("warn", ub(primary->hostQuoted() + " is connected but has not drawn the lanes for " + secText(L.notDrawingEventSec)
-                                              + " s (the editor is busy: a level load, a shader compile or a dialog)"));
+                    st.eventLocked("warn", st.ub(primary->hostQuoted() + " is connected but has not drawn the lanes for " + secText(L.notDrawingEventSec)
+                                              + " s (" + st.P().busyWhy + ")"));
                 } else if (agoMs < L.notDrawingSec * 1000.0 && primary->notDrawing) {
                     primary->notDrawing = false;
-                    st.eventLocked("info", ub(primary->hostQuoted() + " draws the lanes again"));
+                    st.eventLocked("info", st.ub(primary->hostQuoted() + " draws the lanes again"));
                 }
             }
             const bool recentlyLeft = now - lastPrimaryLeftMono < L.beaconFastAfterLeaveSec;
@@ -2945,6 +3055,7 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
         }
         if (primary != nullptr && bakedToSend != nullptr) primary->addTransfer({ bakedToSend->version, "baked", bakedToSend->parts, 0, {}, 0 });
         std::vector<Line> heldLines, released;
+        for (auto& la : lateAnswers) la.first->enqueueControl(la.second);
         for (auto& rl : requestLines) {
             // requests reach Unreal in the order they were made: a bakeRequest comes after the body it names, and a request
             // made after one that still waits there (its bakeCancel) waits behind it [0.41.0]
@@ -3007,7 +3118,7 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
             ++beaconSeq;
             for (const auto& tg : targets) {
                 using wire::jsonString;
-                const std::string datagram = "{\"v\":1,\"type\":\"beacon\",\"app\":\"StruKture\",\"host\":" + jsonString(hostName)
+                const std::string datagram = "{\"v\":1,\"type\":\"beacon\",\"app\":\"StruKture\"" + (st.P().asks ? ",\"bridge\":" + jsonString(st.P().key) : std::string()) + ",\"host\":" + jsonString(hostName)
                     + ",\"project\":" + jsonString(projectName) + ",\"version\":" + jsonString(version) + ",\"build\":" + jsonString(build2)
                     + ",\"bridgePort\":" + std::to_string(port) + ",\"address\":" + jsonString(tg.address) + ",\"interface\":" + jsonString(tg.iface)
                     + ",\"session\":" + jsonString(id) + ",\"tokenId\":" + jsonString(tokenIdText) + ",\"clients\":" + std::to_string(clients)
@@ -3025,10 +3136,10 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                 String reach = boundAddress == "0.0.0.0" ? (addresses.isEmpty() ? String("127.0.0.1") : addresses[0]) : boundAddress;
                 for (const auto& o : outcomes) {
                     if (! o.second && beaconFailing.insert(o.first).second)
-                        st.eventLocked("warn", ub("the beacon could not be sent on " + o.first + " " + T(UB_EM) + " StruKture Link can still connect by typing "
+                        st.eventLocked("warn", st.ub("the beacon could not be sent on " + o.first + " " + T(UB_EM) + " " + st.P().plugin + " can still connect by typing "
                                                   + reach + ":" + String(port)));
                     else if (o.second && beaconFailing.erase(o.first) > 0)
-                        st.eventLocked("info", ub("the beacon is reaching " + o.first + " again"));
+                        st.eventLocked("info", st.ub("the beacon is reaching " + o.first + " again"));
                 }
             }
             double period;
@@ -3052,11 +3163,12 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                         if (r.connection != c->number || (r.state != "sent" && r.state != "progress")) continue;
                         r.state = "failed";
                         r.code = "disconnected";
-                        r.error = "the Unreal that was asked left";
+                        r.error = "the " + st.P().app + " that was asked left";
                         ++r.rev;
                         if (r.type == "bakeRequest")
-                            st.eventLocked("warn", ub(c->hostQuoted() + " left during BAKE " + r.assetName + " " + T(UB_EM) + " its outcome is unknown; check the asset in Unreal"));
+                            st.eventLocked("warn", st.ub(c->hostQuoted() + " left during BAKE " + r.assetName + " " + T(UB_EM) + " its outcome is unknown; check " + st.P().bakeThing + " in " + st.P().app));
                     }
+                    st.asks.erase(std::remove_if(st.asks.begin(), st.asks.end(), [&c](const State::Ask& a) { return a.connection == c->number; }), st.asks.end());
                     if (st.hasTransfer && st.transfer.connection == c->number && st.transfer.cancel) st.transfer.cancel->store(4);
                     for (auto it = audioJobs.begin(); it != audioJobs.end();)
                         it = it->conn.expired() || it->conn.lock() == c ? audioJobs.erase(it) : std::next(it);
@@ -3075,9 +3187,9 @@ void UnrealBridgeServer::Session::pumpRun(FnThread& t) {
                     if (candidate != nullptr) {
                         candidate->role = "primary";
                         roleLines.emplace_back(candidate, wire::roleLine("primary", "promoted"));
-                        st.eventLocked("info", ub(candidate->hostQuoted() + " drives the panel now (" + leftQuoted + " left)"));
+                        st.eventLocked("info", st.ub(candidate->hostQuoted() + " drives the panel now (" + leftQuoted + " left)"));
                     } else if (others > 0) {
-                        st.eventLocked("info", ub(leftQuoted + " left; no Unreal drives the panel now (a TEST CLIENT is never promoted)"));
+                        st.eventLocked("info", st.ub(leftQuoted + " left; no " + st.P().app + " drives the panel now (a TEST CLIENT is never promoted)"));
                     }
                 }
             }
@@ -3093,7 +3205,7 @@ void UnrealBridgeServer::Session::startAudioLocked() {
     if (audioRunning) { audioWake.signal(); return; }
     audioRunning = true;
     Session* raw = this;
-    audioThread = std::make_unique<FnThread>("StruKture Unreal bridge audio", [raw](FnThread& t) { raw->audioRun(t); });
+    audioThread = std::make_unique<FnThread>("StruKture " + st.P().app + " bridge audio", [raw](FnThread& t) { raw->audioRun(t); });
     audioThread->startThread(juce::Thread::Priority::low);
 }
 
@@ -3143,13 +3255,13 @@ void UnrealBridgeServer::Session::runAudioJob(FnThread& t, const AudioJob& job) 
     };
     if (! found) {
         refuse("no-audio", T("StruKture has not offered this song's audio " UB_EM " open the song in StruKture, or its file is missing there"), "warn",
-               ub(hostQ + " asked for the audio of a song StruKture has not offered " + T(UB_EM) + " refused"));
+               st.ub(hostQ + " asked for the audio of a song StruKture has not offered " + T(UB_EM) + " refused"));
         return;
     }
     const File f(offer.path);
     if (! f.existsAsFile()) {
         refuse("audio-missing", "the song's file is missing on StruKture's computer", "warn",
-               ub(offer.name + " is missing on this computer (" + offer.path + ") " + T(UB_EM) + " not sent"));
+               st.ub(offer.name + " is missing on this computer (" + offer.path + ") " + T(UB_EM) + " not sent"));
         return;
     }
     const int64 size = f.getSize();
@@ -3157,7 +3269,7 @@ void UnrealBridgeServer::Session::runAudioJob(FnThread& t, const AudioJob& job) 
         refuse("audio-too-big", "the song's file is over " + String(L.maxAudioBytes / (int64(1) << 30)) + " GB", "", {});
         return;
     }
-    const String changedText = ub(offer.name + " on this computer is not the file the song was made from (its sha256 differs) " + T(UB_EM) + " not sent. Relink the song's audio.");
+    const String changedText = st.ub(offer.name + " on this computer is not the file the song was made from (its sha256 differs) " + T(UB_EM) + " not sent. Relink the song's audio.");
     const String changedMessage = T("the song's file on StruKture's computer is not the audio the song was made from " UB_EM " relink it in StruKture");
     if (offer.size > 0 && size != offer.size) { refuse("audio-changed", changedMessage, "warn", changedText); return; }
     const auto stopNow = [&] {
@@ -3173,11 +3285,11 @@ void UnrealBridgeServer::Session::runAudioJob(FnThread& t, const AudioJob& job) 
         {
             const ScopedLock sl(st.lock);
             if (code == 1)
-                st.eventLocked("info", ub(hostQ + " stopped the audio transfer at " + wire::megabytes(sentBytes).upToFirstOccurrenceOf(" ", false, false)
+                st.eventLocked("info", st.ub(hostQ + " stopped the audio transfer at " + wire::megabytes(sentBytes).upToFirstOccurrenceOf(" ", false, false)
                                           + " of " + wire::megabytes(size)));
             else if (code == 2) {
                 const auto cause = st.showCauseLocked();
-                st.eventLocked("warn", ub("stopped sending " + offer.name + " to " + hostQ + " at " + wire::megabytes(sentBytes).upToFirstOccurrenceOf(" ", false, false)
+                st.eventLocked("warn", st.ub("stopped sending " + offer.name + " to " + hostQ + " at " + wire::megabytes(sentBytes).upToFirstOccurrenceOf(" ", false, false)
                                           + " of " + wire::megabytes(size) + ": the show started" + (cause.isNotEmpty() ? " (" + cause + ")" : String())));
             }
             st.hasTransfer = false;
@@ -3227,7 +3339,7 @@ void UnrealBridgeServer::Session::runAudioJob(FnThread& t, const AudioJob& job) 
         const ScopedLock sl(st.lock);
         st.transfer.state = "sending";
         st.transfer.sent = offset;
-        st.eventLocked("info", ub("sending " + offer.name + " (" + wire::megabytes(size) + ") to " + hostQ));
+        st.eventLocked("info", st.ub("sending " + offer.name + " (" + wire::megabytes(size) + ") to " + hostQ));
     }
     juce::FileInputStream in(f);
     if (! in.openedOk() || ! in.setPosition(offset)) {
@@ -3264,7 +3376,7 @@ void UnrealBridgeServer::Session::runAudioJob(FnThread& t, const AudioJob& job) 
     const double seconds = st.mono() - started;
     {
         const ScopedLock sl(st.lock);
-        st.eventLocked("info", ub(hostQ + " has " + offer.name + " (" + wire::megabytes(size) + " in " + String(seconds, 1) + " s, sha256 " + sha.substring(0, 8) + T("\xe2\x80\xa6)")));
+        st.eventLocked("info", st.ub(hostQ + " has " + offer.name + " (" + wire::megabytes(size) + " in " + String(seconds, 1) + " s, sha256 " + sha.substring(0, 8) + T("\xe2\x80\xa6)")));
         st.transfer.state = "done";
         st.hasTransfer = false;
     }

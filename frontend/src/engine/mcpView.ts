@@ -34,11 +34,13 @@ export interface ShowTarget {
   setListTc?: boolean;
   /** UNREAL BRIDGE: one of its rows, scrolled into view and flashed [0.41.0] */
   unrealRow?: UnrealRow;
+  /** BLENDER BRIDGE: the same [0.72.0] */
+  blenderRow?: UnrealRow;
   /** a KEYFRAMES group of the active song [0.49.0]: every group above it opened, its header scrolled into view */
   kfGroup?: string;
 }
 
-export interface ShowReport { opened: PanelKey[]; focused: PanelKey[]; lane?: string; kfGroup?: string; cue?: string; framed?: { fromBeat: number; toBeat: number; panel: PanelKey }; settings?: SettingsTab; move?: LibraryFocus; route?: string; guide?: string; setList?: string; unrealRow?: UnrealRow; notes: string[] }
+export interface ShowReport { opened: PanelKey[]; focused: PanelKey[]; lane?: string; kfGroup?: string; cue?: string; framed?: { fromBeat: number; toBeat: number; panel: PanelKey }; settings?: SettingsTab; move?: LibraryFocus; route?: string; guide?: string; setList?: string; unrealRow?: UnrealRow; blenderRow?: UnrealRow; notes: string[] }
 
 /**
  * Open or bring forward a panel. `follow` (FOLLOW THE MODEL) leaves a docked panel alone while the user has another one
@@ -102,7 +104,7 @@ export async function showInApp(t: ShowTarget, opts: { follow?: boolean } = {}):
   const { useApp } = await import('@/store/app');
   const { E } = await import('./state');
   const { markDirty } = await import('./tick');
-  const panel = t.panel ?? (t.lane || t.kfGroup ? 'keyframes' : t.cue ? 'cuesheet' : t.fromBeat !== undefined ? 'keyframes' : t.move ? 'library' : t.route ? 'routing' : t.guide !== undefined ? 'guide' : t.unrealRow ? 'unreal' : undefined);
+  const panel = t.panel ?? (t.lane || t.kfGroup ? 'keyframes' : t.cue ? 'cuesheet' : t.fromBeat !== undefined ? 'keyframes' : t.move ? 'library' : t.route ? 'routing' : t.guide !== undefined ? 'guide' : t.unrealRow ? 'unreal' : t.blenderRow ? 'blender' : undefined);
   if (panel) await openPanel(panel, follow, r);
   if (t.setList !== undefined) {
     // toggleDrawer would close the song menus it opens with, and setSongMenu clears the TC field of another song: in this order
@@ -126,6 +128,11 @@ export async function showInApp(t: ShowTarget, opts: { follow?: boolean } = {}):
     const { focusUnrealRow } = await import('./viewFocus');
     focusUnrealRow(t.unrealRow);
     r.unrealRow = t.unrealRow;
+  }
+  if (t.blenderRow) {
+    const { focusBlenderRow } = await import('./viewFocus');
+    focusBlenderRow(t.blenderRow);
+    r.blenderRow = t.blenderRow;
   }
   if (t.move) {
     const { focusLibrary } = await import('./viewFocus');

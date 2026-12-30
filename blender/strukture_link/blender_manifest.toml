@@ -1,0 +1,18 @@
+schema_version = "1.0.0"
+id = "strukture_link"
+version = "0.1.0"
+name = "StruKture Link"
+tagline = "Drive a scene from StruKture's lanes, live or as keyframes"
+maintainer = "StruKture"
+type = "add-on"
+tags = ["Animation", "Lighting", "Sequencer"]
+blender_version_min = "5.2.0"
+license = ["SPDX:MIT"]
+website = "https://github.com/coleworldla/StruKture"
+
+[permissions]
+network = "Follow StruKture on this computer or on your own network"
+files = "Save the song's audio beside your .blend"
+
+[build]
+paths_exclude_pattern = ["__pycache__/", "/.git/", "/*.zip"]
