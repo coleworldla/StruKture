@@ -19,6 +19,7 @@ say the same things.
 | `rust/` | Shared SMPTE / lane / sync core. MIT. |
 | `scripts/` | `package-windows.ps1` (installer), `install_stem_engine.*`, `strukture_mcp.py` (the MCP helper), the LightAct and Notch helpers, bridge fakes, and their tests. |
 | `unreal/` | StruKture Link, the Unreal Engine plugin, as the zip the build unpacks into `Helpers\unreal` (pinned by SHA-256 in `cpp/juce_app/CMakeLists.txt`). MIT. |
+| `blender/` | StruKture Link, the Blender add-on (`strukture_link/`, zipped by the build into `Helpers\blender`), and its tests: `python -m pytest blender/tests`, and `python blender/tests/run_in_blender.py` for the ones inside an installed Blender. MIT. |
 | `touchdesigner/`, `notch/`, `disguise/` | The TouchDesigner kit and StruKture Link for Notch and disguise. MIT. |
 | `installer/windows/StruKture.iss` | Inno Setup script. |
 | `schemas/` | The `.struk` JSON Schema, examples and the project contract test. |
@@ -72,7 +73,7 @@ Use it to see what a change does in the running app instead of guessing:
 - C++ string literals with non-ASCII characters use UTF-8 escapes (`\xE2\x80\x94` for an em dash) read with
   `juce::String::fromUTF8`.
 - Write the test first and watch it fail; the user guide changes in the same commit as the behaviour it describes.
-- **Licences:** the app is AGPL-3.0-or-later (`LICENSE`); `unreal/`, `touchdesigner/`, `notch/`, `disguise/`, `rust/`
+- **Licences:** the app is AGPL-3.0-or-later (`LICENSE`); `unreal/`, `blender/`, `touchdesigner/`, `notch/`, `disguise/`, `rust/`
   and `cpp/src/` are MIT, each with its own `LICENSE`. A change is licensed like the folder it is in. Keep JUCE,
   Essentia and Ableton Link code out of the MIT folders. **Essentia is AGPL-3.0**
   (`cpp/third_party/essentia`, the ESSENTIA panel): it is why the app is AGPL.

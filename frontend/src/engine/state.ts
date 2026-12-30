@@ -298,6 +298,8 @@ export interface SongData {
   resolume?: ResolumeSongTimeline;
   /** UNREAL BRIDGE [0.41.0]: lanes it made or Unreal bound, BAKE's asset name, the last bake */
   unreal?: UnrealSongRecord;
+  /** BLENDER BRIDGE [0.72.0]: lanes it made or Blender linked, the last bake */
+  blender?: UnrealSongRecord;
   /** DISGUISE BRIDGE [0.50.0]: the Designer track, START AT, the bindings, LIVE's saved expressions, the last bake */
   disguise?: DisguiseSongRecord;
   /** TOUCHDESIGNER BRIDGE: the scene COMP, the target, the bindings, the thumbnail's time, the last bake's stamp */
@@ -343,7 +345,7 @@ export function allSongData(): Map<string, SongData> {
   return songData;
 }
 
-/** Move a song's engine data to a new id (fingerprint migration, relink) — its UNREAL BRIDGE record [0.41.0] with it. */
+/** Move a song's engine data to a new id (fingerprint migration, relink) — its UNREAL BRIDGE and BLENDER BRIDGE records with it. */
 export function renameSongData(oldId: string, newId: string): void {
   if (oldId === newId) return;
   const d = songData.get(oldId);

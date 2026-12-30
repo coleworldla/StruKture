@@ -19,7 +19,7 @@ export const PANEL_POLICY: Readonly<Record<PanelKey, PanelPolicy>> = Object.free
   midi: 'readonly', routing: 'readonly', realtime: 'view', live: 'view', timecode: 'readonly', perform: 'readonly', cuesheet: 'readonly', log: 'view',
   generator: 'readonly', moods: 'readonly', lyrics: 'readonly', settracker: 'readonly', resolume: 'readonly', resolumeBrowser: 'readonly',
   resolumeTimeline: 'readonly', ndi: 'view', lightact: 'readonly', library: 'readonly', decksync: 'readonly', deckviewer: 'view',
-  deckhistory: 'view', guide: 'view', notch: 'readonly', unreal: 'readonly', essentia: 'readonly', showcheck: 'view', cuecaller: 'view', cuelanes: 'readonly', disguise: 'readonly', touchdesigner: 'readonly', shotz: 'readonly', stagedesign: 'readonly',
+  deckhistory: 'view', guide: 'view', notch: 'readonly', unreal: 'readonly', blender: 'readonly', essentia: 'readonly', showcheck: 'view', cuecaller: 'view', cuelanes: 'readonly', disguise: 'readonly', touchdesigner: 'readonly', shotz: 'readonly', stagedesign: 'readonly',
 } satisfies Record<PanelKey, PanelPolicy>);
 
 export function panelPolicy(key: PanelKey): PanelPolicy {
@@ -29,7 +29,7 @@ export function panelPolicy(key: PanelKey): PanelPolicy {
 /** Settings tabs whose controls are disabled on a STANDBY (but for the rows marked `machine`) */
 export const STANDBY_LOCKED_TABS: readonly string[] = Object.freeze(['audio', 'osc', 'transport', 'tc', 'midi', 'models']);
 /** Settings tabs that belong to this computer and stay editable on a STANDBY */
-export const STANDBY_OPEN_TABS: readonly string[] = Object.freeze(['look', 'mcp', 'unreal', 'shotz', 'backup', 'remote', 'plugins']);
+export const STANDBY_OPEN_TABS: readonly string[] = Object.freeze(['look', 'mcp', 'unreal', 'blender', 'shotz', 'backup', 'remote', 'plugins']);
 
 /** BACKUP on and this computer not LIVE (booting, ambiguous or STANDBY), from the store's view of the host's word. */
 export function isStandbyView(v: { enabled: boolean; role: string; native?: boolean }): boolean {

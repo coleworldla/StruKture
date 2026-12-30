@@ -4,15 +4,20 @@
  * LANES gives a property and how they read back, the bake stamp that says whether the lanes changed since, the frame
  * rates a Level Sequence takes, and every line the panel, Settings, the LOG and the unreal_ tools show.
  *
- * No store import: unrealStore.ts and unrealLink.ts connect these rules to the running show; the protocol's constants
+ * BLENDER BRIDGE [0.72.0] is the same bridge to another program: the rules take the product (bridgeProduct.ts), Unreal's
+ * unless told otherwise, and the lines name it.
+ *
+ * No store import: bridgeStore.ts and bridgeLink.ts connect these rules to the running show; the protocol's constants
  * and types are engine/unrealProtocol.ts, the lanes feed's types engine/lanesFeedTypes.ts.
  */
 import type { KfTrack } from './state';
 import type { LanesFeed } from './lanesFeedTypes';
 import { fmtRangeNumber, fnv, niceAbove, notchNorm, parseNotchLaneName } from './notchBridge';
 import { fpsRational, tcFps } from '@/time/smpte';
+import { UNREAL, type BridgeProduct } from './bridgeProduct';
 import {
-  UNREAL_BRIDGE_DEFAULT_PORT, UNREAL_HEARD_SEC, unrealPortProblem,
+  UNREAL_FPS_CHOICES,
+  UNREAL_HEARD_SEC, unrealPortProblem,
   type UnrealBakeExisting, type UnrealBakeLane, type UnrealBindingRow, type UnrealBridgeStatus, type UnrealConnection, type UnrealIface, type UnrealOrigin,
 } from './unrealProtocol';
 
@@ -32,7 +37,7 @@ export const UNREAL_STATUS_POLL_MS = 500, UNREAL_STATUS_POLL_BUSY_MS = 250, UNRE
 export const UNREAL_RETRY_START_CODES: readonly string[] = ['interface-missing', 'port-in-use', 'listen-failed'];
 
 /** BAKE's frame rates: PROJECT is TIMECODE's (Settings › TIMECODE), the rest explicit. */
-export const UNREAL_FPS_CHOICES = ['project', '23.976', '24', '25', '29.97', '29.97 DF', '30', '48', '50', '59.94', '60'] as const;
+export { UNREAL_FPS_CHOICES };
 export type UnrealFpsChoice = (typeof UNREAL_FPS_CHOICES)[number];
 
 export type UnrealTone = 'off' | 'wait' | 'ok' | 'bad';
@@ -45,12 +50,24 @@ export interface UnrealBridgePrefs { on: boolean; iface: UnrealIface; ifaceName:
 
 const DOTTED = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}$/;
 
-/** Saved prefs read back: on only when true; a network that is '', 'all', '127.0.0.1' or a dotted IPv4 (else ''); a port the bridge may take (else 47930). */
-export function readUnrealBridgePrefs(v: unknown): UnrealBridgePrefs {
+/**
+ * Why a bridge cannot take a port ('' when it can): the table every part of StruKture shares, where each of the two
+ * bridges may take its own default and never the other's [0.72.0].
+ */
+export function bridgePortProblem(port: number, P: BridgeProduct = UNREAL): string {
+  if (P.key === 'unreal') return unrealPortProblem(port);
+  if (port === P.port) return '';
+  if (port === P.beaconPort) return `the bridge's beacon uses ${P.beaconPort}`;
+  if (port === UNREAL.port || port === UNREAL.beaconPort) return `the ${UNREAL.bridge} uses ${UNREAL.port} and ${UNREAL.beaconPort}`;
+  return unrealPortProblem(port);
+}
+
+/** Saved prefs read back: on only when true; a network that is '', 'all', '127.0.0.1' or a dotted IPv4 (else ''); a port the bridge may take (else its default). */
+export function readUnrealBridgePrefs(v: unknown, P: BridgeProduct = UNREAL): UnrealBridgePrefs {
   const s = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
   const iface = typeof s.iface === 'string' ? s.iface.trim() : '';
   const okIface = iface === '' || iface === 'all' || iface === '127.0.0.1' || DOTTED.test(iface);
-  const port = typeof s.port === 'number' && unrealPortProblem(s.port) === '' ? s.port : UNREAL_BRIDGE_DEFAULT_PORT;
+  const port = typeof s.port === 'number' && bridgePortProblem(s.port, P) === '' ? s.port : P.port;
   return {
     on: s.on === true,
     iface: okIface ? iface : '',
@@ -170,7 +187,7 @@ export function normalizeInspect(raw: unknown, at: number, meta: { origin?: Unre
   }));
   const listed = fin(r.propertiesListed) ?? actors.reduce((n, a) => n + a.properties.length, 0);
   return {
-    id: r.id == null ? null : strOr(r.id), origin: meta.origin ?? (r.origin === 'unreal' ? 'unreal' : 'request'), fake: meta.fake ?? r.fake === true,
+    id: r.id == null ? null : strOr(r.id), origin: meta.origin ?? (r.origin === 'unreal' || r.origin === 'blender' ? r.origin : 'request'), fake: meta.fake ?? r.fake === true,
     project: strOr(r.project), level: strOr(r.level), levelVersion: strOr(r.levelVersion), truncated: r.truncated === true,
     propertiesListed: listed, propertiesMatching: fin(r.propertiesMatching) ?? listed, at, actors,
   };
@@ -211,7 +228,7 @@ export function normalizeBakeReport(raw: unknown, meta: { origin?: UnrealOrigin;
     worst: worstLane, lanes,
     skipped: arr(r.skipped).map(obj).map((s) => ({ laneId: strOr(s.laneId), lane: strOr(s.lane), why: strOr(s.why) })),
     selfCheck: { frames: fin(sc.frames) ?? frames, maxError: fin(sc.maxError) ?? worstLane?.maxError ?? 0, atSec: fin(sc.atSec) ?? 0, passed: sc.passed === true, reference: strOr(sc.reference) },
-    notes: arr(r.notes).filter(isStr), origin: meta.origin ?? (r.origin === 'unreal' ? 'unreal' : 'request'), fake: meta.fake ?? r.fake === true,
+    notes: arr(r.notes).filter(isStr), origin: meta.origin ?? (r.origin === 'unreal' || r.origin === 'blender' ? r.origin : 'request'), fake: meta.fake ?? r.fake === true,
   };
 }
 
@@ -264,8 +281,8 @@ export function unrealLaneTarget(laneName: string, actors: readonly UnrealLevelA
  * The range CREATE LANES gives a property: Unreal's own slider range; else StruKture Link's suggestion; else 0..1 when
  * the value lies in it (or there is none); else from 0 to a round number about twice the value.
  */
-export function unrealSuggestedRange(p: Pick<UnrealLevelProperty, 'lo' | 'hi' | 'suggested' | 'value'>): { lo: number; hi: number; from: string } {
-  if (p.lo != null && p.hi != null && Number.isFinite(p.lo) && Number.isFinite(p.hi) && p.lo !== p.hi) return { lo: p.lo, hi: p.hi, from: "Unreal's slider range" };
+export function unrealSuggestedRange(p: Pick<UnrealLevelProperty, 'lo' | 'hi' | 'suggested' | 'value'>, P: BridgeProduct = UNREAL): { lo: number; hi: number; from: string } {
+  if (p.lo != null && p.hi != null && Number.isFinite(p.lo) && Number.isFinite(p.hi) && p.lo !== p.hi) return { lo: p.lo, hi: p.hi, from: `${P.app}'s slider range` };
   if (p.suggested && Number.isFinite(p.suggested[0]) && Number.isFinite(p.suggested[1]) && p.suggested[0] !== p.suggested[1]) return { lo: p.suggested[0], hi: p.suggested[1], from: "StruKture Link's suggestion" };
   const v = p.value;
   if (v == null || !Number.isFinite(v) || (v >= 0 && v <= 1)) return { lo: 0, hi: 1, from: 'default 0..1' };
@@ -366,17 +383,17 @@ export function unrealHelloAppliedAgoMs(p: Pick<UnrealConnection, 'appliedAgoMs'
 }
 
 /** The connection strip: the first of these that applies. "Not drawing" only for an Unreal that says it applies the lanes and follows. */
-export function unrealConnLine(st: UnrealBridgeStatus | null, prefs: Pick<UnrealBridgePrefs, 'on' | 'iface'>, avail: { ok: boolean; reason: string }): UnrealLine {
+export function unrealConnLine(st: UnrealBridgeStatus | null, prefs: Pick<UnrealBridgePrefs, 'on' | 'iface'>, avail: { ok: boolean; reason: string }, P: BridgeProduct = UNREAL): UnrealLine {
   if (!avail.ok) return { text: avail.reason, tone: 'off' };
-  if (!prefs.on) return { text: `UNREAL BRIDGE off — ${prefs.iface ? 'switch it on' : 'pick the show network and switch it on'} in Settings › UNREAL BRIDGE`, tone: 'off' };
+  if (!prefs.on) return { text: `${P.bridge} off — ${prefs.iface || P.firstNetwork === 'computer' ? 'switch it on' : 'pick the show network and switch it on'} in Settings › ${P.bridge}`, tone: 'off' };
   if (!st) return { text: 'starting…', tone: 'wait' };
   if (!st.running) return { text: `not listening — ${st.error || 'the port did not open'}`, tone: 'bad' };
   const p = st.primary;
-  if (!p) return { text: `listening on ${unrealWhere(st)}:${st.port} — waiting for Unreal`, tone: 'wait' };
+  if (!p) return { text: `listening on ${unrealWhere(st)}:${st.port} — waiting for ${P.app}`, tone: 'wait' };
   const age = heardAgo(p);
   if (age > UNREAL_HEARD_SEC) return { text: `"${p.host}" paired — not heard for ${Number.isFinite(age) ? Math.round(age) : Math.round(p.pairedAgoSec || 0)} s`, tone: 'wait' };
-  if (st.live && p.live && p.following && (unrealHelloAppliedAgoMs(p) ?? 0) > UNREAL_NOT_DRAWING_MS) return { text: `"${p.host}" connected — not drawing (the editor is busy)`, tone: 'wait' };
-  return { text: `${p.host} · ${p.project} › ${p.level} · Unreal ${p.engine} · StruKture Link ${p.plugin}${p.fake ? ' · TEST CLIENT' : ''}`, tone: 'ok' };
+  if (st.live && p.live && p.following && (unrealHelloAppliedAgoMs(p) ?? 0) > UNREAL_NOT_DRAWING_MS) return { text: `"${p.host}" connected — not drawing (${P.host} is busy)`, tone: 'wait' };
+  return { text: `${p.host} · ${p.project} › ${p.level} · ${P.app} ${p.engine} · StruKture Link ${p.plugin}${p.fake ? ' · TEST CLIENT' : ''}`, tone: 'ok' };
 }
 
 /**
@@ -403,18 +420,16 @@ export function unrealIdleWhy(st: { lanes?: Pick<UnrealBridgeStatus['lanes'], 's
   if (!song) return 'no-song';
   return (st.lanes?.song ?? '') !== song ? 'lanes' : 'unreal';
 }
-const IDLE_CLAUSE: Record<UnrealIdleWhy, string> = {
-  'no-song': 'no song is open in StruKture',
-  lanes: 'the lanes of the song that plays are not with it (over 4 MB as JSON, or still on their way)',
-  unreal: 'StruKture Link holds its pose — look at it in Unreal',
-};
+const idleClause = (why: UnrealIdleWhy, P: BridgeProduct): string => (why === 'no-song' ? 'no song is open in StruKture'
+  : why === 'lanes' ? 'the lanes of the song that plays are not with it (over 4 MB as JSON, or still on their way)'
+    : `StruKture Link holds its pose — look at it in ${P.app}`);
 
 /** The Unreal's name as the TEST LIVE line and its LOG line say it: a test client is named one. */
 export const unrealWho = (p: Pick<UnrealConnection, 'host' | 'fake'>): string => (p.fake ? `${p.host} (TEST CLIENT — moves nothing)` : p.host);
 
 /** The LOG line of a following Unreal that applies nothing (said once a stretch; unrealStore). */
-export function unrealIdleLogLine(st: UnrealBridgeStatus, p: UnrealConnection): string {
-  return `TEST LIVE — "${unrealWho(p)}" follows but applies none of the lanes: ${IDLE_CLAUSE[unrealIdleWhy(st)]}`;
+export function unrealIdleLogLine(st: UnrealBridgeStatus, p: UnrealConnection, P: BridgeProduct = UNREAL): string {
+  return `TEST LIVE — "${unrealWho(p)}" follows but applies none of the lanes: ${idleClause(unrealIdleWhy(st), P)}`;
 }
 
 /** In sync within a frame; within three, close; else off. */
@@ -429,21 +444,22 @@ export function unrealSyncTone(errMs: number, fps: number | null | undefined): U
  * plugin that does not follow applies nothing, so its game thread's last apply only grows older — that is not a busy editor.
  * "Not drawing" is said only of an Unreal whose hello says it applies the lanes (`live`), as the host's own LOG event is;
  * one that follows but says it is not live "applies none of the lanes", with why as far as StruKture can tell. A test
- * client is named one. `liveForMs`: how long TEST LIVE has been on (unrealStore).
+ * client is named one. `liveForMs`: how long TEST LIVE has been on (unrealStore). `gone` (Blender): how many of the lanes it had linked
+ * it cannot find now (the store's missingLanes) — the program itself also counts lanes named for another one.
  */
-export function unrealLiveLine(st: UnrealBridgeStatus | null, live: boolean, liveForMs = Infinity): UnrealLine {
+export function unrealLiveLine(st: UnrealBridgeStatus | null, live: boolean, liveForMs = Infinity, P: BridgeProduct = UNREAL, gone?: number): UnrealLine {
   if (!live) return { text: 'TEST LIVE off', tone: 'off' };
   if (!st?.running) return { text: 'the bridge is not listening', tone: 'bad' };
   const p = st.primary;
-  if (!p) return { text: `waiting for Unreal on ${unrealWhere(st)}:${st.port}`, tone: 'wait' };
+  if (!p) return { text: `waiting for ${P.app} on ${unrealWhere(st)}:${st.port}`, tone: 'wait' };
   const age = heardAgo(p);
-  if (age > UNREAL_HEARD_SEC) return { text: `waiting for Unreal — last heard ${Number.isFinite(age) ? Math.round(age) : '?'} s ago`, tone: 'wait' };
+  if (age > UNREAL_HEARD_SEC) return { text: `waiting for ${P.app} — last heard ${Number.isFinite(age) ? Math.round(age) : '?'} s ago`, tone: 'wait' };
   const who = unrealWho(p);
-  if (!p.following) return { text: `${who} · not following — StruKture Link's Follow is off in Unreal`, tone: 'wait' };
-  if (p.live && (p.appliedAgoMs ?? 0) > UNREAL_LIVE_NOT_DRAWING_MS) return { text: `${who} · not drawing for ${Math.round((p.appliedAgoMs ?? 0) / 1000)} s — the editor is busy (a level load, a shader compile or a dialog)`, tone: 'bad' };
+  if (!p.following) return { text: `${who} · not following — ${P.followOff}`, tone: 'wait' };
+  if (p.live && (p.appliedAgoMs ?? 0) > UNREAL_LIVE_NOT_DRAWING_MS) return { text: `${who} · not drawing for ${Math.round((p.appliedAgoMs ?? 0) / 1000)} s — ${P.busyWhy}`, tone: 'bad' };
   const idle = unrealIdleMs(p, liveForMs);
-  if (idle != null && idle > UNREAL_LIVE_NOT_DRAWING_MS) return { text: `${who} · applies none of the lanes${Number.isFinite(idle) ? ` for ${Math.round(idle / 1000)} s` : ''} — ${IDLE_CLAUSE[unrealIdleWhy(st)]}`, tone: 'bad' };
-  const missing = p.missing?.length ?? 0;
+  if (idle != null && idle > UNREAL_LIVE_NOT_DRAWING_MS) return { text: `${who} · applies none of the lanes${Number.isFinite(idle) ? ` for ${Math.round(idle / 1000)} s` : ''} — ${idleClause(unrealIdleWhy(st), P)}`, tone: 'bad' };
+  const missing = gone ?? p.missing?.length ?? 0;
   const applied = p.applied ?? 0;
   const text = `${who} · ${applied} lane${applied === 1 ? '' : 's'} applied${missing ? ` · ${missing} missing` : ''} · ${p.fps != null ? p.fps.toFixed(0) : '?'} fps · FEED ${p.feedErrMs != null ? p.feedErrMs.toFixed(1) : '—'} ms · APPLIED ${p.appliedErrMs == null ? '—' : `${p.appliedErrMs.toFixed(1)} ms`}${st.transport?.playing ? '' : ' · paused with StruKture'}`;
   let tone = unrealSyncTone(p.appliedErrMs ?? 0, p.fps);
@@ -474,12 +490,12 @@ export function unrealClock(conn: Pick<UnrealConnection, 'clock'> | null | undef
 }
 
 /** A good bake's report lines: the head, how it compares with what StruKture plays, each lane, each skip, the audio. */
-export function unrealBakeLines(r: UnrealBakeReportRead, ctx: { laneName(id: string): string | null; fpsText: string; moodsWereUp: boolean; gap: { worst: number; clampLanes: number } | null }): string[] {
+export function unrealBakeLines(r: UnrealBakeReportRead, ctx: { laneName(id: string): string | null; fpsText: string; moodsWereUp: boolean; gap: { worst: number; clampLanes: number } | null }, P: BridgeProduct = UNREAL): string[] {
   const n = r.lanes.length;
   const keys = r.lanes.reduce((s, l) => s + l.unrealKeys, 0);
   const sc = r.selfCheck;
   const ref = sc.reference === 'keysMoodBaked' ? 'the mood-baked keys' : 'the keys';
-  const lines = [`${r.assetPath} — ${n} lane${n === 1 ? '' : 's'} baked as ${keys} keys at ${ctx.fpsText}, starting ${r.startTimecode}; Unreal's self-check against ${ref}: worst ${fmtUnrealError(sc.maxError)} over ${sc.frames} frames — ${sc.passed ? 'passed' : 'FAILED'}${r.moods === 'baked' ? '; the moods that are up included' : ''}`];
+  const lines = [`${r.assetPath} — ${n} lane${n === 1 ? '' : 's'} baked as ${keys} keys at ${ctx.fpsText}, starting ${r.startTimecode}; ${P.app}'s self-check against ${ref}: worst ${fmtUnrealError(sc.maxError)} over ${sc.frames} frames — ${sc.passed ? 'passed' : 'FAILED'}${r.moods === 'baked' ? '; the moods that are up included' : ''}`];
   const g = ctx.gap;
   lines.push(g
     ? `against what StruKture plays: up to ${fmtUnrealError(sc.maxError + g.worst)} — the moods clamp in ${g.clampLanes} lane${g.clampLanes === 1 ? '' : 's'}, where the mood-baked keys are ${fmtUnrealError(g.worst)} from playback`
@@ -487,33 +503,33 @@ export function unrealBakeLines(r: UnrealBakeReportRead, ctx: { laneName(id: str
   for (const l of r.lanes) lines.push(`${ctx.laneName(l.laneId) ?? l.target}: ${l.laneKeys} → ${l.unrealKeys} keys, worst ${fmtUnrealError(l.maxError)}`);
   for (const s of r.skipped) lines.push(`${ctx.laneName(s.laneId) ?? s.lane}: not baked — ${s.why}`);
   lines.push(r.audio.included ? `the song's audio: ${r.audio.assetPath}` : `no audio${r.audio.why ? `: ${r.audio.why}` : ''}`);
-  if (ctx.moodsWereUp && r.moods !== 'baked') lines.push('Unreal baked the keys without the moods — its StruKture Link does not read them yet');
+  if (ctx.moodsWereUp && r.moods !== 'baked') lines.push(`${P.app} baked the keys without the moods — its StruKture Link does not read them yet`);
   return lines;
 }
 
 /** Why Unreal did not bake, in words. */
-export function unrealFailText(r: Pick<UnrealBakeReportRead, 'code' | 'message'>): string {
+export function unrealFailText(r: Pick<UnrealBakeReportRead, 'code' | 'message'>, P: BridgeProduct = UNREAL): string {
   switch (r.code) {
-    case 'exists': return 'a Level Sequence of that name exists';
+    case 'exists': return P.key === 'unreal' ? 'a Level Sequence of that name exists' : 'the linked values have keyframes already';
     case 'cancelled': return 'cancelled';
-    case 'no-lanes': return 'Unreal binds no lane of this song';
-    case 'stale-lanes': return 'Unreal did not have these lanes yet — BAKE again in a moment';
-    case 'no-level': return 'Unreal has no level open';
-    case 'busy': return 'Unreal is baking already';
+    case 'no-lanes': return `${P.app} binds no lane of this song`;
+    case 'stale-lanes': return `${P.app} did not have these lanes yet — BAKE again in a moment`;
+    case 'no-level': return `${P.app} has no ${P.place} open`;
+    case 'busy': return `${P.app} is baking already`;
     case 'audio-failed': return `the song's audio did not import${r.message ? `: ${r.message}` : ''}`;
-    default: return r.message || 'Unreal could not bake';
+    default: return r.message || `${P.app} could not bake`;
   }
 }
 
 /** Why StruKture refused a connection, in words (the last refusal in the panel and Settings). */
-export function unrealRefusalText(code: string): string {
+export function unrealRefusalText(code: string, P: BridgeProduct = UNREAL): string {
   switch (code) {
-    case 'auth': return 'wrong bridge token (copy it again from Settings › UNREAL BRIDGE)';
+    case 'auth': return `wrong bridge token (copy it again from Settings › ${P.bridge})`;
     case 'auth-timeout': return 'it did not finish pairing within 4 s';
     case 'auth-wait': return 'too many wrong tokens — it waits 60 s';
     case 'auth-network': return 'it is not on the show network (Allow routed computers is off)';
     case 'version': return 'its StruKture Link speaks another version of the bridge (update StruKture or the plugin)';
-    case 'busy': return 'eight Unreal computers are watching already';
+    case 'busy': return `eight ${P.app} computers are watching already`;
     case 'too-big': return 'it sent a line over 4 MB';
     case 'bad-json': return "it sent something that is not the bridge's JSON";
     default: return code ? `refused (${code})` : 'refused';

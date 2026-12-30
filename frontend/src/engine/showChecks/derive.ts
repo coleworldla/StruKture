@@ -35,6 +35,12 @@ export const emptyDecks = (): ShowDecks => ({
   snap: null, snapAgeMs: Infinity, capture: { capturing: false, active: null, status: '', inputChannels: 0, source: '', devices: [] }, liveRunning: false,
   mix: { listening: false, status: '' }, link: { built: null, peers: 0, error: '' }, ess: { available: null, enabled: false, hearing: false, status: '', cpu: 0 }, essSongs: {},
 });
+/** a plugin bridge that is off */
+const emptyBridge = (port: number, beaconPort: number): ShowIntegrations['unreal'] => ({
+  on: false, running: false, errorCode: '', error: '', port, address: '', interfaceName: '', category: '',
+  beaconOn: false, beaconRunning: false, beaconWaiting: false, beaconPort,
+  live: false, paired: false, fake: false, heardAgoSec: Infinity, following: false, applying: false, appliedAgoMs: Infinity, idleMs: 0, idleWhy: '', refusedAgoSec: Infinity, refusedCode: '', missing: [], baked: [],
+});
 export const emptyIntegrations = (): ShowIntegrations => ({
   arena: { host: '', connected: false, connecting: false, arming: false, statusError: '', live: false, busy: false, catalog: false, arranged: [], deckConflict: '', conflictDeck: '' },
   notch: { live: false, link: null },
@@ -43,11 +49,9 @@ export const emptyIntegrations = (): ShowIntegrations => ({
   lightact: null,
   lightactApi: null, lightactApiBlocked: [], lightactLock: [],
   // the ports: UNREAL_BRIDGE_DEFAULT_PORT and UNREAL_BEACON_PORT (unrealProtocol.ts, whose values this pure module does not import) [0.41.0]
-  unreal: {
-    on: false, running: false, errorCode: '', error: '', port: 47930, address: '', interfaceName: '', category: '',
-    beaconOn: false, beaconRunning: false, beaconWaiting: false, beaconPort: 47939,
-    live: false, paired: false, fake: false, heardAgoSec: Infinity, following: false, applying: false, appliedAgoMs: Infinity, idleMs: 0, idleWhy: '', refusedAgoSec: Infinity, refusedCode: '', missing: [], baked: [],
-  },
+  unreal: emptyBridge(47930, 47939),
+  // BLENDER's (bridgeProduct.ts) [0.72.0]
+  blender: emptyBridge(47980, 47989),
   disguise: { connected: false, live: false, liveForMs: 0, oscReceiving: null, follow: 'off', bakeStale: null, bakedSongId: null },
   touchdesigner: { used: false, connected: false, clock: null, clockSource: null, clockElsewhere: {}, stale: [], incomplete: [], notBaked: [], missing: [], timesDiffer: [], strays: [], showRate: null, overlaps: [], gpuHot: null, bindingsOutside: [] },
   // the port: SHOTZ_BRIDGE_DEFAULT_PORT (shotzBridgeProtocol.ts, which this pure module does not import) [0.51.0]

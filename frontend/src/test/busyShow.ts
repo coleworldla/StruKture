@@ -34,6 +34,8 @@ import { useEssentia } from '@/engine/essentia';
 import { noteBridgeRtt, noteCapture, noteEssentia, noteFrame, noteOscInDropped, resetMachineHealthForTest } from '@/engine/machineHealth';
 import { useUnreal } from '@/engine/unrealStore';
 import { useUnrealLink } from '@/engine/unrealLink';
+import { useBlender } from '@/engine/blenderStore';
+import { useBlenderLink } from '@/engine/blenderLink';
 import { goldenStatus } from '@/test/unrealHost';
 import { useDisguise } from '@/engine/disguiseStore';
 import { useShotzLink } from '@/engine/shotzBridgeLink';
@@ -104,6 +106,18 @@ function busyUnreal(songIds: string[]): void {
   }
 }
 
+/** The BLENDER BRIDGE the same way [0.72.0]: TEST LIVE on, Blender connected and not moving, every song's bake stale. */
+function busyBlender(songIds: string[]): void {
+  const g = goldenStatus();
+  usePrefs.setState({ blenderBridge: { on: true, iface: '192.168.1.5', ifaceName: 'Ethernet 2', port: 47980, beacon: true, allowRouted: false } } as never);
+  useBlenderLink.setState({ status: { ...g, port: 47980, running: true, interfaceCategory: 'public', primary: { ...g.primary!, fake: false, helloAgoSec: 0.4, appliedAgoMs: 4000 } } });
+  useBlender.setState({ live: true });
+  for (const id of songIds) {
+    const bake = songDataFor(id).unreal?.bake;
+    if (bake) songDataFor(id).blender = { lanes: [], bake: { ...bake, assetPath: 'Stage' } };
+  }
+}
+
 /** the SHOTZ BRIDGE on for the show network's adapter, not listening: another program holds its port [0.51.0] */
 function busyShotz(): void {
   usePrefs.setState({ shotzBridge: { on: true, iface: '192.168.1.5', ifaceName: 'Ethernet 2', port: 47970, allowRouted: false } } as never);
@@ -137,7 +151,7 @@ const route =(over: Partial<Mapping>): Mapping => ({ id: `busy${++seq}`, src: 'A
 
 /** Everything on, on top of the test's show; returns the undo. */
 export function busyShow(): () => void {
-  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useDisguise, useShotzLink, useTouchDesigner, useLightactApi] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
+  const stores = [useMidi, useTransport, useStems, usePerform, useDeckSync, useRealtime, useLtcStatus, useMcp, useNotch, useResolumeTimeline, useLibrary, usePrefs, useEssentia, useUnreal, useUnrealLink, useBlender, useBlenderLink, useDisguise, useShotzLink, useTouchDesigner, useLightactApi] as { getState(): unknown; setState(s: unknown, replace?: boolean): void }[];
   const saved = stores.map((s) => s.getState());
   const S = defaultSettings();
   useSettings.getState().replace({
@@ -180,6 +194,7 @@ export function busyShow(): () => void {
   // ESSENTIA LISTEN running at 120 % of real time, and a minute of this computer going wrong [0.40.0]
   useEssentia.setState({ enabled: true, cpu: 120 });
   busyUnreal(songs.map((s) => s.id));
+  busyBlender(songs.map((s) => s.id));
   // DISGUISE BRIDGE [0.50.0]: LIVE and FOLLOW (API) on, Designer gone quiet (its bake check needs a read track: not in use here)
   useDisguise.setState({ connected: false, live: true, liveAt: 1, follow: 'api', rev: 1 } as never);
   // LIGHTACT API: the LightAct row's host is this computer, its LightAct has a project open with none of the songs

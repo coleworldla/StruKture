@@ -10,7 +10,7 @@ and DJs on stage.
 Add the songs of a set and StruKture analyses each one: tempo and beat grid, sections, drum hits,
 energy. On that music you lay out sections, cues, notes and keyframe lanes, and drive lighting, video
 and media servers from them: OSC, MIDI, Art-Net DMX and timecode, plus native bridges into LightAct,
-Notch, disguise, Unreal Engine, Resolume Arena and TouchDesigner. On the night it is the show clock:
+Notch, disguise, Unreal Engine, Blender, Resolume Arena and TouchDesigner. On the night it is the show clock:
 it sends or follows timecode, calls the cues, follows the DJ's decks, checks the rig and keeps a
 backup computer in step.
 
@@ -42,7 +42,7 @@ Songs are analysed on your own computer, and stems and lyrics are made offline t
    Python 3.10–3.12 and downloads several GB — more on an NVIDIA card, where stems run on the GPU.
 
 Installed for all users (the installer asks; that choice needs administrator rights), it also adds one
-Windows Firewall rule so the NETWORK VIEWER and UNREAL BRIDGE can listen on the network; uninstalling
+Windows Firewall rule so the NETWORK VIEWER and the UNREAL and BLENDER BRIDGEs can listen on the network; uninstalling
 removes it. A per-user install gets no rule: allow StruKture when Windows asks.
 
 **macOS:** the Apple Silicon version is on hold. Releases are Windows only since 0.40.0; the last
@@ -51,7 +51,7 @@ Mac disk image is the one attached to 0.39.0.
 ## What's inside
 
 StruKture is one window of dockable panels. Seven factory workspaces lay them out — STUDIO, ANALYZE,
-KEYFRAMES, CUES, REALTIME, PERFORM, DJ — and + PANEL adds any of its 39 panels anywhere. Dock, split,
+KEYFRAMES, CUES, REALTIME, PERFORM, DJ — and + PANEL adds any of its 40 panels anywhere. Dock, split,
 float or maximise them, and save your own named layouts with the project.
 
 | + PANEL group | Panels |
@@ -59,12 +59,12 @@ float or maximise them, and save your own named layouts with the project.
 | SONG & ANALYSIS | TIMELINE · WAVEFORM · ANALYSIS · ESSENTIA · STEMS · LYRICS |
 | SHOW PROGRAMMING | SIGNAL NOTES · KEYFRAMES · RESOLUME BROWSER · RESOLUME TIMELINE · CURVE LAB · GENERATOR · MOODS · MOVE LIBRARY · CUE SHEET · CUE LANES |
 | LIVE & PERFORMANCE | PERFORM · CUE CALLER · SET TRACKER · DECK VIEWER · DECK HISTORY · REALTIME · LIVE ANALYSIS |
-| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · DISGUISE BRIDGE · TOUCHDESIGNER BRIDGE · SHOTZ · STAGE DESIGN |
+| CONNECTIONS & OUTPUT | ROUTING · MIDI · TIMECODE · DECK SYNC · OSC COMMANDS · LIGHTACT BRIDGE · NOTCH BRIDGE · UNREAL BRIDGE · BLENDER BRIDGE · DISGUISE BRIDGE · TOUCHDESIGNER BRIDGE · SHOTZ · STAGE DESIGN |
 | MONITORING | SHOW CHECK · NDI VIEWER · LOG |
 | HELP | USER GUIDE |
 
-Settings has thirteen tabs: LOOK, AUDIO, OSC & NETWORK, TRANSPORT, TIMECODE, MIDI, MCP, UNREAL
-BRIDGE, SHOTZ BRIDGE, BACKUP, WEB REMOTE, PLUGINS and MODELS & PROJECT. Every control has a hover card
+Settings has fourteen tabs: LOOK, AUDIO, OSC & NETWORK, TRANSPORT, TIMECODE, MIDI, MCP, UNREAL
+BRIDGE, BLENDER BRIDGE, SHOTZ BRIDGE, BACKUP, WEB REMOTE, PLUGINS and MODELS & PROJECT. Every control has a hover card
 that says what it does and its shortcut; F1 opens the searchable KEYBOARD SHORTCUTS list; the LOG
 keeps every action, warning, job and model call; and Settings › LOOK › Skin switches the whole app
 between DARK, MIDDAY and LIGHT.
@@ -267,13 +267,14 @@ baked into that program's native keys so the show runs without StruKture. Each b
 | **NOTCH BRIDGE** | Reads a Notch `.dfx` and CREATE LANES for its node properties; TEST LIVE plays your lanes in Notch Builder over a local link; BAKE writes native keys into a `_BAKED.dfx` copy; RENDER makes a video with the song's audio. CREATE NOTCH PROJECT makes a Notch project with a receiver for every OSC message of the show. |
 | **DISGUISE BRIDGE** | Connects over Designer's web API: LIVE drives layer fields from your lanes over OSC (an `osc:strukture.<lane>` expression on each field), FOLLOW keeps Designer's transport on StruKture's, BAKE writes Designer's own keyframes on a copy of the track. With Designer on this computer, the StruKture Link plugin installs inside it on connect (for another computer, copy the plugin folder across). |
 | **UNREAL BRIDGE** | Unreal Engine 5.8 on this or another computer pairs by token: TEST LIVE moves actors with your lanes and MOODS, CREATE LANES reads the level, BAKE writes a Level Sequence. The StruKture Link plugin ships with StruKture (Settings › UNREAL BRIDGE › 📁 REVEAL TEST KIT). |
+| **BLENDER BRIDGE** | Blender 5.2 or newer, on this or another computer: right-click a value to give it a lane, TEST LIVE moves the scene with the show, BAKE writes a few editable keyframes with the song in the sequencer. The StruKture Link add-on ships with StruKture (Settings › BLENDER BRIDGE › 📁 REVEAL ADD-ON). |
 | **RESOLUME BROWSER / TIMELINE** | Browse Arena's clips, effects and parameters over its webserver, turn any parameter into a KEYFRAMES lane, arrange clips and composition effects against the song, and LIVE plays it all on StruKture's clock. |
 | **SHOTZ BRIDGE** | SHOTZ (multicam previz) follows StruKture's heard playhead, songs and set list over a paired link (TCP 47970). With Settings › PLUGINS › SHOTZ lanes on, its camera cuts come back as SHOTZ· routing sources. In the SHOTZ panel a model that hears the song proposes camera cuts; you review them, and nothing reaches SHOTZ until you press SEND TO SHOTZ. |
 | **TOUCHDESIGNER BRIDGE** | Bakes each song's lanes as one scene of the Strukture Timeline component in your TouchDesigner project — TouchDesigner's own keys on the parameters they drive. TouchDesigner then plays the show from timecode, without StruKture. |
 | **STAGE DESIGN** | Programs the lights of EZY Stage Design (lighting previz on this computer) from KEYFRAMES: a lane for each fixture group's colour, level, look, speed and more, which Stage Design plays on its own rig while it follows the playhead. PLAY BAKE sends the DMX it baked for each song over Art-Net, without Stage Design. |
 | **TouchDesigner** | The Struks node family, a lyric visualizer per song, and OSC — see [TouchDesigner](#touchdesigner). |
 
-Wire protocols for the other side: [UNREAL BRIDGE](docs/UNREAL_BRIDGE_PROTOCOL.md),
+Wire protocols for the other side: [UNREAL BRIDGE](docs/UNREAL_BRIDGE_PROTOCOL.md), [BLENDER BRIDGE](docs/BLENDER_BRIDGE_PROTOCOL.md),
 [SHOTZ BRIDGE](docs/SHOTZ_BRIDGE_PROTOCOL.md), [BACKUP](docs/BACKUP_PROTOCOL.md). The LightAct
 export's internals: [docs/LIGHTACT_EXPORT.md](docs/LIGHTACT_EXPORT.md).
 
@@ -492,7 +493,8 @@ lets you run, change and share it, as long as you share your changes the same wa
 | [notch/](notch/) | StruKture Link, StruKture Lyrics and StruKture OSC for Notch's Javascript node, and the lyric visualizer kit. |
 | [disguise/](disguise/) | StruKture Link, the plugin inside disguise Designer. |
 | [unreal/](unreal/) | StruKture Link for Unreal Engine 5.8, as the zip the build unpacks (pinned by SHA-256). |
-| [docs/](docs/) | The user guide, MCP setup, the plugin layer, the BACKUP, UNREAL BRIDGE and SHOTZ BRIDGE protocols, the LightAct and Notch notes, and the third-party notices. |
+| [blender/](blender/) | StruKture Link for Blender 5.2 and newer, with its tests; the build zips it into `Helpers\blender`. |
+| [docs/](docs/) | The user guide, MCP setup, the plugin layer, the BACKUP, UNREAL BRIDGE, BLENDER BRIDGE and SHOTZ BRIDGE protocols, the LightAct and Notch notes, and the third-party notices. |
 | [schemas/](schemas/) | The `.struk` JSON Schema, examples and contract tests. |
 | [.github/](.github/) | The pull-request checks, the weekly fork watch, the issue and pull-request templates, and the two Mac builds — idle while the Mac version is on hold. |
 
@@ -506,6 +508,7 @@ they share are under the **MIT licence**, each folder with its own `LICENSE`:
 |---|---|---|
 | everything not listed below | AGPL-3.0-or-later | The app: `frontend/`, `cpp/juce_app/`, the scripts, the installer and the docs. |
 | `unreal/` | MIT | StruKture Link for Unreal Engine (the `LICENSE` is inside the zip too). |
+| `blender/` | MIT | StruKture Link for Blender. |
 | `touchdesigner/` | MIT | The CHOP family, the Struks kit and the examples. |
 | `notch/` | MIT | StruKture Link, StruKture Lyrics and StruKture OSC for Notch, and the lyric visualizer example. |
 | `disguise/` | MIT | StruKture Link for disguise Designer. |

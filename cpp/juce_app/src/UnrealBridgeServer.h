@@ -35,6 +35,19 @@
 
 namespace strukture::unreal {
 
+/** the program one bridge serves [0.72.0]: the words of its LOG lines and errors, its ports, the key its codes and
+ *  origins carry. UNREAL BRIDGE and BLENDER BRIDGE are two instances of one server: each has its own port, beacon, token
+ *  file and connections, so both run at once and neither knows of the other. Protocol 1 is the same for both; `asks`
+ *  adds what the Blender plugin may ask StruKture for (docs/BLENDER_BRIDGE_PROTOCOL.md). */
+struct BridgeProduct {
+    static constexpr int kBlenderPort = 47980, kBlenderBeaconPort = 47989;
+    juce::String bridge = "UNREAL BRIDGE", app = "Unreal", plugin = "StruKture Link", key = "unreal", levelWord = "level",
+                 bakeThing = "the asset", busyWhy = "the editor is busy: a level load, a shader compile or a dialog";
+    int defaultPort = 47930, beaconPort = 47939;
+    bool asks = false;                // takes `ask` lines and answers them (the page does the work)
+    static BridgeProduct blender();
+};
+
 struct BridgeConfig {
     int port = 47930;                 // 1024..65535, never the beacon's; 0 = any free port (tests)
     juce::String interfaceAddress;    // "all" · "127.0.0.1" · an IPv4 of this machine ("" -> no-interface)
@@ -51,6 +64,7 @@ struct Limits {                       // public: tests shrink them before start(
     /** a request's deadlines run from when its line goes out (one held behind a baked body waits for it first); an ack
      *  after ackSec still counts, and the LOG says it came late [0.41.0] */
     double inspectSec = 20.0, bakeIdleSec = 30.0, bakeTotalSec = 1800.0, ackSec = 5.0;
+    double askSec = 20.0; int maxAsks = 16;   // an `ask` the page has not answered by then is answered "timeout" [0.72.0]
     // maxPreAuthLineBytes: room for a pairing hello that carries a heartbeat's fields (200 missing lane ids and more);
     // maxSendLineBytes: every line StruKture sends whole (a moods message, a request) - what every client must accept
     size_t maxPreAuthLineBytes = 64u << 10, maxLineBytes = 4u << 20, maxLanesBytes = 16u << 20, lanesPartChars = 48u << 10,
@@ -77,7 +91,7 @@ class UnrealBridgeServer {
 public:
     static constexpr int kDefaultPort = 47930, kBeaconPort = 47939, kProtocol = 1;
 
-    UnrealBridgeServer();
+    explicit UnrealBridgeServer(BridgeProduct served = {});
     ~UnrealBridgeServer();                                   // stop("closing"), then joins the reaper (<= 2 s)
 
     /** where the token lives: the first is the primary copy (read lazily on first use) */
@@ -119,6 +133,10 @@ public:
     juce::var request(const juce::String& type, const juce::var& body);
     /** {ok, kind, id, text, bytes} | {ok:false, error} - kind inspect | bindings | bake, id or "latest" */
     juce::var take(const juce::String& kind, const juce::String& id) const;
+    /** what the plugin asked and the page has not seen yet: [{key, what, body}] (each is handed out once) */
+    juce::var takeAsks();
+    /** the page's answer to one of them; `fields` {ok, ...} goes to the plugin as an `answer` line. False: no such ask */
+    bool answerAsk(const juce::String& key, const juce::var& fields);
     /** the 2.16 status, events after sinceEventSeq */
     juce::var status(juce::int64 sinceEventSeq) const;
     double clockNow() const;
@@ -132,6 +150,7 @@ public:
     /** the network rule for one peer (default: wire::peerAllowed over the adapters StruKture knows) - tests make a
      *  loopback peer count as routed */
     std::function<bool(const juce::String& localIp, const juce::String& peerIp, bool allowRouted)> peerRule;
+    const BridgeProduct product;
     Limits limits;
 
     class Session;

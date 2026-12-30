@@ -13,7 +13,7 @@
 
 export type PanelKey =
   | 'timeline' | 'waveform' | 'notes' | 'curves' | 'keyframes' | 'stems' | 'analysis'
-  | 'midi' | 'routing' | 'realtime' | 'live' | 'timecode' | 'perform' | 'cuesheet' | 'log' | 'generator' | 'moods' | 'lyrics' | 'settracker' | 'resolume' | 'resolumeBrowser' | 'resolumeTimeline' | 'ndi' | 'lightact' | 'library' | 'decksync' | 'deckviewer' | 'deckhistory' | 'guide' | 'notch' | 'unreal' | 'essentia' | 'showcheck' | 'cuecaller' | 'cuelanes' | 'disguise' | 'touchdesigner' | 'shotz' | 'stagedesign';
+  | 'midi' | 'routing' | 'realtime' | 'live' | 'timecode' | 'perform' | 'cuesheet' | 'log' | 'generator' | 'moods' | 'lyrics' | 'settracker' | 'resolume' | 'resolumeBrowser' | 'resolumeTimeline' | 'ndi' | 'lightact' | 'library' | 'decksync' | 'deckviewer' | 'deckhistory' | 'guide' | 'notch' | 'unreal' | 'blender' | 'essentia' | 'showcheck' | 'cuecaller' | 'cuelanes' | 'disguise' | 'touchdesigner' | 'shotz' | 'stagedesign';
 
 export const PANEL_NAMES: Record<PanelKey, string> = {
   timeline: 'TIMELINE', waveform: 'WAVEFORM', notes: 'SIGNAL NOTES', curves: 'CURVE LAB',
@@ -34,6 +34,8 @@ export const PANEL_NAMES: Record<PanelKey, string> = {
   notch: 'NOTCH BRIDGE',
   // UNREAL BRIDGE [0.41.0]: Unreal Engine on this or another computer follows the lanes
   unreal: 'UNREAL BRIDGE',
+  // BLENDER BRIDGE [0.72.0]: Blender on this or another computer follows the lanes
+  blender: 'BLENDER BRIDGE',
   essentia: 'ESSENTIA',
   showcheck: 'SHOW CHECK',
   // CUE CALLER [0.45.0]: the active song's cues called — STANDBY, the countdown, GO
@@ -291,9 +293,9 @@ export function addPanel(state: DockState, key: PanelKey, wsW: number, wsH: numb
   if (state.floats[key] || hasPanel(state.layout, key)) return { ...state, maxPanel: null };
   // a panel that is a whole tool (LIGHTACT BRIDGE: a songs list beside a bindings editor; USER GUIDE: pages to read;
   // NOTCH BRIDGE: a project's properties above five steps; ESSENTIA: four groups of meters side by side;
-  // UNREAL BRIDGE: a connection, bindings and a level's properties above BAKE [0.41.0]; DISGUISE BRIDGE: a connection, a
+  // UNREAL BRIDGE: a connection, bindings and a level's properties above BAKE [0.41.0]; BLENDER BRIDGE: the same for a scene [0.72.0]; DISGUISE BRIDGE: a connection, a
   // track's bindings above LIVE / FOLLOW / BAKE [0.50.0]; TOUCHDESIGNER BRIDGE: a set list beside a scene's inspector) opens large
-  const big = key === 'lightact' || key === 'guide' || key === 'notch' || key === 'essentia' || key === 'unreal' || key === 'disguise' || key === 'touchdesigner' || key === 'shotz' || key === 'stagedesign';
+  const big = key === 'lightact' || key === 'guide' || key === 'notch' || key === 'essentia' || key === 'unreal' || key === 'blender' || key === 'disguise' || key === 'touchdesigner' || key === 'shotz' || key === 'stagedesign';
   const w = big ? Math.min(1180, wsW * 0.86) : Math.min(520, wsW * 0.45);
   const h = big ? Math.min(760, wsH * 0.86) : Math.min(380, wsH * 0.55);
   const n = Object.keys(state.floats).length;

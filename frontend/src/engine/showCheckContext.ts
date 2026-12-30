@@ -9,7 +9,9 @@
  * bypasses it) and in-flight reuse (a call still pending from an earlier run is awaited, never sent again) — under one
  * budget for the run. A read that fails or does not answer in time stays null: NOT CHECKED, never a pass.
  */
-import type { AsyncNeed, ErrorSeen, ShowCtx, ShowDest, ShowRoute, ShowTransportApp, SliceKey } from './showChecks/types';
+import type { BridgeLinkState } from './bridgeLink';
+import type { UnrealBridgePrefs } from './unrealBridge';
+import type { AsyncNeed, ErrorSeen, ShowBridge, ShowCtx, ShowDest, ShowRoute, ShowTransportApp, SliceKey } from './showChecks/types';
 import type { TransportCmd } from '@/settings/transportPresets';
 
 /** Date ms this page started: a LOG line older than it was restored from the previous session */
@@ -372,27 +374,32 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
       ourOutput: a.ourOutput ? { port: a.ourOutput.port, lanes: a.ourOutput.lanes, expected: a.ourOutput.expected } : null };
     const inc = useOscIncoming.getState();
     out.oscIn = { prefOn: usePrefs.getState().oscInOn, on: inc.on, port: inc.port, portOpen: oscReceiverOpen(inc.port) };
-    // UNREAL BRIDGE [0.41.0]: the one status poller's last answer (unrealLink), the prefs and the store's per-song record.
-    // Unreal's own text (host, project, level, notes) and the native error text are read here only to be left out of findings.
-    const [{ useUnreal, unrealMissingLanes, unrealBakedSongs, unrealLiveForMs }, { useUnrealLink }, { UNREAL_BEACON_PORT }, { unrealIdleMs, unrealIdleWhy }] = await Promise.all([
-      import('./unrealStore'), import('./unrealLink'), import('./unrealProtocol'), import('./unrealBridge'),
+    // UNREAL BRIDGE [0.41.0] and BLENDER BRIDGE [0.72.0]: the one status poller's last answer (their link), the prefs and the
+    // store's per-song record. The program's own text (host, project, level, notes) and the native error text are read here
+    // only to be left out of findings.
+    const [un, unLink, bl, blLink, { UNREAL_BEACON_PORT }, { BLENDER }, { unrealIdleMs, unrealIdleWhy }] = await Promise.all([
+      import('./unrealStore'), import('./unrealLink'), import('./blenderStore'), import('./blenderLink'), import('./unrealProtocol'), import('./bridgeProduct'), import('./unrealBridge'),
     ]);
-    const st = useUnrealLink.getState().status;
-    const p = st?.primary;
-    const pf = usePrefs.getState().unrealBridge;
-    const idle = p && st && useUnreal.getState().live ? unrealIdleMs(p, unrealLiveForMs()) : null;
-    out.unreal = {
-      on: pf.on, running: !!st?.running, errorCode: st?.errorCode ?? '', error: st?.error ?? '', port: pf.port,
-      address: st?.interface && st.interface !== 'all' ? st.interface : (st?.addresses[0] ?? ''),
-      interfaceName: st?.interfaceName ?? '', category: st?.interfaceCategory ?? '',
-      beaconOn: pf.beacon, beaconRunning: !!st?.beacon.running, beaconWaiting: !!st?.beacon.waitingForPermission, beaconPort: st?.beacon.port ?? UNREAL_BEACON_PORT,
-      live: useUnreal.getState().live, paired: !!p, fake: !!p?.fake, heardAgoSec: p?.helloAgoSec ?? Infinity, following: !!p?.following,
-      applying: !!p?.live, appliedAgoMs: p?.appliedAgoMs ?? Infinity,
-      idleMs: idle ?? 0, idleWhy: idle != null && st ? unrealIdleWhy(st) : '', refusedAgoSec: st?.lastRefused?.agoSec ?? Infinity,
-      // native may name a code this page does not know: the check then says only "refused" and points at the LOG
-      refusedCode: (st?.lastRefused?.code ?? '') as ShowCtx['integrations']['unreal']['refusedCode'],
-      missing: unrealMissingLanes(), baked: unrealBakedSongs(c.songs.list.map((s) => s.id)),
+    const ids = c.songs.list.map((s) => s.id);
+    const bridge = (st: BridgeLinkState['status'], pf: UnrealBridgePrefs, beaconPort: number, live: boolean, liveForMs: () => number, missing: ShowBridge['missing'], baked: ShowBridge['baked']): ShowBridge => {
+      const p = st?.primary;
+      const idle = p && st && live ? unrealIdleMs(p, liveForMs()) : null;
+      return {
+        on: pf.on, running: !!st?.running, errorCode: st?.errorCode ?? '', error: st?.error ?? '', port: pf.port,
+        address: st?.interface && st.interface !== 'all' ? st.interface : (st?.addresses[0] ?? ''),
+        interfaceName: st?.interfaceName ?? '', category: st?.interfaceCategory ?? '',
+        beaconOn: pf.beacon, beaconRunning: !!st?.beacon.running, beaconWaiting: !!st?.beacon.waitingForPermission, beaconPort: st?.beacon.port ?? beaconPort,
+        live, paired: !!p, fake: !!p?.fake, heardAgoSec: p?.helloAgoSec ?? Infinity, following: !!p?.following,
+        applying: !!p?.live, appliedAgoMs: p?.appliedAgoMs ?? Infinity,
+        idleMs: idle ?? 0, idleWhy: idle != null && st ? unrealIdleWhy(st) : '', refusedAgoSec: st?.lastRefused?.agoSec ?? Infinity,
+        // native may name a code this page does not know: the check then says only "refused" and points at the LOG
+        refusedCode: (st?.lastRefused?.code ?? '') as ShowBridge['refusedCode'],
+        missing, baked,
+      };
     };
+    const prefs = usePrefs.getState();
+    out.unreal = bridge(unLink.useUnrealLink.getState().status, prefs.unrealBridge, UNREAL_BEACON_PORT, un.useUnreal.getState().live, un.unrealLiveForMs, un.unrealMissingLanes(), un.unrealBakedSongs(ids));
+    out.blender = bridge(blLink.useBlenderLink.getState().status, prefs.blenderBridge, BLENDER.beaconPort, bl.useBlender.getState().live, bl.blenderLiveForMs, bl.blenderMissingLanes(), bl.blenderBakedSongs(ids));
     // SHOTZ BRIDGE [0.51.0]: the link's last status and the prefs — the native error text is left out of findings
     const { useShotzLink } = await import('./shotzBridgeLink');
     const z = useShotzLink.getState().status;

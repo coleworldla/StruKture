@@ -16,14 +16,14 @@ const TOOLS = [...readFileSync(resolve('src', 'engine', 'mcpTouchDesigner.ts'), 
 const CHECKS = [...readFileSync(resolve('src', 'engine', 'showChecks', 'integrations.ts'), 'utf8').matchAll(/id: '(td-[a-z-]+)'/g)].map((m) => m[1]);
 
 describe('TOUCHDESIGNER BRIDGE in the user guide', () => {
-  it('has its section in chapter 10, after the SHOTZ panel and before chapter 11', () => {
+  it('has its section in chapter 10, after the SHOTZ panel and before the BLENDER BRIDGE, the last one before chapter 11', () => {
     expect([section?.title, section?.depth, section?.id]).toEqual([TITLE, 3, 'touchdesigner-bridge--strukture-timeline']);
     const shotzPanel = sections.find((s) => s.depth === 3 && s.title.startsWith('SHOTZ panel — '))!;
     expect(section!.chapterId).toBe(shotzPanel.chapterId);
     expect(section!.chapterTitle).toMatch(/^10\. /);
     const threes = sections.filter((s) => s.depth === 3 && s.chapterId === section!.chapterId).map((s) => s.id);
     expect(threes.indexOf(section!.id)).toBe(threes.indexOf(shotzPanel.id) + 1);
-    expect(threes[threes.length - 1]).toBe(section!.id);
+    expect(threes.slice(threes.indexOf(section!.id) + 1)).toEqual(['blender-bridge--blender-follows-your-lanes-0720']);
     const at = markdown.indexOf(`\n### ${TITLE}\n`);
     expect(at).toBeGreaterThan(markdown.indexOf('\n### SHOTZ panel — '));
     expect(at).toBeLessThan(markdown.indexOf('\n## 11. '));

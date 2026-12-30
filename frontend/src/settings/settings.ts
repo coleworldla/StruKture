@@ -40,8 +40,12 @@ import { CUE_MIDI_CH_DEFAULT, CUE_MIDI_NOTE_DEFAULT, cueMidiCh, cueMidiMapText, 
 import { dirname, join } from '@/persist/fs';
 import { askNewUnrealToken, refreshUnrealNetworks, setUnrealBridgeNet, setUnrealBridgeOn, setUnrealTokenText, showUnrealToken, useUnreal } from '@/engine/unrealStore';
 import { clearUnrealLockouts, useUnrealLink } from '@/engine/unrealLink';
-import { UNREAL_RETRY_START_CODES, unrealRefusalText, unrealWhere } from '@/engine/unrealBridge';
-import { maskUnrealToken, UNREAL_BEACON_PORT, UNREAL_BRIDGE_DEFAULT_PORT } from '@/engine/unrealProtocol';
+import { askNewBlenderToken, refreshBlenderNetworks, setBlenderBridgeNet, setBlenderBridgeOn, setBlenderTokenText, showBlenderToken, useBlender } from '@/engine/blenderStore';
+import { clearBlenderLockouts, useBlenderLink } from '@/engine/blenderLink';
+import { BLENDER, UNREAL, type BridgeProduct } from '@/engine/bridgeProduct';
+import type { BridgeLinkState } from '@/engine/bridgeLink';
+import { UNREAL_RETRY_START_CODES, unrealRefusalText, unrealWhere, type UnrealBridgePrefs } from '@/engine/unrealBridge';
+import { maskUnrealToken, UNREAL_BEACON_PORT, UNREAL_BRIDGE_DEFAULT_PORT, type UnrealInterface } from '@/engine/unrealProtocol';
 import { backupPairInUse, backupRows } from './backupSettings';
 import { webRemoteRows } from './webRemoteSettings';
 import { shotzBridgeRows } from './shotzBridgeSettings';
@@ -376,7 +380,7 @@ export const useSettings = create<SettingsStore>((setState, get) => ({
 }));
 
 export const SETTINGS_TABS = [
-  ['look', 'LOOK'], ['audio', 'AUDIO'], ['osc', 'OSC & NETWORK'], ['transport', 'TRANSPORT'], ['tc', 'TIMECODE'], ['midi', 'MIDI'], ['mcp', 'MCP'], ['unreal', 'UNREAL BRIDGE'], ['shotz', 'SHOTZ BRIDGE'], ['backup', 'BACKUP'], ['remote', 'WEB REMOTE'], ['plugins', 'PLUGINS'], ['models', 'MODELS & PROJECT'],
+  ['look', 'LOOK'], ['audio', 'AUDIO'], ['osc', 'OSC & NETWORK'], ['transport', 'TRANSPORT'], ['tc', 'TIMECODE'], ['midi', 'MIDI'], ['mcp', 'MCP'], ['unreal', 'UNREAL BRIDGE'], ['blender', 'BLENDER BRIDGE'], ['shotz', 'SHOTZ BRIDGE'], ['backup', 'BACKUP'], ['remote', 'WEB REMOTE'], ['plugins', 'PLUGINS'], ['models', 'MODELS & PROJECT'],
 ] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number][0];
 
@@ -389,6 +393,7 @@ export const SETTINGS_TITLES: Record<SettingsTab, [string, string]> = {
   midi: ['MIDI', 'Devices and channel maps'],
   mcp: ['MCP', 'Models read and build the show through a local MCP server'],
   unreal: ['Unreal Bridge', 'Unreal Engine on this or another computer follows the playhead, plays the lanes and bakes them'],
+  blender: ['Blender Bridge', 'Blender on this or another computer follows the playhead, plays the lanes and takes them as keyframes'],
   shotz: ['SHOTZ Bridge', 'SHOTZ on this or another computer follows the playhead and the BACKUP role, and sends its camera cuts back'],
   backup: ['Backup', 'A second computer stands by with the show and takes over if this one goes quiet'],
   remote: ['Web Remote', 'A phone or tablet shows the show and presses the big buttons; alerts to your phone'],
@@ -529,7 +534,63 @@ export function openUnrealBridge(): void {
   void import('@/engine/mcpView').then((m) => m.showInApp({ panel: 'unreal' }));
 }
 
+/** Settings › BLENDER BRIDGE [0.72.0] → close Settings and open the BLENDER BRIDGE panel. */
+export function openBlenderBridge(): void {
+  useApp.getState().openSettings(false);
+  void import('@/engine/mcpView').then((m) => m.showInApp({ panel: 'blender' }));
+}
+
 const isMac = () => /mac/i.test((typeof navigator !== 'undefined' && navigator.platform) || '');
+
+type StatRow = (l: string, v: string, fg?: string) => SettingsRow;
+
+const heardText = (age: number | undefined | null) => (age == null || !Number.isFinite(age) ? '?' : age < 10 ? age.toFixed(1) : String(Math.round(age)));
+
+/** What Settings › UNREAL BRIDGE and Settings › BLENDER BRIDGE say the same way: the networks to pick from, what listens, where it is reached, the beacon. */
+function bridgeRowParts(P: BridgeProduct, pf: UnrealBridgePrefs, st: BridgeLinkState['status'], nets: readonly UnrealInterface[], stat: StatRow) {
+  const paired = (st?.primary ? 1 : 0) + (st?.watchers.length ?? 0);
+  const adapters = [...nets].sort((a, b) => Number(b.suggested) - Number(a.suggested) || Number(a.kind === 'virtual') - Number(b.kind === 'virtual'));
+  const known = pf.iface === '' || pf.iface === 'all' || pf.iface === '127.0.0.1' || nets.some((n) => n.address === pf.iface);
+  // the network a bridge takes by itself comes first: Blender's is this computer
+  const here = { v: '127.0.0.1', name: 'THIS COMPUTER ONLY' };
+  const opts = [
+    ...(pf.iface === '' ? [{ v: '', name: P.firstNetwork === 'computer' ? '— THIS COMPUTER ONLY once it is on —' : '— pick the show network —' }] : []),
+    ...(P.firstNetwork === 'computer' ? [here] : []),
+    ...adapters.map((n) => ({ v: n.address, name: `${n.name || 'Adapter'} — ${n.address}${n.kind === 'wifi' ? ' (Wi-Fi)' : n.kind === 'virtual' ? ' (virtual)' : n.linkLocal ? ' (link-local)' : ''}${n.gateway ? ' · has a gateway' : ''}${n.suggested ? ' (suggested)' : ''}` })),
+    { v: 'all', name: 'ALL ADAPTERS' },
+    ...(P.firstNetwork === 'computer' ? [] : [here]),
+    ...(known ? [] : [{ v: pf.iface, name: `${pf.iface} (not up)` }]),
+  ];
+  const status = st?.running
+    ? stat('Status', `LISTENING · ${st.listening.join(' · ')}${pf.beacon ? (st.beacon?.running ? ` · beacon UDP ${st.beacon.port}` : ' · the beacon did not start') : ' · beacon off'} · ${paired} ${P.app} paired`, '#6ee7b7')
+    : pf.on ? stat('Status', `NOT LISTENING · ${st?.error || (isNative() ? 'starting…' : 'runs in the desktop app')}${st && UNREAL_RETRY_START_CODES.includes(st.errorCode) ? ' · trying again every 5 s — ↻ REFRESH NETWORKS tries now' : ''}`, '#f36f7c') : stat('Status', 'OFF', '#8a90a0');
+  const reach = st?.running ? [...st.addresses.filter((a) => a !== '127.0.0.1').map((a) => `${a}:${st.port}`), `127.0.0.1:${st.port} from this computer`].join(' · ') : '—';
+  const beacon = !pf.beacon ? stat('Beacon', 'off')
+    : st?.beacon?.running ? stat('Beacon', `sending to ${st.beacon.targets.join(' · ')}${st.beacon.error ? ` · ${st.beacon.error}` : ''}`, st.beacon.error ? '#ffc94d' : '#8a90a0')
+    : stat('Beacon', st?.beacon?.error || 'not sending — the bridge is not listening', st?.beacon?.error ? '#ffc94d' : '#8a90a0');
+  return { opts, status, reach, beacon };
+}
+
+/** Port: refused when the BACKUP pair in use has it (Settings › BACKUP refuses the other way) */
+function bridgePortSet(P: BridgeProduct, port: number, apply: (n: number) => void): (v: string) => void {
+  return (v) => {
+    if (!v.trim() || Number(v) === port) return;
+    // BACKUP STRUKTURE [0.43.0]: a pair it is set to beside its default one (that one is in the port table)
+    const pair = backupPairInUse();
+    if (pair && pair.includes(Number(v))) { log('warn', P.key, `Settings › ${P.bridge} — port ${v.trim()} not taken: the BACKUP uses ${pair[0]} and ${pair[1]}`); return; }
+    apply(Number(v));
+  };
+}
+
+/** Open the folder the installer puts a plugin in: Helpers\<folder>, beside the MCP script. */
+/** 📁 REVEAL ADD-ON, here and in the BLENDER BRIDGE panel while no Blender is connected. */
+export const revealBlenderAddon = (): void => revealHelper(BLENDER, 'StruKture_Link_Blender.zip', 'REVEAL ADD-ON');
+
+function revealHelper(P: BridgeProduct, file: string, button: string): void {
+  const script = useMcp.getState().scriptPath;
+  if (!script) { log('warn', P.key, `Settings › ${P.bridge} — the Helpers folder is known once the MCP status has been read: open Settings › MCP once, then ${button}`); return; }
+  void invoke('revealPath', [join(dirname(script), P.key, file)]).catch(() => undefined);
+}
 
 /**
  * Settings › UNREAL BRIDGE [0.41.0]: the switch, the network, the port, the beacon, routed computers, the bridge token
@@ -543,35 +604,14 @@ function unrealRows(head: (l: string) => SettingsRow, note: (l: string) => Setti
   const st = link.status;
   const nets = link.interfaces;
   const native = isNative();
-  const p = st?.primary ?? null;
-  const paired = (p ? 1 : 0) + (st?.watchers.length ?? 0);
+  const paired = (st?.primary ? 1 : 0) + (st?.watchers.length ?? 0);
   const now = Date.now();
-  const adapters = [...nets].sort((a, b) => Number(b.suggested) - Number(a.suggested) || Number(a.kind === 'virtual') - Number(b.kind === 'virtual'));
-  const known = pf.iface === '' || pf.iface === 'all' || pf.iface === '127.0.0.1' || nets.some((n) => n.address === pf.iface);
-  const opts = [
-    ...(pf.iface === '' ? [{ v: '', name: '— pick the show network —' }] : []),
-    ...adapters.map((n) => ({ v: n.address, name: `${n.name || 'Adapter'} — ${n.address}${n.kind === 'wifi' ? ' (Wi-Fi)' : n.kind === 'virtual' ? ' (virtual)' : n.linkLocal ? ' (link-local)' : ''}${n.gateway ? ' · has a gateway' : ''}${n.suggested ? ' (suggested)' : ''}` })),
-    { v: 'all', name: 'ALL ADAPTERS' },
-    { v: '127.0.0.1', name: 'THIS COMPUTER ONLY' },
-    ...(known ? [] : [{ v: pf.iface, name: `${pf.iface} (not up)` }]),
-  ];
+  const { opts, status, reach, beacon } = bridgeRowParts(UNREAL, pf, st, nets, stat);
+  const p = st?.primary ?? null;
   const age = p?.helloAgoSec;
-  const ageText = age == null || !Number.isFinite(age) ? '?' : age < 10 ? age.toFixed(1) : String(Math.round(age));
-  const status = st?.running
-    ? stat('Status', `LISTENING · ${st.listening.join(' · ')}${pf.beacon ? (st.beacon?.running ? ` · beacon UDP ${st.beacon.port}` : ' · the beacon did not start') : ' · beacon off'} · ${paired} Unreal paired`, '#6ee7b7')
-    : pf.on ? stat('Status', `NOT LISTENING · ${st?.error || (native ? 'starting…' : 'runs in the desktop app')}${st && UNREAL_RETRY_START_CODES.includes(st.errorCode) ? ' · trying again every 5 s — ↻ REFRESH NETWORKS tries now' : ''}`, '#f36f7c') : stat('Status', 'OFF', '#8a90a0');
   const unreal = p
-    ? stat('Unreal', `${p.host} · ${p.project} › ${p.level} · Unreal ${p.engine} · StruKture Link ${p.plugin} · heard ${ageText} s ago${st!.watchers.length ? ` · +${st!.watchers.length} watching` : ''}${p.fake ? ' · TEST CLIENT' : ''}`, (age ?? Infinity) > 3 ? '#ffc94d' : '#6ee7b7')
+    ? stat('Unreal', `${p.host} · ${p.project} › ${p.level} · Unreal ${p.engine} · StruKture Link ${p.plugin} · heard ${heardText(age)} s ago${st!.watchers.length ? ` · +${st!.watchers.length} watching` : ''}${p.fake ? ' · TEST CLIENT' : ''}`, (age ?? Infinity) > 3 ? '#ffc94d' : '#6ee7b7')
     : stat('Unreal', `none paired yet${st?.lastRefused ? ` · last refused ${st.lastRefused.address}: ${unrealRefusalText(st.lastRefused.code)}` : ''}`, '#8a90a0');
-  const reach = st?.running ? [...st.addresses.filter((a) => a !== '127.0.0.1').map((a) => `${a}:${st.port}`), `127.0.0.1:${st.port} from this computer`].join(' · ') : '—';
-  const beacon = !pf.beacon ? stat('Beacon', 'off')
-    : st?.beacon?.running ? stat('Beacon', `sending to ${st.beacon.targets.join(' · ')}${st.beacon.error ? ` · ${st.beacon.error}` : ''}`, st.beacon.error ? '#ffc94d' : '#8a90a0')
-    : stat('Beacon', st?.beacon?.error || 'not sending — the bridge is not listening', st?.beacon?.error ? '#ffc94d' : '#8a90a0');
-  const revealKit = () => {
-    const script = useMcp.getState().scriptPath;
-    if (!script) { log('warn', 'unreal', 'Settings › UNREAL BRIDGE — the Helpers folder is known once the MCP status has been read: open Settings › MCP once, then REVEAL TEST KIT'); return; }
-    void invoke('revealPath', [join(dirname(script), 'unreal', 'unreal_bridge_fake.py')]).catch(() => undefined);
-  };
   return [
     head('UNREAL BRIDGE — Unreal Engine follows StruKture over the network'),
     note('StruKture Link, the plugin in Unreal Engine 5, connects to this bridge from this computer or from another one on the show network: it follows the playhead, plays the lanes as StruKture plays them (the moods that are up included), shows what it binds in the UNREAL BRIDGE panel and bakes the lanes into a Level Sequence. Nothing listens until you pick the network and switch it on; Unreal connects to StruKture, never the other way.'),
@@ -579,13 +619,7 @@ function unrealRows(head: (l: string) => SettingsRow, note: (l: string) => Setti
       desc: !native ? 'runs in the desktop app' : pf.on ? `listening on ${unrealWhere(st)} · port ${pf.port} · ${paired} Unreal connected` : pf.iface ? 'off — nothing listens; StruKture Link can still use MCP on this computer' : 'off — switching it on takes the suggested show network, else THIS COMPUTER ONLY; pick another under Network' },
     { kind: 'select', label: 'Network', opts, val: pf.iface, set: (v) => { void setUnrealBridgeNet({ iface: v, ifaceName: nets.find((n) => n.address === v)?.name ?? '' }); },
       desc: 'the network the other computer reaches StruKture on — pick the show network\'s adapter (a wired one with no gateway is suggested). ALL ADAPTERS also listens on Wi-Fi and VPNs; THIS COMPUTER ONLY serves an Unreal on this computer. Changing it restarts the bridge; a paired Unreal reconnects by itself' },
-    { kind: 'text', label: 'Port', w: '90px', val: String(pf.port), commit: 'blur', set: (v) => {
-      if (!v.trim() || Number(v) === pf.port) return;
-      // BACKUP STRUKTURE [0.43.0]: a pair it is set to beside its default one (that one is in the port table)
-      const pair = backupPairInUse();
-      if (pair && pair.includes(Number(v))) { log('warn', 'unreal', `Settings › UNREAL BRIDGE — port ${v.trim()} not taken: the BACKUP uses ${pair[0]} and ${pair[1]}`); return; }
-      void setUnrealBridgeNet({ port: Number(v) });
-    },
+    { kind: 'text', label: 'Port', w: '90px', val: String(pf.port), commit: 'blur', set: bridgePortSet(UNREAL, pf.port, (n) => { void setUnrealBridgeNet({ port: n }); }),
       desc: `TCP, ${UNREAL_BRIDGE_DEFAULT_PORT} unless another program has it — type the same port in StruKture Link (restarts the bridge)` },
     { kind: 'toggle', label: 'Beacon', val: pf.beacon, set: () => { void setUnrealBridgeNet({ beacon: !pf.beacon }); },
       desc: `says “StruKture is here” on UDP ${UNREAL_BEACON_PORT} — once a second, every 10 s while an Unreal drives the panel; computer name, project, version and port, never the token — so StruKture Link lists this computer. ALL ADAPTERS sends it only on wired adapters with no gateway; off: type the address in StruKture Link` },
@@ -607,7 +641,7 @@ function unrealRows(head: (l: string) => SettingsRow, note: (l: string) => Setti
     { kind: 'action', label: '→ UNREAL BRIDGE', act: openUnrealBridge,
       help: 'Close Settings and open the UNREAL BRIDGE panel: the connection, TEST LIVE, the bindings Unreal reports, CREATE LANES and BAKE.' },
     ...(native ? [
-      { kind: 'action', label: '📁 REVEAL TEST KIT', act: revealKit,
+      { kind: 'action', label: '📁 REVEAL TEST KIT', act: () => revealHelper(UNREAL, 'unreal_bridge_fake.py', 'REVEAL TEST KIT'),
         help: 'Open Helpers\\unreal: StruKtureLink is the StruKture Link plugin — with Unreal closed, copy that folder into your Unreal project\'s Plugins folder (INSTALL.md beside it, and the USER GUIDE, say how); unreal_bridge_fake.py checks the network, the token and the protocol from the Unreal computer before the real plugin; UNREAL_BRIDGE_PROTOCOL.md is what StruKture Link needs.' } as SettingsRow,
       { kind: 'action', label: '↻ REFRESH NETWORKS', act: () => { void refreshUnrealNetworks().catch(() => undefined); },
         help: 'List this computer\'s network adapters again (after plugging in a cable or joining a network). With the bridge on but not listening, it also tries to start it now instead of at the next 5-second try.' } as SettingsRow,
@@ -616,6 +650,61 @@ function unrealRows(head: (l: string) => SettingsRow, note: (l: string) => Setti
       ? note('macOS: the Mac version of the UNREAL BRIDGE is on hold — the Windows one is the tested one for now.')
       : note('Windows: an install for all users already lets StruKture through the firewall. Otherwise the first time the bridge listens Windows Defender Firewall asks whether StruKture may communicate — tick Private, and Public too when the show network shows as Public (a switch with no internet often does), then Allow access. Refused by mistake? Windows Security › Firewall & network protection › Allow an app through firewall › StruKture. On the Unreal computer allow Unreal Editor the same way, or its list of StruKture computers stays empty (typing the address still works).'),
     note('The show network carries the bridge\'s traffic in clear text, as it does OSC and Art-Net. The token itself never travels — the plugin proves it holds it — but anyone on the network can read the lanes and the playhead going by. Keep the show network to the show, and make a NEW TOKEN after a guest computer was on it.'),
+  ];
+}
+
+/**
+ * Settings › BLENDER BRIDGE [0.72.0]: the same switch, network, port and token for Blender, whose add-on needs none of
+ * them on this computer: there the panel's SWITCH ON is all there is to it.
+ */
+function blenderRows(head: (l: string) => SettingsRow, note: (l: string) => SettingsRow, stat: StatRow): SettingsRow[] {
+  const pf = usePrefs.getState().blenderBridge;
+  const b = useBlender.getState();
+  const { status: st, interfaces: nets } = useBlenderLink.getState();
+  const native = isNative();
+  const now = Date.now();
+  const { opts, status, reach, beacon } = bridgeRowParts(BLENDER, pf, st, nets, stat);
+  const p = st?.primary ?? null;
+  const age = p?.helloAgoSec;
+  const paired = (p ? 1 : 0) + (st?.watchers.length ?? 0);
+  const elsewhere = !!pf.iface && pf.iface !== '127.0.0.1';
+  return [
+    head('BLENDER BRIDGE — Blender follows StruKture'),
+    note('StruKture Link, the add-on in Blender, connects to this bridge: the scene follows the playhead and the lanes, right-clicking a value there makes a lane for it, and BAKE writes the lanes as Blender keyframes. A Blender on this computer connects by itself once the bridge is on. A Blender on another computer needs its network picked here and the token pasted there once.'),
+    { kind: 'toggle', label: 'Blender bridge', val: pf.on, set: () => { void setBlenderBridgeOn(!pf.on); },
+      desc: !native ? 'runs in the desktop app' : pf.on ? `on · ${paired} Blender connected` : elsewhere ? 'off — nothing listens' : 'off — switched on, it serves the Blender on this computer; pick another network below for one elsewhere' },
+    { kind: 'action', label: '📁 REVEAL ADD-ON', act: revealBlenderAddon,
+      help: 'Open Helpers\\blender with StruKture_Link_Blender.zip, the add-on. Install it once in Blender 5.2 or newer: Edit › Preferences › Get Extensions › the arrow at the top right › Install from Disk…, then pick the zip. Its StruKture tab is in the 3D view\'s sidebar (press N).' },
+    { kind: 'action', label: '→ BLENDER BRIDGE', act: openBlenderBridge,
+      help: 'Close Settings and open the BLENDER BRIDGE panel: the open file, TEST LIVE, what each lane drives, NEW LANES and BAKE.' },
+    status,
+    p ? stat('Blender', `${p.host} · ${p.project || 'not saved yet'} › ${p.level} · Blender ${p.engine} · StruKture Link ${p.plugin} · heard ${heardText(age)} s ago${st!.watchers.length ? ` · +${st!.watchers.length} watching` : ''}${p.fake ? ' · TEST CLIENT' : ''}`, (age ?? Infinity) > 3 ? '#ffc94d' : '#6ee7b7')
+      : stat('Blender', `none connected yet${st?.lastRefused ? ` · last refused ${st.lastRefused.address}: ${unrealRefusalText(st.lastRefused.code, BLENDER)}` : ''}`, '#8a90a0'),
+    head('A BLENDER ON ANOTHER COMPUTER'),
+    { kind: 'select', label: 'Network', opts, val: pf.iface, set: (v) => { void setBlenderBridgeNet({ iface: v, ifaceName: nets.find((n) => n.address === v)?.name ?? '' }); },
+      desc: 'the network that computer reaches StruKture on. THIS COMPUTER ONLY opens nothing on any network; ALL ADAPTERS also listens on Wi-Fi and VPNs. Changing it restarts the bridge, and a connected Blender comes back by itself' },
+    { kind: 'code', label: 'Bridge token', text: st?.token ? (now < b.tokenShownUntil ? st.token : maskUnrealToken(st.token)) : '(made when the bridge first starts)',
+      copyText: st?.token || undefined, onCopy: () => { void clearBlenderLockouts(); },
+      desc: 'paste it in the other Blender: the 3D view\'s sidebar › StruKture › Connection. It stays the same until you make another. COPY copies it without showing it' },
+    { kind: 'action', label: '👁 SHOW TOKEN', act: showBlenderToken,
+      help: 'Show the whole Blender token for 10 seconds, to type it in by hand on the other computer. Keep it off screen shares and front-of-house monitors.' },
+    { kind: 'action', label: now < b.tokenConfirmUntil ? '↻ NEW TOKEN — CLICK AGAIN TO CONFIRM' : '↻ NEW TOKEN', act: () => { void askNewBlenderToken(); },
+      help: 'Make a new Blender token: every Blender on another computer is disconnected and needs the new one; the one on this computer finds it by itself. Click twice — the second click within 4 s confirms.' },
+    { kind: 'text', label: 'Set token', w: '260px', val: '', commit: 'blur', set: (v) => { if (v.trim()) void setBlenderTokenText(v); },
+      desc: 'type the token the other Blender already holds, after StruKture was installed again or moved to a new computer' },
+    { kind: 'text', label: 'Port', w: '90px', val: String(pf.port), commit: 'blur', set: bridgePortSet(BLENDER, pf.port, (n) => { void setBlenderBridgeNet({ port: n }); }),
+      desc: `TCP, ${BLENDER.port} unless another program has it (restarts the bridge). A Blender on this computer finds the port by itself; type it in on another one` },
+    { kind: 'toggle', label: 'Beacon', val: pf.beacon, set: () => { void setBlenderBridgeNet({ beacon: !pf.beacon }); },
+      desc: `says “StruKture is here” on UDP ${BLENDER.beaconPort} on the network above (computer name, project, version and port, never the token), so a Blender that has the token finds this computer without its address` },
+    { kind: 'toggle', label: 'Allow routed computers', val: pf.allowRouted, set: () => { void setBlenderBridgeNet({ allowRouted: !pf.allowRouted }); },
+      desc: 'accept a Blender that is not on the chosen network\'s own subnet, such as one reached through a VPN. Off, StruKture refuses it' },
+    stat('Reach it at', reach),
+    beacon,
+    ...(native ? [
+      { kind: 'action', label: '↻ REFRESH NETWORKS', act: () => { void refreshBlenderNetworks().catch(() => undefined); },
+        help: 'List this computer\'s network adapters again, after plugging in a cable or joining a network. When the bridge is on but not listening, it also tries to start it now.' } as SettingsRow,
+    ] : []),
+    note('For a Blender on another computer Windows may ask once whether StruKture may communicate on that network: allow it. The lanes and the playhead travel in clear text there, as OSC and Art-Net do; the token itself never does.'),
   ];
 }
 
@@ -967,6 +1056,8 @@ function tabRows(tab: SettingsTab, store: SettingsStore): SettingsRow[] {
     }
     case 'unreal':
       return unrealRows(head, note, stat);
+    case 'blender':
+      return blenderRows(head, note, stat);
     case 'shotz':
       return shotzBridgeRows(head, note, stat);
     case 'backup':

@@ -76,8 +76,8 @@ juce::String headField(const std::string& json, const char* key, size_t scanByte
 
 /** {"v":1,"type":"error","code","message","id","fatal",...extra} with its '\n' */
 Line errorLine(const juce::String& code, const juce::String& message, const juce::var& id, bool fatal, const juce::var& extra = {});
-Line byeLine(const juce::String& reason);
-juce::String byeMessage(const juce::String& reason);
+Line byeLine(const juce::String& reason, const juce::String& bridge = "UNREAL BRIDGE", const juce::String& app = "Unreal");
+juce::String byeMessage(const juce::String& reason, const juce::String& bridge = "UNREAL BRIDGE", const juce::String& app = "Unreal");
 Line roleLine(const juce::String& role, const juce::String& reason);
 Line makeLine(std::string text);   // adds the '\n' when missing
 Line lineOf(const juce::var& message);   // a DynamicObject as one line

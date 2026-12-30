@@ -97,6 +97,9 @@ export function AREA_SUMMARIES(c: ShowCtx): { area: ShowArea; what: string | nul
       // UNREAL BRIDGE [0.41.0]
       c.integrations.unreal.on && 'UNREAL BRIDGE', c.integrations.unreal.live && 'Unreal TEST LIVE',
       c.integrations.unreal.baked.length > 0 && `Unreal bakes (${plural(c.integrations.unreal.baked.length, 'song')})`,
+      // BLENDER BRIDGE [0.72.0]
+      c.integrations.blender.on && 'BLENDER BRIDGE', c.integrations.blender.live && 'Blender TEST LIVE',
+      c.integrations.blender.baked.length > 0 && `Blender bakes (${plural(c.integrations.blender.baked.length, 'song')})`,
       // DISGUISE BRIDGE [0.50.0]
       c.integrations.disguise.connected && 'DISGUISE BRIDGE', c.integrations.disguise.live && 'Designer LIVE',
       c.integrations.disguise.follow === 'api' && 'Designer FOLLOW',

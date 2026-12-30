@@ -30,7 +30,6 @@ struct BackupRoles::State {
     timecode::TimecodeEngineManager* tc = nullptr;
     timecode::AbletonLinkService* link = nullptr;
     ResolumeTimelineService* resolume = nullptr;
-    unreal::UnrealBridgeServer* unreal = nullptr;
     notch::NotchLinkServer* notch = nullptr;
     std::function<void(std::function<void()>)> onMessageThread;
     int listener = 0;
@@ -40,7 +39,10 @@ struct BackupRoles::State {
     // the page's wishes, as last asked for (have*Wish: asked at all - a service the page never set is left as it is)
     bool haveLinkWish = false;
     timecode::AbletonLinkService::Config linkWish;
-    bool haveUnrealWish = false, unrealLive = false, unrealBeacon = true;
+    /** a bridge a program connects to, and what the page last asked of it: the UNREAL BRIDGE, the BLENDER BRIDGE [0.72.0] */
+    struct Bridge { unreal::UnrealBridgeServer* server = nullptr; bool haveWish = false, live = false, beacon = true; };
+    enum { kUnreal, kBlender, kBridges };
+    Bridge bridges[kBridges];
     bool notchLive = false, notchHeldOff = false;   // notchHeldOff: TEST LIVE is off because of the hold
     /** [36] this computer stood by for a LIVE one: at the next release its own TEST LIVE wishes are history (D4: TEST
      *  LIVE follows the LIVE computer's state, which the page's promote step applies) */
@@ -55,7 +57,7 @@ struct BackupRoles::State {
         std::function<void(std::function<void()>)> post;
         timecode::AbletonLinkService* linkNow = nullptr;
         ResolumeTimelineService* resolumeNow = nullptr;
-        unreal::UnrealBridgeServer* unrealNow = nullptr;
+        unreal::UnrealBridgeServer* servers[kBridges] = {};
         notch::NotchLinkServer* notchNow = nullptr;
         bool held = false, muteWanted = false, forget = false;
         {
@@ -68,12 +70,12 @@ struct BackupRoles::State {
             post = onMessageThread;
             linkNow = link;
             resolumeNow = resolume;
-            unrealNow = unreal;
+            for (int i = 0; i < kBridges; ++i) servers[i] = bridges[i].server;
             notchNow = notch;
         }
         if (forget) {
             // released after standing by: the wishes this computer had before are not the show's (the beacon is its own)
-            unrealLive = false;
+            for (auto& b : bridges) b.live = false;
             notchLive = false;
             notchHeldOff = false;
         }
@@ -89,16 +91,19 @@ struct BackupRoles::State {
                 if (now.enabled != effective.enabled || now.lead != effective.lead) linkNow->configure(effective);
             }
         }
-        // the UNREAL BRIDGE: TEST LIVE and the beacon off while held ("bridge" is the cause the bridge's LOG names)
-        if (unrealNow != nullptr && unrealNow->isRunning()) {
-            auto cfg = unrealNow->config();
-            if (! haveUnrealWish) { unrealLive = unrealNow->isLive(); unrealBeacon = cfg.beacon; haveUnrealWish = true; }
-            const bool live = unrealLive && ! held, beacon = unrealBeacon && ! held;
-            if (unrealNow->isLive() != live || cfg.beacon != beacon) {
+        // the UNREAL and BLENDER bridges: TEST LIVE and the beacon off while held ("bridge" is the cause the bridge's LOG names)
+        for (int i = 0; i < kBridges; ++i) {
+            auto* server = servers[i];
+            auto& wish = bridges[i];
+            if (server == nullptr || ! server->isRunning()) continue;
+            auto cfg = server->config();
+            if (! wish.haveWish) { wish.live = server->isLive(); wish.beacon = cfg.beacon; wish.haveWish = true; }
+            const bool live = wish.live && ! held, beacon = wish.beacon && ! held;
+            if (server->isLive() != live || cfg.beacon != beacon) {
                 cfg.live = live;
                 cfg.beacon = beacon;
                 cfg.liveCause = "bridge";
-                unrealNow->reconfigure(cfg);
+                server->reconfigure(cfg);
             }
         }
         // NOTCH BRIDGE: TEST LIVE off while held, and on again at a release only where the hold is what switched it off
@@ -138,7 +143,7 @@ BackupRoles::~BackupRoles() { detach(); }
 
 void BackupRoles::attach(OutputGate& gate, timecode::TimecodeEngineManager& tc, timecode::AbletonLinkService& link,
                          ResolumeTimelineService& resolume, unreal::UnrealBridgeServer& unreal, notch::NotchLinkServer& notch,
-                         std::function<void(std::function<void()>)> onMessageThread) {
+                         std::function<void(std::function<void()>)> onMessageThread, unreal::UnrealBridgeServer* blender) {
     detach();
     {
         std::lock_guard<std::mutex> g(st->lock);
@@ -146,7 +151,8 @@ void BackupRoles::attach(OutputGate& gate, timecode::TimecodeEngineManager& tc, 
         st->tc = &tc;
         st->link = &link;
         st->resolume = &resolume;
-        st->unreal = &unreal;
+        st->bridges[State::kUnreal].server = &unreal;
+        st->bridges[State::kBlender].server = blender;
         st->notch = &notch;
         st->onMessageThread = std::move(onMessageThread);
         st->attached = std::make_shared<std::atomic<bool>>(true);
@@ -175,7 +181,7 @@ void BackupRoles::detach() {
         st->tc = nullptr;
         st->link = nullptr;
         st->resolume = nullptr;
-        st->unreal = nullptr;
+        for (auto& b : st->bridges) b.server = nullptr;
         st->notch = nullptr;
         st->onMessageThread = {};
     }
@@ -196,26 +202,43 @@ bool BackupRoles::linkLeadAllowed() const {
     return ! st->rolesHeld();
 }
 
+namespace {
+    /** the wish remembered; while held, what runs is neither live nor heard: the program finds and follows the LIVE
+     *  computer only, this one keeps its sessions and says nothing */
+    template <typename Bridge> unreal::BridgeConfig effectiveBridge(Bridge& b, const unreal::BridgeConfig& requested, bool held) {
+        b.live = requested.live;
+        b.beacon = requested.beacon;
+        b.haveWish = true;
+        auto effective = requested;
+        if (held) { effective.live = false; effective.beacon = false; }
+        return effective;
+    }
+    template <typename Bridge> bool bridgeLiveAllowed(Bridge& b, bool requestedOn, bool held) {
+        if (! b.haveWish && b.server != nullptr) b.beacon = b.server->config().beacon;
+        b.live = requestedOn;
+        b.haveWish = true;
+        return requestedOn && ! held;
+    }
+}
+
 unreal::BridgeConfig BackupRoles::effectiveUnreal(const unreal::BridgeConfig& requested) {
     std::lock_guard<std::mutex> g(st->lock);
-    st->unrealLive = requested.live;
-    st->unrealBeacon = requested.beacon;
-    st->haveUnrealWish = true;
-    auto effective = requested;
-    if (st->rolesHeld()) {
-        // Unreal finds and follows the LIVE computer only; this one keeps its sessions and says nothing
-        effective.live = false;
-        effective.beacon = false;
-    }
-    return effective;
+    return effectiveBridge(st->bridges[State::kUnreal], requested, st->rolesHeld());
 }
 
 bool BackupRoles::unrealLiveAllowed(bool requestedOn) {
     std::lock_guard<std::mutex> g(st->lock);
-    if (! st->haveUnrealWish && st->unreal != nullptr) st->unrealBeacon = st->unreal->config().beacon;
-    st->unrealLive = requestedOn;
-    st->haveUnrealWish = true;
-    return requestedOn && ! st->rolesHeld();
+    return bridgeLiveAllowed(st->bridges[State::kUnreal], requestedOn, st->rolesHeld());
+}
+
+unreal::BridgeConfig BackupRoles::effectiveBlender(const unreal::BridgeConfig& requested) {
+    std::lock_guard<std::mutex> g(st->lock);
+    return effectiveBridge(st->bridges[State::kBlender], requested, st->rolesHeld());
+}
+
+bool BackupRoles::blenderLiveAllowed(bool requestedOn) {
+    std::lock_guard<std::mutex> g(st->lock);
+    return bridgeLiveAllowed(st->bridges[State::kBlender], requestedOn, st->rolesHeld());
 }
 
 bool BackupRoles::notchLiveAllowed(bool requestedOn) {

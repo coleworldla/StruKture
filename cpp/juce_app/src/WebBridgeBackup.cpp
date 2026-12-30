@@ -66,12 +66,12 @@ namespace {
 void WebBridge::wireBackup() {
     backupNet = std::make_shared<BackupNetCache>();
     // the gate's listeners, in the order spec 1.2.5 gives: DJ Link / StageLinQ on the peer thread, then the roles
-    // (Link, Unreal, Notch, Resolume, the WebView mute - through the message thread), then the page's holds
+    // (Link, Unreal, Blender, Notch, Resolume, the WebView mute - through the message thread), then the page's holds
     backupTcListener = outputGate.addListener([this](bool, int64) { timecodeManager.onGateChanged(); });
-    backupRoles.attach(outputGate, timecodeManager, abletonLink, resolumeTimeline, unrealBridge, notchLink,
+    backupRoles.attach(outputGate, timecodeManager, abletonLink, resolumeTimeline, unrealBridge.server, notchLink,
                        [alive = backupAlive](std::function<void()> fn) {
                            MessageManager::callAsync([alive, fn = std::move(fn)] { if (*alive && fn) fn(); });
-                       });
+                       }, &blenderBridge.server);
     resolumeTimeline.setHoldFlag(outputGate.flag(bk::OutPath::roles));
     lightactApi.setHoldFlag(outputGate.flag(bk::OutPath::roles));       // OUTPUT-GATE: G5 - LightAct's API: a STANDBY computer reads, and commands nothing
     // SHOTZ BRIDGE [0.51.0]: added whether or not BACKUP is on (it can be switched on later); after the roles, before the

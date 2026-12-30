@@ -76,6 +76,14 @@ namespace {
         return out;
     }
 
+    /** where the BLENDER BRIDGE keeps this account's token [0.72.0]: blender-bridge.json beside unreal-bridge.json - the
+     *  plugin in a Blender on this computer reads it and connects by itself */
+    Array<File> blenderBridgeTokenFiles() {
+        Array<File> out;
+        for (const auto& f : unrealBridgeTokenFiles()) out.add(f.getSiblingFile("blender-bridge.json"));
+        return out;
+    }
+
     /** where the SHOTZ BRIDGE keeps this account's token and computerId [0.51.0]: shotz-bridge.json beside unreal-bridge.json */
     Array<File> shotzBridgeTokenFiles() {
         Array<File> out;
@@ -101,8 +109,10 @@ WebBridge::WebBridge() {
     // LTC (audio in) is decoded off the realtime capture; the timecode manager picks the channel.
     timecodeManager.setLtcInput(&realtimeAnalyzer);
     warmUpAudioDrivers();
-    unrealBridge.setTokenFiles(unrealBridgeTokenFiles());
-    unrealBridge.setAppInfo(JUCE_APPLICATION_VERSION_STRING, STRUKTURE_APP_BUILD_VERSION_STRING, SystemStats::getComputerName());
+    unrealBridge.server.setTokenFiles(unrealBridgeTokenFiles());
+    unrealBridge.server.setAppInfo(JUCE_APPLICATION_VERSION_STRING, STRUKTURE_APP_BUILD_VERSION_STRING, SystemStats::getComputerName());
+    blenderBridge.server.setTokenFiles(blenderBridgeTokenFiles());
+    blenderBridge.server.setAppInfo(JUCE_APPLICATION_VERSION_STRING, STRUKTURE_APP_BUILD_VERSION_STRING, SystemStats::getComputerName());
     // SHOTZ BRIDGE [0.51.0]: the feeder's status becomes inbound OSC on the message thread - the hop a UDP datagram takes
     // after it is decoded, through deliverInbound and never noteInbound: SHOTZ is never a BACKUP witness
     shotzBridge.setTokenFiles(shotzBridgeTokenFiles());
@@ -179,7 +189,8 @@ void WebBridge::prepareForShutdown() {
     webRemote.onCall = nullptr;
     webRemote.onEvent = nullptr;
     webRemoteEmitter = {};
-    unrealBridge.stop("closing");   // every Unreal is told (transport "stopping", bye closing); returns at once
+    unrealBridge.server.stop("closing");   // every Unreal is told (transport "stopping", bye closing); returns at once
+    blenderBridge.server.stop("closing");  // and every Blender: it puts its own values back [0.72.0]
     shotzBridge.stop("closing");    // every SHOTZ is told (a last transport "stopping" where it serves one, bye closing) [0.51.0]
     resolumeTimeline.shutdown();
     lightactApi.shutdown();
@@ -1835,21 +1846,22 @@ void WebBridge::notchSaveAsset(const Array<var>& args, WebBrowserComponent::Nati
     completion(answer(true, "path", dest.getFullPathName()));
 }
 
-// ─── UNREAL BRIDGE [0.41.0]: the native glue (UnrealBridgeServer does the network, off this thread) ───
+// ─── UNREAL BRIDGE [0.41.0] and BLENDER BRIDGE [0.72.0]: the native glue (UnrealBridgeServer does the network, off this
+// thread). One function an operation, on the bridge it is called for ───
 
-var WebBridge::unrealBridgeStatusVar(int64 since) {
-    auto status = unrealBridge.status(since);
+var WebBridge::pluginBridgeStatusVar(PluginBridge& b, int64 since) {
+    auto status = b.server.status(since);
     if (auto* o = status.getDynamicObject())
-        if (! unrealBridge.isRunning() && o->getProperty("error").toString().isEmpty() && unrealBridgeError.isNotEmpty())
-            o->setProperty("error", unrealBridgeError);
+        if (! b.server.isRunning() && o->getProperty("error").toString().isEmpty() && b.error.isNotEmpty())
+            o->setProperty("error", b.error);
     return status;
 }
 
-void WebBridge::unrealBridgeStart(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+void WebBridge::pluginBridgeStart(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     const var in = args.size() > 0 ? args[0] : var();
     strukture::unreal::BridgeConfig cfg;
     const auto num = in.getProperty("port", var());
-    cfg.port = num.isInt() || num.isInt64() || num.isDouble() ? static_cast<int>(num) : strukture::unreal::UnrealBridgeServer::kDefaultPort;
+    cfg.port = num.isInt() || num.isInt64() || num.isDouble() ? static_cast<int>(num) : b.server.product.defaultPort;
     cfg.interfaceAddress = in.getProperty("interface", var()).toString().trim();
     cfg.interfaceName = in.getProperty("interfaceName", var()).toString();
     cfg.beacon = static_cast<bool>(in.getProperty("beacon", true));
@@ -1859,87 +1871,87 @@ void WebBridge::unrealBridgeStart(const Array<var>& args, WebBrowserComponent::N
     cfg.liveCause = cause.isNotEmpty() ? cause : (cfg.live ? String("operator") : String("startup"));
     cfg.project = in.getProperty("project", var()).toString();
     // OUTPUT-GATE: G5 - a STANDBY computer's bridge keeps TEST LIVE and its beacon off; the wish is kept for a takeover [0.43.0]
-    cfg = backupRoles.effectiveUnreal(cfg);
-    const auto running = unrealBridge.config();
-    if (unrealBridge.isRunning() && running.port == cfg.port && running.interfaceAddress == cfg.interfaceAddress) {
-        unrealBridge.reconfigure(cfg);
+    cfg = b.blender ? backupRoles.effectiveBlender(cfg) : backupRoles.effectiveUnreal(cfg);
+    const auto running = b.server.config();
+    if (b.server.isRunning() && running.port == cfg.port && running.interfaceAddress == cfg.interfaceAddress) {
+        b.server.reconfigure(cfg);
     } else {
-        unrealBridgeError.clear();
-        // the take files of the last session go (they are copies of what Unreal sent)
-        File::getSpecialLocation(File::tempDirectory).getChildFile("StruKture-unreal").deleteRecursively();
-        unrealTakeFiles.clear();
-        unrealTakeOrder.clear();
+        b.error.clear();
+        // the take files of the last session go (they are copies of what the plugin sent)
+        File::getSpecialLocation(File::tempDirectory).getChildFile("StruKture-" + b.server.product.key).deleteRecursively();
+        b.takeFiles.clear();
+        b.takeOrder.clear();
         String err;
-        if (! unrealBridge.start(cfg, err)) unrealBridgeError = err;
+        if (! b.server.start(cfg, err)) b.error = err;
     }
     mcpRefreshDiscovery();
-    completion(unrealBridgeStatusVar(0));
+    completion(pluginBridgeStatusVar(b, 0));
 }
 
-void WebBridge::unrealBridgeStop(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.stop("stopped");
+void WebBridge::pluginBridgeStop(PluginBridge& b, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.stop("stopped");
     mcpRefreshDiscovery();
-    completion(unrealBridgeStatusVar(0));
+    completion(pluginBridgeStatusVar(b, 0));
 }
 
-void WebBridge::unrealBridgeStatus(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.setShowRunning(showSendingText());
+void WebBridge::pluginBridgeStatus(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.setShowRunning(showSendingText());
     const auto since = args.size() > 0 && (args[0].isInt() || args[0].isInt64() || args[0].isDouble()) ? static_cast<int64>(args[0]) : static_cast<int64>(0);
-    completion(unrealBridgeStatusVar(since));
+    completion(pluginBridgeStatusVar(b, since));
 }
 
-void WebBridge::unrealBridgeSetLive(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+void WebBridge::pluginBridgeSetLive(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     const bool wanted = args.size() > 0 && static_cast<bool>(args[0]);
     // OUTPUT-GATE: G5 - remembered, and refused while this computer stands by [0.43.0]
-    const bool allowed = backupRoles.unrealLiveAllowed(wanted);
-    unrealBridge.setLive(allowed, args.size() > 1 ? args[1].toString() : String("operator"));
+    const bool allowed = (b.blender ? backupRoles.blenderLiveAllowed(wanted) : backupRoles.unrealLiveAllowed(wanted));
+    b.server.setLive(allowed, args.size() > 1 ? args[1].toString() : String("operator"));
     if (wanted && ! allowed) { completion(standbyRefusal(backupRoles, outputGate, "TEST LIVE")); return; }
     completion(var(true));
 }
 
-void WebBridge::unrealBridgeSetInfo(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    if (args.size() > 0 && args[0].isObject()) unrealBridge.setProject(args[0].getProperty("project", var()).toString());
+void WebBridge::pluginBridgeSetInfo(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    if (args.size() > 0 && args[0].isObject()) b.server.setProject(args[0].getProperty("project", var()).toString());
     completion(var(true));
 }
 
-void WebBridge::unrealBridgeTransport(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.setShowRunning(showSendingText());
-    if (args.size() > 0 && args[0].isObject()) unrealBridge.setTransport(args[0]);
+void WebBridge::pluginBridgeTransport(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.setShowRunning(showSendingText());
+    if (args.size() > 0 && args[0].isObject()) b.server.setTransport(args[0]);
     completion(var(true));
 }
 
-void WebBridge::unrealBridgeSetLanes(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    completion(unrealBridge.setLanes(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1].toString() : String(),
+void WebBridge::pluginBridgeSetLanes(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(b.server.setLanes(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1].toString() : String(),
                                      args.size() > 2 ? args[2].toString() : String(), args.size() > 3 ? args[3].toString() : String("keys")));
 }
 
-void WebBridge::unrealBridgeSetMoods(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    completion(unrealBridge.setMoods(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1].toString() : String(),
+void WebBridge::pluginBridgeSetMoods(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(b.server.setMoods(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1].toString() : String(),
                                      args.size() > 2 ? args[2].toString() : String(), args.size() > 3 ? args[3].toString() : String()));
 }
 
-void WebBridge::unrealBridgeOfferAudio(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.offerAudio(args.size() > 0 ? args[0] : var());
+void WebBridge::pluginBridgeOfferAudio(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.offerAudio(args.size() > 0 ? args[0] : var());
     completion(var(true));
 }
 
-void WebBridge::unrealBridgeRequest(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
-    // OUTPUT-GATE: G5 - inspect / bake write to Unreal: the LIVE computer's [0.43.0]
+void WebBridge::pluginBridgeRequest(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    // OUTPUT-GATE: G5 - inspect / bake write to the program: the LIVE computer's [0.43.0]
     if (! backupRoles.jobsAllowed()) { completion(standbyRefusal(backupRoles, outputGate, "this")); return; }
-    completion(unrealBridge.request(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1] : var()));
+    completion(b.server.request(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1] : var()));
 }
 
-void WebBridge::unrealBridgeTake(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+void WebBridge::pluginBridgeTake(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     const String kind = args.size() > 0 ? args[0].toString() : String();
     const String id = args.size() > 1 ? args[1].toString() : String("latest");
-    const auto taken = unrealBridge.take(kind, id.isNotEmpty() ? id : String("latest"));
+    const auto taken = b.server.take(kind, id.isNotEmpty() ? id : String("latest"));
     if (! static_cast<bool>(taken.getProperty("ok", false))) { completion(taken); return; }
     const String storedId = taken.getProperty("id", var()).toString();
     const String text = taken.getProperty("text", var()).toString();
     const auto bytes = static_cast<int64>(taken.getProperty("bytes", 0));
     auto out = makeObj({ { "ok", true }, { "kind", kind }, { "id", storedId }, { "origin", taken.getProperty("origin", var()) },
                          { "fake", taken.getProperty("fake", false) } });
-    if (bytes <= static_cast<int64>(unrealBridge.limits.takeInlineBytes)) {
+    if (bytes <= static_cast<int64>(b.server.limits.takeInlineBytes)) {
         out->setProperty("data", JSON::parse(text));
         completion(var(out.get()));
         return;
@@ -1947,22 +1959,22 @@ void WebBridge::unrealBridgeTake(const Array<var>& args, WebBrowserComponent::Na
     // big answers go by the file route: a native-function result this size is slow to escape (registerDataFile)
     const String key = kind + "-" + storedId.retainCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-");
     File file;
-    if (const auto it = unrealTakeFiles.find(key); it != unrealTakeFiles.end() && it->second.existsAsFile()) {
+    if (const auto it = b.takeFiles.find(key); it != b.takeFiles.end() && it->second.existsAsFile()) {
         file = it->second;
     } else {
-        file = File::getSpecialLocation(File::tempDirectory).getChildFile("StruKture-unreal").getChildFile(key + ".json");
+        file = File::getSpecialLocation(File::tempDirectory).getChildFile("StruKture-" + b.server.product.key).getChildFile(key + ".json");
         file.getParentDirectory().createDirectory();
         if (! file.replaceWithText(text, false, false, nullptr)) {
             completion(var(makeObj({ { "ok", false }, { "error", var("could not write " + file.getFullPathName()) } }).get()));
             return;
         }
-        unrealTakeFiles[key] = file;
-        unrealTakeOrder.removeString(key);
-        unrealTakeOrder.add(key);
-        while (unrealTakeOrder.size() > 8) {
-            const auto old = unrealTakeOrder[0];
-            unrealTakeOrder.remove(0);
-            if (const auto f = unrealTakeFiles.find(old); f != unrealTakeFiles.end()) { f->second.deleteFile(); unrealTakeFiles.erase(f); }
+        b.takeFiles[key] = file;
+        b.takeOrder.removeString(key);
+        b.takeOrder.add(key);
+        while (b.takeOrder.size() > 8) {
+            const auto old = b.takeOrder[0];
+            b.takeOrder.remove(0);
+            if (const auto f = b.takeFiles.find(old); f != b.takeFiles.end()) { f->second.deleteFile(); b.takeFiles.erase(f); }
         }
     }
     String token;
@@ -1976,21 +1988,21 @@ void WebBridge::unrealBridgeTake(const Array<var>& args, WebBrowserComponent::Na
     completion(var(out.get()));
 }
 
-void WebBridge::unrealBridgeNewToken(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.newToken();
-    completion(unrealBridgeStatusVar(0));
+void WebBridge::pluginBridgeNewToken(PluginBridge& b, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.newToken();
+    completion(pluginBridgeStatusVar(b, 0));
 }
 
-void WebBridge::unrealBridgeSetToken(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+void WebBridge::pluginBridgeSetToken(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
     String err;
-    if (! unrealBridge.setToken(args.size() > 0 ? args[0].toString() : String(), err)) {
+    if (! b.server.setToken(args.size() > 0 ? args[0].toString() : String(), err)) {
         completion(var(makeObj({ { "ok", false }, { "error", var(err) } }).get()));
         return;
     }
-    completion(unrealBridgeStatusVar(0));
+    completion(pluginBridgeStatusVar(b, 0));
 }
 
-void WebBridge::unrealBridgeInterfaces(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+void WebBridge::pluginBridgeInterfaces(PluginBridge&, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
     const auto list = strukture::timecode::listNetInterfaces();
     // one suggestion: a wired adapter with no gateway (the show switch), never Wi-Fi or a virtual one; a direct cable's
     // link-local address counts, after a configured one
@@ -2020,13 +2032,45 @@ void WebBridge::unrealBridgeInterfaces(const Array<var>&, WebBrowserComponent::N
     completion(var(out));
 }
 
-void WebBridge::unrealBridgeClock(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
-    completion(var(makeObj({ { "monoSec", unrealBridge.clockNow() } }).get()));
+void WebBridge::pluginBridgeClock(PluginBridge& b, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(var(makeObj({ { "monoSec", b.server.clockNow() } }).get()));
 }
 
-void WebBridge::unrealBridgeClearLockouts(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
-    unrealBridge.clearLockouts();
+void WebBridge::pluginBridgeClearLockouts(PluginBridge& b, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    b.server.clearLockouts();
     completion(var(true));
+}
+
+void WebBridge::pluginBridgeTakeAsks(PluginBridge& b, const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(b.server.takeAsks());
+}
+
+void WebBridge::pluginBridgeAnswer(PluginBridge& b, const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    completion(var(args.size() > 1 && b.server.answerAsk(args[0].toString(), args[1])));
+}
+
+const std::vector<WebBridge::PluginBridgeOp>& WebBridge::pluginBridgeOps() {
+    static const std::vector<PluginBridgeOp> ops {
+        { "Start", &WebBridge::pluginBridgeStart },
+        { "Stop", &WebBridge::pluginBridgeStop },
+        { "Status", &WebBridge::pluginBridgeStatus },
+        { "SetLive", &WebBridge::pluginBridgeSetLive },
+        { "SetInfo", &WebBridge::pluginBridgeSetInfo },
+        { "Transport", &WebBridge::pluginBridgeTransport },
+        { "SetLanes", &WebBridge::pluginBridgeSetLanes },
+        { "SetMoods", &WebBridge::pluginBridgeSetMoods },
+        { "OfferAudio", &WebBridge::pluginBridgeOfferAudio },
+        { "Request", &WebBridge::pluginBridgeRequest },
+        { "Take", &WebBridge::pluginBridgeTake },
+        { "NewToken", &WebBridge::pluginBridgeNewToken },
+        { "SetToken", &WebBridge::pluginBridgeSetToken },
+        { "Interfaces", &WebBridge::pluginBridgeInterfaces },
+        { "Clock", &WebBridge::pluginBridgeClock },
+        { "ClearLockouts", &WebBridge::pluginBridgeClearLockouts },
+        { "TakeAsks", &WebBridge::pluginBridgeTakeAsks },
+        { "Answer", &WebBridge::pluginBridgeAnswer },
+    };
+    return ops;
 }
 
 // ─── SHOTZ BRIDGE [0.51.0]: the native glue (ShotzBridgeServer does the network, off this thread) ───

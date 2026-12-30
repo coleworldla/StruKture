@@ -23,13 +23,14 @@ const DOTTED_IPV4 = /^(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\
  * true; a network that is '', 'all', '127.0.0.1' or a dotted IPv4 (else '' — not picked); a whole port 1024–65535 that is
  * not the beacon's 47939 (else 47930); the beacon on unless false; routed computers only when true. The table of ports
  * other parts of StruKture use is engine/unrealBridge.ts readUnrealBridgePrefs' (setUnrealBridgeNet refuses them before
- * anything is saved, and the bridge's boot reads the prefs through it once).
+ * anything is saved, and the bridge's boot reads the prefs through it once). Settings › BLENDER BRIDGE's are the same, on
+ * 47980 with its beacon on 47989 [0.72.0].
  */
-function readUnrealBridgeSaved(v: unknown): UnrealBridgePrefs {
+function readUnrealBridgeSaved(v: unknown, own = 47930, beaconPort = 47939): UnrealBridgePrefs {
   const s = v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {};
   const iface = typeof s.iface === 'string' ? s.iface.trim() : '';
   const ok = iface === '' || iface === 'all' || iface === '127.0.0.1' || DOTTED_IPV4.test(iface);
-  const port = typeof s.port === 'number' && Number.isInteger(s.port) && s.port >= 1024 && s.port <= 65535 && s.port !== 47939 ? s.port : 47930;
+  const port = typeof s.port === 'number' && Number.isInteger(s.port) && s.port >= 1024 && s.port <= 65535 && s.port !== beaconPort ? s.port : own;
   return { on: s.on === true, iface: ok ? iface : '', ifaceName: ok && typeof s.ifaceName === 'string' ? s.ifaceName.slice(0, 128) : '', port, beacon: s.beacon !== false, allowRouted: s.allowRouted === true };
 }
 
@@ -222,6 +223,8 @@ export interface Prefs {
   earshot: boolean;
   /** Settings › UNREAL BRIDGE [0.41.0]: the switch, the network ('' = not picked, 'all', '127.0.0.1' or an adapter's address), its name, the TCP port, the UDP beacon, routed computers (this device) */
   unrealBridge: UnrealBridgePrefs;
+  /** Settings › BLENDER BRIDGE [0.72.0]: the same settings of the bridge to Blender (this device) */
+  blenderBridge: UnrealBridgePrefs;
   /** Settings › SHOTZ BRIDGE [0.51.0]: the switch, the TCP port, the network ('127.0.0.1' by default, 'all' or an adapter's address), its name, routed computers (this device) */
   shotzBridge: ShotzBridgePrefs;
   /** Settings › OSC & NETWORK › NETWORK VIEWER: the page other machines open to read the OSC StruKture sends */
@@ -344,6 +347,7 @@ export const usePrefs = create<Prefs>(() => ({
   mcpFollow: saved.mcpFollow !== false,
   earshot: saved.earshot === true,
   unrealBridge: readUnrealBridgeSaved(saved.unrealBridge),
+  blenderBridge: readUnrealBridgeSaved(saved.blenderBridge, 47980, 47989),
   shotzBridge: readShotzBridgeSaved(saved.shotzBridge),
   oscViewerOn: saved.oscViewerOn === true,
   oscViewerPort: typeof saved.oscViewerPort === 'number' && saved.oscViewerPort >= 1024 && saved.oscViewerPort <= 65535 ? saved.oscViewerPort : 47420,
@@ -383,8 +387,8 @@ export const usePrefs = create<Prefs>(() => ({
 }));
 
 function persist() {
-  const { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
-  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
+  const { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, blenderBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted } = usePrefs.getState();
+  writeJSON(LS.prefs, { home, recent, lastProject, lyricsModel, stemsOn, stemsModel, mcpEnabled, mcpPort, mcpDev, mcpFollow, earshot, unrealBridge, blenderBridge, shotzBridge, oscViewerOn, oscViewerPort, oscInOn, oscInPort, settingsFull, lightactExe, snSnap, snGrid, tlSectionSnap, editorVisibility, audioslice, shotz, stageDesignPlay, kfGrid, kfSnap, kfMagnets, timeFormat, kfFollow, snFollow, kfLayers, kfFitTol, kfMoves, kfCostChips, deckViewerLayout, deckHistoryAutoClear, backupMachine, backupLastShow, webRemote, phoneAlerts, cueCallerDepts, cueCallerColumns, cueFollow, abletonTcStart, noticeAccepted, timelineHeights: usePrefs.getState().timelineHeights, shotzHeights: usePrefs.getState().shotzHeights });
 }
 
 /** BACKUP [0.43.0]: this computer's machine keys (engine/backupOverlay.ts captures them; null forgets them). */
@@ -577,6 +581,12 @@ export function setPhoneAlertPrefs(patch: Partial<PhoneAlertPrefs>): void {
 /** Settings › UNREAL BRIDGE [0.41.0]: merge, read back (a bad network or port is never stored) and remember on this device. */
 export function setUnrealBridgePrefs(patch: Partial<UnrealBridgePrefs>): void {
   usePrefs.setState((s) => ({ unrealBridge: readUnrealBridgeSaved({ ...s.unrealBridge, ...patch }), rev: s.rev + 1 }));
+  persist();
+}
+
+/** Settings › BLENDER BRIDGE [0.72.0]: merge, read back (a bad network or port is never stored) and remember on this device. */
+export function setBlenderBridgePrefs(patch: Partial<UnrealBridgePrefs>): void {
+  usePrefs.setState((s) => ({ blenderBridge: readUnrealBridgeSaved({ ...s.blenderBridge, ...patch }, 47980, 47989), rev: s.rev + 1 }));
   persist();
 }
 

@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -363,12 +363,37 @@ describe('the user guide shipped with the app', () => {
       expect([must, text.includes(must)]).toEqual([must, true]);
     // this computer's own address only
     expect([...text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map((m) => m[0]).filter((a) => a !== '127.0.0.1')).toEqual([]);
-    // the Settings reference has the tab, after the UNREAL BRIDGE's; BACKUP's chapter points here
+    // the Settings reference has the tab, after the BLENDER BRIDGE's; BACKUP's chapter points here
     const ref = sections.find((s) => s.title === 'SHOTZ BRIDGE' && s.chapterTitle === 'Settings reference');
     expect(ref?.own).toContain(`[SHOTZ BRIDGE](#${section!.id})`);
-    expect(sections.indexOf(ref!)).toBe(sections.findIndex((s) => s.title === 'UNREAL BRIDGE' && s.chapterTitle === 'Settings reference') + 1);
+    expect(sections.indexOf(ref!)).toBe(sections.findIndex((s) => s.title === 'BLENDER BRIDGE' && s.chapterTitle === 'Settings reference') + 1);
     const copied = sections.find((s) => s.title === 'What is copied, and what is not')!;
     expect(copied.own).toContain(`The SHOTZ BRIDGE is not taken over either: switch it on on both computers with the same token, and SHOTZ follows the LIVE one — see [SHOTZ BRIDGE](#${section!.id}) [0.51.0].`);
+  });
+
+  it('the BLENDER BRIDGE has its section beside the other bridges, says what the add-on and the panel say, and the build zips exactly the add-on\'s own files [0.72.0]', () => {
+    const section = sections.find((s) => s.id === 'blender-bridge--blender-follows-your-lanes-0720');
+    expect([section?.title, section?.depth]).toEqual(['BLENDER BRIDGE — Blender follows your lanes [0.72.0]', 3]);
+    expect(section!.chapterId).toBe(sections.find((s) => s.title.startsWith('UNREAL BRIDGE — '))!.chapterId);
+    const text = markdown.slice(markdown.indexOf('### BLENDER BRIDGE — Blender follows your lanes'), markdown.indexOf('## 11. Client files with timecode'));
+    for (const must of ['📁 REVEAL ADD-ON', 'StruKture_Link_Blender.zip', 'Install from Disk…', 'SWITCH ON', 'Bridge token', 'TAKE OVER', 'READ SCENE', 'NEW LANES', 'REPLACE', 'KEEP', 'INCLUDE AUDIO', 'StruKture audio', 'BLENDER_BRIDGE_PROTOCOL.md'])
+      expect([must, text.includes(must)]).toEqual([must, true]);
+    // what the guide quotes from Blender is what the add-on says
+    const read = (...p: string[]) => readFileSync(resolve(repo, ...p), 'utf8');
+    const addon = ['ui.py', 'bake.py', 'runtime.py', 'scene.py'].map((f) => read('blender', 'strukture_link', f)).join('\n').replaceAll('\\u2026', '…');
+    for (const label of ['New StruKture lane…', 'Link to a StruKture lane…', 'Unlink from StruKture', 'LINK TO SELECTED', 'Another Blender drives the panel', 'NOT CONNECTED', 'StruKture on another computer', 'StruKture audio'])
+      expect([label, text.includes(label), addon.includes(label)]).toEqual([label, true, true]);
+    // the oldest Blender and the versions the add-on names agree
+    const manifest = read('blender', 'strukture_link', 'blender_manifest.toml');
+    expect(manifest).toContain('blender_version_min = "5.2.0"');
+    expect(text).toContain('You need Blender **5.2** or newer');
+    expect(/^version = "([^"]+)"/m.exec(manifest)![1]).toBe(/^PLUGIN = "([^"]+)"/m.exec(read('blender', 'strukture_link', 'link.py'))![1]);
+    // CMake names every file of the add-on, and no other
+    const listed = /set\(STRUKTURE_BLENDER_ADDON_FILES\s+([^)]+)\)/.exec(read('cpp', 'juce_app', 'CMakeLists.txt'))![1].trim().split(/\s+/).sort();
+    expect(listed).toEqual(readdirSync(resolve(repo, 'blender', 'strukture_link'), { withFileTypes: true }).filter((e) => e.isFile()).map((e) => e.name).sort());
+    expect([...text.matchAll(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g)].map((m) => m[0]).filter((a) => a !== '127.0.0.1')).toEqual([]);
+    const ref = sections.find((s) => s.title === 'BLENDER BRIDGE' && s.chapterTitle === 'Settings reference');
+    expect(ref?.own).toContain(`[BLENDER BRIDGE](#${section!.id})`);
   });
 
   it('WEB REMOTE has its chapter after BACKUP, the anchor Settings › WEB REMOTE names, every control of the tab and no address of a real network [0.44.0]', async () => {
@@ -402,7 +427,7 @@ describe('the user guide shipped with the app', () => {
     const pinned: [string, string[]][] = [
       ['What it does', ['Two computers run the same show. The LIVE one sends it; the STANDBY one follows in silence and takes over when the LIVE one goes quiet for about 3 seconds. It never hands the show back by itself.']],
       ['What is copied, and what is not', ['while it stands by it writes nothing into one that already exists: what it lacks goes into `<home>\\Backup`.', 'While BACKUP is on, the BACKUP plays the MAIN\'s beat grid of every song.',
-        'the NOTCH BRIDGE (it serves Notch on this computer), a paired Unreal (StruKture Link reconnects to the address it knows), MCP clients, NETWORK VIEWER bookmarks, and anything that sends OSC to this computer\'s address (AudioSlice, LightAct\'s OSC IN). Send those to both computers, or to a broadcast address.']],
+        'the NOTCH BRIDGE (it serves Notch on this computer), a paired Unreal or Blender (StruKture Link reconnects to the address it knows), MCP clients, NETWORK VIEWER bookmarks, and anything that sends OSC to this computer\'s address (AudioSlice, LightAct\'s OSC IN). Send those to both computers, or to a broadcast address.']],
       ['RECLAIM and TAKE OVER', ['On the MAIN, once it is STANDBY and in step, RECLAIM hands the show back at an agreed instant 0.3 seconds later — no output goes out twice and none is missed. Between songs is cleanest.']],
       ['Sound, LTC and MIDI on cables', ['With STANDBY AUDIO SILENT and StruKture carrying the music, a takeover leaves about 3 seconds of silence. For no gap, set STANDBY AUDIO LIVE on both and feed both into a hardware A/B switch.',
         'LTC on a sound card, the music and MIDI over USB cannot be silenced by software on a computer that lost only its network — run them through a hardware A/B switch, or from one computer only.',
@@ -709,7 +734,7 @@ describe('the licences follow the design', () => {
   const read = (p: string) => readFileSync(resolve(repo, p), 'utf8');
   it('the app is AGPL-3.0 and the plugin folders are MIT', () => {
     expect(read('LICENSE')).toMatch(/GNU AFFERO GENERAL PUBLIC LICENSE[\s\S]*Version 3, 19 November 2007/);
-    for (const d of ['unreal', 'touchdesigner', 'notch', 'disguise', 'rust', 'cpp/src']) {
+    for (const d of ['unreal', 'blender', 'touchdesigner', 'notch', 'disguise', 'rust', 'cpp/src']) {
       const t = read(`${d}/LICENSE`);
       expect(t.startsWith('MIT License')).toBe(true);
       expect(t).toContain('Copyright (c) 2026 Cole Emery');

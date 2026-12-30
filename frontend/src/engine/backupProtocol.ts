@@ -250,6 +250,8 @@ export interface BackupLiveState {
   /** latest wins; also in the moods partition */
   moods: { version: number; weights: Record<string, number> };
   resolumeLive: boolean; notchLive: boolean; unrealLive: boolean;
+  /** [0.72.0] absent from an older LIVE computer: off */
+  blenderLive?: boolean;
   /** the LIVE computer's Arena (X7): the STANDBY connects to it read-only, so its arm at a takeover can adopt */
   arena: { connected: boolean; host: string; port: number } | null;
   /** informational: the STANDBY's own cursor and playedSong are warm (it really plays) */
@@ -356,7 +358,7 @@ export function pageRoleOf(role: BackupRole | string): 'live' | 'standby' | 'off
 
 /**
  * Why a BACKUP TCP port cannot be used, said after `port <n> not taken: ` — '' when it is fine. The heartbeat takes the
- * port 9 above it, so both are checked: the UNREAL BRIDGE's two ports, the MCP server, NETWORK VIEWER, NOTCH BRIDGE,
+ * port 9 above it, so both are checked: the UNREAL BRIDGE's and the BLENDER BRIDGE's two ports, the MCP server, NETWORK VIEWER, NOTCH BRIDGE,
  * Unreal Engine's own ports and nDisplay, Art-Net, DECK SYNC, StageLinQ and AudioSlice are refused — never the BACKUP's
  * own default pair, 47950 and 47959 (X23).
  */

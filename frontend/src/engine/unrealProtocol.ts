@@ -11,6 +11,9 @@
  */
 import { hasNativeFunction, isNative } from '@/bridge/juce';
 
+/** BAKE's frame rates. Here, beside no import of the engine: the two bridges' stores read it while they are made (bridgeStore.ts). */
+export const UNREAL_FPS_CHOICES = ['project', '23.976', '24', '25', '29.97', '29.97 DF', '30', '48', '50', '59.94', '60'] as const;
+
 export const UNREAL_PROTOCOL = 1;
 export const UNREAL_BRIDGE_DEFAULT_PORT = 47930;
 export const UNREAL_BEACON_PORT = 47939;
@@ -75,6 +78,8 @@ export function unrealPortProblem(port: number): string {
   if (port === 47950 || port === 47959) return 'the BACKUP uses 47950 and 47959';
   // SHOTZ BRIDGE [0.51.0]: its TCP port and the one kept for its beacon (a SHOTZ port moved off 47970 is checked on its own side)
   if (port === 47970 || port === 47979) return 'the SHOTZ BRIDGE uses 47970 (47979 is kept for it)';
+  // BLENDER BRIDGE [0.72.0]: its TCP port and its beacon's (bridgePortProblem lets that bridge itself take 47980)
+  if (port === 47980 || port === 47989) return 'the BLENDER BRIDGE uses 47980 and 47989';
   if (port === 8000) return "Unreal Editor's own MCP server uses 8000";
   if (port === 30010 || port === 30020) return "Unreal's Remote Control uses 30010 and 30020";
   if (port >= 41000 && port <= 41003) return 'nDisplay uses 41000 to 41003';
@@ -218,10 +223,11 @@ export type UnrealRequestStage = 'sent' | 'progress' | 'done' | 'failed';
 /** `code` on failure: timeout, disconnected, no-unreal, cancelled, stopped. A bake is `done` once any bakeReport arrived. */
 export interface UnrealRequestState { id: string; type: UnrealRequestType; state: UnrealRequestStage; code: string; error: string; progress: number; stage: string; agoSec: number; rev: number }
 
-export interface UnrealRevs { inspect: number; bindings: number; bake: number }
+/** `ask` [0.72.0]: BLENDER BRIDGE only — rises with each thing Blender asks StruKture to do. */
+export interface UnrealRevs { inspect: number; bindings: number; bake: number; ask?: number }
 
 /** `request` = an answer to StruKture's request; `unreal` = sent unasked (a level change, a bake from the plugin's own UI). */
-export type UnrealOrigin = 'request' | 'unreal';
+export type UnrealOrigin = 'request' | 'unreal' | 'blender';
 
 /** `fake` in a summary: a TEST CLIENT sent it — SHOW CHECK never counts it and BAKE never stamps it. */
 export interface UnrealInspectSummary { id: string | null; origin: UnrealOrigin; fake: boolean; ok: boolean; actors: number; properties: number; truncated: boolean; bytes: number; agoSec: number }

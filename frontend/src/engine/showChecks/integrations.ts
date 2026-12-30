@@ -1,7 +1,7 @@
 /**
  * SHOW CHECK › INTEGRATIONS [0.39.0] — Arena (RESOLUME TIMELINE), NOTCH BRIDGE's TEST LIVE, the AudioSlice lanes,
  * OSC COMMANDS › INCOMING and, from 0.41.0, UNREAL BRIDGE (its listener, TEST LIVE, the actors Unreal cannot find and
- * the bakes the lanes moved on from), from 0.51.0, the SHOTZ BRIDGE (its listener, and the other computer under
+ * the bakes the lanes moved on from), from 0.72.0 the BLENDER BRIDGE (the same four), from 0.51.0, the SHOTZ BRIDGE (its listener, and the other computer under
  * BACKUP) and the TOUCHDESIGNER BRIDGE (TouchDesigner answering, scenes stale or not baked, a scene COMP or bound
  * parameter it does not have, its clock not locked to StruKture's timecode, Start TCs that differ). Desktop only. Arena's own status error is the one host text a finding shows (its connect error says what to
  * fix there); the others are never echoed — UNREAL BRIDGE's findings carry only StruKture's own settings, codes, numbers
@@ -46,6 +46,11 @@ const tdSongsOf = (c: ShowCtx, ids: readonly string[]) => c.songs.list.filter((s
 
 const openUnrealSettings = (help: string): ShowFix => ({ label: 'OPEN SETTINGS › UNREAL BRIDGE', help, show: { settings: 'unreal' } });
 const openUnreal = (row: UnrealRow, help: string): ShowFix => ({ label: 'OPEN UNREAL BRIDGE', help, show: { panel: 'unreal', unrealRow: row } });
+
+// ---- BLENDER BRIDGE [0.72.0]
+
+const openBlenderSettings = (help: string): ShowFix => ({ label: 'OPEN SETTINGS › BLENDER BRIDGE', help, show: { settings: 'blender' } });
+const openBlender = (row: UnrealRow, help: string): ShowFix => ({ label: 'OPEN BLENDER BRIDGE', help, show: { panel: 'blender', blenderRow: row } });
 
 const UNREAL_SETTINGS_FIX = 'Open Settings › UNREAL BRIDGE, where the bridge\'s network, port and beacon are set and its Status line says what failed.';
 const UNREAL_LIVE_FIX = 'Open UNREAL BRIDGE at TEST LIVE, where the line says what Unreal reports once a second.';
@@ -320,6 +325,105 @@ export const INTEGRATIONS_CHECKS: CheckDef[] = [
     },
     // counted at once, as the panel's BAKE row says BAKE again at once: a stamp never flaps (only a new bake, or an undo
     // back to the baked keys, clears it) [0.41.0]
+    graceMs: 0,
+  },
+  {
+    id: 'blender-bridge-not-listening', area: AREA, title: 'BLENDER BRIDGE is not listening', severity: 'warning', reads: ['integrations'],
+    gate: (c) => c.native && c.integrations.blender.on,
+    // the native code says why; its error text never enters
+    run: (c) => {
+      const b = c.integrations.blender;
+      const fix = openBlenderSettings('Open Settings › BLENDER BRIDGE, where the bridge\'s network and port are set and its Status line says what failed.');
+      if (!b.running) {
+        switch (b.errorCode) {
+          case 'interface-missing':
+            return { reason: 'adapter', fix, detail: 'The BLENDER BRIDGE is switched on for a network adapter this computer does not have now (the cable is out, or the network gave it another address), so no Blender can connect. StruKture tries again every 5 s. For a Blender on this computer, pick THIS COMPUTER ONLY in Settings › BLENDER BRIDGE.' };
+          case 'port-in-use':
+            return { reason: 'port', fix, detail: `The BLENDER BRIDGE is switched on, but another program already answers on port ${b.port}, so no Blender can connect. StruKture tries again every 5 s: close that program, or pick another port in Settings › BLENDER BRIDGE.` };
+          case 'no-interface':
+            return { reason: 'network', fix, detail: 'The BLENDER BRIDGE is switched on but no network is picked, so it does not listen. Pick THIS COMPUTER ONLY, or the other computer\'s network, in Settings › BLENDER BRIDGE.' };
+          default:
+            return { reason: 'port', fix, detail: `The BLENDER BRIDGE is switched on, but port ${b.port} did not open, so no Blender can connect. Pick another port in Settings › BLENDER BRIDGE.` };
+        }
+      }
+      if (b.category === 'public') {
+        return {
+          severity: 'info', title: 'BLENDER BRIDGE listens on a Public network', reason: 'public', fix,
+          detail: `The bridge listens on ${b.interfaceName || 'an adapter'}, which Windows files as a Public network: unless StruKture is allowed on Public networks, a Blender on another computer cannot connect. Allow it under Windows Security › Firewall & network protection › Allow an app through firewall › StruKture.`,
+        };
+      }
+      return null;
+    },
+    graceMs: 10000,
+  },
+  {
+    id: 'blender-live-not-following', area: AREA, title: 'BLENDER BRIDGE TEST LIVE: Blender is not following StruKture', severity: 'warning', reads: ['integrations'],
+    gate: (c) => c.native && c.integrations.blender.live && !backupStandsDown(c),
+    run: (c) => {
+      const b = c.integrations.blender;
+      if (!b.running) return null;                             // blender-bridge-not-listening's
+      const live = openBlender('live', 'Open BLENDER BRIDGE at TEST LIVE, where the line says what Blender reports once a second.');
+      const connection = openBlender('connection', 'Open BLENDER BRIDGE at its connection row, which says what to do in Blender and the last connection it refused.');
+      if (b.paired && b.heardAgoSec <= HEARD_SEC) {
+        if (b.applying && b.appliedAgoMs > UNREAL_NOT_DRAWING_MS) {
+          return { reason: 'not-drawing', fix: live, detail: `TEST LIVE is on and Blender is connected, but it has not moved ${Number.isFinite(b.appliedAgoMs) ? `for ${Math.round(b.appliedAgoMs / 1000)} s` : 'since it connected'}: it is busy (a render, a file load or a dialog). Look at Blender.` };
+        }
+        if (b.idleMs > UNREAL_NOT_DRAWING_MS) {
+          const why = b.idleWhy === 'no-song' ? 'no song is open in StruKture' : b.idleWhy === 'lanes' ? 'the song\'s lanes have not reached it (over 4 MB, or still on their way)' : 'none of this song\'s lanes drives anything in the open file, or it has no clock yet';
+          return { reason: 'not-applying', fix: live, detail: `TEST LIVE is on and Blender is connected, but nothing in the scene follows: ${why}. LINKED LANES in BLENDER BRIDGE shows what each lane drives.` };
+        }
+        return b.fake ? { severity: 'info', reason: 'test-client', fix: connection, detail: 'TEST LIVE is on, but a test program is connected in Blender\'s place, and it moves nothing. Close it, and Blender takes over.' } : null;
+      }
+      if (b.refusedCode && b.refusedAgoSec <= UNREAL_REFUSED_RECENT_SEC) {
+        if (b.refusedCode === 'auth') return { reason: 'refused', fix: openBlenderSettings('Open Settings › BLENDER BRIDGE, where the bridge token is shown with COPY.'), detail: 'TEST LIVE is on, but the Blender that tried to connect was refused: its token is not this computer\'s. Paste the token from Settings › BLENDER BRIDGE in Blender: the 3D view\'s sidebar › StruKture › Connection.' };
+        if (b.refusedCode === 'version') return { reason: 'refused', fix: connection, detail: 'TEST LIVE is on, but the Blender that tried to connect was refused: its StruKture Link add-on is of another release. Install the add-on that came with this StruKture (Settings › BLENDER BRIDGE › REVEAL ADD-ON).' };
+        return { reason: 'refused', fix: connection, detail: 'TEST LIVE is on, but the Blender that tried to connect was refused, so nothing in the scene moves. BLENDER BRIDGE\'s connection row and the LOG under blender say why.' };
+      }
+      return { reason: 'silent', fix: connection, detail: `TEST LIVE is on, but no Blender has answered in the last ${HEARD_SEC} s, so nothing moves. Start Blender with the StruKture Link add-on: it connects by itself, and its StruKture tab (press N in the 3D view) says what it is waiting for.` };
+    },
+    graceMs: (f) => (f.reason === 'test-client' ? 0 : 10000), live: true,
+  },
+  {
+    id: 'blender-missing-values', area: AREA, title: 'Blender cannot find what some lanes drive', severity: 'warning', reads: ['integrations'],
+    // a test client's scene is not the show's
+    gate: (c) => c.native && c.integrations.blender.on && c.integrations.blender.paired && !c.integrations.blender.fake,
+    run: (c) => {
+      const b = c.integrations.blender;
+      const n = b.missing.length;
+      if (!n) return null;
+      const names = b.missing.map((l) => l.name);
+      return {
+        reason: 'missing',
+        detail: `The file open in Blender has nothing for ${n === 1 ? `the lane ${names[0]}, so it moves` : `${plural(n, 'lane')} — ${nameList(names)} — so they move`} nothing, in TEST LIVE or in a bake. Open the file that has the objects, give a renamed object its name back, or right-click the value in Blender › Link to a StruKture lane.`,
+        subjects: b.missing.map((l) => subject('lane', l.id, l.name, { label: 'SHOW LANE', help: `Select the lane ${l.name} in KEYFRAMES.`, show: { lane: l.id } })),
+        fix: openBlender('bindings', 'Open BLENDER BRIDGE at LINKED LANES: every lane that drives something in the open file, and the ones whose value Blender cannot find.'),
+      };
+    },
+    graceMs: 10000, live: true, resetOnSongChange: true,
+  },
+  {
+    id: 'blender-bake-stale', area: AREA, title: 'Lanes changed after their bake into Blender', severity: 'warning', reads: ['songs', 'integrations'],
+    gate: (c) => c.native && c.integrations.blender.baked.length > 0,
+    run: (c) => {
+      const stale = c.songs.list.flatMap((s) => {
+        const b = c.integrations.blender.baked.find((x) => x.songId === s.id && x.stale);
+        return b ? [{ s, fps: b.stale === 'fps', at: b.at, bakedAt: b.bakedAt ?? b.at }] : [];
+      });
+      if (!stale.length) return null;
+      const one = stale.length === 1 ? stale[0] : null;
+      return {
+        reason: one ? (one.fps ? 'fps' : 'lanes') : 'songs',
+        subjects: stale.map(({ s }) => songSubject(s, inSetList(s, 'make it the active song, open its file in Blender, then BAKE in BLENDER BRIDGE'))),
+        fix: openBlender('bake', 'Open BLENDER BRIDGE at its BAKE row, which writes the active song\'s lanes into Blender as keyframes again.'),
+        // each song's bake starts its own stretch: a new bake that went stale again is a new finding, not the old one
+        episodes: stale.map(({ s, bakedAt }) => `${s.id}@${bakedAt}`),
+        detail: one
+          ? one.fps
+            ? `${one.s.name} was baked into Blender at ${one.at} at the frame rate TIMECODE had then; TIMECODE runs at another rate now. BAKE it again in BLENDER BRIDGE.`
+            : `The lanes of ${one.s.name} changed after its bake into Blender at ${one.at}, so its keyframes there play the old animation. BAKE it again in BLENDER BRIDGE.`
+          : `The lanes of ${nameList(stale.map(({ s }) => s.name))} changed after their bakes into Blender${stale.some((x) => x.fps) ? ', or were baked at another frame rate' : ''}, so their keyframes there play the old animation. BAKE each again in BLENDER BRIDGE.`,
+      };
+    },
     graceMs: 0,
   },
   {

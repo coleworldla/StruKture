@@ -273,6 +273,8 @@ describe('the lines', () => {
     expect(unrealLiveLine({ ...st, primary: { ...st.primary!, live: false, appliedAgoMs: 9000 } }, true).text).not.toContain('not drawing');
     expect(unrealLiveLine(st, true)).toEqual({ text: 'STAGE-PC · 5 lanes applied · 1 missing · 60 fps · FEED 0.4 ms · APPLIED 1.2 ms', tone: 'wait' });
     expect(unrealLiveLine({ ...st, primary: { ...st.primary!, missing: [] } }, true).tone).toBe('ok');
+    // lanes named for another program are not missing here
+    expect(unrealLiveLine(st, true, Infinity, undefined, 0)).toEqual({ text: 'STAGE-PC · 5 lanes applied · 60 fps · FEED 0.4 ms · APPLIED 1.2 ms', tone: 'ok' });
     const paused = unrealLiveLine({ ...st, transport: { ...st.transport, playing: false }, primary: { ...st.primary!, missing: [], appliedErrMs: null, applied: 1 } }, true);
     expect(paused).toEqual({ text: 'STAGE-PC · 1 lane applied · 60 fps · FEED 0.4 ms · APPLIED — · paused with StruKture', tone: 'ok' });
     expect(unrealLiveLine({ ...st, primary: { ...st.primary!, missing: [], appliedErrMs: 40 } }, true).tone).toBe('wait');

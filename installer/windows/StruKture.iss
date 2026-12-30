@@ -91,7 +91,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopico
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Installing the Microsoft Edge WebView2 runtime…"; Check: not WebView2Present; Flags: waituntilterminated
 Filename: "{tmp}\python-3.12-amd64.exe"; Parameters: "/quiet InstallAllUsers=0 PrependPath=1 Include_test=0 Include_launcher=1"; StatusMsg: "Installing Python 3.12…"; Tasks: python; Flags: waituntilterminated
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
-; the network OSC viewer (Settings > OSC & NETWORK) and the UNREAL BRIDGE (TCP 47930 by default, Settings > UNREAL BRIDGE)
+; the network OSC viewer (Settings > OSC & NETWORK) and the UNREAL and BLENDER BRIDGEs (TCP 47930 and 47980 by default, Settings)
 ; listen on the network: let StruKture through the firewall when installing as admin (one program-wide rule, every profile;
 ; an upgrade keeps the one that is there)
 Filename: "netsh"; Parameters: "advfirewall firewall add rule name=""StruKture"" dir=in action=allow program=""{app}\{#AppExe}"" enable=yes profile=any"; Flags: runhidden; Check: IsAdminInstallMode and FirewallRuleMissing

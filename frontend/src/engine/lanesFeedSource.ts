@@ -4,6 +4,7 @@
  * (the keyframes, the analysis, the set list, the frame rate, the project name — and the moods, for the kinds that
  * carry them): a feed polled twice a second, or a moods fader ridden, rebuilds nothing.
  */
+import { UNREAL, type BridgeProduct } from './bridgeProduct';
 import { buildLanesFeed, moodsBlock, type BuiltLanesFeed, type FeedInput } from './lanesFeed';
 import { fnv } from './notchBridge';
 import { E, songDataFor } from './state';
@@ -81,22 +82,22 @@ function memoKey(songId: string | null, kind: FeedKind): { key: string; refs: un
   return { key, refs };
 }
 
-function tell(songId: string | null, built: BuiltLanesFeed): void {
+function tell(songId: string | null, built: BuiltLanesFeed, P: BridgeProduct): void {
   const songName = built.feed.song?.name ?? '';
   for (const o of built.overKeys) {
-    const k = `${songId}|${o.laneId}`;
+    const k = `${P.key}|${songId}|${o.laneId}`;
     if (toldOverKeys.has(k)) continue;
     toldOverKeys.add(k);
-    log('warn', 'unreal', `UNREAL BRIDGE — “${o.name}”: the moods that are up would bake into ${o.keys.toLocaleString('en-US')} keys, more than the feed carries (${MOOD_BAKE_MAX_KEYS.toLocaleString('en-US')}) — Unreal gets the lane’s keys and the moods, and plays them itself`);
+    log('warn', P.key, `${P.bridge} — “${o.name}”: the moods that are up would bake into ${o.keys.toLocaleString('en-US')} keys, more than the feed carries (${MOOD_BAKE_MAX_KEYS.toLocaleString('en-US')}) — ${P.app} gets the lane’s keys and the moods, and plays them itself`);
   }
-  if (built.dropped.length && !toldDropped.has(songId ?? '')) {
-    toldDropped.add(songId ?? '');
-    log('warn', 'unreal', `UNREAL BRIDGE — “${songName}”: the mood-baked keys of ${built.dropped.length} lane${built.dropped.length === 1 ? '' : 's'} would make the lanes over 4 MB — those lanes go as keys and moods; Unreal bakes them from those`);
+  if (built.dropped.length && !toldDropped.has(`${P.key}|${songId ?? ''}`)) {
+    toldDropped.add(`${P.key}|${songId ?? ''}`);
+    log('warn', P.key, `${P.bridge} — “${songName}”: the mood-baked keys of ${built.dropped.length} lane${built.dropped.length === 1 ? '' : 's'} would make the lanes over 4 MB — those lanes go as keys and moods; ${P.app} bakes them from those`);
   }
 }
 
 /** The feed body of a song (null or a song not in the set list: the no-song body) and kind (default `baked`), its JSON text, its version and how long it took. */
-export function currentLanesFeed(songId: string | null, opts: { kind?: FeedKind } = {}): CurrentLanesFeed {
+export function currentLanesFeed(songId: string | null, opts: { kind?: FeedKind; bridge?: BridgeProduct } = {}): CurrentLanesFeed {
   const t0 = performance.now();
   const kind = opts.kind ?? 'baked';
   const { key, refs } = memoKey(songId, kind);
@@ -109,7 +110,7 @@ export function currentLanesFeed(songId: string | null, opts: { kind?: FeedKind 
     built = buildLanesFeed(feedInputFor(songId), { kind });
     memo.unshift({ key, refs, built });
     if (memo.length > MEMO_SIZE) memo.length = MEMO_SIZE;
-    tell(songId, built);
+    tell(songId, built, opts.bridge ?? UNREAL);
   }
   return { feed: built.feed, body: built.body, version: built.feed.version, buildMs: performance.now() - t0, bytes: built.bytes, tooBig: built.tooBig, dropped: built.dropped };
 }

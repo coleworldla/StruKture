@@ -68,7 +68,7 @@ export function emitInbox<K extends BackupInKind>(msg: InboxMsgOf<K>): unknown[]
 // ---------- role steps (§2.12) ----------
 
 export type RoleStep = 'owner' | 'follower' | 'decksync' | 'tcfollow' | 'routing' | 'gates' | 'cues' | 'overrides'
-  | 'resolume' | 'notch' | 'unreal' | 'audio' | 'midi-off' | 'undo' | 'library';
+  | 'resolume' | 'notch' | 'blender' | 'unreal' | 'audio' | 'midi-off' | 'undo' | 'library';
 
 /**
  * A role change as the page runs it. `off` (BACKUP switched off) runs the promote steps (X6): the transport is this
@@ -83,8 +83,8 @@ export interface RoleChange {
 }
 
 export const PROMOTE_ORDER: readonly RoleStep[] = ['owner', 'follower', 'decksync', 'tcfollow', 'routing', 'gates', 'cues',
-  'overrides', 'resolume', 'notch', 'unreal', 'audio', 'undo', 'library'];
-export const DEMOTE_ORDER: readonly RoleStep[] = ['midi-off', 'audio', 'owner', 'follower', 'resolume', 'notch', 'unreal', 'undo'];
+  'overrides', 'resolume', 'notch', 'blender', 'unreal', 'audio', 'undo', 'library'];
+export const DEMOTE_ORDER: readonly RoleStep[] = ['midi-off', 'audio', 'owner', 'follower', 'resolume', 'notch', 'blender', 'unreal', 'undo'];
 
 type StepFn = (c: RoleChange) => void | Promise<void>;
 const steps = new Map<RoleStep, StepFn[]>();

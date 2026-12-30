@@ -81,6 +81,7 @@ export function projectSongOf(s: Song): ProjectSong {
     reuse: d.reuse ? clone(d.reuse) : undefined,
     resolume: d.resolume ? clone(d.resolume) : undefined,
     unreal: d.unreal ? clone(d.unreal) : undefined,
+    blender: d.blender ? clone(d.blender) : undefined,
     disguise: d.disguise ? clone(d.disguise) : undefined,
     touchdesigner: d.touchdesigner ? clone(d.touchdesigner) : undefined,
     ableton: d.ableton ? clone(d.ableton) : undefined,
@@ -164,7 +165,7 @@ const sameStemFiles = (a: { files?: Record<string, { path: string }> } | undefin
 
 /**
  * loadProject's step 3 for one song (project.ts), WITHOUT allSongData().clear(): its notes, keyframe lanes, parameters,
- * LightAct presets (each preset's .la through keepMachinePath), reuse, Resolume and Unreal records, cues, tempo map,
+ * LightAct presets (each preset's .la through keepMachinePath), reuse, Resolume, Unreal and Blender records, cues, tempo map,
  * structure, stems and lyrics become the partition's; `seeded`. Its decoded audio, analysis, spectrogram and the stems'
  * buffers stay (the stems' too when they are the same files). The set-list entry takes the partition's title, TC offset,
  * channel, BPM, length and deck link — its audio path only through `relocate` (this computer's); not with `keepEntry`
@@ -194,6 +195,7 @@ export function applySongWork(songId: string, p: SongPart, o: ApplyOpts = {}): v
   d.reuse = s.reuse ? clone(s.reuse) : undefined;
   d.resolume = sanitizeResolumeTimeline(s.resolume, d.kfTracks, d.paramGroups);
   d.unreal = sanitizeUnrealRecord(s.unreal, d.kfTracks);
+  d.blender = sanitizeUnrealRecord(s.blender, d.kfTracks);
   d.disguise = sanitizeDisguiseRecord(s.disguise, d.kfTracks);
   d.touchdesigner = sanitizeTdRecord(s.touchdesigner, d.kfTracks);
   d.ableton = sanitizeAbletonOrigin(s.ableton);

@@ -77,8 +77,8 @@ function ensureCompletionListener(b: JuceBackend) {
 
 function timeoutFor(name: string): number {
   if (/^osc/i.test(name)) return 1500;
-  // UNREAL BRIDGE pushes and polls [0.41.0]: one that never completes must not hold its caller's in-flight flag for 120 s
-  if (/^unrealBridge(Transport|SetLanes|SetMoods|Status|Clock)$/.test(name)) return 2000;
+  // UNREAL BRIDGE's and BLENDER BRIDGE's pushes and polls [0.41.0, 0.72.0]: one that never completes must not hold its caller's in-flight flag for 120 s
+  if (/^(unreal|blender)Bridge(Transport|SetLanes|SetMoods|Status|Clock)$/.test(name)) return 2000;
   // BACKUP [0.43.0]: the status poll and the clock ping, the same
   if (/^backup(Status|Clock)$/.test(name)) return 2000;
   // LIGHTACT API: its status poll, the same

@@ -291,18 +291,18 @@ Line errorLine(const juce::String& code, const juce::String& message, const juce
     return makeLine(std::move(s));
 }
 
-juce::String byeMessage(const juce::String& reason) {
-    if (reason == "stopped") return "StruKture's UNREAL BRIDGE was switched off";
+juce::String byeMessage(const juce::String& reason, const juce::String& bridge, const juce::String& app) {
+    if (reason == "stopped") return "StruKture's " + bridge + " was switched off";
     if (reason == "closing") return "StruKture is closing";
-    if (reason == "restarting") return "the UNREAL BRIDGE moved to another port or network";
-    if (reason == "replaced") return "the same Unreal connected again";
+    if (reason == "restarting") return "the " + bridge + " moved to another port or network";
+    if (reason == "replaced") return "the same " + app + " connected again";
     if (reason == "token-changed") return juce::String::fromUTF8("StruKture has a new bridge token \xe2\x80\x94 pair again");
     if (reason == "silent") return "nothing heard for 20 s";
     return reason;
 }
 
-Line byeLine(const juce::String& reason) {
-    return makeLine("{\"v\":1,\"type\":\"bye\",\"reason\":" + jsonString(reason) + ",\"message\":" + jsonString(byeMessage(reason)) + "}");
+Line byeLine(const juce::String& reason, const juce::String& bridge, const juce::String& app) {
+    return makeLine("{\"v\":1,\"type\":\"bye\",\"reason\":" + jsonString(reason) + ",\"message\":" + jsonString(byeMessage(reason, bridge, app)) + "}");
 }
 
 Line roleLine(const juce::String& role, const juce::String& reason) {
