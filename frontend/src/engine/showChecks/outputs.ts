@@ -489,6 +489,23 @@ export const OUTPUTS_CHECKS: CheckDef[] = [
     },
   },
   {
+    // STRUKTURE SYNC LOCK: only what a person has to look at; the rest it puts right by itself
+    id: 'out-lightact-sync-lock', area: 'OUTPUTS', title: 'LightAct is not in step with the song', severity: 'warning', reads: ['integrations'],
+    gate: (c) => c.integrations.lightactLock.length > 0 && !backupStandsDown(c),
+    run: (c) => {
+      const { lightactLock, lightactApiBlocked } = c.integrations;
+      // (nothing can go to it: that has a finding of its own)
+      const l = lightactLock.find((x) => (x.phase === 'lost' || x.phase === 'still' || x.phase === 'silent') && !lightactApiBlocked.some((b) => b.appId === x.appId));
+      if (!l) return null;
+      const line = l.timeline ? `"${l.timeline}"` : 'its timeline';
+      const far = l.off === null ? '' : `, now ${Math.abs(l.off).toFixed(2)} s ${l.off < 0 ? 'behind' : 'ahead of'} the song`;
+      const said = l.phase === 'lost' ? { title: `${l.name} does not stay in step with the song`, detail: `STRUKTURE SYNC LOCK put ${line} right three times and it is off again${far}. It is left alone until the next play or jump, so that the picture does not keep jumping.` }
+        : l.phase === 'still' ? { title: `${l.name} stands still while the song plays`, detail: `${line} was paused or stopped in LightAct itself, or this computer has just taken over as LIVE. STRUKTURE SYNC LOCK leaves it as it is; PAUSE and PLAY in StruKture start it again.` }
+        : { title: `${l.name} does not say where it is`, detail: 'It takes commands, but has not told StruKture its time for more than a second, so STRUKTURE SYNC LOCK cannot keep it in step. It goes on by itself when LightAct answers.' };
+      return { ...said, reason: `${l.appId}:${l.phase}`, fix: openSettings('transport', 'the LightAct row says how STRUKTURE SYNC LOCK stands') };
+    },
+  },
+  {
     // the page's own pauses (machine health's frame gaps) while the show streams [0.40.0]: a NOT READY needs a pattern
     // while StruKture's own transport plays — pauses from an edit, a song loading or SHOW CHECK itself stay a warning
     id: 'sys-ui-stall', area: 'OUTPUTS', title: 'StruKture paused while the show was running', severity: 'warning', reads: ['machine', 'routes', 'timecode', 'settings', 'transport'],

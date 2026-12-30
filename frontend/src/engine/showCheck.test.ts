@@ -470,8 +470,9 @@ describe('what SHOW CHECK may ask the host', () => {
       const t = await runShowCheck({ reason: 'timer' });
       // nearly every check is in use (BACKUP's are not while BACKUP is off) [0.43.0]; DISGUISE BRIDGE's bake check needs
       // a Designer track read [0.50.0]; the SHOTZ BRIDGE's BACKUP reminder is not in use while BACKUP is off [0.51.0]; a show
-      // without a FILLER slot has no filler-empty or filler-song-gates in use [0.58.0]
-      expect(t!.notApplicable).toBeLessThanOrEqual(4 + BACKUP_CHECKS.length + 1 + 2);
+      // without a FILLER slot has no filler-empty or filler-song-gates in use [0.58.0]; its LightAct row is on OSC, where there is
+      // no STRUKTURE SYNC LOCK [0.72.0]
+      expect(t!.notApplicable).toBeLessThanOrEqual(4 + BACKUP_CHECKS.length + 1 + 2 + 1);
       // the TOUCHDESIGNER BRIDGE's: songs with a scene it does not hold, its own clock while StruKture sends timecode
       expect(t!.items.map((i) => i.id)).toEqual(expect.arrayContaining(['td-song-not-baked', 'td-not-locked']));
       expect(new Set(calls(bridge))).toEqual(TIMER);

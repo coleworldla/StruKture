@@ -28,6 +28,7 @@ import { useTcHealth, type TcOutId } from '@/engine/tcHealth';
 import { smpte } from '@/time/smpte';
 import { lightactRowHere, timeDifference, timelineTime, useLightactTime } from '@/engine/lightactApiClock';
 import { useLightactApi } from '@/engine/lightactApiStore';
+import { lockWords, ownTimeHelp, useSyncLock } from '@/engine/lightactSync';
 import { Readout } from '@/shell/Readout';
 import { sendsOverApi } from '@/settings/transportPresets';
 
@@ -228,15 +229,17 @@ function LightactTile() {
   const { song, timeline, state: runs } = useLightactTime(app);
   const link = useLightactApi();
   const fps = useSettings((s) => s.set.fps);
+  const lock = useSyncLock((s) => (app && s.rows[app.id]) || null);
   const up = link.state === 'connected';
   // (a show over OSC or timecode does without the API: nothing is wrong when it is not there)
   if (!app || link.state === 'off' || (!up && !sendsOverApi(app))) return null;
-  const state: TileState = link.state === 'down' ? 'bad' : timeline && runs === 'playing' && !link.stalled ? 'live' : 'armed';
-  const chip = link.state === 'down' ? 'NOT CONNECTED' : !up ? 'CONNECTING' : link.stalled ? 'NOT ANSWERING' : !timeline ? 'NO TIMELINE' : (runs || '…').toUpperCase();
+  const lost = up && !link.stalled && lock?.phase === 'lost';
+  const state: TileState = link.state === 'down' || lost ? 'bad' : timeline && runs === 'playing' && !link.stalled ? 'live' : 'armed';
+  const chip = link.state === 'down' ? 'NOT CONNECTED' : !up ? 'CONNECTING' : link.stalled ? 'NOT ANSWERING' : !timeline ? 'NO TIMELINE' : lost ? 'OUT OF STEP' : (runs || '…').toUpperCase();
   return (
     <div className={`tc-tile tck-la tcs-${state}`} data-help-title="LIGHTACT"
       onClick={() => { const a = useApp.getState(); a.setSettingsTab('transport'); a.openSettings(true); }}
-      data-help={`LightAct's own time: where the song's timeline stands by LightAct's clock, counted like the SHOW CLOCK, and how far it is from StruKture. Only shown: nothing is corrected by it. After a play the two run free, a few hundredths of a second apart; TC CHASE locks LightAct to the frame. Click the tile for Settings › TRANSPORT, where LightAct's row is.`}>
+      data-help={`LightAct's own time: where the song's timeline stands by LightAct's clock, counted like the SHOW CLOCK, and how far it is from StruKture. ${ownTimeHelp(app)} Click the tile for Settings › TRANSPORT, where LightAct's row is.`}>
       <div className="tc-tile-hd">
         <span className="tc-tile-name">LIGHTACT</span>
         <span className={`tc-chip tcs-${state}`}>{chip}</span>
@@ -245,7 +248,7 @@ function LightactTile() {
       <div className="tc-where">
         {!up ? 'its API does not answer' : !link.project ? 'no project open in LightAct' : !song ? 'no song loaded'
           : !timeline ? `${song.name} has no ${song.filler ? '' : 'sure '}timeline in ${link.project.name || 'the open project'}`
-          : <>{timeline.name}{!song.filler && <>{' · '}<Readout read={() => timeDifference(timeline.id, song.id)} /></>}</>}
+          : <>{timeline.name}{!song.filler && <>{' · '}{lock ? lockWords(app.id) : <Readout read={() => timeDifference(timeline.id, song.id)} />}</>}</>}
       </div>
     </div>
   );

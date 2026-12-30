@@ -665,6 +665,8 @@ export interface ShowIntegrations {
   lightactApi: { none: string[]; several: string[]; confirm: string[]; cues: string[]; drives: boolean } | null;
   /** LIGHTACT API — the rows set to API (on, no TC CHASE) that nothing can go to now, with why (apiBlocked) */
   lightactApiBlocked: { appId: string; name: string; why: string }[];
+  /** STRUKTURE SYNC LOCK [0.72.0] — the LightAct rows it holds: how it stands ('' = nothing plays), LightAct's timeline and how far that is from the song (s) */
+  lightactLock: { appId: string; name: string; phase: '' | 'starting' | 'in' | 'out' | 'lost' | 'still' | 'ended' | 'silent'; timeline: string; off: number | null }[];
   /**
    * UNREAL BRIDGE [0.41.0] — StruKture's own settings, codes and numbers; Unreal's names (host, project, level, actor text,
    * notes) and the native error text never enter a finding. `on` = the preference (Settings › UNREAL BRIDGE), `running` =

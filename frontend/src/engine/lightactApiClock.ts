@@ -10,13 +10,11 @@ import { useApp, type Song } from '@/store/app';
 import { now, useTransport } from './clock';
 import type { ApiTimeline } from './lightactApi';
 import { matchOf, rowIsHere, useLightactApi, useLightactReading, watchLightactTime } from './lightactApiStore';
-import { movedAt } from './lightactApiTransport';
+import { movedAt, SETTLE_MS } from './lightactApiTransport';
 import { clockSong } from './transportReading';
 
 /** a reading older than this is shown as it was: LightAct is not answering, and nothing is made up */
 const FRESH_MS = 1000;
-/** LightAct has done a play or a seek by then (measured: 28 to 61 ms); what it said before that is from before the jump */
-const SETTLE_MS = 120;
 /** what the two differ by less than this is LightAct's next frame */
 const IN_STEP_SEC = 0.005;
 

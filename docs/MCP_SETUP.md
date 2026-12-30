@@ -137,7 +137,7 @@ With **Settings › MCP › EARSHOT › Let models hear** on (and **INSTALL EARS
 | `get_settings` | Settings › OSC & NETWORK and TRANSPORT as they stand. |
 | `set_setting` | One OSC & NETWORK value: `sendIntervalMs`, `publishRealtimeLanes`, `mirrorOn`, `mirrorHost`, `mirrorPort`. |
 | `set_destination` | Add (`name`, `host`, `port`), change or remove (`remove: true`) a destination. |
-| `set_transport_app` | One transport app by id or name — `on`, `host`, `port`, `preset`, `streamPosition`, `perSong`, `tcChase`, `booleans`, `addresses`; `create: true` adds one, `remove: true` removes it. |
+| `set_transport_app` | One transport app by id or name — `on`, `host`, `port`, `preset`, `streamPosition`, `perSong`, `tcChase`, `booleans`, `sendOver` (LightAct: `osc` or `api`), `syncLock` (STRUKTURE SYNC LOCK, with `api`), `addresses`; `create: true` adds one, `remove: true` removes it. |
 
 Every settings change is a LOG line ending in `(mcp)` and shows in an open Settings at once; settings are saved with the project.
 

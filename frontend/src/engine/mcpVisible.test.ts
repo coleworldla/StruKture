@@ -372,7 +372,14 @@ describe('Settings over MCP', () => {
     expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'api' })).isError).toBe(true);
     expect((await call('set_transport_app', { app: 'TouchDesigner', sendOver: 'api' })).isError).toBe(true);
     expect((await call('set_transport_app', { app: 'LightAct', host: '127.0.0.1', sendOver: 'api' })).value.app).toMatchObject({ sendOver: 'api', host: '127.0.0.1' });
+    // STRUKTURE SYNC LOCK: only with the API, and in the LOG
+    expect((await call('set_transport_app', { app: 'LightAct', syncLock: true })).value.app).toMatchObject({ syncLock: true });
+    expect(logEntries().some((e) => /STRUKTURE SYNC LOCK on/.test(e.msg))).toBe(true);
+    expect((await call('set_transport_app', { app: 'LightAct', syncLock: false })).value.app).toMatchObject({ syncLock: false });
     expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'osc' })).value.app).toMatchObject({ sendOver: 'osc' });
+    expect((await call('set_transport_app', { app: 'LightAct', syncLock: true })).isError).toBe(true);
+    expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'api', syncLock: true })).value.app).toMatchObject({ sendOver: 'api', syncLock: true });
+    expect((await call('set_transport_app', { app: 'LightAct', sendOver: 'osc' })).value.app).toMatchObject({ sendOver: 'osc', syncLock: false });
     const made = (await call('set_transport_app', { app: 'TD rig', create: true, host: '127.0.0.1', port: 7001 })).value;
     expect(made).toMatchObject({ added: true, app: { name: 'TD rig', port: 7001, on: false } });
     expect((await call('set_transport_app', { app: 'TD rig', remove: true })).value.removed.name).toBe('TD rig');

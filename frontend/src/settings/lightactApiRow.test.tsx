@@ -1,11 +1,16 @@
 /** Settings › TRANSPORT › the LightAct row: how LightAct's API stands, and the songs' timelines to confirm or pick. */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { useApp } from '@/store/app';
 import { useLightactApi, useLightactReading } from '@/engine/lightactApiStore';
+import { useSyncLock } from '@/engine/lightactSync';
+import { useLightactTimecode } from '@/engine/lightactTimecode';
 import { defaultSettings, useSettings } from './settings';
 import { SettingsOverlay } from './SettingsOverlay';
+
+const timecode = vi.hoisted(() => ({ readTimecodes: vi.fn(async () => {}), setListToLightact: vi.fn(async () => {}), lightactToSetList: vi.fn() }));
+vi.mock('@/engine/lightactTimecode', async (importOriginal) => ({ ...await importOriginal<typeof import('@/engine/lightactTimecode')>(), ...timecode }));
 
 let root: Root; let box: HTMLDivElement;
 const line = () => box.querySelector<HTMLElement>('.la-api .la-api-text');
@@ -63,6 +68,123 @@ describe('LightAct\'s own time', () => {
     expect(time()).toBeNull();
     await act(async () => { useApp.setState({ activeSong: 0 }); useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] }); });
     expect(time()).toBeNull();
+  });
+});
+
+describe('STRUKTURE SYNC LOCK', () => {
+  const lock = () => box.querySelector<HTMLElement>('.la-api .la-api-lock');
+  const sw = () => lock()!.querySelector<HTMLElement>('.mini-toggle')!;
+  const api = (over = {}) => act(async () => useSettings.getState().updateTransportApp('tapp_lightact', { via: 'api', ...over }));
+  afterEach(() => useSyncLock.setState({ rows: {} }));
+  it('is a switch on a row that is on the API; off to begin with, and kept with the row', async () => {
+    expect(lock()).toBeNull();
+    await api();
+    expect(lock()!.textContent).toBe('STRUKTURE SYNC LOCK · off');
+    expect(sw().getAttribute('aria-checked')).toBe('false');
+    await click(sw());
+    expect(la().syncLock).toBe(true);
+    expect(sw().getAttribute('aria-checked')).toBe('true');
+    expect(lock()!.textContent).toBe('STRUKTURE SYNC LOCK · on, waits for PLAY');
+    await click(sw());
+    expect(la().syncLock).toBeUndefined();
+  });
+  it('says how it stands, in the colour of it', async () => {
+    await api({ syncLock: true });
+    await act(async () => useSyncLock.setState({ rows: { tapp_lightact: { phase: 'in', songId: 'a', off: 0.012, fixes: 0 } } }));
+    expect(lock()!.textContent).toBe('STRUKTURE SYNC LOCK · IN STEP · 12 ms ahead');
+    const calm = lock()!.querySelector<HTMLElement>('.la-api-text')!.style.color;
+    await act(async () => useSyncLock.setState({ rows: { tapp_lightact: { phase: 'lost', songId: 'a', off: -0.4, fixes: 3 } } }));
+    expect(lock()!.textContent).toBe('STRUKTURE SYNC LOCK · does not stay in step · 0.40 s behind');
+    expect(lock()!.querySelector<HTMLElement>('.la-api-text')!.style.color).not.toBe(calm);
+  });
+  it('the time beside it no longer says that nothing is corrected', async () => {
+    await api(); await act(async () => useApp.setState({ activeSong: 0 }));
+    const help = () => box.querySelector<HTMLElement>('.la-api .la-api-time')!.dataset.help!;
+    expect(help()).toContain('nothing is corrected by it');
+    await api({ syncLock: true });
+    expect(help()).not.toContain('nothing is corrected by it');
+    expect(help()).toContain('STRUKTURE SYNC LOCK');
+  });
+  it('with TC CHASE on the timecode holds LightAct: the switch says so, and cannot be pressed', async () => {
+    await api({ syncLock: true, chase: true });
+    expect(lock()!.textContent).toBe('STRUKTURE SYNC LOCK · not needed: TC CHASE is on, and the timecode holds LightAct');
+    expect(sw().dataset.helpDisabled).toMatch(/TC CHASE/);
+    await click(sw());
+    expect(la().syncLock).toBe(true);
+  });
+});
+
+describe('▾ TIMECODE', () => {
+  const part = () => box.querySelector<HTMLElement>('.la-tc');
+  const act1 = (label: RegExp) => [...box.querySelectorAll<HTMLElement>('.la-tc .st-act')].find((e) => label.test(e.textContent!));
+  const READ = { project: 'C:/Shows/Northline.la', songs: { a: { timeline: 'Glass Harbor', seconds: 3600, why: '' }, b: { timeline: 'Low Tide Live', seconds: 7200, why: '' }, c: { timeline: '', seconds: null, why: 'has no sure timeline in LightAct: pick it under ▾ SONGS' }, d: { timeline: 'Night Signal', seconds: null, why: '' } } };
+  beforeEach(async () => {
+    timecode.readTimecodes.mockClear(); timecode.setListToLightact.mockClear(); timecode.lightactToSetList.mockClear();
+    await act(async () => { useLightactTimecode.setState({ step: null, said: null, read: null }); useApp.setState((s) => ({ songs: s.songs.map((x) => ({ ...x, tcOffset: x.id === 'a' ? '01:00:00:00' : x.id === 'b' ? '03:00:00:00' : x.id === 'd' ? '04:00:00:00' : '' })) })); });
+  });
+  it('one press opens it and reads LightAct; it is there however the row is driven', async () => {
+    expect(part()).toBeNull();
+    await click(button('▾ TIMECODE'));
+    expect(timecode.readTimecodes).toHaveBeenCalledTimes(1);
+    expect(part()).not.toBeNull();
+    await click(button('▴ TIMECODE'));
+    expect(part()).toBeNull();
+  });
+  it('lists both timecodes song by song, and each button says how many it changes', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ }));
+    const lines = [...part()!.querySelectorAll<HTMLElement>('.la-tc-row')].map((e) => [...e.children].map((x) => x.textContent).join(' | '));
+    expect(lines).toEqual(['Glass Harbor | 01:00:00:00 | = | 01:00:00:00 | ', 'Low Tide | 03:00:00:00 | ≠ | 02:00:00:00 | ', 'Paper Moons | none | – | none | has no sure timeline in LightAct: pick it under ▾ SONGS', 'Night Signal | 04:00:00:00 | ≠ | none | ']);
+    expect(act1(/→ LIGHTACT/)!.textContent).toBe('SET LIST → LIGHTACT · 2');
+    expect(act1(/→ SET LIST/)!.textContent).toBe('LIGHTACT → SET LIST · 1');
+  });
+  it('each asks once more, saying what it will do', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ }));
+    await click(act1(/→ LIGHTACT/));
+    expect(timecode.setListToLightact).not.toHaveBeenCalled();
+    expect(part()!.textContent).toMatch(/picture stops for a few seconds/);
+    await click(act1(/^YES/));
+    expect(timecode.setListToLightact).toHaveBeenCalledTimes(1);
+    await click(act1(/→ SET LIST/));
+    expect(part()!.textContent).toMatch(/old ones are in the LOG/);
+    await click(act1(/^NO/));
+    expect(timecode.lightactToSetList).not.toHaveBeenCalled();
+    await click(act1(/→ SET LIST/)); await click(act1(/^YES/));
+    expect(timecode.lightactToSetList).toHaveBeenCalledTimes(1);
+  });
+  it('another project in LightAct takes the question back', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ }));
+    await click(act1(/→ SET LIST/)); expect(act1(/^YES/)).toBeDefined();
+    await act(async () => useLightactApi.setState({ project: { path: 'C:/Shows/Other.la', name: 'Other' } }));
+    expect(act1(/^YES/)).toBeUndefined();
+    await act(async () => useLightactApi.setState(LINK));
+    expect(act1(/^YES/)).toBeUndefined();
+  });
+  it('all the same: it says so and there is nothing to press but READ AGAIN', async () => {
+    await click(button('▾ TIMECODE'));
+    await act(async () => { useApp.setState((s) => ({ songs: s.songs.filter((x) => x.id === 'a') })); useLightactTimecode.setState({ read: READ }); });
+    expect(part()!.textContent).toContain('The set list and LightAct have the same timecode.');
+    expect(act1(/→/)).toBeUndefined();
+    await click(act1(/READ AGAIN/));
+    expect(timecode.readTimecodes).toHaveBeenCalledTimes(2);
+  });
+  it('the steps while it runs; what was read of another project is not shown', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ, step: 'writing' }));
+    expect(part()!.querySelector('.la-step.on')!.textContent).toMatch(/WRITE/);
+    expect(act1(/→|READ/)).toBeUndefined();
+    await act(async () => useLightactTimecode.setState({ step: null, read: { ...READ, project: 'C:/Shows/Other.la' } }));
+    expect(part()!.querySelectorAll('.la-tc-row')).toHaveLength(0);
+  });
+  it('stays while LightAct opens the new project, and does not read it by itself again', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ, step: 'opening' }));
+    await act(async () => useLightactApi.setState({ project: null, timelines: [] }));
+    expect(part()!.querySelector('.la-step.on')!.textContent).toMatch(/OPENS/);
+    await act(async () => { useLightactTimecode.setState({ step: null, said: { ok: true, text: 'LightAct has it open.' } }); useLightactApi.setState(LINK); });
+    expect(part()!.textContent).toContain('LightAct has it open.');
+    expect(timecode.readTimecodes).toHaveBeenCalledTimes(1);
+  });
+  it('every control has its own hover help', async () => {
+    await click(button('▾ TIMECODE')); await act(async () => useLightactTimecode.setState({ read: READ }));
+    for (const e of box.querySelectorAll<HTMLElement>('.la-tc .st-act')) expect(e.dataset.help).toMatch(/\.$/);
   });
 });
 

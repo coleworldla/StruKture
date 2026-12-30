@@ -1430,7 +1430,7 @@ Each duplicate is a LOG line. Over MCP, `duplicate_route` does the same, and `ge
 
 - **SHOW CLOCK** — the clock StruKture sends: the transport's SMPTE readout (the song position plus the song's TC offset) at the project frame rate. RUNNING while the song plays, STOPPED while it stands. If it ever reads **OFF** — an older project, or a Generator a model switched off — the outputs read *NO CLOCK* and send nothing: **SWITCH ON** brings it back, and so does switching an output on from its tile.
 - **LTC OUT · MTC OUT · ART-NET OUT** — one tile an output: **ON** while it sends (ARMED = waiting for play, NO CLOCK = the show clock is off, ERROR = hover it for why), the timecode it carries, where it goes (the device, channel and level; the MIDI port; the address), the two dots (IN SYNC and 100 % SPEED) and its own switch. MTC switched on from its tile goes to the port it used last, or to StruKture MTC. The three switches belong to the project: a new one starts with all of them off, whatever the show open before it sent, and keeps the devices, ports and addresses you set [0.65.2].
-- **LIGHTACT** [0.69.0] — only with a LightAct row on for this computer (Settings › TRANSPORT) and LightAct's API answering (on a row set to API it stays, and says NOT CONNECTED): where the song's timeline stands by LightAct's own clock, counted like SHOW CLOCK, and how far it is from it. A click opens Settings › TRANSPORT. Nothing is corrected by it; see [LightAct's API](#lightacts-api-see-and-play-each-songs-timeline-0690).
+- **LIGHTACT** [0.69.0] — only with a LightAct row on for this computer (Settings › TRANSPORT) and LightAct's API answering (on a row set to API it stays, and says NOT CONNECTED): where the song's timeline stands by LightAct's own clock, counted like SHOW CLOCK, and how far it is from it. A click opens Settings › TRANSPORT. With [STRUKTURE SYNC LOCK](#strukture-sync-lock-keep-lightact-in-step-with-the-song-0720) on, it says how the lock stands. Without it nothing is corrected; see [LightAct's API](#lightacts-api-see-and-play-each-songs-timeline-0690).
 - **an input tile** for each clock StruKture reads. **+ ADD INPUT** offers LTC (audio in), MTC (MIDI device), Art-Net, Pro DJ Link and StageLinQ (the last two BETA), each once. The tile shows the incoming timecode, LOCKED / WAITING / STOPPED / NO SIGNAL, **FOLLOW**, the frame rate it is expected at, the LTC LEVEL meter on LTC, and **✕** to remove it — the input is switched off and stops being chased; its frame rate is kept for the next time. A new input never chases at once: FOLLOW starts off.
 
 Click a tile and its settings open under the tiles — the same rows as Settings › TIMECODE, so a change in one place is the change in the other; click the tile again, or ✕, to close them. **ALL TIMECODE SETTINGS…** opens Settings › TIMECODE with the notes that explain each row, **SETUP GUIDE…** the step-by-step setup. The digits on an output's tile are what the wire carries — the music as heard, plus the Timecode lead — so they sit a frame or two off SHOW CLOCK, which is the playhead (behind by the output latency, ahead by the lead).
@@ -3685,11 +3685,41 @@ With LightAct 4.18 or newer on the same computer as StruKture, the LightAct row 
 - **A paused song** keeps its picture in LightAct until another song or a filler plays. Its timeline is stopped then, so it does not cover the new one [0.69.1]. StruKture does not touch timelines it never played: in LightAct, those whose **On open** is **Pause** show as soon as the project opens, one over the other, until they are stopped.
 - **A cue trigger** plays the section with its cue number: in the song's own timeline first, else the only one in the project. If two have that number, nothing is fired, and the LOG says so. Markers cannot be fired over the API.
 - A cue moves the song's timeline to the section's start, and LightAct plays on from there. The next play, seek or song change puts it back at StruKture's position. A section in another timeline starts that one, and StruKture does not stop it again.
-- LightAct plays at normal speed. At another **TEMPO**, or with a deck's pitch, it drifts away from StruKture for as long as that lasts, and is in place again at the next play, seek or song change. Use timecode with TC CHASE when the picture must follow the pitch.
+- LightAct plays at normal speed. At another **TEMPO**, or with a deck's pitch, it drifts away from StruKture for as long as that lasts, and is in place again at the next play, seek or song change (with STRUKTURE SYNC LOCK, each time the two are half a second apart). Use timecode with TC CHASE when the picture must follow the pitch.
 - A command LightAct refused or did not answer is never sent again; the LOG names it.
 - With **BACKUP**, each StruKture reaches only the LightAct on its own computer, and a STANDBY sends it nothing. After a takeover the LightAct beside the new LIVE computer waits for the next play, song change or cue trigger. For one that is in step at the takeover use timecode with TC CHASE on both computers.
 
-**LightAct's own time.** While LightAct is connected, the **LIGHTACT** tile in the TIMECODE panel shows where the song's timeline stands by LightAct's own clock, and how far it is from StruKture: *0.03 s behind* is normal. The line under the LightAct row in Settings › TRANSPORT shows the same. It is only shown, on OSC, API and TC CHASE alike: StruKture never moves LightAct to correct it, since each correction could be a visible jump. When the two must be locked to the frame, use timecode with TC CHASE.
+**LightAct's own time.** While LightAct is connected, the **LIGHTACT** tile in the TIMECODE panel shows where the song's timeline stands by LightAct's own clock, and how far it is from StruKture: *0.03 s behind* is normal. The line under the LightAct row in Settings › TRANSPORT shows the same. By itself it is only shown: StruKture does not move LightAct to correct it. That is what STRUKTURE SYNC LOCK is for.
+
+#### STRUKTURE SYNC LOCK: keep LightAct in step with the song [0.72.0]
+
+A switch under the LightAct row, there when the row is on **API**. With it on:
+
+- **LightAct starts with the sound.** Without it LightAct starts at the press of PLAY. After a few minutes of silence the sound card can take a second to wake up, and LightAct is then that second ahead for the whole song.
+- **The two are compared four times a second**, by what LightAct says and by what you hear. The line reads *IN STEP · 12 ms ahead*.
+- **More than 0.1 s apart, twice in a row, LightAct is moved to the song.** That is a small jump in the picture, so smaller differences are left alone. The LOG says each one: *was 0.34 s behind: put right @ 1:12.40*.
+
+| The line says | What it means |
+|---|---|
+| on, waits for PLAY | Nothing plays. |
+| waits for the sound | PLAY was pressed, and LightAct starts the moment the song is heard. |
+| IN STEP · 12 ms ahead | All is well. |
+| 0.30 s behind, being put right | LightAct is about to be moved to the song. |
+| does not stay in step | Three corrections did not hold: usually LightAct is too busy to play at full speed. It is left alone, so that the picture does not keep jumping, until the next play or jump, or until TEMPO changes. |
+| LightAct's timeline does not run | Somebody paused it in LightAct, or this computer has just taken over as LIVE. It is left as it is. PAUSE and PLAY in StruKture start it again. |
+| LightAct's timeline is over | It is shorter than the song. |
+| LightAct does not answer | It said nothing for a second. The lock goes on when it is back. |
+
+SHOW CHECK › OUTPUTS warns of *does not stay in step*, *does not run* and *does not answer*. A cue trigger that sends LightAct to another place in the song's timeline is kept: the lock holds it from there. A filler has no song to be held to. With **TC CHASE** on the switch is not needed: the timecode holds LightAct. The lock is good to about a twentieth of a second. For the frame itself, use timecode with TC CHASE.
+
+#### Match the timecode of the set list and LightAct [0.72.0]
+
+**▾ TIMECODE** beside ▾ SONGS lists each song's TC offset next to the Start TC of its timeline in the project LightAct has open, **=** where they are the same and **≠** where they are not. It is there on OSC and on API. It needs LightAct 4.18 with its API switched on (steps 1 to 3 above), and nothing playing. It waits while SEND TO OPEN LIGHTACT or an export of the LIGHTACT BRIDGE is at work. Then one button each way:
+
+- **SET LIST → LIGHTACT** gives the timelines that differ the TC offset of their song. LightAct saves a copy of its project, what you have not saved there included, the Start TCs go into the copy, and LightAct opens it. Its picture stops for a few seconds. The show file, the order of the timelines and everything on them stay as they are. A later section with a Start TC of its own moves by the same amount.
+- **LIGHTACT → SET LIST** gives the songs that differ the Start TC of their timeline. Nothing changes in LightAct. The old TC offsets are in the LOG.
+
+Both say what they will do and ask once more. Neither empties anything: a song without a TC offset leaves its timeline alone, and a timeline without a Start TC leaves the song alone. A TC offset of 00:00:00:00 counts as none. A song with no sure timeline is listed with the reason: pick it under **▾ SONGS**, then **READ AGAIN**. To put the timelines in set-list order as well, use [TIMECODE & ORDER…](#timecode-and-order-from-the-set-list-05912) in the LIGHTACT BRIDGE.
 
 SHOW CHECK › OUTPUTS names the songs with no timeline, with several of their name, or with one to confirm: as information while the row is on OSC, as a warning on API. On API it also names the songs with a cue trigger that fires nothing, and says when nothing can reach LightAct. The matching rules are in `docs/LIGHTACT.md`.
 

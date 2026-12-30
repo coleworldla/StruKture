@@ -21,6 +21,7 @@ import { useSettings } from '@/settings/settings';
 import { lightactCueAddr, resolveSongAddress, sendsOverApi, songAddressToken, SONG_TOKEN, TRANSPORT_PRESETS, type CueTrigger, type TransportApp, type TransportCmd, type TransportPreset } from '@/settings/transportPresets';
 import { fillerTempo, useFillers } from './fillers';
 import { apiCues, apiHalt, apiPlay, apiSeek, followApiRows } from './lightactApiTransport';
+import { startSyncLock } from './lightactSync';
 import { fmt } from '@/time/smpte';
 import { useApp } from '@/store/app';
 import { isNative } from '@/bridge/juce';
@@ -427,7 +428,7 @@ export function startTransportOut(): () => void {
   /** the clock's run at the last look: a follower's small correction goes on from it (LightAct's API) */
   let lastRunId = playRun().id;
   playedSong = pausedSong = null;
-  const unsubApi = followApiRows();
+  const unsubApi = followApiRows(), unsubLock = startSyncLock();
   const sendPlay = () => { stopPaused(clockSongId()); sendSongInfo(); sendTransport('seek', now(), true); sendTransport('play', undefined); playedSong = clockSongId(); apiPlay(playedSong, now(), rate()); };
   const sendHalt = (cmd: 'pause' | 'stop') => {
     const song = clockSongId();
@@ -514,5 +515,5 @@ export function startTransportOut(): () => void {
     const id = s.running;
     if (id) queueMicrotask(() => { if (useFillers.getState().running === id && fillerPlayed !== id) { sendFillerCue('play', id); fillerPlayed = id; } });
   });
-  return () => { unsubT(); unsubA(); unsubE(); unsubF(); unsubApi(); };
+  return () => { unsubT(); unsubA(); unsubE(); unsubF(); unsubLock(); unsubApi(); };
 }

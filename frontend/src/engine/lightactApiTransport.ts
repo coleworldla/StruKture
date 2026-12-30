@@ -8,15 +8,19 @@
  * Only a sure timeline is played (lightactApi.ts matchSongs: picked, bound, or the one of the song's name). No command is
  * sent twice and nothing is sent by a reconnect: a stop that never went out goes out at the user's next press; the native link holds everything back on a STANDBY computer, and this page
  * does not ask it there.
+ *
+ * A row with STRUKTURE SYNC LOCK on [0.72.0] gets its play when the song is heard, not at the press: a sound card that was
+ * idle takes up to a second to wake, and LightAct ran that far ahead for the whole song. Until then nothing has gone out, so
+ * a pause, a jump or another song meanwhile has nothing to take back. lightactSync.ts keeps it in step after that.
  */
 import { invoke } from '@/bridge/juce';
 import { useSettings } from '@/settings/settings';
-import { sendsOverApi, type CueTrigger, type TransportApp } from '@/settings/transportPresets';
+import { locksSync, sendsOverApi, type CueTrigger, type TransportApp } from '@/settings/transportPresets';
 import { useApp } from '@/store/app';
 import { log, logRepeat } from '@/log/log';
 import { fmt } from '@/time/smpte';
 import { isStandbyNow, outputsHeld } from './backupGate';
-import { RUN_NUDGE_SEC } from './clock';
+import { heardFollowAt, rate as clockRate, RUN_NUDGE_SEC, useTransport, whenAudioHeard } from './clock';
 import { apiDownWords, type SongMatch } from './lightactApi';
 import { cueMatch, matchOf, onApiFault, rowIsHere, useLightactApi } from './lightactApiStore';
 
@@ -40,6 +44,23 @@ const UNPLAYED = { id: 0, name: '', project: '', pos: 0, at: 0 };
 interface Halted extends Playing { owed: boolean; paused: boolean }
 const halted = new Map<string, Map<number, Halted>>();
 
+/** LightAct does a play or a seek this long after it was sent (measured: 28 to 61 ms) ... */
+export const LAND_MS = 40;
+/** ... and has done it by then; what it said before that is from before the jump */
+export const SETTLE_MS = 120;
+/** Cues that are due after a play; `ended`: those in the song's own timeline are out of date (a jump, another play) */
+interface Due { cues: CueTrigger[]; ended: boolean }
+/** A locked row's play that waits for the sound: its entry in `playing` (id 0: nothing went out), and the cues that are due after it. */
+interface Starting { now: Playing; then: Due[] }
+const starting = new Map<string, Starting>();
+/** The cues of such a play that was paused before it was heard: the next play of the song brings them, for the playhead does not cross them again. */
+const unfired = new Map<string, { forId: string; then: Due[] }>();
+let onWaitEnd = () => {};
+/** lightactSync.ts wants to know when such a wait is over: a play that could not go out brings no reading. */
+export const onStartWaitEnd = (fn: () => void): void => { onWaitEnd = fn; };
+const outdated = (then: Due[]): Due[] => then.map((d) => ({ ...d, ended: true }));
+const waits = (app: TransportApp): Starting | undefined => { const s = starting.get(app.id); return s && playing.get(app.id) === s.now ? s : undefined; };
+
 let moved = -Infinity;
 /** When the transport last played, stopped or jumped, or a cue fired (performance.now ms): where LightAct stood before that says nothing. Told for every way a row is driven. */
 export const movedAt = (): number => moved;
@@ -51,7 +72,7 @@ const driven = (): TransportApp[] => (useSettings.getState().set.transportApps |
 /** The rows driven over the API now. One that is off, on OSC or chasing timecode is not StruKture's to stop any more. */
 function rows(): TransportApp[] {
   const apps = driven();
-  for (const m of [playing, halted]) for (const id of m.keys()) if (!apps.some((a) => a.id === id)) m.delete(id);
+  for (const m of [playing, halted, starting, unfired]) for (const id of m.keys()) if (!apps.some((a) => a.id === id)) m.delete(id);
   return apps;
 }
 
@@ -132,34 +153,84 @@ function unsure(m: SongMatch | undefined, project: string): string {
 export function apiPlay(songId: string | null, sec: number, rate: number): void {
   moved = performance.now();
   for (const app of rows()) {
-    const why = apiBlocked(app), had = playing.get(app.id);
+    const had = playing.get(app.id);
     if (had?.id) noteHalt(app, had, true);                       // it never got a stop: it gets it now, or when one can go out
     playing.delete(app.id);
-    if (songId) playing.set(app.id, { ...UNPLAYED, forId: songId });
-    if (why) { warn(app, 'blocked', `play not sent: ${why}`); continue; }
-    const project = useLightactApi.getState().project!;
-    const m = songId ? matchOf(app, songId) : undefined, t = m?.timeline;
-    sendOwed(app, project.path, t?.id, true);
-    if (!songId) continue;
-    if (!t) {
-      // (a filler needs none: not every one has a picture of its own)
-      const filler = useApp.getState().songs.some((s) => s.id === songId && s.filler);
-      if (!filler || (m && m.how !== 'none')) warn(app, `unsure:${songId}`, `"${nameOf(songId)}" is not played there: ${unsure(m, project.name)}`);
-      continue;
-    }
-    const now: Playing = { forId: songId, id: t.id, name: t.name, project: project.path, pos: sec, at: performance.now() };
-    playing.set(app.id, now);
-    halted.get(app.id)?.delete(t.id);
-    send(app, project.path, [{ do: 'seek', id: t.id, time: sec, rate }, { do: 'play', id: t.id }], `play "${nameOf(songId)}" @ ${fmt(sec)}`, () => { now.id = 0; });
+    if (songId) playing.set(app.id, { ...UNPLAYED, forId: songId, pos: sec });
+    // (a filler has no song that is heard, and neither has a TEST)
+    const due = unfired.get(app.id);
+    unfired.delete(app.id);
+    if (songId && locksSync(app) && useTransport.getState().playing && !isFiller(songId)) playWithSound(app.id, playing.get(app.id)!, due?.forId === songId ? outdated(due.then) : []);
+    else playNow(app, songId, sec, rate);
   }
+}
+const isFiller = (id: string) => useApp.getState().songs.some((s) => s.id === id && s.filler);
+
+function playNow(app: TransportApp, songId: string | null, sec: number, rate: number): void {
+  const why = apiBlocked(app);
+  if (why) { warn(app, 'blocked', `play not sent: ${why}`); return; }
+  const project = useLightactApi.getState().project!;
+  const m = songId ? matchOf(app, songId) : undefined, t = m?.timeline;
+  sendOwed(app, project.path, t?.id, true);
+  if (!songId) return;
+  if (!t) {
+    // (a filler needs none: not every one has a picture of its own)
+    if (!isFiller(songId) || (m && m.how !== 'none')) warn(app, `unsure:${songId}`, `"${nameOf(songId)}" is not played there: ${unsure(m, project.name)}`);
+    return;
+  }
+  const now: Playing = { forId: songId, id: t.id, name: t.name, project: project.path, pos: sec, at: performance.now() };
+  playing.set(app.id, now);
+  halted.get(app.id)?.delete(t.id);
+  send(app, project.path, [{ do: 'seek', id: t.id, time: sec, rate }, { do: 'play', id: t.id }], `play "${nameOf(songId)}" @ ${fmt(sec)}`, () => { now.id = 0; });
+}
+
+/** Where the song will be heard when LightAct has done what is sent now. A jump that is not heard yet: that much before its place, so that the two are together once it is. */
+export function heardAtLanding(): number {
+  const h = heardFollowAt(performance.now());
+  return Math.max(0, h.pos + (LAND_MS / 1000 - h.holdSec) * clockRate());
+}
+
+/** STRUKTURE SYNC LOCK: the play of `now` goes out when the song is heard, to where it is by then. */
+function playWithSound(appId: string, now: Playing, then: Due[]): void {
+  const start: Starting = { now, then };
+  starting.set(appId, start);
+  void whenAudioHeard(undefined, LAND_MS).then(() => {
+    const app = rows().find((a) => a.id === appId);
+    if (starting.get(appId) !== start) return;
+    const mine = app && waits(app) === start;
+    starting.delete(appId);
+    if (mine && useTransport.getState().playing) {
+      moved = performance.now();
+      playNow(app, now.forId, Math.max(now.pos, heardAtLanding()), clockRate());
+      for (const d of start.then) fireCues(app, now.forId!, d.cues, d.ended);
+    }
+    onWaitEnd();
+  });
+}
+
+/** What STRUKTURE SYNC LOCK holds on a row: the timeline that plays for the song, and how far (s) a cue put it ahead of the song. 'starting': its play waits for the sound. */
+export function lockedTo(app: TransportApp): { forId: string; id: number; name: string; ahead: number } | 'starting' | null {
+  if (waits(app)) return 'starting';
+  const it = playing.get(app.id);
+  return it?.id && isThere(it) ? { forId: it.forId, id: it.id, name: it.name, ahead: it.ahead ?? 0 } : null;
+}
+/** One seek of that timeline to `time`, while it plays. False: it cannot go out now. */
+export function putRight(app: TransportApp, time: number, rate: number): boolean {
+  const it = playing.get(app.id);
+  if (quiet() || !it?.id || apiBlocked(app) || !rows().some((a) => a.id === app.id)) return false;
+  it.pos = time;
+  it.at = moved = performance.now();
+  send(app, useLightactApi.getState().project!.path, [{ do: 'seek', id: it.id, time, rate }]);
+  return true;
 }
 
 /** Pause or stop for the song (or filler) that plays: its timeline that received play, whatever the song has by now. */
 export function apiHalt(cmd: 'pause' | 'stop', songId: string): void {
   moved = performance.now();
   for (const app of rows()) {
-    const why = apiBlocked(app), had = playing.get(app.id);
+    const why = apiBlocked(app), had = playing.get(app.id), start = waits(app);
     if (had && had.forId !== songId) continue;
+    if (start?.then.length) unfired.set(app.id, { forId: songId, then: start.then });
     playing.delete(app.id);
     if (why) {
       if (had?.id) { noteHalt(app, had, true); warn(app, 'blocked', `${cmd} not sent: ${why}`); }
@@ -189,8 +260,10 @@ export function apiCues(from: number, to: number, songId: string | null, ended =
   const dueIn = (app: TransportApp) => (app.songCues?.[songId] ?? []).filter((c) => c.cue.trim() && c.at > from && c.at <= to).sort((a, b) => a.at - b.at);
   if ((useSettings.getState().set.transportApps || []).some((a) => a.on && dueIn(a).length)) moved = performance.now();
   for (const app of rows()) {
-    const due = dueIn(app);
-    if (due.length) fireCues(app, songId, due, ended);
+    const due = dueIn(app), start = waits(app);
+    if (!due.length) continue;
+    // (a cue at the very start of a song comes after its play)
+    if (start) start.then.push({ cues: due, ended }); else fireCues(app, songId, due, ended);
   }
 }
 function fireCues(app: TransportApp, songId: string, due: readonly CueTrigger[], ended: boolean): void {
@@ -218,16 +291,25 @@ function fireCues(app: TransportApp, songId: string, due: readonly CueTrigger[],
 /**
  * The song's timeline goes to `sec`; rate 0 = StruKture stands. `jump` false: StruKture only corrected itself a little (a
  * follower, TEMPO) — LightAct plays at its own steady speed and every seek shows in the picture, so a timeline that plays is
- * set right only once the two are RUN_NUDGE_SEC apart.
+ * set right only once the two are RUN_NUDGE_SEC apart. With STRUKTURE SYNC LOCK on that is lightactSync.ts's, by what
+ * LightAct says of itself.
  */
 export function apiSeek(songId: string | null, sec: number, rate: number, jump: boolean): void {
   if (jump) moved = performance.now();
   if (!songId) return;
   for (const app of rows()) {
-    if (apiBlocked(app)) continue;
+    const start = waits(app);
+    if (jump) unfired.delete(app.id);                             // the playhead crosses them again, or never did
+    if (start) {                                                  // its play goes to where the song is then
+      start.now.pos = sec;
+      if (jump) start.then = outdated(start.then);
+      continue;
+    }
+    if (apiBlocked(app) || (!jump && locksSync(app))) continue;
     const had = playing.get(app.id), at = performance.now();
     const own = had?.id && had.forId === songId && isThere(had) ? had : undefined;
-    const to = jump ? sec : sec + (own?.ahead ?? 0);
+    // (a locked timeline that plays is held to what is heard: on a slow sound output that comes well after the jump)
+    const to = jump ? (own && rate > 0 && locksSync(app) ? heardAtLanding() : sec) : sec + (own?.ahead ?? 0);
     if (!jump && (!own || Math.abs(own.pos + (at - own.at) / 1000 - to) <= RUN_NUDGE_SEC)) continue;
     const id = own?.id ?? matchOf(app, songId)?.timeline?.id;
     if (!id) continue;
@@ -243,6 +325,8 @@ export function followApiRows(): () => void {
   onApiFault(apiFault);
   playing.clear();
   halted.clear();
+  starting.clear();
+  unfired.clear();
   let was = driven().map((a) => a.id);
   return useSettings.subscribe((s, prev) => {
     if (s.set.transportApps === prev.set.transportApps) return;

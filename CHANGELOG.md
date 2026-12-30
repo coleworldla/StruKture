@@ -3,6 +3,29 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.72.0
+
+LightAct starts with the song and stays with it.
+
+**Settings › TRANSPORT › LightAct**
+
+- **STRUKTURE SYNC LOCK**, a switch on the LightAct row when it is on API. LightAct starts when the song is heard, not at
+  the press: after a few minutes of silence it could run a second ahead for the whole song. While the song plays the two
+  are compared four times a second, and the row says how far apart they are, like *IN STEP · 12 ms ahead*. More than 0.1 s
+  apart, LightAct is moved back to the song, and the LOG says so. It is off until you switch it on.
+- **▾ TIMECODE** lists the set list's TC offsets beside the Start TCs of the project LightAct has open. **SET LIST →
+  LIGHTACT** and **LIGHTACT → SET LIST** make them the same, whichever is right. Your LightAct show file is not written: the
+  Start TCs go into a copy, which LightAct opens.
+
+**SHOW CHECK**
+
+- **It warns when LightAct does not stay in step with the song**, stands still while the song plays, or stops saying where
+  it is. Only with STRUKTURE SYNC LOCK on.
+
+**MCP**
+
+- `set_transport_app` has `syncLock`, and the LightAct app says whether it is on.
+
 ## 0.71.0
 
 Every control on a LightAct layer takes keyframes.

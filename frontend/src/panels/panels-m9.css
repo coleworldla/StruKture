@@ -285,6 +285,16 @@
 .la-api-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
 .la-api-text { font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-8a90a0); line-height: 1.5; min-width: 0; }
 .la-api-time { margin-left: 14px; font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-8a90a0); font-variant-numeric: tabular-nums; }
+.la-api-lock .mini-toggle[aria-disabled] { opacity: .4; cursor: default; }
+.la-api .la-tc { margin: 2px 0 8px 12px; display: flex; flex-direction: column; gap: 3px; }
+.la-tc-row, .la-tc-head { display: grid; grid-template-columns: minmax(80px, 180px) 76px 12px 76px minmax(0, 1fr); gap: 8px; align-items: baseline; font-family: 'Red Hat Mono', monospace; font-size: 9px; color: var(--t-8a90a0); font-variant-numeric: tabular-nums; }
+.la-tc-head { font-size: 8px; color: var(--t-575d6d); }
+.la-tc-row > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.la-tc-row.differs { color: var(--t-ffc94d); }
+.la-tc-row.out { color: var(--t-575d6d); }
+.la-tc .la-send { order: 0; flex: none; }
+.la-tc-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.la-tc .st-act[aria-disabled] { opacity: .45; cursor: default; }
 .la-api .la-cues { margin: 4px 0 8px 12px; }
 .la-api .la-cues .st-select { width: 130px; }
 .la-api .la-cues .st-select ~ .desc { flex: 1; }

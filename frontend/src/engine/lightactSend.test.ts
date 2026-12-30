@@ -230,11 +230,11 @@ describe('SEND TO OPEN LIGHTACT', () => {
     expect(said()!.text).toContain('OPEN COPY IN LIGHTACT');
   });
 
-  it('something changed in LightAct meanwhile: it says so, and to send again', async () => {
+  it('something changed in LightAct meanwhile: it says so, and to try again', async () => {
     ends = { open: { state: 'failed', why: 'changed' } };
     await sendToLightAct();
     expect(said()!.ok).toBe(false);
-    expect(said()!.text).toMatch(/changed in LightAct.*[Ss]end again/);
+    expect(said()!.text).toMatch(/changed in LightAct.*[Tt]ry again/);
     expect(said()!.text).not.toContain('OPEN COPY');
   });
 

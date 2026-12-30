@@ -72,8 +72,8 @@ const CMDS: TransportCmd[] = ['play', 'pause', 'stop', 'seek', 'time', 'bpm', 's
 const addresses = (over: Partial<Record<TransportCmd, string>> = {}) => ({ ...Object.fromEntries(CMDS.map((c) => [c, ''])), ...over }) as Record<TransportCmd, string>;
 
 describe('OUTPUTS checks', () => {
-  it('are twelve, in OUTPUTS, each reading its slices; a fresh show has none in use', () => {
-    expect(OUTPUTS_CHECKS.map((d) => d.id)).toEqual(['out-osc-unreachable', 'out-dest-off-network', 'out-port-invalid', 'out-dmx', 'out-midi', 'out-midi-notes', 'out-app-not-reaching', 'out-lightact-play-address', 'out-lightact-api-timelines', 'sys-ui-stall', 'sys-ui-slow', 'sys-host-slow']);
+  it('are thirteen, in OUTPUTS, each reading its slices; a fresh show has none in use', () => {
+    expect(OUTPUTS_CHECKS.map((d) => d.id)).toEqual(['out-osc-unreachable', 'out-dest-off-network', 'out-port-invalid', 'out-dmx', 'out-midi', 'out-midi-notes', 'out-app-not-reaching', 'out-lightact-play-address', 'out-lightact-api-timelines', 'out-lightact-sync-lock', 'sys-ui-stall', 'sys-ui-slow', 'sys-host-slow']);
     for (const d of OUTPUTS_CHECKS) {
       expect(d.area).toBe('OUTPUTS');
       expect(d.reads.length).toBeGreaterThan(0);
@@ -498,6 +498,31 @@ describe('out-lightact-api-timelines', () => {
     const f = finding('out-lightact-api-timelines', api({ several: ['song_b'] }));
     expect(f.title).toBe('1 song has no sure LightAct timeline');
     expect(f.detail).toBe('In the project LightAct has open, more than one timeline is named like Song B. What StruKture sends LightAct does not depend on it.');
+  });
+});
+
+describe('out-lightact-sync-lock', () => {
+  type Lock = ShowCtx['integrations']['lightactLock'][number];
+  const lock = (over: Partial<Lock> | null, ...overs: DeepPartial<ShowCtx>[]) =>
+    show({ integrations: { lightactLock: over ? [{ appId: 'fx_app', name: 'LightAct', phase: 'in', timeline: 'Song One', off: 0.01, ...over }] : [] } }, ...overs);
+  it('is not in use without STRUKTURE SYNC LOCK, and has nothing to say while it holds', () => {
+    expect(result('out-lightact-sync-lock', lock(null))).toBe('n/a');
+    for (const phase of ['in', 'out', 'starting', 'ended', ''] as const) expect(result('out-lightact-sync-lock', lock({ phase }))).toBeNull();
+  });
+  it('LightAct does not stay in step: how far off, and what it means', () => {
+    const f = finding('out-lightact-sync-lock', lock({ phase: 'lost', off: -0.42 }));
+    expect(f).toMatchObject({ severity: 'warning', title: 'LightAct does not stay in step with the song', fix: { label: 'OPEN SETTINGS › TRANSPORT', show: { settings: 'transport' } } });
+    expect(f.detail).toBe('STRUKTURE SYNC LOCK put "Song One" right three times and it is off again, now 0.42 s behind the song. It is left alone until the next play or jump, so that the picture does not keep jumping.');
+  });
+  it('its timeline stands while the song plays', () => {
+    const f = finding('out-lightact-sync-lock', lock({ phase: 'still', off: null }));
+    expect(f.title).toBe('LightAct stands still while the song plays');
+    expect(f.detail).toContain('"Song One"');
+    expect(f.detail).toContain('PAUSE and PLAY in StruKture start it again');   // a jump alone does not
+  });
+  it('LightAct says nothing: once, not beside the finding that nothing can go to it', () => {
+    expect(finding('out-lightact-sync-lock', lock({ phase: 'silent', off: null })).title).toBe('LightAct does not say where it is');
+    expect(result('out-lightact-sync-lock', lock({ phase: 'silent', off: null }, { integrations: { lightactApiBlocked: [{ appId: 'fx_app', name: 'LightAct', why: 'not connected' }] } }))).toBeNull();
   });
 });
 

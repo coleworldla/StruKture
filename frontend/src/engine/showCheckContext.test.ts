@@ -231,6 +231,16 @@ describe('readShowContext', () => {
       useLightactApi.setState({ state: 'down', reason: 'lost', project: null, timelines: [] });
       r = await read();
       expect(r.lightactApiBlocked).toEqual([{ appId: r.app.id, name: r.app.name, why: expect.stringContaining('not connected') }]);
+      // STRUKTURE SYNC LOCK: how it stands on each row that has it
+      expect(r.lightactLock).toEqual([]);
+      rowIs({ syncLock: true });
+      expect((await read()).lightactLock).toEqual([{ appId: r.app.id, name: r.app.name, phase: '', timeline: '', off: null }]);
+      const { useSyncLock } = await import('./lightactSync');
+      useSyncLock.setState({ rows: { [r.app.id]: { phase: 'lost', songId: id, off: 0.4, fixes: 3 } } });
+      expect((await read()).lightactLock).toMatchObject([{ phase: 'lost', off: 0.4 }]);
+      useSyncLock.setState({ rows: {} });
+      rowIs({ syncLock: true, chase: true });
+      expect((await read()).lightactLock).toEqual([]);
       rowIs({ host: '10.0.1.50' });
       expect((await read()).lightactApiBlocked[0].why).toContain('another computer');
       rowIs({ chase: true });

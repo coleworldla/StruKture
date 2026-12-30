@@ -32,6 +32,7 @@ import { noteOwnLightactPath } from './backupOverlay';
 import type { ExportIssue, ExportJobState, LaBindingReport, LaBindingRow, LaCatalog, LaDestination, LaReferenceOption, LaVariable, LightActExportPreset } from './lightactTypes';
 import type { OscLinkSong } from './lightactOsc';
 import { matchTimeline } from './lightactTimelines';
+import { projectInHand } from './lightactInHand';
 import { songContextFor, type SongContext } from './songContext';
 
 let runner: HelperRunner = nativeHelper;
@@ -384,6 +385,26 @@ function savePreset(preset: LightActExportPreset): void {
   markProjectDirty('song');
 }
 
+/**
+ * A song whose bindings are for the project `from` has them for `to` too, a new project made from it whose timelines have the
+ * same ids: the LightAct row goes by them. The same as reading `to` in the panel does, also with no project read there.
+ */
+export function carryBindings(from: string, to: string): void {
+  let some = false;
+  for (const song of useApp.getState().songs) {
+    const d = songDataFor(song.id), had = (d.lightactPresets ?? []).filter((p) => samePath(p.projectPath, from)).at(-1);
+    if (!had || d.lightactPresets!.some((p) => samePath(p.projectPath, to))) continue;
+    const next: LightActExportPreset = { ...structuredClone(had), id: newParamId('lp'), projectPath: to, updatedAt: new Date().toISOString() };
+    d.lightactPresets = [...d.lightactPresets!, next];
+    noteOwnLightactPath(song.id, next.id, to, useSettings.getState().set);
+    some = true;
+  }
+  if (some) markProjectDirty('song');
+}
+
+/** The panel writes a project now (EXPORT, CREATE TIMELINES, TIMECODE & ORDER have a job each; this is the first of them). */
+export const exportRuns = (s = useLightAct.getState()): boolean => !!s.job && ['evaluating', 'validating', 'backing_up', 'writing_copy'].includes(s.job.state);
+
 /** Every song forgets its bindings for one project file: the copy SEND TO OPEN LIGHTACT worked on, which is gone again. */
 export function forgetProject(path: string): void {
   let some = false;
@@ -521,8 +542,8 @@ async function stampOf(path: string): Promise<{ size: number; mtimeMs: number } 
  */
 export async function checkLightActProject(): Promise<'none' | 'same' | 'saved' | 'copy'> {
   const s = useLightAct.getState();
-  // SEND TO OPEN LIGHTACT writes copies of the show itself, and reads the last one when it is done
-  if (checking || !s.exportOpen || !s.catalog || !onDisk || s.send.step) return 'none';
+  // SEND TO OPEN LIGHTACT and MATCH TIMECODE write copies of the show themselves, and read the last one when they are done
+  if (checking || !s.exportOpen || !s.catalog || !onDisk || s.send.step || projectInHand()) return 'none';
   checking = true;
   try {
     const read = onDisk;
@@ -537,7 +558,7 @@ export async function checkLightActProject(): Promise<'none' | 'same' | 'saved' 
       found = { path: e.path, mtimeMs: e.mtimeMs, copy: true };
     }
     // a read while this looked: it is about that one now
-    if (onDisk !== read || !useLightAct.getState().exportOpen) return 'none';
+    if (onDisk !== read || !useLightAct.getState().exportOpen || projectInHand()) return 'none';
     const was = useLightAct.getState().saved;
     if (!found) { if (was) set({ saved: null }); return 'same'; }
     if (!was || !samePath(was.path, found.path) || was.mtimeMs !== found.mtimeMs) {

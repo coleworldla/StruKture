@@ -7,6 +7,7 @@ import type { TcDotState } from '@/engine/showChecks/types';
 import { DEFAULT_ENGINES, outputEngineIndex, useTimecode } from '@/engine/timecode';
 import { defaultSettings, useSettings } from '@/settings/settings';
 import { useLightactApi, useLightactReading } from '@/engine/lightactApiStore';
+import { useSyncLock } from '@/engine/lightactSync';
 import { useApp } from '@/store/app';
 import { newProject } from '@/engine/project';
 import { setFileStore } from '@/persist/fs';
@@ -76,6 +77,14 @@ describe('the LIGHTACT tile', () => {
     click(tile('la'));
     expect(useApp.getState()).toMatchObject({ settingsOpen: true, stTab: 'transport' });
     act(() => useApp.getState().openSettings(false));
+  });
+  it('with STRUKTURE SYNC LOCK holding it: how the lock stands, and OUT OF STEP when it cannot', () => {
+    act(() => { row({ via: 'api', syncLock: true }); useSyncLock.setState({ rows: { tapp_lightact: { phase: 'in', songId: 'a', off: 0.012, fixes: 0 } } }); root.render(<TimecodePanel />); });
+    expect(tile('la').querySelector('.tc-where')!.textContent).toBe('Glass Harbor · IN STEP · 12 ms ahead');
+    expect(tile('la').dataset.help).toContain('STRUKTURE SYNC LOCK is on');
+    act(() => useSyncLock.setState({ rows: { tapp_lightact: { phase: 'lost', songId: 'a', off: 0.4, fixes: 3 } } }));
+    expect(tile('la').querySelector('.tc-chip')!.textContent).toBe('OUT OF STEP');
+    act(() => useSyncLock.setState({ rows: {} }));
   });
   it('a song without a timeline, LightAct not there: it says so; a row that is off or another computer\'s has no tile', () => {
     act(() => { useApp.setState({ activeSong: 1 }); root.render(<TimecodePanel />); });

@@ -565,19 +565,30 @@ function stopTcBranch(keepHold = false): void {
   if (!keepHold) stopTcHold();
 }
 
+/** a device that plays says what it puts out every 10 to 50 ms */
+const DEVICE_RUNS_MS = 100;
+/** This soon after the last sound the output is taken to be awake still. (After 2.5 min of silence a play took 0.96 s to be heard; where in between it falls asleep was not measured.) */
+const AWAKE_MS = 20_000;
+/** when music that was heard last stopped (performance.now ms) */
+let soundedAt = -Infinity;
 /**
  * Resolves once the music of a play is being HEARD — the output's timestamp has reached the play's start — or after
  * `maxMs`. A context resuming on Windows takes up to a few hundred ms: timecode that started counting at the press of
  * play ran that far ahead of the music until its first correction (measured 290 ms on Art-Net, 80 ms on LTC).
+ *
+ * `leadMs` [0.72.0]: that much before it is heard, for a follower that needs the time to start (STRUKTURE SYNC LOCK). Only when music was
+ * heard shortly before: a device that slept looks awake at the press too, and then took 0.96 s to start (measured after 2.5 min).
  */
-export function whenAudioHeard(maxMs = 1500): Promise<void> {
+export function whenAudioHeard(maxMs = 1500, leadMs = 0): Promise<void> {
   return new Promise((resolve) => {
-    const t0 = performance.now();
+    const t0 = performance.now(), awake = t0 - soundedAt < AWAKE_MS;
     const check = () => {
       if (!useTransport.getState().playing || !ac || !buffer) { resolve(); return; }
       const ts = outputTimestamp(ac);
       const heardCtx = ts ? ts.contextTime : ac.currentTime - (ac.outputLatency || 0);
-      if (heardCtx >= clock.startAt || performance.now() - t0 > maxMs) resolve();
+      const wall = performance.now();
+      const soon = leadMs > 0 && awake && !!ts && wall - ts.performanceTime < DEVICE_RUNS_MS && heardCtxTimeAt(ac, wall + leadMs) >= clock.startAt;
+      if (soon || heardCtx >= clock.startAt || wall - t0 > maxMs) resolve();
       else setTimeout(check, 4);
     };
     check();
@@ -1011,6 +1022,7 @@ function playNow(): void {
       if (useTransport.getState().playing && now() >= duration() - 0.1) {
         clock.offset = duration();
         runEnded = { id: runId, at: clock.offset, why: 'end' };
+        soundedAt = performance.now();
         useTransport.setState({ playing: false });
         // the timecode branch ends with the song (generated LTC would run on with no source to end it)
         stopTcBranch();
@@ -1044,6 +1056,7 @@ export function pause(): void {
 
 function pauseNow(): void {
   if (!useTransport.getState().playing) return;
+  if (buffer && musicHeard()) soundedAt = performance.now();
   // (the segment that stops here: what it rendered is still heard for one output latency — heardStampAt)
   if (buffer && ac) cutSeg(ac);
   else { pastSegs = []; clock.offset = now(); }

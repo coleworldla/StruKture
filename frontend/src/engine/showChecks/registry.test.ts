@@ -12,13 +12,13 @@ import { AREA_ORDER, verdictOf, type ShowArea } from '../showCheckStore';
  * in AREA_ORDER, BACKUP first, one id each, every one saying which parts of the context it reads; and the fresh-show
  * fixture reads OK through all of them.
  */
-const PER_AREA: Record<ShowArea, number> = { BACKUP: 14, PROJECT: 5, SONGS: 7, PLAYBACK: 10, TIMECODE: 17, ROUTING: 7, OUTPUTS: 12, 'DECKS & LIVE': 16, INTEGRATIONS: 27, MCP: 2 };
+const PER_AREA: Record<ShowArea, number> = { BACKUP: 14, PROJECT: 5, SONGS: 7, PLAYBACK: 10, TIMECODE: 17, ROUTING: 7, OUTPUTS: 13, 'DECKS & LIVE': 16, INTEGRATIONS: 27, MCP: 2 };
 
 describe('the registry', () => {
-  it('holds the 117 checks, area by area in AREA_ORDER, BACKUP first', () => {
+  it('holds the 118 checks, area by area in AREA_ORDER, BACKUP first', () => {
     expect(AREA_ORDER[0]).toBe('BACKUP');
     expect(SHOW_CHECKS[0].area).toBe('BACKUP');
-    expect(SHOW_CHECKS).toHaveLength(117);
+    expect(SHOW_CHECKS).toHaveLength(118);
     const counts = Object.fromEntries(AREA_ORDER.map((a) => [a, SHOW_CHECKS.filter((d) => d.area === a).length]));
     expect(counts).toEqual(PER_AREA);
     const order = SHOW_CHECKS.map((d) => AREA_ORDER.indexOf(d.area));

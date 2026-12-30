@@ -35,7 +35,7 @@ const OFF = { state: 'off' as const, reason: '', detail: '', stalled: false, pro
 export const useLightactApi = create<LightactApiState>(() => ({ ...OFF, own: [] }));
 
 /** Where LightAct's timelines stood (`time` in seconds) at `at`, performance.now ms: what LightAct said last. lightactApiClock.ts reads it. */
-export interface Reading { at: number; by: Map<number, { state: string; time: number }> }
+export interface Reading { at: number; by: Map<number, { state: string; time: number }>; /** how long the page took to get it (ms): `at` is no surer than that */ slack?: number }
 /** null: nobody looks (watchLightactTime), or the link has none */
 export const useLightactReading = create<{ reading: Reading | null }>(() => ({ reading: null }));
 
@@ -90,11 +90,11 @@ function tellFaults(faults: readonly Fault[]): void {
   }
 }
 
-function take(r: Snapshot | null | undefined): void {
+function take(r: Snapshot | null | undefined, slack = 0): void {
   if (!r || typeof r !== 'object' || !r.state) return;
   const clock = r.state === 'connected' ? r.clock : undefined;
   if (clock || useLightactReading.getState().reading)
-    useLightactReading.setState({ reading: clock ? { at: performance.now() - clock.age, by: new Map(clock.timelines.map((t) => [t.id, { state: t.state, time: t.time }])) } : null });
+    useLightactReading.setState({ reading: clock ? { at: performance.now() - clock.age, slack, by: new Map(clock.timelines.map((t) => [t.id, { state: t.state, time: t.time }])) } : null });
   tellFaults(r.faults ?? []);                     // before the names: one meant for the project before is told by its name there
   for (const t of r.timelines ?? []) names.set(t.id, t.name);
   for (const s of r.sections ?? []) sectionNames.set(s.id, s.name);
@@ -107,10 +107,10 @@ function take(r: Snapshot | null | undefined): void {
 }
 
 async function call(name: 'lightactApiStart' | 'lightactApiStatus', args: unknown[] = []): Promise<void> {
-  const mine = turn;
+  const mine = turn, asked = performance.now();
   try {
     const r = await invoke<Snapshot>(name, args);
-    if (mine === turn && wanted) take(r);
+    if (mine === turn && wanted) take(r, performance.now() - asked);
   } catch { /* the host did not answer: the next tick asks again */ }
 }
 

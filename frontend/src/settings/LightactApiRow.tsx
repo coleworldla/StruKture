@@ -7,12 +7,15 @@ import { useState } from 'react';
 import { isNative } from '@/bridge/juce';
 import { apiStatus, type ApiStatus, type SongMatch } from '@/engine/lightactApi';
 import { chooseVia, fillerMatches, pickTimeline, retryLightactApi, rowIsHere, songMatches, useLightactApi } from '@/engine/lightactApiStore';
+import { readTimecodes } from '@/engine/lightactTimecode';
 import { timeDifference, timelineTime, useLightactTime } from '@/engine/lightactApiClock';
+import { lockWords, ownTimeHelp, setSyncLock, useSyncLock, type LockPhase } from '@/engine/lightactSync';
 import { now } from '@/engine/clock';
 import { Readout } from '@/shell/Readout';
 import { useApp } from '@/store/app';
 import { fmt } from '@/time/smpte';
 import { CueTriggers } from './LightactSongDetail';
+import { LightactTimecode } from './LightactTimecode';
 import { useSettings } from './settings';
 import { sendsOverApi, type TransportApp } from './transportPresets';
 
@@ -83,15 +86,33 @@ function SongTimeline({ appId, name, m, filler }: { appId: string; name: string;
   );
 }
 
-/** LightAct's own time beside StruKture's, for the active song: to look at, nothing is corrected by it. */
+const LOCK_TONE: Record<LockPhase, string> = { in: TONE.ok, starting: TONE.wait, out: TONE.wait, ended: TONE.off, still: TONE.wait, lost: TONE.bad, silent: TONE.bad };
+
+/** STRUKTURE SYNC LOCK: the switch, and how it stands. */
+function SyncLock({ app }: { app: TransportApp }) {
+  const on = app.syncLock === true, state = useSyncLock((s) => s.rows[app.id]), name = app.name.trim() || 'LightAct';
+  const words = app.chase ? 'not needed: TC CHASE is on, and the timecode holds LightAct' : on ? lockWords(app.id) : 'off';
+  return (
+    <div className="la-api-line la-api-lock">
+      <div className={`mini-toggle${on ? ' on' : ''}`} role="switch" aria-checked={on} aria-label="STRUKTURE SYNC LOCK" data-help-title="STRUKTURE SYNC LOCK"
+        data-help={`Keep ${name} in step with the song. It starts when the song is heard, not at the press, and four times a second its own time is held against the song's. When the two are more than 0.1 s apart, ${name} is moved to where the song is, once: that shows as a small jump in the picture, so smaller differences are left alone. With TEMPO away from 100 % ${name} cannot run as fast as the song, and is moved only when half a second apart.`}
+        {...(app.chase && { 'aria-disabled': true, 'data-help-disabled': 'TC CHASE is on: the timecode holds LightAct to the frame, and StruKture sends it nothing.' })}
+        onClick={() => { if (!app.chase) setSyncLock(app.id, !on); }}><div /></div>
+      <div className="la-api-text" style={{ color: on && !app.chase && state ? LOCK_TONE[state.phase] : undefined }}>STRUKTURE SYNC LOCK · {words}</div>
+    </div>
+  );
+}
+
+/** LightAct's own time beside StruKture's, for the active song. */
 function OwnTime({ app }: { app: TransportApp }) {
   const { song, timeline } = useLightactTime(app);
+  const held = useSyncLock((s) => !!s.rows[app.id]);           // the lock says how far, by what is heard
   if (!song || !timeline) return null;
   return (
     <div className="la-api-time" data-help-title="LightAct's own time"
-      data-help={`Where ${timeline.name} stands in LightAct by its own clock, where StruKture stands, and how far LightAct is from it. Only shown: nothing is corrected by it. The two run free after a play, a few hundredths of a second apart; TC CHASE locks LightAct to the frame.`}>
+      data-help={`Where ${timeline.name} stands in LightAct by its own clock, where StruKture stands, and how far LightAct is from it. ${ownTimeHelp(app)}`}>
       {`${timeline.name} · LIGHTACT `}<Readout read={() => { const t = timelineTime(timeline.id); return t ? fmt(t.time) : '…'; }} />
-      {!song.filler && <>{' · STRUKTURE '}<Readout read={() => fmt(now())} />{' · '}<Readout read={() => timeDifference(timeline.id, song.id)} /></>}
+      {!song.filler && <>{' · STRUKTURE '}<Readout read={() => fmt(now())} />{!held && <>{' · '}<Readout read={() => timeDifference(timeline.id, song.id)} /></>}</>}
     </div>
   );
 }
@@ -99,7 +120,7 @@ function OwnTime({ app }: { app: TransportApp }) {
 export function LightactApiRow({ app }: { app: TransportApp }) {
   const link = useLightactApi();
   const songs = useApp((s) => s.songs);
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false), [tc, setTc] = useState(false);
   if (link.state === 'off' && !isNative()) return null;       // a browser has no link
   const here = rowIsHere(app), api = sendsOverApi(app);
   const matches = here ? songMatches(app) : [], fillers = here && api ? fillerMatches(app) : [];
@@ -120,8 +141,12 @@ export function LightactApiRow({ app }: { app: TransportApp }) {
         {here && link.state === 'down' && <div className="st-act" data-help-title="Try now" data-help="Connect to LightAct now instead of waiting for the next attempt." onClick={retryLightactApi}>TRY NOW</div>}
         {list.length > 0 && <div className="st-act" data-help-title={open ? 'Hide songs' : 'Songs and timelines'}
           data-help={open ? 'Fold the list of songs away.' : `List every song with its timeline in the open LightAct project, to confirm or pick one${api ? ', and its cue triggers' : ''}.`} onClick={() => setOpen(!open)}>{open ? '▴ SONGS' : '▾ SONGS'}</div>}
+        {((listed && matches.length > 0) || tc) && <div className="st-act" data-help-title={tc ? 'Hide timecode' : 'Match timecode'}
+          data-help={tc ? 'Fold the timecode of the songs away.' : 'Reads the Start TC of every song\'s timeline in the project LightAct has open and lists it beside the set list\'s TC offset, with one button to give LightAct the set list\'s timecode and one for the other way.'} onClick={() => { if (!tc) void readTimecodes(app); setTc(!tc); }}>{tc ? '▴ TIMECODE' : '▾ TIMECODE'}</div>}
       </div>
+      {api && here && <SyncLock app={app} />}
       {here && link.state === 'connected' && <OwnTime app={app} />}
+      {tc && here && <LightactTimecode app={app} />}
       {open && list.map((x) => <SongRow key={x.songId} app={app} name={nameOf(x.songId)} {...x} />)}
     </div>
   );

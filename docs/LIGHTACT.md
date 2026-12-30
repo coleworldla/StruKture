@@ -212,8 +212,8 @@ the same for a row on OSC, on API or on TC CHASE.
 - *0.03 s behind* or *0.25 s ahead* is LightAct against StruKture, *in step* less than 0.005 s. *LightAct
   stands still* and *LightAct plays on* mean that only one of the two is playing.
 - *…* means not known at this moment: just after a play, a jump or a cue, or while LightAct does not answer.
-- **It is only shown. StruKture corrects nothing by it**: the two clocks run free after a play, and each
-  correcting seek could be a visible jump. To lock LightAct to the frame, use timecode chase (§4).
+- **By itself it is only shown**: the two clocks run free after a play, and each correcting seek could be a visible
+  jump. STRUKTURE SYNC LOCK (below) corrects by it. To lock LightAct to the frame, use timecode chase (§4).
 - While one of the two is on screen StruKture asks `timeline.list` four times a second, and lets LightAct's
   time run on between two answers. For a filler only LightAct's time is shown.
 
@@ -252,8 +252,8 @@ while the row's host is another computer.
   a command at its next frame. Its timeline runs about 0.05 s after ▶ and then stays about 0.03 s (two
   frames) behind StruKture, the same at every play; over 20 seconds the distance did not change.
 - **Speed.** The API has no speed control. LightAct plays at 1×, so at another TEMPO, or with a deck's
-  PITCH, it drifts for as long as that lasts: at 110 % by 4 seconds in 40. StruKture does not seek it back by
-  itself, since every seek is a jump in the picture. It is in place again at the next play, seek or song
+  PITCH, it drifts for as long as that lasts: at 110 % by 4 seconds in 40. Without STRUKTURE SYNC LOCK StruKture does
+  not seek it back by itself, since every seek is a jump in the picture. It is in place again at the next play, seek or song
   change, or when DECK SYNC corrects StruKture's own position and the two are more than half a second apart.
   For a picture that must follow the pitch use timecode chase (§4).
 - **Cue triggers** are the same ones as over OSC (§1), per song: a cue number and a song time. On an API row
@@ -278,7 +278,26 @@ while the row's host is another computer.
   For a backup LightAct that is in step at the takeover use timecode chase (§4) on both.
 - **The five control methods** are `timeline.play`, `timeline.pause`, `timeline.stop`, `timeline.seek` and
   `section.trigger`. They change nothing in the project.
-- **SEND TO OPEN LIGHTACT** [0.70.0], a button in the LIGHTACT BRIDGE panel, is the only thing that sends more:
+- **STRUKTURE SYNC LOCK** [0.72.0], a switch on a row that is on API (`syncLock` on the row; off by default):
+  - **The start.** Its seek and play go out when the song is heard, 0.04 s ahead of it, which is how long LightAct takes
+    to do them. After a longer silence the sound output can need up to a second to start (measured once: 0.96 s after
+    2.5 minutes), and nobody can say how long: then they go out as the first sound comes out. A pause, a jump or another song before that
+    sends nothing of the play that did not happen; a cue trigger at the very start comes after it. A FILLER and
+    TEST go out at once.
+  - **While it plays** `timeline.list` is asked four times a second, and LightAct's time, run on to now, is compared with
+    the position that is heard. More than 0.1 s apart in two answers in a row, the same way, and it gets one
+    `timeline.seek`. An answer that took long counts for as much less. After a seek the answers of the next 0.12 s are
+    not looked at.
+  - **A jump while it plays** goes out at once, aimed so that LightAct is with the sound when the new place is heard.
+  - **At a TEMPO other than 100 %** the limit is 0.5 s.
+  - **Three seeks that did not hold** (each off again within 3 s): it is left alone until the next play, jump or cue, or until TEMPO changes.
+  - A timeline that somebody paused in LightAct is left alone (PAUSE and PLAY in StruKture start it again; a jump alone does not), one shorter than the song is over, and a cue that sent
+    LightAct elsewhere in the song's timeline is held from there.
+- **▾ TIMECODE** [0.72.0] on the row, for OSC and API alike. The API can neither read nor set a Start TC (`section.list`
+  has none), so reading it is one `project.save` to a copy beside the show, which is read and deleted. **SET LIST →
+  LIGHTACT** goes the way of SEND TO OPEN LIGHTACT, with TIMECODE & ORDER's writer and no new order; **LIGHTACT → SET
+  LIST** sends nothing. Seconds are compared to the frame at the project's rate.
+- **SEND TO OPEN LIGHTACT** [0.70.0], a button in the LIGHTACT BRIDGE panel, sends more, and so does SET LIST → LIGHTACT:
   `project.save` to a copy beside the show, then `timeline.create`, `layer.create`, `timeline.play` and, when
   LightAct did not open the project, `timeline.delete`. The API has no method that opens a project, so the layer
   holds LightAct's own Open Project File node. That node drops what is not saved, without a question. So right

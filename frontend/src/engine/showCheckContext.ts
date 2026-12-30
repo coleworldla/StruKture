@@ -438,10 +438,16 @@ async function readIntegrations(c: ShowCtx): Promise<void> {
   // LIGHTACT API: the timelines of the project LightAct has open, as the link last read them, and the rows set to API that cannot reach it
   if (c.native) {
     const { cueMatch, rowIsHere, songMatches, useLightactApi } = await import('./lightactApiStore');
-    const { apiBlocked } = await import('./lightactApiTransport');
+    const { apiBlocked, lockedTo } = await import('./lightactApiTransport');
     const here = (c.S.transportApps || []).filter((a) => a.on && a.preset === 'lightact' && rowIsHere(a));
     const row = here.find((a) => sendsOverApi(a) && !a.chase) ?? here[0];
     out.lightactApiBlocked = (c.S.transportApps || []).filter((a) => a.on && !a.chase && sendsOverApi(a)).map((a) => ({ appId: a.id, name: a.name.trim() || 'LightAct', why: apiBlocked(a) })).filter((x) => x.why);
+    const { locksSync } = await import('@/settings/transportPresets');
+    const { useSyncLock } = await import('./lightactSync');
+    out.lightactLock = (c.S.transportApps || []).filter(locksSync).map((a) => {
+      const s = useSyncLock.getState().rows[a.id], held = lockedTo(a);
+      return { appId: a.id, name: a.name.trim() || 'LightAct', phase: s?.phase ?? '', timeline: held && held !== 'starting' ? held.name : '', off: s?.off ?? null };
+    });
     const link = useLightactApi.getState();
     if (row && link.state === 'connected' && link.project && link.timelines.length) {
       const drives = sendsOverApi(row) && !row.chase;
