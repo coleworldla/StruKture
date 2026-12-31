@@ -13,11 +13,14 @@
 // and forgotten: nothing is sent by a reconnect. On a STANDBY computer the hold flag stops every command here, below the
 // page (OUTPUT-GATE: G5).
 //
+// Beside the commands there is one job, stopPaused(): the other songs' timelines that stand on Pause, which LightAct goes on
+// drawing, get a stop each. It works by what LightAct says of them right then, and every command goes ahead of it.
+//
 // A transfer saves a copy of the open project beside it (never over a file), or has LightAct open another project: LightAct
 // has no method for that, so a timeline of its own gets a layer whose Open Project File node does it. LightAct asks nothing
 // about what was not saved in the project that was open: the caller has a copy saved first. Each step goes out once.
 //
-// start(), stop(), command(), transfer(), drop() and snapshot() never wait for LightAct (any thread).
+// start(), stop(), command(), stopPaused(), transfer(), drop() and snapshot() never wait for LightAct (any thread).
 
 #pragma once
 
@@ -42,6 +45,10 @@ public:
         int pollMs = 1000;
         /** a cue that could not go out for this long (LightAct stood still) is not fired any more: it would jump back in the song */
         int cueMs = 500;
+        /** stopPaused(): what LightAct said of its timelines holds for this long, then it is asked again */
+        int standMs = 100;
+        /** ... and what it stopped is told by the snapshot for this long */
+        int toldMs = 5000;
         /** while somebody looks at LightAct's own time (snapshot's `watch`) the timelines are asked this often ... */
         int clockMs = 250;
         /** ... until nobody looked for this long */
@@ -74,6 +81,7 @@ public:
      * { state: 'off' | 'connecting' | 'connected' | 'down', reason, detail, stalled, version, project: {path, name, file} | null,
      *   revision, timelines: [{id, name, duration}], sections: [{id, timelineId, name, start, end, cueX, cueY, cueZ}],
      *   faults: [{n, do, id, why, detail}], clock: { age, timelines: [{id, state, time}] },
+     *   stopped: [{n, id}] (what stopPaused() stopped just now, numbered from 1 up; left out while there is nothing),
      *   transfer: { n, do, state: 'waiting' | 'running' | 'done' | 'failed', why, detail } (only once there was one) }
      * reason (down): 'closed' nothing listens there, 'not-api' something else answers, 'no-answer', 'lost' LightAct closed
      * the connection, 'bad-answer' LightAct's answer to a list is an error or cannot be read (detail: to what), 'missing' this LightAct lacks a
@@ -97,6 +105,16 @@ public:
      */
     juce::var command(const juce::String& projectPath, const juce::var& steps);
     /**
+     * Stops what stands on Pause in LightAct, which goes on drawing it [0.72.2]: `ids` are timelines of the project at
+     * `projectPath`, those of the songs that do not play. LightAct is asked once where they stand, after the commands given
+     * before this; each one that is on Pause gets one stop, by what LightAct said at most standMs before it, so one that runs
+     * by now, or that a command has played meanwhile, is left alone. Every command goes ahead of the next stop. A newer call
+     * takes the place of this one. drop(), another project, a STANDBY and the end of the connection end it.
+     * { ok } or { ok: false, error: 'not-connected' | 'bad-command' }, and held: 'standby' on a STANDBY computer. What was
+     * stopped is the snapshot's `stopped`, what went wrong shows in `faults`.
+     */
+    juce::var stopPaused(const juce::String& projectPath, const juce::var& ids);
+    /**
      * SEND TO OPEN LIGHTACT, one at a time, for the project at `project` (LightAct must have it open):
      *   { do: 'save', project, to }          a copy of it as it is in LightAct, unsaved changes too, to the new file `to` beside it
      *   { do: 'open', project, to, layer, saved }   the project file `to`, through the layer file `layer` (la_open_layer.py),
@@ -107,7 +125,7 @@ public:
      * 'lost' the connection ended, 'standby'.
      */
     juce::var transfer(const juce::var& request);
-    /** What still waits, and the rest of the group being sent, does not go out any more: the row is on OSC or on timecode from now on. */
+    /** What still waits, the rest of the group being sent and of stopPaused() does not go out any more: the row is on OSC or on timecode from now on. */
     void drop();
     /** the OutputGate's flag: while it is up no command is taken or sent */
     void setHoldFlag(const std::atomic<bool>* flag);

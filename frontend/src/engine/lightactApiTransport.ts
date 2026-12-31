@@ -5,6 +5,10 @@
  * another plays, pause and stop go only to the timeline that received play, TC CHASE sends nothing. A row set to API sends no OSC, also while LightAct cannot be
  * reached: which way is used is the user's to change.
  *
+ * LightAct goes on drawing a timeline that is on Pause, and opens a project with each one there unless its *On open* says
+ * otherwise. So after every play the native link is given the other songs' and fillers' timelines, and stops those it finds on
+ * Pause [0.72.2] (LightActApiService::stopPaused: behind every command, and by what LightAct says of them right then).
+ *
  * Only a sure timeline is played (lightactApi.ts matchSongs: picked, bound, or the one of the song's name). No command is
  * sent twice and nothing is sent by a reconnect: a stop that never went out goes out at the user's next press; the native link holds everything back on a STANDBY computer, and this page
  * does not ask it there.
@@ -22,7 +26,7 @@ import { fmt } from '@/time/smpte';
 import { isStandbyNow, outputsHeld } from './backupGate';
 import { heardFollowAt, rate as clockRate, RUN_NUDGE_SEC, useTransport, whenAudioHeard } from './clock';
 import { apiDownWords, type SongMatch } from './lightactApi';
-import { cueMatch, matchOf, onApiFault, rowIsHere, useLightactApi } from './lightactApiStore';
+import { cueMatch, fillerMatches, matchOf, onApiFault, rowIsHere, songMatches, useLightactApi } from './lightactApiStore';
 
 interface Step { do: 'play' | 'pause' | 'stop' | 'seek' | /** a section's id: LightAct goes to its start and plays */ 'trigger'; id: number; time?: number; /** the position runs on at this speed until it is sent (0: it stands) */ rate?: number }
 /** The timeline of a row that received play, for which song or filler, and where it was put when (`at`: performance.now ms). */
@@ -150,6 +154,16 @@ function unsure(m: SongMatch | undefined, project: string): string {
   return `no timeline of this name in ${project} — ${pick}`;
 }
 
+/** After the play of `songId`: every sure timeline of the other songs and fillers, of whichever row. LightAct draws those that stand on Pause too. */
+function stopOthers(project: string, songId: string): void {
+  if (quiet()) return;
+  // what plays, and what a row that still waits for the sound plays then
+  const apps = rows(), own = new Set([...[...playing.values()].map((p) => p.id), ...apps.map((app) => matchOf(app, songId)?.timeline?.id)]);
+  const ids = new Set(apps.flatMap((app) => [...songMatches(app), ...fillerMatches(app)]).flatMap((m) => (m.timeline && !own.has(m.timeline.id) ? [m.timeline.id] : [])));
+  // (it goes by the timelines as they are then: nothing to undo or to send again when it is not taken)
+  if (ids.size) void invoke('lightactApiStopPaused', [project, [...ids]]).catch(() => {});
+}
+
 /** The song's (or filler's) timeline starts at `sec`; `rate` is the speed StruKture's position runs at. */
 export function apiPlay(songId: string | null, sec: number, rate: number): void {
   moved = performance.now();
@@ -177,12 +191,14 @@ function playNow(app: TransportApp, songId: string | null, sec: number, rate: nu
   if (!t) {
     // (a filler needs none: not every one has a picture of its own)
     if (!isFiller(songId) || (m && m.how !== 'none')) warn(app, `unsure:${songId}`, `"${nameOf(songId)}" is not played there: ${unsure(m, project.name)}`);
+    stopOthers(project.path, songId);
     return;
   }
   const now: Playing = { forId: songId, id: t.id, name: t.name, project: project.path, pos: sec, at: performance.now() };
   playing.set(app.id, now);
   halted.get(app.id)?.delete(t.id);
   send(app, project.path, [{ do: 'seek', id: t.id, time: sec, rate }, { do: 'play', id: t.id }], `play "${nameOf(songId)}" @ ${fmt(sec)}`, () => { now.id = 0; });
+  stopOthers(project.path, songId);
 }
 
 /** Where the song will be heard when LightAct has done what is sent now. A jump that is not heard yet: that much before its place, so that the two are together once it is. */

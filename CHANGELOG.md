@@ -3,6 +3,23 @@
 What changed in each StruKture release, newest first. The app's own USER GUIDE panel
 ([docs/USER_GUIDE.md](docs/USER_GUIDE.md)) marks each feature with the version it arrived in, like [0.62.0].
 
+## 0.72.2
+
+In LightAct only the picture of the song that plays is on.
+
+**Fixed**
+
+- **LightAct draws a timeline that is on Pause, and it opens a project with every timeline on Pause**, unless the
+  timeline's *On open* says otherwise. So all the songs' pictures were on at once, one over the other, until each song had
+  played, and again after every SEND TO OPEN LIGHTACT.
+  - **A row on API**: when a song or a filler plays, the other songs' timelines that stand on Pause are stopped right
+    after it. The LOG names them. Timelines that run, and those of no song, are left alone.
+  - **CREATE TIMELINES** makes every new timeline so that it is on Stop when the project opens, copies of your Template
+    too. Play and timecode start it from there. Timelines that are in your project already keep their setting: *On open*,
+    in the timeline's properties in LightAct.
+- **The LIGHTACT BRIDGE panel stays on the project a program asked for.** When `lightact_inspect` was the first thing asked
+  after StruKture started, the panel read that project and then the song's last one, and stayed on that.
+
 ## 0.72.1
 
 Another program can send the songs into the open LightAct, and read how far LightAct is from the song.

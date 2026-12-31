@@ -259,7 +259,9 @@ timeline's SECTIONS, the song's TC offset as the first one's Start TC, written t
   truncated to 8 decimals;
 - `Markers` (LAType 30, a point in time with its own OSC row) exist and are not used.
 `la_timeline_format.py` holds all of it: `new_timeline` and `new_section` reproduce LightAct's own records field for
-field, in order, with their number types (tested against samples 1–3); `MEASURED_BUILDS` = 4.16.5, 4.17.0 and
+field, in order, with their number types (tested against samples 1–3), but for one: a new timeline, and a copy of a
+template, is on Stop when the project opens [0.72.2] — `BehOnOpen` 0 with `PlayOnOpen` false (1 with true is Play, 2 is
+Pause, LightAct's own: it draws a paused timeline); `MEASURED_BUILDS` = 4.16.5, 4.17.0 and
 4.18.0 (`RECORDS_417`: the last two store the same fields); any other build is refused
 (`UNSUPPORTED_LIGHTACT_BUILD`) and the catalog says `timeline_format.writable: false`.
 

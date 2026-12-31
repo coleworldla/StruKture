@@ -45,6 +45,11 @@ tracks and layers, and the start timeline of 4.18.0's own start project is 4.17.
 4.18.0 project - a new timeline, two copies of a template, sections taken over, Start TCs moved, the order - and opened and saved
 in LightAct 4.18.0, all of it came back as planned.
 
+On open [0.72.2] - what a timeline does when its project opens: `BehOnOpen` 0 = Stop, 1 = Play, 2 = Pause (LightAct's default), with
+`PlayOnOpen` true beside Play and false beside the other two. MEASURED on 2026-12-30 against LightAct's own log (`[OnOpen] "..." set to "Stop"`),
+4.16.5 to 4.18.0. LightAct goes on drawing a paused timeline, so with every song on Pause all their pictures are on as soon as the
+project opens. A song's timeline is made on Stop: a play starts it from there, and so does timecode (seen in both kinds of show).
+
 The writer (la_timelines) never reads or writes a timeline's sections except through this module.
 """
 from __future__ import annotations
@@ -308,17 +313,21 @@ def set_tc(record: dict, tc_seconds: float) -> None:
     record["Mode"] = 1 if tc_seconds > 0 else 0
 
 
+ON_OPEN_STOP = {"PlayOnOpen": False, "BehOnOpen": 0}
+
+
 def new_timeline(ids: list[int], *, name: str, length: float, build: str) -> dict:
     """A timeline exactly as LightAct 4.16.5 wrote a new one (sample 1, LAId 28: every field, in its order, three tracks,
     the seven Timeline control rows in the id form LightAct generates) - with no section yet: the caller places them - and
-    4.17's fields in a 4.17 project (RECORDS_417: the cross-fade defaults, LayerGroups, tracks without Muted).
+    4.17's fields in a 4.17 project (RECORDS_417: the cross-fade defaults, LayerGroups, tracks without Muted). One thing is not
+    LightAct's: it is on Stop when the project opens.
     `ids` = the timeline, its tracks, its OSC rows (IDS_PER_TIMELINE)."""
     later = build in RECORDS_417
     timeline_id, tracks, binds = ids[0], ids[1:1 + TRACKS], ids[1 + TRACKS:IDS_PER_TIMELINE]
     record: dict = {
         "LAId": timeline_id, "LAType": TIMELINE_LATYPE, "Name": name, "Notes": "", "Duration": float(stored_seconds(length)),
-        "PlayOnOpen": False, "PlayOnOpenTime": 0.0, "StopCooldown": 0.0, "StartWarmup": 0.0, "MasterFade": 1.0, "MasterVolume": 1.0,
-        "BehOnOpen": 2, "OnNoTC": 3, "AutoDuration": True, "Engaged": False,
+        "PlayOnOpen": ON_OPEN_STOP["PlayOnOpen"], "PlayOnOpenTime": 0.0, "StopCooldown": 0.0, "StartWarmup": 0.0, "MasterFade": 1.0, "MasterVolume": 1.0,
+        "BehOnOpen": ON_OPEN_STOP["BehOnOpen"], "OnNoTC": 3, "AutoDuration": True, "Engaged": False,
         "DMX.U": -1, "DMX.C": -1, "DMX.PS": 0, "DMX.Fade": 1, "DMX.Vol": 2, "DMX.Engaged": 3, "DMX.CueX": 4, "DMX.CueY": 5, "DMX.CueZ": 6,
         "DMX.Enables": 112, "DMX.Play": [1, 34], "DMX.PlayPause": [35, 69], "DMX.PlayLoop": [70, 104], "DMX.Pause": [105, 139],
         "DMX.Stop": [140, 174], "DMX.Next": [210, 255], "DMX.Prev": [175, 209],
@@ -579,8 +588,8 @@ def template_layers(template: dict, length: float) -> list[dict]:
 def copy_template(template: dict, ids: list[int], pins: list[str], *, name: str, length: float) -> tuple[dict, dict[int, int]]:
     """A new timeline as a copy of `template` - LightAct's own duplicate, field for field (TEMPLATE_MEASURED): `ids` and
     `pins` take the place of the template's own (`template_ids`, position for position), every link to one of its objects
-    or pins follows, its playctrl OSC rows name the copy; then the song's name and length, and every layer that ran the
-    template's whole length runs the song's. No section yet: the caller places them. Returns (the timeline, old -> new id)."""
+    or pins follows, its playctrl OSC rows name the copy; then the song's name and length, Stop when the project opens, and every
+    layer that ran the template's whole length runs the song's. No section yet: the caller places them. Returns (the timeline, old -> new id)."""
     own_ids, own_pins = template_ids(template)
     if len(ids) != len(own_ids) or len(pins) != len(own_pins) or len(set(ids)) != len(ids) or len(set(pins)) != len(pins):
         raise ExportError("INTERNAL", "A template copy was given the wrong number of ids or pins.")
@@ -601,6 +610,7 @@ def copy_template(template: dict, ids: list[int], pins: list[str], *, name: str,
     timeline = walk(_body(template))
     timeline["Name"] = name
     timeline["Duration"] = float(stored_seconds(length))
+    timeline.update(ON_OPEN_STOP)
     for row in timeline.get("OSC.Bind") or []:
         address = row.get("Address.root") if isinstance(row, dict) else None
         if isinstance(address, str) and address.startswith(f"{PLAYCTRL}{old_id}/"):

@@ -140,6 +140,8 @@ class TheFormatIsLightActs(unittest.TestCase):
         section = fmt.new_section(332, 333, 28, name="Section 1", start=0.0, length=600.0, color=theirs["Sections"][0]["Color"], build=BUILD)
         section["Notes"] = ""                                                  # LightAct's own; StruKture marks its sections
         mine["Sections"] = [section]
+        self.assertEqual((theirs["PlayOnOpen"], theirs["BehOnOpen"]), (False, 2), "LightAct's own opens on Pause")
+        theirs["BehOnOpen"] = 0                                                # ... and a song's on Stop (TheTimelinesOnOpen)
         self.assertEqual(json.dumps(mine), json.dumps(theirs), "keys, their order and number types (600.0 is not 600)")
 
     def test_a_new_section_and_a_start_tc_are_the_records_lightact_made(self):
@@ -603,6 +605,23 @@ def from_template(name="Fathom", length=187.25, template_id=28, template_name="T
     return out
 
 
+class TheTimelinesOnOpen(unittest.TestCase):
+    """What a timeline does when its project opens [0.72.2]: `BehOnOpen` 0 = Stop, 1 = Play (with `PlayOnOpen` true), 2 = Pause.
+    LightAct draws a paused timeline: with every song on Pause all their pictures were on as soon as the project opened."""
+
+    def test_a_new_timeline_opens_on_stop(self):
+        for build in fmt.MEASURED_BUILDS:
+            made = fmt.new_timeline(list(range(100, 111)), name="Fathom", length=60.0, build=build)
+            self.assertEqual((made["PlayOnOpen"], made["BehOnOpen"]), (False, 0), build)
+
+    def test_a_timeline_that_was_there_keeps_its_own(self):
+        source, updated, _report = plan(sample(1), [update([("Intro", 0.0, 332), ("Verse", 20.0, None)]), create("Fathom")])
+        was, now = timeline(source, 28), timeline(updated, 28)
+        self.assertNotEqual(now["Sections"], was["Sections"])
+        self.assertEqual((now["PlayOnOpen"], now["BehOnOpen"]), (False, 2))
+        self.assertEqual(updated["Groups"][0]["Timelines"][-1]["BehOnOpen"], 0)
+
+
 class NewTimelinesFromTemplate(unittest.TestCase):
     """NEW TIMELINES FROM [0.60.0]: a new timeline as a copy of the user's template - its tracks, layers, node graphs and
     layer connections - with the song's name, length, sections and Start TC. The rule is LightAct's own duplicate
@@ -675,6 +694,16 @@ class NewTimelinesFromTemplate(unittest.TestCase):
         self.assertEqual([(l["name"], l["past_end"]) for l in report["timelines"][1]["layers"]], [("Audio", False), ("Notch", True)])
         self.assertEqual((blank["Layers"], len(blank["Lanes"]), "template_id" in report["timelines"][2]), ([], 3, False))
         self.assertEqual(_real_verify(source, updated, report["timelines"]), [])
+
+    def test_a_copy_opens_on_stop_whatever_the_template_does_on_open(self):
+        for play, behaviour in ((False, 2), (True, 1), (False, 0)):                # Pause, Play, Stop
+            data = with_template()
+            timeline(data, 28).update(PlayOnOpen=play, BehOnOpen=behaviour)
+            source, updated, report = plan(data, [from_template()])
+            copy_ = updated["Groups"][0]["Timelines"][-1]
+            self.assertEqual((copy_["PlayOnOpen"], copy_["BehOnOpen"]), (False, 0))
+            self.assertEqual(timeline(updated, 28), timeline(source, 28), "the template keeps its own")
+            self.assertEqual(_real_verify(source, updated, report["timelines"]), [])
 
     def test_what_a_template_refuses(self):
         self.assertIn("is not in this project", self.refused("AMBIGUOUS_DESTINATION", with_template(), [from_template(template_id=99)]))
@@ -758,6 +787,7 @@ class LightAct417(unittest.TestCase):
         section = fmt.new_section(6, 7, 2, name="Section 1", start=0.0, length=600.0, color=theirs["Sections"][0]["Color"], build=fmt.BUILD_417)
         section["Notes"] = ""
         mine["Sections"] = [section]
+        theirs["BehOnOpen"] = 0                                                # a song's timeline opens on Stop (TheTimelinesOnOpen)
         self.assertEqual(json.dumps(mine), json.dumps(theirs), "keys, their order and number types")
         old = fmt.new_timeline(list(range(100, 111)), name="x", length=600.0, build=BUILD)
         self.assertNotIn("LayerGroups", old)

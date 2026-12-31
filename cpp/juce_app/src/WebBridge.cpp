@@ -2749,6 +2749,11 @@ void WebBridge::lightactApiTransfer(const Array<var>& args, WebBrowserComponent:
     if (! backupRoles.jobsAllowed()) { completion(standbyRefusal(backupRoles, outputGate, "SEND TO OPEN LIGHTACT")); return; }
     completion(lightactApi.transfer(args.size() > 0 ? args[0] : var()));
 }
+void WebBridge::lightactApiStopPaused(const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion completion) {
+    // OUTPUT-GATE: G5 - a STANDBY computer stops nothing in LightAct (the service looks again before each stop)
+    if (! backupRoles.jobsAllowed()) { completion(standbyRefusal(backupRoles, outputGate, "LightAct playback")); return; }
+    completion(lightactApi.stopPaused(args.size() > 0 ? args[0].toString() : String(), args.size() > 1 ? args[1] : var()));
+}
 void WebBridge::lightactApiDrop(const Array<var>&, WebBrowserComponent::NativeFunctionCompletion completion) {
     lightactApi.drop();
     completion(var(makeObj({{"ok", true}}).get()));

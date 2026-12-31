@@ -27,6 +27,7 @@ constexpr int kSliceMs = 50;                          // how soon a stop() is no
 constexpr size_t kMaxWaiting = 64;                    // command groups behind a LightAct that does not answer
 constexpr size_t kMaxSteps = 4;
 constexpr size_t kFaultsKept = 20;
+constexpr size_t kStoppedKept = 200;
 
 double nowMs() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -103,6 +104,20 @@ struct Fault {
     int64 n = 0;
     Step step;
     String why, detail;
+};
+/** stopPaused(): the timelines that may still get their stop. */
+struct Quieting {
+    int64 n = 0;                                      // which call
+    String project;                                   // whose ids these are; empty: there is nothing to do
+    std::vector<int64> ids;                           // the ones it was given; once `looked`, the ones of them that stood on Pause
+    bool looked = false;
+    void end() { project.clear(); ids.clear(); }
+    void spare(int64 id) { ids.erase(std::remove(ids.begin(), ids.end(), id), ids.end()); }
+};
+/** One it stopped. */
+struct Stopped {
+    int64 n = 0, id = 0;
+    double at = 0;
 };
 
 /** the steps as the page gives them; empty when one of them is no play, pause, stop or seek of a timeline and no trigger of a section */
@@ -189,6 +204,9 @@ std::vector<Position> positionsOf(const var& list) {
         }
     return out;
 }
+bool paused(const std::vector<Position>& stand, int64 id) {
+    return std::any_of(stand.begin(), stand.end(), [id](const Position& p) { return p.id == id && p.state == "paused"; });
+}
 std::vector<Section> sectionsOf(const var& list) {
     std::vector<Section> out;
     if (const auto* items = list.getArray())
@@ -246,6 +264,9 @@ struct LightActApiService::Impl {
     std::deque<Group> waiting;
     std::deque<Fault> faults;
     int64 lastFault = 0;
+    Quieting quieting;
+    std::deque<Stopped> stoppedNow;
+    int64 lastStopped = 0;
     Transfer handover;
     int64 turn = 0;
     // read by the worker between its waits
@@ -271,6 +292,7 @@ struct LightActApiService::Impl {
     void clearLocked() {
         stalled = false;
         waiting.clear();
+        quieting.end();
         version.clear();
         positions.clear();
         if (! (show == Show {})) { show = {}; ++revision; }
@@ -316,6 +338,7 @@ struct LightActApiService::Impl {
         ++turn;
         for (const auto& group : waiting) faultLocked(group.told(), "dropped");
         waiting.clear();
+        quieting.end();
     }
     bool dropped(const Group& group) const { std::lock_guard<std::mutex> g(m); return group.turn != turn; }
     /** the time a position that runs on has reached: now, or when the next command for that timeline came */
@@ -345,6 +368,24 @@ struct LightActApiService::Impl {
         if (waiting.size() >= kMaxWaiting) return refuse("busy");
         group.turn = turn;
         waiting.push_back(std::move(group));
+        worker->notify();
+        o->setProperty("ok", true);
+        return out;
+    }
+
+    var stopPaused(const String& project, const var& list) {
+        auto* o = new juce::DynamicObject();
+        const var out(o);
+        const auto refuse = [&](const char* error) { o->setProperty("ok", false); o->setProperty("error", error); return out; };
+        std::vector<int64> ids;
+        if (const auto* items = list.getArray())
+            for (const auto& v : *items) ids.push_back(static_cast<int64>(number(v, 0)));
+        if (project.isEmpty() || ids.empty() || std::any_of(ids.begin(), ids.end(), [](int64 id) { return id <= 0; })) return refuse("bad-command");
+        // OUTPUT-GATE: G5 - a STANDBY computer stops nothing in LightAct
+        if (held()) { o->setProperty("held", "standby"); return refuse("standby"); }
+        std::lock_guard<std::mutex> g(m);
+        if (closing || state != "connected") return refuse("not-connected");
+        quieting = { quieting.n + 1, project, std::move(ids), false };
         worker->notify();
         o->setProperty("ok", true);
         return out;
@@ -436,6 +477,15 @@ struct LightActApiService::Impl {
             v->setProperty("detail", x.detail);
         }
         o->setProperty("faults", wrong);
+        juce::Array<var> stopped;
+        for (const auto& x : stoppedNow) {
+            if (nowMs() - x.at > t.toldMs) continue;
+            auto* v = new juce::DynamicObject();
+            stopped.add(var(v));
+            v->setProperty("n", x.n);
+            v->setProperty("id", x.id);
+        }
+        if (! stopped.isEmpty()) o->setProperty("stopped", stopped);
         if (handover.n != 0) {
             auto* v = new juce::DynamicObject();
             o->setProperty("transfer", var(v));
@@ -547,8 +597,75 @@ struct LightActApiService::Impl {
                 const auto got = exchange(th, link, method, params + "}", result, message);
                 if (got == Got::over) { if (link.why.isNotEmpty()) fault(group.told(step), "unanswered", link.why); return false; }
                 if (got == Got::error) { fault(group.told(step), "refused", message); break; }
+                nowPlays(link, step);
             }
         }
+    }
+    /** what a command has started is no more to be stopped, though LightAct may say for a frame that it stands on Pause */
+    void nowPlays(const Link& link, const Step& step) {
+        std::lock_guard<std::mutex> g(m);
+        if (step.what == "play") quieting.spare(step.id);
+        if (step.triggers()) for (const auto& s : link.show.sections) if (s.id == step.id) quieting.spare(s.timelineId);
+    }
+
+    bool commandsWait() const { std::lock_guard<std::mutex> g(m); return ! waiting.empty(); }
+    /**
+     * stopPaused(): one look at where the timelines stand, then a stop for each that is on Pause, one by one. A command that
+     * waits goes first, after the one question that is open. False: the connection is over.
+     */
+    bool quiet(net::FnThread& th, Link& link) {
+        for (;;) {
+            int64 n = 0;
+            String project;
+            {
+                std::lock_guard<std::mutex> g(m);
+                if (held()) quieting.end();                        // OUTPUT-GATE: G5
+                if (quieting.project.isEmpty() || ! waiting.empty()) return true;
+                n = quieting.n;
+                project = quieting.project;
+            }
+            var list, result;
+            String message;
+            auto got = exchange(th, link, "timeline.list", {}, list, message);
+            const double asked = nowMs();
+            if (got == Got::answer && commandsWait()) return true;
+            // the project after the list: it was that one's, whatever LightAct opens meanwhile
+            if (got == Got::answer) got = exchange(th, link, "project.getInfo", {}, result, message);
+            if (got == Got::answer && result["path"].toString() != project) { link.readNow = true; got = Got::error; }
+            if (got == Got::over) return false;
+            if (got == Got::error) { std::lock_guard<std::mutex> g(m); if (quieting.n == n) quieting.end(); continue; }
+            notePositions(list);
+            const auto stand = positionsOf(list);
+            {
+                std::lock_guard<std::mutex> g(m);
+                auto& ids = quieting.ids;
+                if (quieting.n == n && ! std::exchange(quieting.looked, true))
+                    ids.erase(std::remove_if(ids.begin(), ids.end(), [&](int64 id) { return ! paused(stand, id); }), ids.end());
+            }
+            do {
+                const int64 id = nextToStop(n, stand);
+                if (id == 0) break;
+                const Step stop { "stop", id };
+                got = exchange(th, link, "timeline.stop", "{\"id\":" + String(id) + "}", result, message);
+                if (got == Got::over) { if (link.why.isNotEmpty()) fault(stop, "unanswered", link.why); return false; }
+                if (got == Got::error) { fault(stop, "refused", message); continue; }
+                std::lock_guard<std::mutex> g(m);
+                stoppedNow.push_back({ ++lastStopped, id, nowMs() });
+                if (stoppedNow.size() > kStoppedKept) stoppedNow.pop_front();
+            } while (nowMs() - asked < t.standMs);
+        }
+    }
+    /** the next of call `n` that is still on Pause by `stand`; 0: none, or something goes before it */
+    int64 nextToStop(int64 n, const std::vector<Position>& stand) {
+        std::lock_guard<std::mutex> g(m);
+        if (quieting.n != n || ! waiting.empty() || held()) return 0;
+        while (! quieting.ids.empty()) {
+            const int64 id = quieting.ids.front();
+            quieting.ids.erase(quieting.ids.begin());
+            if (paused(stand, id)) return id;
+        }
+        quieting.end();
+        return 0;
     }
 
     /** One step of a transfer, once. False: it is over, and told why. */
@@ -856,7 +973,7 @@ struct LightActApiService::Impl {
         const double until = nowMs() + t.pollMs;
         double look = nowMs();
         while (! cancelled(*this, th)) {
-            if (! sendCommands(th, link) || ! handOver(th, link)) return false;
+            if (! sendCommands(th, link) || ! handOver(th, link) || ! quiet(th, link)) return false;
             double left = until - nowMs();
             if (left <= 0 || std::exchange(link.readNow, false)) return true;
             if (link.show.open && watched()) {
@@ -927,6 +1044,7 @@ juce::var LightActApiService::start() { impl->start(); return impl->snapshot(-1,
 juce::var LightActApiService::stop() { impl->stop(); return impl->snapshot(-1, false); }
 juce::var LightActApiService::snapshot(juce::int64 known, bool watch) const { return impl->snapshot(known, watch); }
 juce::var LightActApiService::command(const juce::String& project, const juce::var& steps) { return impl->command(project, steps); }
+juce::var LightActApiService::stopPaused(const juce::String& project, const juce::var& ids) { return impl->stopPaused(project, ids); }
 juce::var LightActApiService::transfer(const juce::var& request) { return impl->transfer(request); }
 void LightActApiService::drop() { impl->drop(); }
 void LightActApiService::setHoldFlag(const std::atomic<bool>* flag) { impl->holdFlag.store(flag); }

@@ -967,6 +967,10 @@ MainComponent::MainComponent(strukture::boot::BootListener* bootListener) : boot
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.lightactApiTransfer(args, std::move(done));
             })
+        .withNativeFunction("lightactApiStopPaused",
+            [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
+                bridge.lightactApiStopPaused(args, std::move(done));
+            })
         .withNativeFunction("lightactApiDrop",
             [this](const Array<var>& args, WebBrowserComponent::NativeFunctionCompletion done) {
                 bridge.lightactApiDrop(args, std::move(done));

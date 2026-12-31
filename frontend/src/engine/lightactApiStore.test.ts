@@ -151,6 +151,20 @@ describe('reading it', () => {
       'warn LIGHTACT API · play "Glass Harbor" was not sent: LightAct has another project open',
     ]);
   });
+  it('what the link stopped because it stood on Pause is told once, by name; what it stopped before the link was up is no news', async () => {
+    status = { ...CONNECTED, stopped: [{ n: 4, id: 2 }] };
+    startLightactApi(); row({ on: true, host: '127.0.0.1' }); await settle(); await vi.advanceTimersByTimeAsync(1000);
+    const of = () => logged.filter((l) => l.includes('stopped'));
+    expect(of()).toEqual([]);
+    status = { ...status, stopped: [{ n: 4, id: 2 }, { n: 5, id: 5 }] };
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(of()).toEqual(['info LIGHTACT API · stopped "Low Tide Live": it was on Pause, and LightAct goes on drawing a paused timeline']);
+    status = { ...status, stopped: [6, 7, 8, 9, 10].map((n) => ({ n, id: n % 2 ? 5 : 2 })) };
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(of().slice(1)).toEqual(['info LIGHTACT API · stopped "Glass Harbor", "Low Tide Live", "Glass Harbor" and 2 more: they were on Pause, and LightAct goes on drawing a paused timeline']);
+    status = { ...CONNECTED }; await vi.advanceTimersByTimeAsync(3000);
+    expect(of()).toHaveLength(2);
+  });
   it('LightAct\'s own time is asked for four times a second while somebody shows it, and only then', async () => {
     await connect();
     const asks = () => calls.filter(([n]) => n === 'lightactApiStatus').map(([, a]) => a);

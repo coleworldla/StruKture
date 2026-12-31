@@ -102,6 +102,32 @@ describe('lightact_ tools', () => {
     expect(reads).toBe(1);                                                                       // the project the panel has is not read again
   });
 
+  it('the project that was asked for stays: the panel, opened for the call, does not go on to the song\'s last one [0.72.2]', async () => {
+    const OLDER = 'C:/Show/Older.la', asked: string[] = [];
+    const later = () => new Promise((r) => setTimeout(r, 30));
+    const closed = async () => { await later(); closeLightActExport(); useLightAct.setState({ catalog: null, preset: null }); asked.length = 0; };
+    setLightActRunner({
+      ...runner,
+      available: async () => { await new Promise((r) => setTimeout(r, 5)); return { ok: true }; },    // the host answers this after the project was asked for
+      run: async <T,>(request: Record<string, unknown>) => {
+        const r = await runner.run<T>(request);
+        if (request.command !== 'catalog') return r;
+        asked.push(String(request.project));
+        return { ...r, project_path: request.project } as T;
+      },
+    });
+    await call('lightact_inspect', { project: LA });
+    await call('lightact_inspect', { project: OLDER }); await closed();                              // the song worked in Older.la last
+    expect((await call('lightact_inspect', { project: LA })).isError).toBe(false);
+    await later();
+    expect(asked).toEqual([LA]);
+    expect((await call('lightact_status')).value.project.path).toBe(LA);
+    // none is named: the song's last one, read once
+    await closed();
+    await call('lightact_inspect'); await later();
+    expect(asked).toEqual([LA]);
+  });
+
   it('lightact_inspect { timeline } picks another of the project\'s timelines', async () => {
     await call('lightact_inspect', { project: LA });
     const r = await call('lightact_inspect', { timeline: 'encore' });

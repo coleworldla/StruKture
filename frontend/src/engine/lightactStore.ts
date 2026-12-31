@@ -445,11 +445,15 @@ function patchPreset(patch: Partial<LightActExportPreset>): void {
   recheck();
 }
 
+/** goes up with every project that is asked for (readProject) */
+let askedFor = 0;
+
 export function openLightActExport(): void {
-  const songId = E.songId;
+  const songId = E.songId, before = askedFor;
   const last = [...((songId ? songDataFor(songId) : null)?.lightactPresets ?? [])].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).pop() ?? null;
   set({ exportOpen: true, error: '', result: null, job: null, batch: null, songId, sessions: {}, preset: last ? prunePreset(last, songContext(songId)?.tracks ?? []) : null, catalog: null, reports: {}, hints: [], healed: [], carried: null, parked: [], check: null });
-  void runner.available().then((helper) => { set({ helper }); if (helper.ok && last) void readProject(last.projectPath); });
+  // the song's last project, unless one was asked for since (a model that opened the panel for it): that one stays [0.72.2]
+  void runner.available().then((helper) => { set({ helper }); if (helper.ok && last && askedFor === before) void readProject(last.projectPath); });
 }
 export function closeLightActExport(): void { abort?.abort(); set({ exportOpen: false }); }
 
@@ -466,7 +470,7 @@ function inTurn(fn: () => Promise<void>): Promise<void> {
 }
 
 /** Read a saved .la: its targets by id. Offline — what LightAct has not saved yet is not in it. */
-export function readProject(path?: string): Promise<void> { return inTurn(() => readProjectNow(path)); }
+export function readProject(path?: string): Promise<void> { askedFor++; return inTurn(() => readProjectNow(path)); }
 async function readProjectNow(path?: string): Promise<void> {
   const project = path || await pick('Saved LightAct project', '*.la', useLightAct.getState().preset?.projectPath || usePrefs.getState().home);
   if (!project) return;

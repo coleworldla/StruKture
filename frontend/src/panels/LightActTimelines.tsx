@@ -92,7 +92,7 @@ export function LightActTimelinesView() {
               <div className="la-h">NEW TIMELINES FROM</div>
               <div className="la-dest">
                 <select className="lt-group lt-template" value={from} disabled={running}
-                  data-help="What a new timeline is made from. A timeline of the project (your Template) is copied: its tracks, its layers with every node, clip, variable and setting, the layer connections between them — with the song's name, length, sections and Start TC. Or LightAct's blank timeline, three empty tracks. The template itself is never changed."
+                  data-help="What a new timeline is made from. A timeline of the project (your Template) is copied: its tracks, its layers with every node, clip, variable and setting, the layer connections between them — with the song's name, length, sections and Start TC. Or LightAct's blank timeline, three empty tracks. The template itself is never changed. A new timeline stands on Stop when the project opens: LightAct draws every timeline that is on Pause."
                   onChange={(e) => setTimelineTemplate(e.target.value === 'blank' ? 'blank' : Number(e.target.value))}>
                   {templates.map((x) => <option key={x.id} value={x.id} disabled={!!x.problem}>{x.label}</option>)}
                   <option value="blank">LIGHTACT&apos;S BLANK TIMELINE · 3 empty tracks</option>

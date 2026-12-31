@@ -182,6 +182,7 @@ lightactApiStart	local	the link to the LightAct on this computer; it reads, and 
 lightactApiStop	local	closes that link
 lightactApiCommand	refused-when-held	play, pause, stop, seek and cue triggers in LightAct; the service looks at the hold flag again before it sends
 lightactApiTransfer	refused-when-held	SEND TO OPEN LIGHTACT: LightAct saves a copy of its open project, or opens another; the service looks at the hold flag again before each step
+lightactApiStopPaused	refused-when-held	stops the other songs' timelines that stand on Pause in LightAct; the service looks at the hold flag again before each
 lightactApiDrop	local	takes back the commands not sent to LightAct yet; sends nothing
 lightactApiStatus	read	what that link read
 nativeAudioLoad	local	a local file

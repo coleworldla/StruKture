@@ -2,7 +2,8 @@
 // timelines and the sections; an answer may come in pieces, never, for another question or between updates; LightAct may
 // close in the middle or not be LightAct at all. Whatever happens it only asks by itself: the fake keeps every method it
 // was sent, and each reading test ends by holding them to the read list. Then the commands: in order, the newest seek
-// only, never sent twice, none after a reconnect, none for another project, none from a STANDBY computer. Last the transfer
+// only, never sent twice, none after a reconnect, none for another project, none from a STANDBY computer. Then what stands on
+// Pause beside the song that plays: stopped by what LightAct says of it right then, and behind every command. Last the transfer
 // of SEND TO OPEN LIGHTACT: a copy of the open project saved beside it, and another project opened through a layer.
 
 #include "LightActApiService.h"
@@ -15,6 +16,7 @@
 #include <initializer_list>
 #include <iostream>
 #include <limits>
+#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -941,6 +943,305 @@ void standbySendsNothing() {
     check(joined(told(la)) == "pause 7", "... and stays dropped (" + joined(told(la)) + ")");
 }
 
+// ---- the other songs' timelines on Pause ----
+/** A LightAct whose timelines stand as they are told to. Section 91 is timeline 9's. */
+struct Stands {
+    std::mutex m;
+    std::map<int, std::string> by;
+    /** a cue's timeline is told as it was for this long after the cue: LightAct does it at its next frame */
+    int cueShowsMs = 0;
+    std::atomic<double> cueAt { 0 };
+    explicit Stands(std::map<int, std::string> states) : by(std::move(states)) {}
+    void set(int id, const std::string& state) { std::lock_guard<std::mutex> g(m); by[id] = state; }
+    std::string list() {
+        std::lock_guard<std::mutex> g(m);
+        std::string out;
+        for (const auto& [id, state] : by) {
+            const bool cued = id == 9 && cueAt > 0 && nowMs() - cueAt >= cueShowsMs;
+            out += (out.empty() ? "" : ",") + ("{\"id\":" + std::to_string(id) + ",\"name\":\"T" + std::to_string(id) + "\",\"duration\":60.0,\"state\":\"" + (cued ? "playing" : state) + "\",\"time\":0.0}");
+        }
+        return "[" + out + "]";
+    }
+    /** `first` as in FakeLightAct: true = it answered */
+    FakeLightAct::Reply reply(FakeLightAct::Reply first = {}) {
+        return [this, first](FakeLightAct::Conn& c, const var& q) {
+            if (first && first(c, q)) return true;
+            const auto method = q["method"].toString();
+            const int id = static_cast<int>(q["params"]["id"]);
+            if (method == "timeline.list") { c.answer(q, list()); return true; }
+            if (method == "section.list") { c.answer(q, R"([{"id":91,"timelineId":9,"name":"Haze","start":0.0,"end":8.0}])"); return true; }
+            if (method == "timeline.play") set(id, "playing");
+            if (method == "timeline.pause") set(id, "paused");
+            if (method == "timeline.stop") set(id, "stopped");
+            if (method == "section.trigger") cueAt = nowMs();
+            return obeys()(c, q);
+        };
+    }
+};
+var idList(std::initializer_list<int> ids) { juce::Array<var> out; for (const int id : ids) out.add(id); return out; }
+/** "1: 7, 2: 11" - what the snapshot says was stopped */
+String stoppedOf(const LightActApiService& s) {
+    juce::StringArray out;
+    const auto v = s.snapshot();
+    if (const auto* list = v["stopped"].getArray()) for (const auto& x : *list) out.add(x["n"].toString() + ": " + x["id"].toString());
+    return out.joinIntoString(", ");
+}
+int stopsTold(const FakeLightAct& la) { return la.count("timeline.stop"); }
+
+void stopsWhatStandsOnPause() {
+    Stands st({ { 2, "paused" }, { 7, "paused" }, { 9, "playing" }, { 11, "paused" }, { 12, "stopped" }, { 13, "paused" } });
+    FakeLightAct la(st.reply());
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    check(stoppedOf(s).isEmpty(), "nothing was stopped yet");
+    s.command(kShow, steps({ { "seek", 2, 0.0 }, { "play", 2 } }));
+    check(taken(s.stopPaused(kShow, idList({ 7, 9, 11, 12 }))), "the other songs' timelines are taken");
+    check(eventually([&] { return stopsTold(la) >= 2; }) && joined(told(la)) == "seek 2 0.00, play 2, stop 7, stop 11", "after the play, those on Pause are stopped, once each and in the order given (" + joined(told(la)) + ")");
+    sleepMs(150);
+    check(told(la).size() == 4 && faultsOf(s).isEmpty(), "... and not the one that runs, the one that is stopped, nor one that was not named");
+    const auto r = la.requests();
+    const auto stop = std::find_if(r.begin(), r.end(), [](const var& q) { return q["method"].toString() == "timeline.stop"; });
+    const auto at = static_cast<size_t>(stop - r.begin());
+    check(at >= 2 && at < r.size() && r[at - 2]["method"].toString() == "timeline.list" && r[at - 1]["method"].toString() == "project.getInfo", "it asked where the timelines stand, and which project that was, right before");
+    check(stoppedOf(s) == "1: 7, 2: 11", "what was stopped is told, numbered (" + stoppedOf(s) + ")");
+    st.set(11, "paused");
+    sleepMs(100);
+    check(stopsTold(la) == 2, "one paused again later is left alone ...");
+    s.stopPaused(kShow, idList({ 7, 11 }));
+    check(eventually([&] { return stopsTold(la) == 3; }) && stoppedOf(s) == "1: 7, 2: 11, 3: 11", "... until it is asked for again (" + stoppedOf(s) + ")");
+}
+
+/** a press never waits behind the stops, also with a LightAct that is slow or stood still */
+void pressesGoFirst() {
+    for (const int slow : { 40, 250 }) {
+        Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" }, { 12, "paused" }, { 13, "paused" } });
+        FakeLightAct* self = nullptr;
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var& q) {
+            if (q["method"].toString() == "timeline.stop") for (int i = 0; i < slow / 10 && ! self->stopping; ++i) sleepMs(10);
+            return false;
+        }));
+        self = &la;
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s); });
+        s.stopPaused(kShow, idList({ 7, 9, 11, 12, 13 }));
+        eventually([&] { return stopsTold(la) == 1; });
+        s.command(kShow, steps({ { "pause", 2 } }));
+        eventually([&] { return stopsTold(la) == 3; });
+        s.command(kShow, steps({ { "seek", 2, 5.0 }, { "play", 2 } }));
+        check(eventually([&] { return stopsTold(la) == 5; }, 15000) && joined(told(la)) == "stop 7, pause 2, stop 9, stop 11, seek 2 5.00, play 2, stop 12, stop 13",
+              "a press goes out after the one stop that is open, " + String(slow) + " ms long (" + joined(told(la)) + ")");
+    }
+}
+
+/** the list was read, and then a cue or a hand started one of them, or paused another */
+void changedWhileTheyGoOut() {
+    {
+        Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" } });
+        st.cueShowsMs = 60000;                                        // LightAct has not shown the cue yet
+        FakeLightAct* self = nullptr;
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var& q) {
+            if (q["method"].toString() == "timeline.stop") for (int i = 0; i < 6 && ! self->stopping; ++i) sleepMs(10);
+            return false;
+        }));
+        self = &la;
+        LightActApiService s(la.port, quick());
+        s.start();
+        eventually([&] { return connected(s) && s.snapshot()["sections"].size() == 1; });
+        s.stopPaused(kShow, idList({ 7, 9, 11 }));
+        eventually([&] { return stopsTold(la) == 1; });
+        s.command(kShow, steps({ { "trigger", 91 } }));
+        check(eventually([&] { return stopsTold(la) == 2; }) && joined(told(la)) == "stop 7, section.trigger 91, stop 11", "a timeline a cue has started is not stopped, though LightAct still says it is on Pause (" + joined(told(la)) + ")");
+        sleepMs(100);
+        check(stopsTold(la) == 2, "... nor later");
+    }
+    {
+        Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" }, { 12, "playing" } });
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var& q) {
+            if (q["method"].toString() == "timeline.stop" && static_cast<int>(q["params"]["id"]) == 7) { st.set(9, "playing"); st.set(12, "paused"); }
+            return false;
+        }));
+        auto t = quick();
+        t.standMs = 0;                                                // what LightAct said holds for one stop
+        LightActApiService s(la.port, t);
+        s.start();
+        eventually([&] { return connected(s); });
+        s.stopPaused(kShow, idList({ 7, 9, 11, 12 }));
+        eventually([&] { return stopsTold(la) == 2; });
+        sleepMs(150);
+        check(joined(told(la)) == "stop 7, stop 11", "one started by hand meanwhile goes on, and one paused by hand meanwhile stays as it is (" + joined(told(la)) + ")");
+    }
+}
+
+/** The look is two questions: where the timelines stand, and which project that was. Nothing else is asked here (no poll). */
+void betweenTheTwoQuestions() {
+    auto t = quick();
+    t.pollMs = 60000;
+    {
+        Stands st({ { 2, "playing" }, { 7, "paused" } });
+        std::atomic<bool> hold { false };
+        FakeLightAct* self = nullptr;
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var&) { while (hold && ! self->stopping) sleepMs(2); return false; }));
+        self = &la;
+        LightActApiService s(la.port, t);
+        s.start();
+        eventually([&] { return connected(s); });
+        sleepMs(60);
+        const auto before = la.asked().size();
+        hold = true;
+        s.stopPaused(kShow, idList({ 7 }));
+        eventually([&] { return la.asked().size() == before + 1; });
+        s.command(kShow, steps({ { "pause", 2 } }));
+        hold = false;
+        eventually([&] { return stopsTold(la) == 1; });
+        auto since = la.asked();
+        since.erase(since.begin(), since.begin() + static_cast<long>(before));
+        check(joined(since) == "timeline.list, project.getInfo, timeline.pause, timeline.list, project.getInfo, timeline.stop", "a press during the first question does not wait for the second (" + joined(since) + ")");
+    }
+    {
+        Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" } });
+        std::atomic<bool> opens { false };
+        FakeLightAct* self = nullptr;
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn& c, const var& q) {
+            if (! opens.exchange(false)) return false;
+            if (q["method"].toString() == "timeline.list") c.answer(q, st.list()); else self->standard(c, q);
+            self->setProject("C:/Shows/Low Tide.la", "Low Tide");       // it has timelines 7 and 9 of its own, on Pause too
+            return true;
+        }));
+        self = &la;
+        LightActApiService s(la.port, t);
+        s.start();
+        eventually([&] { return connected(s); });
+        sleepMs(60);
+        opens = true;
+        s.stopPaused(kShow, idList({ 7, 9 }));
+        sleepMs(200);
+        check(! opens && told(la).empty(), "LightAct opens another project between the two: nothing is stopped in that one (" + joined(told(la)) + ")");
+    }
+}
+
+/** many of them: what LightAct said is asked again on the way, and SYNC LOCK's clock goes on meanwhile */
+void aLongRow() {
+    Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" }, { 12, "paused" }, { 13, "paused" } });
+    FakeLightAct* self = nullptr;
+    FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var& q) {
+        if (q["method"].toString() != "timeline.stop") return false;
+        if (static_cast<int>(q["params"]["id"]) == 7) st.set(9, "playing");       // started by hand
+        for (int i = 0; i < 6 && ! self->stopping; ++i) sleepMs(10);
+        return false;
+    }));
+    self = &la;
+    auto t = quick();
+    t.pollMs = 60000;
+    LightActApiService s(la.port, t);
+    s.start();
+    eventually([&] { return connected(s); });
+    s.stopPaused(kShow, idList({ 7, 11, 12, 13, 9 }));
+    eventually([&] { return stopsTold(la) == 4; });
+    String seven;
+    const auto v = s.snapshot(-1, true);
+    if (const auto* list = v["clock"]["timelines"].getArray()) for (const auto& x : *list) if (static_cast<int>(x["id"]) == 7) seven = x["state"].toString();
+    check(seven == "stopped", "where the timelines stand is known anew while they are stopped (" + seven + ")");
+    sleepMs(200);
+    check(joined(told(la)) == "stop 7, stop 11, stop 12, stop 13", "one started by hand early in a long row is not stopped at its end (" + joined(told(la)) + ")");
+}
+
+/** the next song's play: what is left of the first look is looked at again, for that song */
+void theNextSongsTakesItsPlace() {
+    Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" }, { 12, "paused" } });
+    FakeLightAct* self = nullptr;
+    FakeLightAct la(st.reply([&](FakeLightAct::Conn&, const var& q) {
+        if (q["method"].toString() == "timeline.stop") for (int i = 0; i < 6 && ! self->stopping; ++i) sleepMs(10);
+        return false;
+    }));
+    self = &la;
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    s.stopPaused(kShow, idList({ 7, 9, 11, 12 }));
+    eventually([&] { return stopsTold(la) == 1; });
+    s.command(kShow, steps({ { "stop", 2 } }));
+    s.command(kShow, steps({ { "seek", 11, 0.0 }, { "play", 11 } }));
+    s.stopPaused(kShow, idList({ 2, 7, 9, 12 }));
+    check(eventually([&] { return stopsTold(la) == 4; }) && joined(told(la)) == "stop 7, stop 2, seek 11 0.00, play 11, stop 9, stop 12", "the next song plays, and only what still stands on Pause is stopped, once (" + joined(told(la)) + ")");
+    sleepMs(100);
+    check(stopsTold(la) == 4 && faultsOf(s).isEmpty(), "... nothing more");
+}
+
+void whatEndsTheStops() {
+    const auto all = std::map<int, std::string> { { 2, "playing" }, { 7, "paused" }, { 9, "paused" }, { 11, "paused" } };
+    struct Case { const char* name; std::function<void(LightActApiService&, FakeLightAct&, std::atomic<bool>& held, std::atomic<bool>& cut)> end; };
+    const Case cases[] = {
+        { "the row is on OSC or on timecode from now on", [](LightActApiService& s, FakeLightAct&, std::atomic<bool>&, std::atomic<bool>&) { s.drop(); } },
+        { "this computer goes to STANDBY", [](LightActApiService&, FakeLightAct&, std::atomic<bool>& held, std::atomic<bool>&) { held = true; } },
+        { "LightAct opens another project", [](LightActApiService&, FakeLightAct& la, std::atomic<bool>&, std::atomic<bool>&) { la.setProject("C:/Shows/Low Tide.la", "Low Tide"); } },
+        { "the connection ends", [](LightActApiService&, FakeLightAct&, std::atomic<bool>&, std::atomic<bool>& cut) { cut = true; } },
+        { "the link is switched off", [](LightActApiService& s, FakeLightAct&, std::atomic<bool>&, std::atomic<bool>&) { s.stop(); } },
+    };
+    for (const auto& c : cases) {
+        Stands st(all);
+        std::atomic<bool> hold { true }, held { false }, cut { false };
+        FakeLightAct* self = nullptr;
+        FakeLightAct la(st.reply([&](FakeLightAct::Conn& conn, const var& q) {
+            if (q["method"].toString() == "timeline.stop") while (hold && ! self->stopping) sleepMs(2);
+            if (cut) { conn.close(); return true; }
+            return false;
+        }));
+        self = &la;
+        auto t = quick();
+        t.standMs = 0;
+        LightActApiService s(la.port, t);
+        s.setHoldFlag(&held);
+        s.start();
+        eventually([&] { return connected(s); });
+        s.stopPaused(kShow, idList({ 7, 9, 11 }));
+        eventually([&] { return stopsTold(la) == 1; });
+        c.end(s, la, held, cut);
+        hold = false;
+        sleepMs(60);
+        cut = false; held = false;
+        la.setProject(kShow.toStdString(), "Northline");
+        s.start();
+        eventually([&] { return connected(s); });
+        sleepMs(200);
+        check(joined(told(la)) == "stop 7", String(c.name) + ": the rest stays as it is, also afterwards (" + joined(told(la)) + ")");
+    }
+    // ids belong to one project, and a STANDBY computer stops nothing
+    Stands st(all);
+    FakeLightAct la(st.reply());
+    LightActApiService s(la.port, quick());
+    std::atomic<bool> held { false };
+    s.setHoldFlag(&held);
+    check(s.stopPaused(kShow, idList({ 7 }))["error"].toString() == "not-connected", "nothing is taken before the link is up");
+    s.start();
+    eventually([&] { return connected(s); });
+    s.stopPaused("C:/Shows/Low Tide.la", idList({ 7, 9 }));
+    held = true;
+    const auto no = s.stopPaused(kShow, idList({ 7 }));
+    check(! taken(no) && no["held"].toString() == "standby", "a STANDBY computer takes none");
+    held = false;
+    sleepMs(150);
+    check(told(la).empty(), "none is stopped in another project than the one they are in (" + joined(told(la)) + ")");
+    for (const auto& bad : { var(), var("7"), idList({}), idList({ 7, 0 }), idList({ -1 }) }) check(s.stopPaused(kShow, bad)["error"].toString() == "bad-command", "no list of timelines is refused");
+    check(s.stopPaused({}, idList({ 7 }))["error"].toString() == "bad-command" && told(la).empty(), "... and so is one without its project");
+}
+
+void aStopThatIsRefused() {
+    Stands st({ { 2, "playing" }, { 7, "paused" }, { 9, "paused" } });
+    FakeLightAct la(st.reply([](FakeLightAct::Conn& c, const var& q) {
+        if (q["method"].toString() != "timeline.stop" || static_cast<int>(q["params"]["id"]) != 7) return false;
+        c.error(q, -32000, "Timeline not found"); return true;
+    }));
+    LightActApiService s(la.port, quick());
+    s.start();
+    eventually([&] { return connected(s); });
+    s.stopPaused(kShow, idList({ 7, 9 }));
+    check(eventually([&] { return stopsTold(la) == 2; }) && eventually([&] { return stoppedOf(s) == "1: 9"; }), "one LightAct refuses does not keep the others (" + stoppedOf(s) + ")");
+    sleepMs(100);
+    check(stopsTold(la) == 2 && faultsOf(s).size() == 1 && faultsOf(s)[0] == "stop 7: refused", "... it is told, and not sent again (" + faultsOf(s).joinIntoString(", ") + ")");
+}
+
 void badCommands() {
     FakeLightAct la(obeys());
     LightActApiService s(la.port, quick());
@@ -1319,6 +1620,14 @@ int main() {
     watchedClock();
     watchEnds();
     standbySendsNothing();
+    stopsWhatStandsOnPause();
+    pressesGoFirst();
+    changedWhileTheyGoOut();
+    betweenTheTwoQuestions();
+    aLongRow();
+    theNextSongsTakesItsPlace();
+    whatEndsTheStops();
+    aStopThatIsRefused();
     badCommands();
     switchedOffWithCommandsWaiting();
     commandsNeverBlock();

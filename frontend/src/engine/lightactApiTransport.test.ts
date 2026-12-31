@@ -7,13 +7,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Step = { do: string; id: number; time?: number; rate?: number };
 const calls: { project: string; steps: Step[] }[] = [];
+/** the commands as `told` writes them, and between them the timelines the link may stop: "others 7 9 in <project>" */
+const order: string[] = [];
+const words = (steps: Step[]) => steps.map((s) => `${s.do} ${s.id}${s.time === undefined ? '' : ` ${Math.round(s.time * 100) / 100}`}`).join(', ');
 let answer: unknown = { ok: true };
 let drops = 0;
 vi.mock('@/bridge/juce', async (orig) => ({
   ...await orig<typeof import('@/bridge/juce')>(), isNative: () => true,
   invoke: async (name: string, args: unknown[] = []) => {
     if (name === 'lightactApiDrop') { drops++; return { ok: true }; }
-    if (name === 'lightactApiCommand') { calls.push({ project: args[0] as string, steps: args[1] as Step[] }); return answer; }
+    if (name === 'lightactApiCommand') { calls.push({ project: args[0] as string, steps: args[1] as Step[] }); order.push(words(args[1] as Step[])); return answer; }
+    if (name === 'lightactApiStopPaused') { order.push(`others ${(args[1] as number[]).join(' ')} in ${args[0]}`); return answer; }
     return {};
   },
 }));
@@ -47,7 +51,7 @@ let perf: ReturnType<typeof perfClock>;
 let stop: () => void;
 const settle = () => new Promise<void>((r) => setTimeout(r, 0));
 /** the commands since the last look, "seek 2 12.5, play 2" a group */
-const told = () => { const out = calls.map((c) => c.steps.map((s) => `${s.do} ${s.id}${s.time === undefined ? '' : ` ${Math.round(s.time * 100) / 100}`}`).join(', ')); calls.length = 0; return out; };
+const told = () => { const out = calls.map((c) => words(c.steps)); calls.length = 0; return out; };
 const osc = () => { const out = sent.map((p) => `${p.host}:${p.port}${p.address}`); sent = []; return out; };
 const step = (ms = 20) => { perf.step(ms); transportOutTick(now(), useTransport.getState().playing); };
 const la = (patch: Partial<TransportApp> = {}): TransportApp => ({ ...newTransportApp('LightAct', 'lightact', '127.0.0.1', '8010', true), id: 'la', perSong: true, addr: lightactAddr(SONG_TOKEN), via: 'api', ...patch });
@@ -56,7 +60,7 @@ const rows = (...apps: TransportApp[]) => useSettings.getState().update('transpo
 function switchTo(id: string, i: number): void { noteSongSwitch(id); resetPositionForActivation(); useApp.setState({ activeSong: i }); setActiveSong(id); }
 
 beforeEach(async () => {
-  sent = []; calls.length = 0; lines.length = 0; answer = { ok: true };
+  sent = []; calls.length = 0; order.length = 0; lines.length = 0; answer = { ok: true };
   perf = perfClock(1000);
   useSettings.getState().replace(defaultSettings());
   allSongData().clear();
@@ -215,6 +219,72 @@ describe('a song change', () => {
     play(); await settle();
     expect(told()).toEqual([]);
     expect(lines.some((l) => l.startsWith('warn') && l.includes('Glass Harbor Live'))).toBe(true);
+  });
+});
+
+describe('the other songs\' timelines: LightAct goes on drawing those that stand on Pause [0.72.2]', () => {
+  const C = 'song_paper', D = 'song_tide';
+  const filler = () => useApp.getState().addSong({ id: F, name: 'Changeover', dur: 600, bpm: 120, nEv: 0, source: '', filler: { tempo: null, note: '' } } as never, { activate: false });
+  const more = () => {
+    useApp.getState().addSong({ id: C, name: 'Paper Moons', dur: 60, bpm: 90, nEv: 0, source: 'C:\\Music\\Paper Moons.wav' }, { activate: false });
+    useApp.getState().addSong({ id: D, name: 'Low Tide', dur: 60, bpm: 90, nEv: 0, source: 'C:\\Music\\Low Tide.wav' }, { activate: false });
+    useLightactApi.setState({ timelines: [...TIMELINES, { id: 11, name: 'Paper Moons', duration: 60 }, { id: 12, name: 'Low Tide Live', duration: 60 }, { id: 13, name: 'Walk-in loop', duration: 60 }] });
+  };
+
+  it('are given to the link after the play: the sure ones of every other song and filler, and no others', async () => {
+    more(); filler();
+    play(); await settle();
+    expect(order).toEqual(['seek 2 0, play 2', `others 7 11 9 in ${SHOW}`]);          // 12 has only a part of a song's name, 13 is no song's
+    expect(osc()).toEqual([]);
+  });
+  it('at every play, for the song that plays then; not at a pause, a seek, a cue or a song that is only chosen', async () => {
+    rows(la({ songCues: { [A]: [{ id: 'c1', at: 3, cue: '1.2.3' }] } }));
+    useLightactApi.setState({ sections: [{ id: 31, timelineId: 2, name: 'Verse', start: 3, end: 8, cueX: 1, cueY: 2, cueZ: 3 }] });
+    play(); await settle(); order.length = 0;
+    seekTo(2.9); await settle(); step(200); await settle(); pause(); await settle(); switchTo(B, 1); await settle();
+    expect(order.filter((o) => o.startsWith('others'))).toEqual([]);
+    expect(order.length).toBeGreaterThan(2);
+    order.length = 0; play(); await settle();
+    expect(order).toEqual(['stop 2, seek 2 0', 'seek 7 0, play 7', `others 2 in ${SHOW}`]);
+  });
+  it('for a filler too, and for a song that has no timeline of its own', async () => {
+    filler(); useFillers.setState({ running: F }); await settle();
+    expect(order).toEqual(['seek 9 0, play 9', `others 2 7 in ${SHOW}`]);
+    useFillers.setState({ running: null }); await settle(); order.length = 0;
+    useApp.setState((s) => ({ songs: s.songs.map((x) => (x.id === B ? { ...x, name: 'Paper Moons' } : x)) }));
+    switchTo(B, 1); play(); await settle();
+    expect(order).toEqual([`others 2 9 in ${SHOW}`]);
+  });
+  it('a timeline two songs share is not among them while one of the two plays', async () => {
+    rows(la({ songTimelines: { [B]: { 'c:/shows/northline.la': { id: 2, name: 'Glass Harbor' } } } }));
+    play(); await settle();
+    expect(order).toEqual(['seek 2 0, play 2']);
+  });
+  it('two rows on the API: what plays for either is not among them, and the last word is for both', async () => {
+    more();
+    rows(la(), la({ id: 'la2', songTimelines: { [A]: { 'c:/shows/northline.la': { id: 13, name: 'Walk-in loop' } } } }));
+    play(); await settle();
+    expect(order.filter((o) => !o.startsWith('others'))).toEqual(['seek 2 0, play 2', 'seek 13 0, play 13']);
+    expect(order.at(-1)).toBe(`others 7 11 in ${SHOW}`);
+    order.length = 0; step(1000); switchTo(B, 1); play(); await settle();
+    expect(order.at(-1)).toBe(`others 2 11 13 in ${SHOW}`);
+  });
+  it('one the link did not take is nothing to send again', async () => {
+    answer = { ok: false, error: 'not-connected' };
+    play(); await settle(); answer = { ok: true }; order.length = 0; lines.length = 0;
+    pause(); await settle();
+    expect(order).toEqual([]);
+    expect(lines.filter((l) => l.startsWith('warn'))).toEqual([]);
+  });
+  it('none with TC CHASE on, over OSC, without a project, with LightAct gone or from a STANDBY, and nothing by itself at the takeover', async () => {
+    for (const patch of [{ chase: true }, { via: undefined }, { on: false }, { host: '10.0.1.50' }]) { rows(la(patch)); play(); await settle(); pause(); await settle(); }
+    rows(la());
+    for (const link of [{ state: 'down' as const, reason: 'closed', project: null, timelines: [] }, { project: { path: '', name: '' } }]) {
+      useLightactApi.setState(link); play(); await settle(); pause(); await settle(); useLightactApi.setState(LINK);
+    }
+    pageRole('standby'); asTransportMirror(() => play()); await settle();
+    pageRole('live'); step(1000); await settle();
+    expect(order).toEqual([]);
   });
 });
 

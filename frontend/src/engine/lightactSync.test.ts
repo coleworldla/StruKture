@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Step = { do: string; id: number; time?: number; rate?: number };
 const calls: { steps: Step[] }[] = [];
+/** the other songs' timelines as the link was given them, after how many commands */
+const others: { after: number; ids: number[] }[] = [];
 let asks = 0;
 vi.mock('@/bridge/juce', async (orig) => ({
   ...await orig<typeof import('@/bridge/juce')>(), isNative: () => true,
   invoke: async (name: string, args: unknown[] = []) => {
     if (name === 'lightactApiCommand') { calls.push({ steps: args[1] as Step[] }); return { ok: true }; }
+    if (name === 'lightactApiStopPaused') { others.push({ after: calls.length, ids: args[1] as number[] }); return { ok: true }; }
     if (name === 'lightactApiStatus') { if (args[1]) asks++; throw new Error('the test gives the readings'); }
     return {};
   },
@@ -61,7 +64,7 @@ const phase = () => useSyncLock.getState().rows.la?.phase;
 function switchTo(id: string, i: number): void { noteSongSwitch(id); resetPositionForActivation(); useApp.setState({ activeSong: i }); setActiveSong(id); }
 
 beforeEach(() => {
-  calls.length = 0; lines.length = 0; asks = 0; sound = []; cold = false; late = 0; hold = 0;
+  calls.length = 0; others.length = 0; lines.length = 0; asks = 0; sound = []; cold = false; late = 0; hold = 0;
   perf = perfClock(1000);
   useSettings.getState().replace(defaultSettings());
   allSongData().clear();
@@ -98,6 +101,22 @@ describe('LightAct starts with the sound', () => {
     rows(la({ syncLock: undefined })); cold = true;
     play(); await settle();
     expect(told()).toEqual(['seek 2 0, play 2']);
+  });
+  it('the other songs\' timelines are given to the link with that play, not at the press', async () => {
+    cold = true; play(); await settle();
+    expect(others).toEqual([]);
+    await heard();
+    expect(others).toEqual([{ after: 1, ids: [7] }]);
+  });
+  it('two rows, one of them without the lock: what the locked one is about to play is not among them, in either order', async () => {
+    const own = { [A]: { 'c:/shows/northline.la': { id: 9, name: 'Changeover' } } };
+    for (const both of [[la(), la({ id: 'free', syncLock: undefined, songTimelines: own })], [la({ id: 'free', syncLock: undefined, songTimelines: own }), la()]]) {
+      rows(...both); cold = true; others.length = 0; calls.length = 0;
+      play(); await settle();
+      expect(told()).toEqual(['seek 9 0, play 9']);
+      expect(others.map((o) => o.ids)).toEqual([[7]]);                 // not 2, which plays once the song is heard
+      await heard(); pause(); seekTo(0); await settle();
+    }
   });
   it('stopped again before it was heard: LightAct hears nothing of it', async () => {
     cold = true; play(); await settle(); perf.step(300); pause(); await settle();

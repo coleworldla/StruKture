@@ -61,7 +61,10 @@ number, another name) wins over the token. The active song drives its own timeli
 - pause goes only to the timeline that received `play`, stop only to one StruKture played or paused [0.17.16],
 - a song that was paused gets `stop` on its timeline when another song or a filler plays [0.69.1]: LightAct goes on
   drawing a paused timeline, over the one that plays when it is higher in the list. Until then its picture stays. This
-  needs a stop address of the song's own (`{song}`, or one typed for it).
+  needs a stop address of the song's own (`{song}`, or one typed for it),
+- a timeline StruKture never played is not touched. LightAct opens a project with each timeline as its **On open** says
+  (its properties: Stop, Play or Pause, Pause unless changed), so set it to **Stop**, or all of them are drawn from the
+  start. CREATE TIMELINES makes them that way [0.72.2]; a row on the API stops them itself.
 
 ## 2. LightAct side
 
@@ -240,6 +243,14 @@ while the row's host is another computer.
   dropped. While a seek waits for its answer only the newest position is kept.
 - **A pause or stop that never went out**, because the connection was gone, leaves its timeline running. It
   gets its stop at your next play, pause or stop, before anything else, so two timelines do not run at once.
+- **Other songs' timelines on Pause** [0.72.2]. LightAct draws a paused timeline, and opens a project with all of them on
+  Pause unless their **On open** says otherwise. After every play of a song or filler StruKture asks once where the
+  timelines stand (`timeline.list`), and each one of another set-list song or filler that is `paused` gets one
+  `timeline.stop`. What LightAct said holds for 0.1 s, then it is asked again, so one that a cue or a hand has started
+  meanwhile goes on. Your presses and cues go ahead of the next stop, also when LightAct is slow or stands still: they
+  wait for the one question that is open, about 0.02 s. The playhead stays where it was. Left alone: a timeline that runs,
+  one that is no song's for sure, and one paused in LightAct after that look, until the next play. The next play takes the
+  place of what is left; another project, TC CHASE, OSC, a STANDBY and a lost connection end it.
 - **Set to OSC, to TC CHASE or off**, the row takes back the commands still waiting for a busy LightAct.
 - **A lost connection is not replaced by OSC.** The row says that nothing goes to LightAct, SHOW CHECK
   makes it a problem, and it is yours to switch to OSC. After a reconnect StruKture reads the project

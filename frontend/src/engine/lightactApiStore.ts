@@ -29,7 +29,7 @@ interface LightactApiState extends ApiLink {
 }
 /** a command that went wrong, as the native link numbers them (LightActApiService.h) */
 export interface Fault { n: number; do: string; id: number; why: string; detail: string }
-type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[]; faults?: Fault[]; clock?: { age: number; timelines: { id: number; state: string; time: number }[] } };
+type Snapshot = ApiLink & { revision: number; timelines?: ApiTimeline[]; sections?: ApiSection[]; faults?: Fault[]; /** what stood on Pause beside the song that plays, and was stopped just now */ stopped?: { n: number; id: number }[]; clock?: { age: number; timelines: { id: number; state: string; time: number }[] } };
 
 const OFF = { state: 'off' as const, reason: '', detail: '', stalled: false, project: null, revision: -1, timelines: [], sections: [] };
 export const useLightactApi = create<LightactApiState>(() => ({ ...OFF, own: [] }));
@@ -51,6 +51,8 @@ let addressesAt = -Infinity;
 let said = '';
 /** the last fault that was told; null = none read since the link was switched on (what went wrong before is no news) */
 let lastFault: number | null = null;
+/** the same for the timelines the link stopped because they stood on Pause */
+let lastStopped: number | null = null;
 /** the timelines' and the sections' names, kept while the link is down */
 const names = new Map<number, string>(), sectionNames = new Map<number, string>();
 let hearFault: (f: Pick<Fault, 'do' | 'id' | 'why'>) => void = () => {};
@@ -90,6 +92,15 @@ function tellFaults(faults: readonly Fault[]): void {
   }
 }
 
+/** The other songs' timelines that stood on Pause and were stopped since the last look (lightactApiTransport.ts stopOthers). */
+function tellStopped(stopped: readonly { n: number; id: number }[]): void {
+  const news = lastStopped === null ? [] : stopped.filter((s) => s.n > lastStopped!);
+  lastStopped = Math.max(lastStopped ?? 0, ...stopped.map((s) => s.n));
+  if (!news.length) return;
+  const list = news.slice(0, 3).map((s) => `"${names.get(s.id) ?? `timeline ${s.id}`}"`).join(', '), more = news.length - 3;
+  log('info', 'transport', `LIGHTACT API · stopped ${list}${more > 0 ? ` and ${more} more` : ''}: ${news.length === 1 ? 'it was' : 'they were'} on Pause, and LightAct goes on drawing a paused timeline`);
+}
+
 function take(r: Snapshot | null | undefined, slack = 0): void {
   if (!r || typeof r !== 'object' || !r.state) return;
   const clock = r.state === 'connected' ? r.clock : undefined;
@@ -98,6 +109,7 @@ function take(r: Snapshot | null | undefined, slack = 0): void {
   tellFaults(r.faults ?? []);                     // before the names: one meant for the project before is told by its name there
   for (const t of r.timelines ?? []) names.set(t.id, t.name);
   for (const s of r.sections ?? []) sectionNames.set(s.id, s.name);
+  tellStopped(r.stopped ?? []);
   const had = useLightactApi.getState();
   const reason = r.reason ?? '', detail = r.detail ?? '', stalled = !!r.stalled, project = r.project ?? null, revision = r.revision ?? -1;
   // asked every second: what is the same draws nothing (the project and the lists only change with the revision)
@@ -121,7 +133,7 @@ function follow(): void {
   wanted = want;
   turn++;
   said = '';
-  lastFault = null;
+  lastFault = lastStopped = null;
   if (want) void call('lightactApiStart');
   else {
     useLightactApi.setState(OFF);
